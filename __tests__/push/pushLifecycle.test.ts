@@ -293,3 +293,72 @@ describe('logout cleanup', () => {
     expect(notifee.cancelDisplayedNotifications).toHaveBeenCalled();
   });
 });
+
+describe('notification categories', () => {
+  // The client does not classify categories; it must carry whatever the
+  // backend sent through display and tap without dropping or rewriting it.
+  const announcement = (extra: Record<string, string> = {}) => remote({
+    notification: { title: 'Office closed Friday', body: 'Maintenance in Block B' },
+    data: {
+      notification_id: String(5000 + (seq += 1)),
+      module: 'common',
+      type: 'announcement',
+      category: 'announcement',
+      announcement_type: 'maintenance',
+      campaign_id: '81',
+      android_channel_id: 'reward_planners_updates',
+      ...extra,
+    },
+  });
+
+  it('preserves announcement subtype and campaign metadata on the displayed alert', async () => {
+    const message = announcement();
+    await handleForegroundMessage(message as any);
+    const shown = display.mock.calls[0][0];
+    expect(shown.data).toEqual(expect.objectContaining({
+      type: 'announcement', category: 'announcement', announcement_type: 'maintenance', campaign_id: '81',
+      notification_id: message.data.notification_id,
+    }));
+    expect(shown.android.channelId).toBe('reward_planners_updates');
+  });
+
+  it('opens an announcement without a destination in the inbox and reports a fallback', () => {
+    setActivePushUser(7);
+    const message = announcement();
+    queueRemoteOpen(message as any, 'background');
+    performNotificationOpen(takePendingOpen(7)!);
+    expect(navigationRef.navigate).toHaveBeenCalledWith('App', { screen: 'Notification', params: undefined });
+    expect(reportNotificationOpened).toHaveBeenCalledWith(
+      Number(message.data.notification_id), expect.objectContaining({ outcome: 'fallback' }),
+    );
+  });
+
+  it('shows a marketing offer on the quiet offers channel with its product destination', async () => {
+    setActivePushUser(7);
+    const message = remote({
+      notification: { title: 'Weekend offer', body: '20% off' },
+      data: {
+        notification_id: String(6000 + (seq += 1)), module: 'ecommerce', type: 'promotion',
+        destination_type: 'product', destination_id: '24', android_channel_id: 'reward_planners_offers',
+        image_url: 'https://cdn.rewardplanners.com/offers/weekend.jpg',
+      },
+    });
+    await handleForegroundMessage(message as any);
+    const shown = display.mock.calls[0][0];
+    expect(shown.android.channelId).toBe('reward_planners_offers');
+    expect(shown.android.style).toEqual(expect.objectContaining({ picture: 'https://cdn.rewardplanners.com/offers/weekend.jpg' }));
+
+    queueLocalOpen(shown, 'foreground');
+    performNotificationOpen(takePendingOpen(7)!);
+    expect(navigationRef.navigate).toHaveBeenCalledWith('App', {
+      screen: 'Home', params: { screen: 'ProductModule', params: { screen: 'ProductDescription', params: { productId: 24 } } },
+    });
+  });
+
+  it('opens one screen when the same notification is tapped twice quickly', () => {
+    setActivePushUser(7);
+    const message = announcement();
+    expect(queueRemoteOpen(message as any, 'background')).toBe(true);
+    expect(queueLocalOpen({ id: `n:${message.data.notification_id}`, data: message.data }, 'foreground')).toBe(false);
+  });
+});

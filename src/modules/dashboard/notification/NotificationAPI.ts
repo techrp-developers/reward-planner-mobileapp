@@ -215,9 +215,22 @@ const normalizePreferences = (data: any): NotificationPreferences => ({
   stored: data?.stored === true,
 });
 
+// A 2xx body that says success:false, or carries no preference object, is a
+// rejection. Normalizing it would show both switches OFF (on load) or report a
+// save as successful that the backend did not apply.
+const unwrapPreferences = (body: any): NotificationPreferences => {
+  const data = body?.data;
+  if (body?.success === false || !data || typeof data !== "object" || Array.isArray(data)) {
+    throw Object.assign(new Error(body?.message || "Notification preferences were not accepted"), {
+      rejected: true,
+    });
+  }
+  return normalizePreferences(data);
+};
+
 export const getNotificationPreferences = async (): Promise<NotificationPreferences> => {
   const res = await api.get("/v1/notification/preferences");
-  return normalizePreferences(res.data?.data);
+  return unwrapPreferences(res.data);
 };
 
 // Send only the fields the user explicitly changed.
@@ -225,5 +238,5 @@ export const updateNotificationPreferences = async (
   changes: NotificationPreferencesUpdate,
 ): Promise<NotificationPreferences> => {
   const res = await api.put("/v1/notification/preferences", changes);
-  return normalizePreferences(res.data?.data);
+  return unwrapPreferences(res.data);
 };

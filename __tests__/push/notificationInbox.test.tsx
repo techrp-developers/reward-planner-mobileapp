@@ -5,6 +5,10 @@ import FastImage from '@d11/react-native-fast-image';
 import Inbox from '../../src/modules/dashboard/notification/Notification';
 import { getMyNotifications, markNotificationAsRead, reportNotificationOpened } from '../../src/modules/dashboard/notification/NotificationAPI';
 
+// The first render transforms the whole inbox tree; on a cold Jest cache that
+// alone can exceed the 5s default even though the test itself takes ~2s.
+jest.setTimeout(30000);
+
 const mockNavigate = jest.fn();
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@react-navigation/native', () => ({

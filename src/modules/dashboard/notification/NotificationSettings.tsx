@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -20,6 +20,7 @@ import {
   getNotificationPreferences,
   updateNotificationPreferences,
   type NotificationPreferences,
+  type NotificationPreferencesUpdate,
 } from "./NotificationAPI";
 import {
   getNotificationPermissionState,
@@ -119,15 +120,22 @@ function NotificationSettings() {
     setRegistrationState(pushRegistrar.getStatus().state);
   }, []);
 
+  // Bumped by every load and every save. A load whose response arrives after a
+  // newer load or a save started is stale (it may predate the saved change) and
+  // must not overwrite the switches.
+  const preferenceRequest = useRef(0);
+
   const loadPreferences = useCallback(async () => {
+    const request = ++preferenceRequest.current;
     setLoading(true);
     setUnavailable(false);
     try {
-      setPreferences(await getNotificationPreferences());
+      const next = await getNotificationPreferences();
+      if (request === preferenceRequest.current) setPreferences(next);
     } catch {
-      setUnavailable(true);
+      if (request === preferenceRequest.current) setUnavailable(true);
     } finally {
-      setLoading(false);
+      if (request === preferenceRequest.current) setLoading(false);
     }
   }, []);
 
@@ -154,41 +162,44 @@ function NotificationSettings() {
     openNotificationSystemSettings();
   };
 
-  // Only an explicit toggle by the user changes consent, and only that field is sent.
-  const handleToggle = async (field: ConsentField, value: boolean) => {
+  // Optimistic save of exactly the fields in `changes`. On rejection the
+  // previous values come back and an error shows; a success is shown only with
+  // the values the backend returned. Its response is newer than any load that
+  // started before or during the save, so those loads are discarded.
+  const savePreferences = async (
+    savingKey: ConsentField | "quiet_hours",
+    changes: NotificationPreferencesUpdate,
+    errorMessage: string,
+  ) => {
     if (!preferences || savingField) return;
     const previous = preferences;
+    preferenceRequest.current += 1;
     setSaveError("");
-    setSavingField(field);
-    setPreferences({ ...preferences, [field]: value });
+    setSavingField(savingKey);
+    setPreferences({ ...preferences, ...changes });
 
     try {
-      setPreferences(await updateNotificationPreferences({ [field]: value }));
+      const saved = await updateNotificationPreferences(changes);
+      preferenceRequest.current += 1;
+      setLoading(false);
+      setUnavailable(false);
+      setPreferences(saved);
     } catch {
       setPreferences(previous);
-      setSaveError("Could not save your choice. Please try again.");
+      setSaveError(errorMessage);
     } finally {
       setSavingField(null);
     }
   };
 
-  const handleQuietHours = async (start: string | null, end: string | null) => {
-    if (!preferences || savingField) return;
+  // Only an explicit toggle by the user changes consent, and only that field is sent.
+  const handleToggle = (field: ConsentField, value: boolean) =>
+    savePreferences(field, { [field]: value }, "Could not save your choice. Please try again.");
+
+  const handleQuietHours = (start: string | null, end: string | null) => {
     const update = buildQuietHoursUpdate(start, end);
     if (!update) return;
-    const previous = preferences;
-    setSaveError("");
-    setSavingField("quiet_hours");
-    setPreferences({ ...preferences, quiet_hours_start: start, quiet_hours_end: end });
-
-    try {
-      setPreferences(await updateNotificationPreferences(update));
-    } catch {
-      setPreferences(previous);
-      setSaveError("Could not save quiet hours. Please try again.");
-    } finally {
-      setSavingField(null);
-    }
+    return savePreferences("quiet_hours", update, "Could not save quiet hours. Please try again.");
   };
 
   const currentQuietHours = preferences?.quiet_hours_start && preferences?.quiet_hours_end

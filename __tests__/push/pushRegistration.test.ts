@@ -192,4 +192,52 @@ describe('PushRegistrar', () => {
     expect(postToken).toHaveBeenCalledTimes(2);
     expect(registrar.getStatus().state).toBe('registered');
   });
+  it('does not retry a token the backend rejects as invalid, even when the network returns', async () => {
+    const postToken = jest.fn().mockRejectedValue(httpError(400));
+    const { registrar } = setup({ postToken });
+    registrar.start(1);
+    await flush();
+    jest.advanceTimersByTime(120000);
+    registrar.retryIfPending();
+    await flush();
+
+    expect(postToken).toHaveBeenCalledTimes(1);
+    expect(registrar.getStatus()).toEqual(expect.objectContaining({ state: 'failed', lastError: 'http_400' }));
+  });
+
+  it('registers a stale token again once Firebase issues a replacement', async () => {
+    const postToken = jest.fn()
+      .mockRejectedValueOnce(httpError(400))
+      .mockResolvedValue({ firebase_project_id: PRIMARY });
+    const { registrar } = setup({ postToken });
+    registrar.start(1);
+    await flush();
+    registrar.handleTokenRefresh('device-token-CCCCCCCCCCCCCCCC');
+    await flush();
+
+    expect(postToken).toHaveBeenCalledTimes(2);
+    expect(postToken.mock.calls[1][0].fcm_token).toBe('device-token-CCCCCCCCCCCCCCCC');
+    expect(registrar.getStatus().state).toBe('registered');
+  });
+
+  it('re-registers the same device token for the next account after logout', async () => {
+    const { deps, registrar } = setup();
+    registrar.start(1);
+    await flush();
+    registrar.stop();
+    registrar.start(2);
+    await flush();
+
+    // The unchanged token must still be posted so the backend links it to user 2.
+    expect(deps.postToken).toHaveBeenCalledTimes(2);
+    expect(deps.postToken.mock.calls[1][0].fcm_token).toBe(deps.postToken.mock.calls[0][0].fcm_token);
+    expect(registrar.getStatus().state).toBe('registered');
+  });
+
+  it('ignores token refreshes while signed out', async () => {
+    const { deps, registrar } = setup();
+    registrar.handleTokenRefresh('device-token-DDDDDDDDDDDDDDDD');
+    await flush();
+    expect(deps.postToken).not.toHaveBeenCalled();
+  });
 });
