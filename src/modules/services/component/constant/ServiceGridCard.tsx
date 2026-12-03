@@ -20,9 +20,19 @@ type Props = {
   image?: ImageSourcePropType | null;
   cardWidth: number;
   onPress: (item: ServiceItem) => void;
+  /**
+   * Preformatted backend prices (dynamic home). When set, the card shows these
+   * strings instead of formatting item.price / item.mrp itself.
+   */
+  priceOverride?: {
+    price: string | null;
+    oldPrice: string | null;
+    discount: string | null;
+    emptyLabel: string;
+  };
 };
 
-function ServiceGridCard({ item, image, cardWidth, onPress }: Props) {
+function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Props) {
   const servicesTheme = useServicesTheme();
 
   const calculations = useMemo(() => ({
@@ -41,10 +51,14 @@ function ServiceGridCard({ item, image, cardWidth, onPress }: Props) {
   const reviews = Number(item.review_count ?? 0);
   const price = Number(item.price ?? 0);
   const mrp = Number(item.mrp ?? 0);
-  const discount =
+  const legacyDiscount =
     item.discount_percent && item.discount_percent > 0
       ? `${item.discount_percent}%`
       : null;
+  const discount = priceOverride ? priceOverride.discount : legacyDiscount;
+  const priceText = priceOverride ? priceOverride.price : price > 0 ? `₹${price}` : null;
+  const oldPriceText = priceOverride ? priceOverride.oldPrice : mrp > price ? `₹${mrp}` : null;
+  const emptyPriceLabel = priceOverride?.emptyLabel ?? 'Get Quote';
 
   return (
     <TouchableOpacity
@@ -137,23 +151,26 @@ function ServiceGridCard({ item, image, cardWidth, onPress }: Props) {
               styles.price,
               {
                 fontSize: calculations.fontSizePrice,
-                color: price > 0 ? RP_PRICE_COLOR : servicesTheme.appTheme.text,
+                color: priceText ? RP_PRICE_COLOR : servicesTheme.appTheme.text,
               },
             ]}
             numberOfLines={1}
           >
-            {price > 0 ? (
+            {priceText ? (
               <>
-                <Text style={[styles.rpPrefix, { fontSize: calculations.fontSizeOriginal }]}>
-                  RP{' '}
-                </Text>
-                {`\u20B9${price}`}
+                {/* Backend payable is the pre-coins amount, so no "RP" prefix on it. */}
+                {priceOverride ? null : (
+                  <Text style={[styles.rpPrefix, { fontSize: calculations.fontSizeOriginal }]}>
+                    RP{' '}
+                  </Text>
+                )}
+                {priceText}
               </>
             ) : (
-              'Get Quote'
+              emptyPriceLabel
             )}
           </Text>
-          {mrp > price ? (
+          {oldPriceText ? (
             <Text
               style={[
                 styles.oldPrice,
@@ -164,7 +181,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress }: Props) {
               ]}
               numberOfLines={1}
             >
-              {`\u20B9${mrp}`}
+              {oldPriceText}
             </Text>
           ) : null}
         </View>

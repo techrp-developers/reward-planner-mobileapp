@@ -13,7 +13,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { HomeStackParamList } from '../../navigation/type';
 import { getServiceByCategory } from '../../api/ServiceAPI';
-import { addBundleToCart, getBundleDetail, getBuyNowBundlePreview, type BundleEnquiryField } from '../../api/BundleAPI';
+import { addBundleToCart, getBundleDetail, type BundleDetail, type BundleEnquiryField } from '../../api/BundleAPI';
 import { useQueryClient } from '@tanstack/react-query';
 import { SERVICE_CART_QUERY_KEY, SERVICE_CHECKOUT_QUERY_KEY } from '../../constant/queryKeys';
 import PackBanner from '../../assete/service/PackBanner.png';
@@ -66,6 +66,33 @@ const parsePrice = (value: string | number | null | undefined) => {
     : Number(String(value ?? '').replace(/[^0-9.]/g, ''));
   return Number.isFinite(parsed) ? parsed : 0;
 };
+
+/**
+ * Picks the bundle totals to display. `pricing` is computed on the same basis
+ * checkout charges (live bundle offer, else the bundle item prices), so it
+ * wins. `bundle.bundle_price` / `original_price` are legacy listing columns
+ * checkout doesn't use; they're only a fallback for backends without `pricing`.
+ */
+export function resolveBundleTotals(detail: Pick<BundleDetail, 'bundle' | 'pricing'>) {
+  const pricing = detail.pricing as (BundleDetail['pricing'] & { offer_price?: number | string | null }) | undefined;
+  const checkoutPrice = parsePrice(pricing?.offer_price) || parsePrice(pricing?.bundle_price);
+  const individualPrice = parsePrice(pricing?.total_price);
+  if (checkoutPrice) {
+    return {
+      bundlePrice: checkoutPrice,
+      originalPrice: individualPrice || checkoutPrice,
+      individualPrice: individualPrice || checkoutPrice,
+      savings: Math.max(0, parsePrice(pricing?.savings)),
+    };
+  }
+  const bundlePrice = parsePrice(detail.bundle.bundle_price);
+  return {
+    bundlePrice,
+    originalPrice: parsePrice(detail.bundle.original_price) || bundlePrice,
+    individualPrice: individualPrice || bundlePrice,
+    savings: parsePrice(pricing?.savings),
+  };
+}
 
 const toPositiveNumber = (value: unknown): number => {
   const parsed = Number(value ?? 0);
@@ -187,10 +214,7 @@ function PackScreen() {
           ? String(firstParagraph?.content?.[0] || '').trim()
           : '';
 
-        const bundlePrice = parsePrice(response.bundle.bundle_price);
-        const originalPrice = parsePrice(response.bundle.original_price);
-        const individualPrice = parsePrice(response.pricing?.total_price);
-        const savings = parsePrice(response.pricing?.savings);
+        const resolvedTotals = resolveBundleTotals(response);
 
         if (isMounted) {
           setDynamicTitle(response.bundle.name || 'Bundle Services');
@@ -208,12 +232,7 @@ function PackScreen() {
             title: safetyTitle,
             text: safetyText || 'Your personal info is protected and used only for your service request.',
           });
-          setBundleTotals({
-            bundlePrice,
-            originalPrice: originalPrice || bundlePrice,
-            individualPrice: individualPrice || bundlePrice,
-            savings,
-          });
+          setBundleTotals(resolvedTotals);
         }
 
         return true;
@@ -370,25 +389,12 @@ function PackScreen() {
 
       const selected_items = addBundlePayload.selected_items.map(Number);
 
-      __DEV__ && console.log("🚀 FINAL PAYLOAD:", {
-        bundle_id: finalBundleId,
-        selected_items,
+      // Booking details for every selected bundle item come before Review & Pay.
+      navigation.navigate("BookingDetails", {
+        mode: "bundle",
+        bundleId: finalBundleId,
+        selectedItems: selected_items,
       });
-
-      const preview = await getBuyNowBundlePreview({
-        bundle_id: finalBundleId,
-        selected_items,
-      });
-
-      __DEV__ && console.log("📦 PREVIEW RESPONSE:", preview);
-
-      navigation.navigate("ServiceCheckoutScreen", {
-        mode: "buy_now", // ✅ IMPORTANT
-        previewData: preview,
-        bundle_id: finalBundleId,
-        selected_items,
-      });
-
     } catch (error: any) {
       console.error("❌ Buy Now Bundle Error:", error);
       Alert.alert(translateUi('common:error'), error?.message || "Failed to proceed");

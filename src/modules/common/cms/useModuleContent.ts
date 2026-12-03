@@ -14,12 +14,16 @@ export const moduleContentQueryOptions = (module: CmsModuleKey) => ({
   refetchOnMount: true,
 });
 
-export const useModuleContent = (module: CmsModuleKey) => {
+/**
+ * `enabled: false` lets a caller that already holds the resolved content
+ * (e.g. the Service Home layout) render CMS components without a second fetch.
+ */
+export const useModuleContent = (module: CmsModuleKey, options: { enabled?: boolean } = {}) => {
   const isFocused = useIsFocused();
 
   const query = useQuery({
     ...moduleContentQueryOptions(module),
-    enabled: isFocused,
+    enabled: isFocused && options.enabled !== false,
   });
 
   return {

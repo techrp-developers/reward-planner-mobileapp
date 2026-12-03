@@ -1,8 +1,6 @@
-import appI18n from '../../../../i18n';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   FlatList,
   RefreshControl,
@@ -17,23 +15,21 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
-import { getServiceCartItems, removeServiceCartItem, getBuyNowPreview } from '../../api/CartAPI';
-import BillDetailsCard from '../../../ecommerce/constants/itemcart/BillDetailsCard';
-import CheckoutSummary from '../../../ecommerce/components/ItemCardAddress/CheckoutSummary';
-import { fetchAllAddress } from '../../../ecommerce/api/AddressApi';
+import { getCheckoutPreview, getServiceCartItems, removeServiceCartItem } from '../../api/CartAPI';
+import ServiceBillCard from '../common/ServiceBillCard';
+import ServiceBottomBar from '../common/ServiceBottomBar';
+import { formatInr } from '../../utils/formatInr';
 import { useAuth } from '../../../common/auth/context/AuthContext';
-import { addressesQueryKey } from '../../../ecommerce/navigation/navigationPerformance';
 import { HomeStackParamList } from '../../navigation/type';
-import { SERVICE_CART_QUERY_KEY } from '../../constant/queryKeys';
+import { SERVICE_CART_QUERY_KEY, SERVICE_CHECKOUT_QUERY_KEY } from '../../constant/queryKeys';
+import { getBookingSummary } from '../../api/ServiceBookingAPI';
+import type { BookingStatus } from '../../types/ServiceBookingTypes';
 import CartCard from '../cart/CartCard';
 import EmptyCart from '../../../ecommerce/components/cart/EmptyCart';
 import SkeletonBox from '../constant/SkeletonBox';
-import { getBuyNowBundlePreview } from '../../api/BundleAPI';
 import { useStickyBottomCTA } from '../../../../bottombar/hooks/useStickyBottomCTA';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 
-const TEN_MINUTES = 10 * 60 * 1000;
-const THIRTY_MINUTES = 30 * 60 * 1000;
 const serviceCartItemsQueryKey = SERVICE_CART_QUERY_KEY;
 
 type NavProps = NativeStackNavigationProp<HomeStackParamList>;
@@ -165,14 +161,6 @@ const normalizeCartItems = (response: any): ServiceCartItem[] => {
   return normalized;
 };
 
-const normalizeCartRewards = (response: any) => {
-  const rewards = (response?.data ?? response ?? {})?.rewards ?? {};
-  return {
-    earnCoins: parseMoney(rewards.earn_coins),
-    maxRedeemCoins: parseMoney(rewards.max_redeem_coins),
-  };
-};
-
 function CartScreen() {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NavProps>();
@@ -187,29 +175,10 @@ function CartScreen() {
     return cached ? normalizeCartItems(cached) : [];
   }, [queryClient]);
   const [items, setItems] = useState<ServiceCartItem[]>(cachedCartItems);
-  const [cartRewards, setCartRewards] = useState(() => {
-    const cached = queryClient.getQueryData(serviceCartItemsQueryKey);
-    return normalizeCartRewards(cached);
-  });
-  const [useRewardCoins, setUseRewardCoins] = useState(false);
   const [loading, setLoading] = useState(cachedCartItems.length === 0);
   const [refreshing, setRefreshing] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | number | null>(null);
-  const [buyNowLoadingId, setBuyNowLoadingId] = useState<string | number | null>(null);
   const [error, setError] = useState('');
-
-  const { data: addressData } = useQuery({
-    queryKey: addressesQueryKey,
-    queryFn: fetchAllAddress,
-    enabled: isAuthenticated,
-    staleTime: TEN_MINUTES,
-    gcTime: THIRTY_MINUTES,
-  });
-
-  const address = useMemo(() => {
-    const list = Array.isArray(addressData?.data) ? addressData.data : [];
-    return list.find((a: any) => Number(a?.is_default) === 1) || list[0] || null;
-  }, [addressData?.data]);
 
   // const syncCartInBackground = useCallback(() => {
   //   queryClient
@@ -235,7 +204,6 @@ function CartScreen() {
       const normalized = normalizeCartItems(response);
 
       setItems(normalized);
-      setCartRewards(normalizeCartRewards(response));
       queryClient.setQueryData(serviceCartItemsQueryKey, response);
       // Prefix-invalidate so the count subkey ([...key, 'count']) used by
       // useServiceCartCount also refetches — setQueryData only updates the
@@ -256,12 +224,6 @@ function CartScreen() {
   }, [loadCart]);
 
   useEffect(() => {
-    if (cartRewards.maxRedeemCoins <= 0 && useRewardCoins) {
-      setUseRewardCoins(false);
-    }
-  }, [cartRewards.maxRedeemCoins, useRewardCoins]);
-
-  useEffect(() => {
     const animation = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
@@ -271,71 +233,6 @@ function CartScreen() {
     animation.start();
     return () => animation.stop();
   }, [pulse]);
-
- const onBuyNow = useCallback(async (item: ServiceCartItem) => {
-  try {
-    setBuyNowLoadingId(item.id);
-
-    // =========================
-    // ✅ BUNDLE FLOW
-    // =========================
-    if (item.isBundle) {
-      if (!item.bundle_id || !item.bundle_items) {
-        Alert.alert(appI18n.t('common:error'), appI18n.t('services:bundleMissing'));
-        return;
-      }
-
-      const selected_items = item.bundle_items
-        .map((i: any) => Number(i.bundle_item_id ?? i.item_id ?? i.id))
-        .filter((id: number) => Number.isFinite(id) && id > 0);
-
-      const previewData = await getBuyNowBundlePreview({
-        bundle_id: item.bundle_id,
-        selected_items,
-      });
-
-      navigation.navigate('ServiceCheckoutScreen', {
-        mode: 'buy_now', // ✅ SAME MODE
-        previewData,     // ✅ IMPORTANT
-        bundle_id: item.bundle_id,
-        selected_items,
-      });
-
-      return;
-    }
-
-    // =========================
-    // ✅ SINGLE SERVICE FLOW
-    // =========================
-    if (!item.service_id || !item.variant_id) {
-      Alert.alert('Unable to continue', appI18n.t('services:incomplete'));
-      return;
-    }
-
-    const previewData = await getBuyNowPreview({
-      service_id: item.service_id,
-      variant_id: item.variant_id,
-    });
-
-    navigation.navigate('ServiceCheckoutScreen', {
-      mode: 'buy_now',
-      service_id: item.service_id,
-      variant_id: item.variant_id,
-      previewData,
-    });
-
-  } catch (buyNowError) {
-    console.error("❌ Buy Now Error:", buyNowError);
-
-    // fallback navigation
-    navigation.navigate('ServiceCheckoutScreen', {
-      mode: 'buy_now',
-    });
-
-  } finally {
-    setBuyNowLoadingId(null);
-  }
-}, [navigation]);
 
   const onRemove = useCallback(async (item: ServiceCartItem) => {
     try {
@@ -362,33 +259,52 @@ function CartScreen() {
 
 
 
-  const totals = useMemo(() => {
-    const subtotal = items.reduce((acc, item) => acc + item.price, 0);
-    const mrpTotal = items.reduce((acc, item) => acc + (item.mrp > 0 ? item.mrp : item.price), 0);
-    const discount = Math.max(mrpTotal - subtotal, 0);
+  // All money comes from the server's checkout preview (no coins here: the
+  // customer chooses RP redemption once, on Review & Pay).
+  const cartSignature = items.map(item => `${item.id}:${item.variant_id ?? ''}`).join(',');
+  const totalsQuery = useQuery({
+    queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals', cartSignature],
+    queryFn: () => getCheckoutPreview(0),
+    enabled: isAuthenticated && items.length > 0,
+    staleTime: 15 * 1000,
+    placeholderData: previous => previous,
+  });
+  const serverSummary = (totalsQuery.data as { data?: { summary?: Record<string, unknown> } } | undefined)?.data?.summary ?? null;
+  const money = (value: unknown) => {
+    const n = Number(String(value ?? '').replace(/[^0-9.]/g, ''));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const totals = {
+    subtotal: money(serverSummary?.item_total),
+    discount: money(serverSummary?.discount),
+    grandTotal: money(serverSummary?.final_payable_amount ?? serverSummary?.total),
+    earnCoins: money(serverSummary?.earn_coins),
+  };
 
-    const redeemCoins = useRewardCoins
-      ? Math.min(cartRewards.maxRedeemCoins, subtotal)
-      : 0;
+  // Booking details status per cart line (server matches drafts by cart_item_id).
+  const bookingQuery = useQuery({
+    queryKey: ['service-booking', 'cart-summary', cartSignature],
+    queryFn: () => getBookingSummary({ source: 'cart' }),
+    enabled: isAuthenticated && items.length > 0,
+    staleTime: 0,
+  });
+  const bookingStatusByCartItem = useMemo(() => {
+    const map = new Map<number, BookingStatus>();
+    for (const line of bookingQuery.data?.items ?? []) if (line.cart_item_id) map.set(Number(line.cart_item_id), line.status);
+    return map;
+  }, [bookingQuery.data]);
+  const statusFor = useCallback((item: ServiceCartItem): BookingStatus | null => {
+    if (!bookingQuery.data) return null;
+    const ids = item.isBundle ? (item.bundle_items ?? []).map((i: any) => Number(i.id)) : [Number(item.id)];
+    const statuses = ids.map(id => bookingStatusByCartItem.get(id) ?? 'missing');
+    if (statuses.every(status => status === 'complete')) return 'complete';
+    return statuses.some(status => status === 'invalid') ? 'invalid' : 'missing';
+  }, [bookingQuery.data, bookingStatusByCartItem]);
 
-    return {
-      subtotal,
-      discount,
-      redeemCoins,
-      grandTotal: Math.max(0, subtotal - redeemCoins),
-    };
-  }, [cartRewards.maxRedeemCoins, items, useRewardCoins]);
+  const onContinueBooking = useCallback(() => {
+    navigation.navigate('BookingDetails', { mode: 'cart' });
+  }, [navigation]);
 
-  const onProceedToCheckout = useCallback(() => {
-    navigation.navigate('ServiceCheckoutScreen', {
-      mode: 'cart',
-      redeem_coins: totals.redeemCoins,
-      // Don't pass previewData - let checkout fetch fresh data from backend
-    });
-  }, [navigation, totals.redeemCoins]);
-
-  // Address loading must not block the service cart. Users can proceed to
-  // checkout without one and select an address before placing the order.
   const showInitialSkeleton = loading;
 
   const renderItem = useCallback(({ item }: { item: ServiceCartItem }) => (
@@ -404,11 +320,10 @@ function CartScreen() {
       documents={item.documents}
       isBundle={item.isBundle} // ✅ ADD THIS
 
+      bookingStatus={statusFor(item)}
       removing={busyItemId === item.id}
-      buyingNow={buyNowLoadingId === item.id}
-      onRemove={() => onRemove(item)}
-      onBuyNow={() => onBuyNow(item)} />
-  ), [busyItemId, buyNowLoadingId, onRemove, onBuyNow]);
+      onRemove={() => onRemove(item)} />
+  ), [busyItemId, onRemove, statusFor]);
 
   const keyExtractor = useCallback((item: ServiceCartItem, index: number) =>
     String(item.id ?? index), []);
@@ -426,22 +341,22 @@ function CartScreen() {
         <CouponsSection coupons={showAllCoupons ? SERVICE_COUPONS : SERVICE_COUPONS.slice(0, 1)} />
       </View>
       ── end Coupons & Offers ───────────────────────────────────────── */}
-      <BillDetailsCard
-        subtotal={totals.subtotal}
-        totalDiscount={totals.discount}
-        finalTotal={totals.grandTotal}
-        totalRewardEarn={cartRewards.earnCoins}
-        totalRedeemed={totals.redeemCoins}
-        rewardCoinsAvailable={cartRewards.maxRedeemCoins}
-        useRewards={useRewardCoins}
-        onUseRewardsChange={(enabled) => {
-          setUseRewardCoins(enabled && cartRewards.maxRedeemCoins > 0);
-        }}
-        showRedeemableCoins
-      />
+      <TouchableOpacity style={styles.addMore} onPress={() => navigation.navigate('Home')} accessibilityRole="button">
+        <Text style={[styles.addMoreText, { color: servicesTheme.colors.primary }]}>+ Add More Services</Text>
+      </TouchableOpacity>
+      {serverSummary ? (
+        <ServiceBillCard
+          itemTotal={totals.subtotal}
+          discount={totals.discount}
+          total={totals.grandTotal}
+          footnote="Add booking details next. Choose your address and RP coins on Review & Pay."
+        />
+      ) : totalsQuery.isError ? (
+        <Text style={[styles.totalsNote, { color: servicesTheme.colors.muted }]}>Totals will be confirmed on Review & Pay.</Text>
+      ) : null}
       <View style={styles.listBottomSpace} />
     </>
-  ), [cartRewards, totals, useRewardCoins]);
+  ), [navigation, serverSummary, servicesTheme.colors.muted, servicesTheme.colors.primary, totals.discount, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
 
   if (!loading && !error && !refreshing && items.length === 0) {
     return (
@@ -505,13 +420,12 @@ function CartScreen() {
         showsVerticalScrollIndicator={false}
       />
 
-      <CheckoutSummary
-        address={address}
-        total={totals.grandTotal}
-        count={items.length}
-        onProceedToBuy={onProceedToCheckout}
-        wrapperPaddingBottom={16}
-        // Sits above the safe area, or above the keyboard when it's open.
+      <ServiceBottomBar
+        price={serverSummary ? formatInr(String(totals.grandTotal)) ?? null : null}
+        caption={`Total · ${items.length === 1 ? '1 service' : `${items.length} services`}`}
+        label="Continue Booking"
+        disabled={!serverSummary}
+        onPress={onContinueBooking}
         bottomOffset={stickyCTA.bottomOffset}
         onLayout={stickyCTA.onCtaLayout}
       />
@@ -532,6 +446,9 @@ const styles = StyleSheet.create({
   headerText: { fontSize: 15, fontWeight: '600', color: '#111' },
   viewAllText: { fontSize: 14, fontWeight: '600', color: '#7C3AED' },
   listBottomSpace: { height: 12 },
+  addMore: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 16 },
+  addMoreText: { fontSize: 14, fontWeight: '700' },
+  totalsNote: { fontSize: 12.5, textAlign: 'center', marginHorizontal: 16, marginTop: 8, color: '#6B7280' },
   centeredWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
   errorText: { fontSize: 14, color: '#B91C1C', textAlign: 'center', marginBottom: 14 },
   retryButton: { backgroundColor: '#111827', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },

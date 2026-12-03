@@ -121,6 +121,15 @@ const fromTargetRoute = (metadata: ReturnType<typeof parseNotificationMetadata>)
   return target(route, "target_route", nested);
 };
 
+/** Backend service booking notification types (docs/service-booking-flow-integration.md §7). */
+const SERVICE_ORDER_NOTIFICATION_TYPES = new Set([
+  "service_order_paid",
+  "service_documents_submitted",
+  "service_documents_required",
+  "service_order_in_progress",
+  "service_order_completed",
+]);
+
 const positiveId = (value: unknown) => {
   const id = typeof value === "string" || typeof value === "number" ? Number(value) : 0;
   return Number.isSafeInteger(id) && id > 0 ? id : undefined;
@@ -194,6 +203,15 @@ export function resolveNotificationTarget(item: RoutableNotification): Notificat
     case "rewards":
       if (configuredDestination) return target("WalletHistory", destination);
       break;
+  }
+
+  // Service booking notifications: reference_id is the parent_order_id. The
+  // order screen checks ownership through the API and offers Upload Documents.
+  if (SERVICE_ORDER_NOTIFICATION_TYPES.has(item.type) && referenceId) {
+    return target("ServiceStack", "service_order", {
+      screen: "ServiceOrderDetail",
+      params: { parent_order_id: referenceId },
+    });
   }
 
   const ecommerceOrderMatch = actionUrl.match(/^\/orders\/order-details\/(\d+)$/);

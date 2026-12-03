@@ -237,7 +237,18 @@ export const clearServiceCart = async () => {
 // Checkout
 
 // get Buy now (Single buy now)
-export const getBuyNowPreview = async ({ service_id, variant_id, redeem_coins = 0 }) => {
+export const getBuyNowPreview = async ({
+  service_id,
+  variant_id,
+  redeem_coins = 0,
+  booking_ref,
+}: {
+  service_id: number;
+  variant_id: number;
+  redeem_coins?: number;
+  /** Booking Details draft; the preview then returns its status in data.booking. */
+  booking_ref?: string;
+}) => {
   if (!service_id || !variant_id) {
     throw new Error("Invalid service_id or variant_id");
   }
@@ -257,7 +268,7 @@ export const getBuyNowPreview = async ({ service_id, variant_id, redeem_coins = 
       url,
       {
         headers,
-        params: { service_id, variant_id, redeem_coins },
+        params: { service_id, variant_id, redeem_coins, ...(booking_ref ? { booking_ref } : {}) },
       }
     );
 
@@ -319,7 +330,16 @@ export const getCheckoutPreview = async (redeem_coins = 0) => {
 };
 
 // place Order
-export const placeCartOrder = async ({ address_id, redeem_coins = 0 }: { address_id: number; redeem_coins?: number }) => {
+export const placeCartOrder = async ({
+  address_id,
+  redeem_coins = 0,
+  expected_payable,
+}: {
+  address_id: number;
+  redeem_coins?: number;
+  /** final_payable_amount the customer accepted on Review & Pay. */
+  expected_payable?: number;
+}) => {
   try {
     const headers = await getAuthHeaders();
     const url = `${SERVICE_API_BASE}/service-checkout/cart`;
@@ -332,7 +352,7 @@ export const placeCartOrder = async ({ address_id, redeem_coins = 0 }: { address
 
     const res = await axios.post(
       url,
-      { address_id, redeem_coins },
+      { address_id, redeem_coins, ...(expected_payable !== undefined ? { expected_payable } : {}) },
       { headers }
     );
 
@@ -353,11 +373,16 @@ export const placeBuyNowOrder = async ({
   variant_id,
   address_id,
   redeem_coins = 0,
+  booking_ref,
+  expected_payable,
 }: {
   service_id: number;
   variant_id: number;
   address_id: number;
   redeem_coins?: number;
+  booking_ref?: string;
+  /** final_payable_amount the customer accepted on Review & Pay. */
+  expected_payable?: number;
 }) => {
   try {
     const headers = await getAuthHeaders();
@@ -378,6 +403,8 @@ export const placeBuyNowOrder = async ({
         variant_id,
         address_id,
         redeem_coins,
+        ...(booking_ref ? { booking_ref } : {}),
+        ...(expected_payable !== undefined ? { expected_payable } : {}),
       },
       { headers }
     );

@@ -1,4 +1,5 @@
 import api from "../../common/auth/api/axios";
+import type { VerifyPaymentData } from "../types/ServiceBookingTypes";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -22,9 +23,8 @@ export type VerifyServicePaymentPayload = {
 export type VerifyServicePaymentResponse = {
   success: boolean;
   message?: string;
-  data?: {
-    redirect_to: string; // "/service-order-documents/parent-documents/:id"
-  };
+  /** Older servers send only redirect_to; booking-era servers add next_action and references. */
+  data?: Partial<VerifyPaymentData> & { redirect_to?: string };
 };
 
 export type CheckServicePaymentStatusResponse = {

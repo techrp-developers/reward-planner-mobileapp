@@ -2,6 +2,7 @@ import axios from 'axios';
 import { BASE_API_URL } from './api';
 import { API } from './InsuranceApi';
 import { ServiceHomeResponse } from '../navigation/type';
+import type { ServiceHomeSectionResponse } from '../types/ServiceHomeTypes';
 
 export const API_BASE = BASE_API_URL;
 
@@ -295,6 +296,19 @@ export const getServiceHome = async (): Promise<ServiceHomeResponse> => {
     console.error("❌ getServiceHome Error:", error);
     throw error;
   }
+};
+
+/** See All: every eligible item of one published home section. */
+export const getServiceHomeSection = async (sectionKey: string): Promise<ServiceHomeSectionResponse> => {
+  const response = await fetch(`${API_BASE}/service/home/sections/${encodeURIComponent(sectionKey)}`, {
+    method: 'GET',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const json = (await response.json().catch(() => null)) as ServiceHomeSectionResponse | null;
+  if (!response.ok || !json || json.success === false) {
+    throw new Error(json?.message || 'Failed to fetch service home section');
+  }
+  return json;
 };
 
 export const getAllServices = async (search = '') => {

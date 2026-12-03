@@ -1,21 +1,22 @@
 import React, { useState } from 'react';
-import OfferDetails from '../../../common/order/OfferDetails';
-import type { AppliedOffer } from '../../../common/order/appliedOffer';
 import {
-  View,
-  Text,
-  StyleSheet,
+  ActivityIndicator,
   Image,
-  TouchableOpacity,
   LayoutAnimation,
   Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
   UIManager,
-  ActivityIndicator,
+  View,
 } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import OfferDetails from '../../../common/order/OfferDetails';
+import type { AppliedOffer } from '../../../common/order/appliedOffer';
 import { getServiceImageUrl } from '../../utils/serviceImage';
-import LinearGradient from 'react-native-linear-gradient';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { formatInr } from '../../utils/formatInr';
+import { variantLabel } from '../../utils/serviceDetailsContent';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -23,362 +24,152 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 
 export type CartCardProps = {
   offer?: AppliedOffer | null;
-id: string | number;
+  id: string | number;
   serviceName: string;
   variantName: string;
+  /** Variant title from the cart API (used as the label when the variant is "Default"). */
   description?: string;
   price: number;
   mrp: number;
-    isBundle?: boolean;
-
+  isBundle?: boolean;
   imageUrl?: string;
   documents?: string[];
   onRemove?: () => void;
   onBuyNow?: () => void;
   removing?: boolean;
   buyingNow?: boolean;
+  /** Booking Details status for this line (null while unknown). */
+  bookingStatus?: 'missing' | 'invalid' | 'complete' | null;
 };
 
+const BOOKING_STATUS = {
+  complete: { label: 'Booking details completed', icon: 'check-circle', color: '#15803D' },
+  invalid: { label: 'Booking details need attention', icon: 'error-outline', color: '#B45309' },
+  missing: { label: 'Booking details not added yet', icon: 'radio-button-unchecked', color: '#6B7280' },
+} as const;
+
+const money = (n: number) => formatInr(String(Number.isInteger(n) ? n : n.toFixed(2))) ?? `₹${n}`;
+
+/** Cart line, styled like Service Details cards. */
 const CartCard = ({
   offer,
   serviceName,
   variantName,
   description,
   price,
-  mrp,
   imageUrl,
   documents,
   onRemove,
   onBuyNow,
   removing = false,
   buyingNow = false,
+  bookingStatus = null,
 }: CartCardProps) => {
-  const servicesTheme = useServicesTheme();
-  const [isOpen, setIsOpen] = useState(false);
+  const { colors, isDark } = useServicesTheme();
+  const [open, setOpen] = useState(false);
+  const docs = Array.isArray(documents) ? documents : [];
+  // "Default" variants are named by their title, so the name never repeats.
+  const { label, planTitle } = variantLabel({ variant_name: variantName || '', title: description || '' });
 
-  const toggleOpen = () => {
+  const toggleDocs = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setIsOpen(v => !v);
+    setOpen(v => !v);
   };
 
-  const saving = mrp > price ? mrp - price : 0;
-  const savePct = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
-  const hasDocs = Array.isArray(documents) && documents.length > 0;
-
   return (
-    <View
-      style={[
-        styles.cardContainer,
-        {
-          backgroundColor: servicesTheme.colors.surface,
-          borderColor: servicesTheme.colors.border,
-          shadowColor: servicesTheme.colors.shadow,
-        },
-      ]}
-    >
-      {/* Save badge */}
-      {saving > 0 && (
-        <View style={styles.bundleBadge}>
-          <Text style={styles.bundleText}>🪙 Save ₹{saving.toLocaleString('en-IN')} more when bundled</Text>
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={styles.row}>
+        <View style={[styles.thumb, { backgroundColor: colors.surfaceAlt }]}>
+          {imageUrl ? (
+            <Image source={{ uri: getServiceImageUrl(imageUrl) }} style={styles.thumbImage} resizeMode="cover" />
+          ) : (
+            <MaterialIcons name="description" size={28} color={colors.primary} />
+          )}
         </View>
-      )}
-
-      <View style={styles.productSection}>
-        <View style={styles.row}>
-          {/* Thumbnail */}
-          <View style={[styles.imageWrapper, { backgroundColor: servicesTheme.colors.iconBg }]}>
-            {imageUrl ? (
-              <Image source={{ uri: getServiceImageUrl(imageUrl) }} style={styles.thumbnail} resizeMode="contain" />
-            ) : (
-              <View style={styles.imagePlaceholder}>
-                <MaterialIcons name="description" size={34} color={servicesTheme.colors.primary} />
-              </View>
-            )}
+        <View style={styles.body}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>{serviceName}</Text>
+          <View style={[styles.chip, { backgroundColor: isDark ? '#221A3A' : '#F2EDFF' }]}>
+            <Text style={[styles.chipText, { color: colors.primary }]} numberOfLines={1}>{label}</Text>
           </View>
-
-          {/* Content */}
-          <View style={styles.textContent}>
-            <Text style={[styles.title, { color: servicesTheme.colors.textStrong }]} numberOfLines={2}>{serviceName}</Text>
-            <Text style={[styles.variantBadge, { backgroundColor: servicesTheme.isDark ? '#18112A' : '#EDE9FE', color: servicesTheme.colors.primary }]}>{variantName}</Text>
-            {!!description && (
-              <Text style={[styles.description, { color: servicesTheme.colors.muted }]} numberOfLines={2}>{description}</Text>
-            )}
-            <OfferDetails item={{ offer }} />
-            <View style={styles.priceRow}>
-              <Text style={styles.price}>₹{price.toLocaleString('en-IN')}</Text>
-              {mrp > price && (
-                <Text style={styles.oldPrice}>₹{mrp.toLocaleString('en-IN')}</Text>
-              )}
-              {savePct > 0 && (
-                <View style={styles.discountBadge}>
-                  <Text style={styles.discount}>Save {savePct}%</Text>
-                </View>
-              )}
-            </View>
-          </View>
+          {planTitle ? <Text style={[styles.plan, { color: colors.muted }]} numberOfLines={2}>{planTitle}</Text> : null}
+          <Text style={[styles.price, { color: colors.text }]}>{money(price)}</Text>
         </View>
       </View>
 
-      {/* Action Buttons */}
-      <View style={[styles.buttonRow, { borderTopColor: servicesTheme.colors.divider }]}>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.borderRight, { borderRightColor: servicesTheme.colors.divider }]}
-          onPress={onRemove}
-          disabled={removing}
-        >
-          {removing ? (
-            <ActivityIndicator size={16} color="#B91C1C" />
-          ) : (
-            <MaterialIcons name="delete-outline" size={20} color="#B91C1C" />
-          )}
-          <Text style={[styles.buttonText, removing ? styles.removeTextDisabled : styles.removeText]}>
-            {removing ? 'Removing…' : 'Remove Item'}
-          </Text>
-        </TouchableOpacity>
+      <OfferDetails item={{ offer }} />
 
-        <TouchableOpacity style={styles.actionButton} onPress={onBuyNow} disabled={buyingNow}>
-          {buyingNow ? (
-            <ActivityIndicator size={16} color="#8665FF" />
-          ) : (
-            <MaterialIcons name="auto-awesome" size={18} color="#8665FF" />
-          )}
-          <Text style={[styles.buttonText, buyingNow ? styles.buyNowTextDisabled : styles.buyNowText]}>
-            {buyingNow ? 'Loading…' : 'Buy this Now'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+      {bookingStatus ? (
+        <View style={styles.status}>
+          <MaterialIcons name={BOOKING_STATUS[bookingStatus].icon} size={15} color={BOOKING_STATUS[bookingStatus].color} />
+          <Text style={[styles.statusText, { color: BOOKING_STATUS[bookingStatus].color }]}>{BOOKING_STATUS[bookingStatus].label}</Text>
+        </View>
+      ) : null}
 
-      {/* Documents Dropdown */}
-      {hasDocs && (
-        <LinearGradient
-          colors={servicesTheme.isDark ? ['#18112A', '#111113', '#111113'] : ['#F0E2FE', '#FEFEFF', '#FEFDFF']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.dropdownSection}
-        >
-          <TouchableOpacity onPress={toggleOpen} style={styles.dropdownHeader} activeOpacity={0.8}>
-            <Text style={[styles.dropdownTitle, { color: servicesTheme.colors.textStrong }]}>Documents Needed to Proceed</Text>
-            <View style={styles.headerRight}>
-              <View style={styles.folderIcon}>
-                <MaterialIcons name="folder" size={18} color="white" />
-              </View>
-              <MaterialIcons
-                name={isOpen ? 'keyboard-arrow-up' : 'keyboard-arrow-down'}
-                size={24}
-                color={servicesTheme.colors.text}
-              />
-            </View>
+      {docs.length || onRemove || onBuyNow ? (
+      <View style={[styles.footer, { borderTopColor: colors.divider }]}>
+        {docs.length ? (
+          <TouchableOpacity onPress={toggleDocs} style={styles.footerBtn} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+            <MaterialIcons name="description" size={16} color={colors.muted} />
+            <Text style={[styles.footerText, { color: colors.text }]}>Documents ({docs.length})</Text>
+            <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={18} color={colors.muted} />
           </TouchableOpacity>
+        ) : <View style={styles.footerSpacer} />}
+        <View style={styles.footerActions}>
+          {onBuyNow ? (
+            <TouchableOpacity onPress={onBuyNow} disabled={buyingNow} style={styles.footerBtn} accessibilityRole="button">
+              {buyingNow ? <ActivityIndicator size={14} color={colors.primary} /> : null}
+              <Text style={[styles.footerText, { color: colors.primary }]}>Book Now</Text>
+            </TouchableOpacity>
+          ) : null}
+          {onRemove ? (
+            <TouchableOpacity onPress={onRemove} disabled={removing} style={styles.footerBtn} accessibilityRole="button" accessibilityLabel={`Remove ${serviceName}`}>
+              {removing ? <ActivityIndicator size={14} color="#B91C1C" /> : <MaterialIcons name="delete-outline" size={17} color="#B91C1C" />}
+              <Text style={[styles.footerText, styles.remove]}>{removing ? 'Removing…' : 'Remove'}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+      ) : null}
 
-          {isOpen && (
-            <View style={styles.collapsibleContent}>
-              {documents!.map((doc, i) => (
-                <View key={i} style={styles.listItem}>
-                  <View style={styles.docDot} />
-                  <Text style={[styles.listText, { color: servicesTheme.colors.text }]}>{doc}</Text>
-                </View>
-              ))}
+      {open ? (
+        <View style={styles.docs}>
+          {docs.map((doc, i) => (
+            <View key={`${doc}-${i}`} style={styles.docRow}>
+              <View style={[styles.docDot, { backgroundColor: colors.primary }]} />
+              <Text style={[styles.docText, { color: colors.text }]}>{doc}</Text>
             </View>
-          )}
-        </LinearGradient>
-      )}
+          ))}
+          <Text style={[styles.docNote, { color: colors.muted }]}>Upload these after payment.</Text>
+        </View>
+      ) : null}
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-  cardContainer: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    marginHorizontal: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#EDE9FE',
-    overflow: 'hidden',
-    elevation: 3,
-    shadowColor: '#6D28D9',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-  },
-  bundleBadge: {
-    backgroundColor: '#F9EBFF',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    alignSelf: 'flex-end',
-    borderBottomLeftRadius: 12,
-  },
-  bundleText: {
-    color: '#7C3AED',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  productSection: {
-    padding: 14,
-  },
-  row: {
-    flexDirection: 'row',
-  },
-  imageWrapper: {
-    width: 90,
-    height: 90,
-    backgroundColor: '#EDE9FE',
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-    flexShrink: 0,
-  },
-  thumbnail: {
-    width: 62,
-    height: 72,
-    borderRadius: 8,
-  },
-  imagePlaceholder: {
-    width: 62,
-    height: 72,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  textContent: {
-    flex: 1,
-    marginLeft: 14,
-  },
-  title: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#111827',
-    lineHeight: 20,
-  },
-  variantBadge: {
-    marginTop: 4,
-    alignSelf: 'flex-start',
-    backgroundColor: '#EDE9FE',
-    color: '#7C3AED',
-    fontSize: 11,
-    fontWeight: '700',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
-  description: {
-    marginTop: 5,
-    fontSize: 12,
-    color: '#6B7280',
-    lineHeight: 16,
-  },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  price: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#065F46',
-  },
-  oldPrice: {
-    fontSize: 13,
-    color: '#9CA3AF',
-    textDecorationLine: 'line-through',
-  },
-  discountBadge: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  discount: {
-    fontSize: 11,
-    color: '#B45309',
-    fontWeight: '700',
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
-  },
-  actionButton: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 13,
-    gap: 6,
-  },
-  borderRight: {
-    borderRightWidth: 1,
-    borderRightColor: '#F3F4F6',
-  },
-  buttonText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  removeText: {
-    color: '#B91C1C',
-  },
-  removeTextDisabled: {
-    color: '#9CA3AF',
-  },
-  buyNowText: {
-    color: '#8665FF',
-  },
-  buyNowTextDisabled: {
-    color: '#C4B5FD',
-  },
-  dropdownSection: {
-    width: '100%',
-  },
-  dropdownHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  dropdownTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#374151',
-    flex: 1,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  folderIcon: {
-    backgroundColor: '#F97316',
-    borderRadius: 6,
-    padding: 4,
-  },
-  collapsibleContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    gap: 8,
-  },
-  listItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  docDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#7C3AED',
-    marginTop: 5,
-    flexShrink: 0,
-  },
-  listText: {
-    flex: 1,
-    fontSize: 13,
-    color: '#374151',
-    lineHeight: 18,
-  },
-});
+export default React.memo(CartCard);
 
-export default CartCard;
+const styles = StyleSheet.create({
+  card: { marginHorizontal: 16, marginTop: 12, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
+  row: { flexDirection: 'row', gap: 12, padding: 14 },
+  thumb: { width: 64, height: 64, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumbImage: { width: '100%', height: '100%' },
+  body: { flex: 1 },
+  title: { fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  chip: { alignSelf: 'flex-start', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2, marginTop: 6, maxWidth: '100%' },
+  chipText: { fontSize: 12, fontWeight: '600' },
+  plan: { fontSize: 12.5, marginTop: 4 },
+  price: { fontSize: 17, fontWeight: '800', marginTop: 8 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingBottom: 12 },
+  statusText: { fontSize: 12.5, fontWeight: '600' },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },
+  footerSpacer: { flex: 1 },
+  footerActions: { flexDirection: 'row' },
+  footerBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 8 },
+  footerText: { fontSize: 13.5, fontWeight: '600' },
+  remove: { color: '#B91C1C' },
+  docs: { paddingHorizontal: 16, paddingBottom: 14 },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  docDot: { width: 6, height: 6, borderRadius: 3 },
+  docText: { flex: 1, fontSize: 13.5 },
+  docNote: { fontSize: 12, marginTop: 6 },
+});

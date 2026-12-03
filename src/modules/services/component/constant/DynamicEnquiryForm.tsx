@@ -15,6 +15,12 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import type { EnquiryField } from '../../types/ServiceTypes';
+
+/** "Car Number" → "Enter car number"; labels that already start with "Enter" are kept as they are. */
+export const placeholderFor = (label: string) => {
+  const text = String(label || '').trim();
+  return /^enter/i.test(text) ? text : `Enter ${text.toLowerCase()}`;
+};
 import { useServicesTheme } from '../../utils/useServicesTheme';
 
 interface Props {
@@ -96,7 +102,7 @@ const DynamicEnquiryForm: React.FC<Props> = ({
             <TextInput
               value={value}
               onChangeText={(t) => onChange(field.field_name, t)}
-              placeholder={`Enter ${field.label.toLowerCase()}`}
+              placeholder={placeholderFor(field.label)}
               placeholderTextColor={servicesTheme.colors.subtle}
               style={[styles.inputText, styles.textArea, { color: servicesTheme.colors.text }]}
               multiline
@@ -112,7 +118,7 @@ const DynamicEnquiryForm: React.FC<Props> = ({
                 const sanitized = fieldType === 'number' ? t.replace(/[^0-9]/g, '') : t;
                 onChange(field.field_name, sanitized);
               }}
-              placeholder={`Enter ${field.label.toLowerCase()}`}
+              placeholder={placeholderFor(field.label)}
               placeholderTextColor={servicesTheme.colors.subtle}
               style={[styles.inputTextWithPadding, { color: servicesTheme.colors.text }]}
               keyboardType={getKeyboardType(fieldType)}

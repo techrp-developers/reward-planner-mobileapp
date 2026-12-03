@@ -45,7 +45,9 @@ function OffersBanner({
 }: Props) {
   const { width } = useWindowDimensions();
   const navigation = useNavigation<CmsPromotionNavigation>();
-  const { moduleContent: fetchedModuleContent } = useModuleContent(module);
+  const { moduleContent: fetchedModuleContent } = useModuleContent(module, {
+    enabled: controlledModuleContent === undefined,
+  });
   const moduleContent = controlledModuleContent ?? fetchedModuleContent;
   const banner = moduleContent?.offers_banner ?? null;
   const listRef = React.useRef<FlatList<OfferSlide>>(null);

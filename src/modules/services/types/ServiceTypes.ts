@@ -48,6 +48,9 @@ export interface ServiceVariantRaw {
   price: string;
   original_price?: string;
   mrp?: string;
+  /** Live offer price; null when no offer applies. */
+  offer_price?: string | number | null;
+  regular_price?: string | number | null;
   features?: string[];
   details?: string[];
   trust_stats?: string[];
@@ -117,7 +120,10 @@ export interface NormalizedVariant {
   short_description: string;
   price: string;
   mrp: string;
-  /** features + details merged and de-duplicated; never empty */
+  /** Set only while a live offer applies; then price is the offer and regularPrice the comparison. */
+  offerPrice: string | null;
+  regularPrice: string | null;
+  /** features + details merged and de-duplicated; empty when nothing is published */
   mergedFeatures: string[];
   trust_stats: string[];
   paragraphs: Paragraph[];

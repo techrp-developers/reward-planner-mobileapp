@@ -1,4 +1,5 @@
 import { SERVER_URL } from "../../../config/apiConfig";
+import { APPROVED_URL_HOSTS } from "../utils/approvedUrl";
 
 // Normalized view of the backend FCM `data` block. Every FCM data value is a
 // string, and older backends omit notification_id, so all fields are optional.
@@ -31,7 +32,7 @@ const parseNotificationId = (value: unknown): number | null => {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 };
 
-const ALLOWED_IMAGE_HOSTS = ["rewardplanners.com"];
+const ALLOWED_IMAGE_HOSTS = APPROVED_URL_HOSTS;
 
 // Only fetch notification media from our own HTTPS hosts (plus the local dev
 // server), so a crafted payload cannot make devices hit arbitrary URLs.

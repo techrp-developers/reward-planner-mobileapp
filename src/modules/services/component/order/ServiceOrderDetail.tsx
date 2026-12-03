@@ -13,7 +13,8 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useQuery } from '@tanstack/react-query';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Share from 'react-native-share';
@@ -49,6 +50,13 @@ import {
   isServicePaymentVerified,
   verifyServicePayment,
 } from '../../api/ServicepaymentAPI';
+import { fetchParentOrderDocuments } from '../../api/DocumentAPI';
+import {
+  groupDocumentsByApplicant,
+  isMandatoryDocument,
+  isSlotMode,
+  outstandingIds,
+} from '../../utils/documentSlots';
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceOrderDetail'>;
@@ -139,9 +147,26 @@ export default function ServiceOrderDetail() {
 
   useEffect(() => { fetchOrder(); }, [fetchOrder]);
 
+  // Paid orders: the parent-documents endpoint is the source of truth for what is still
+  // needed (multi-applicant orders track one upload slot per applicant and document).
+  const orderPaid = Boolean(order) && [...(order?.items ?? []), ...(order?.bundles ?? []).flatMap(b => b.items)]
+    .every(item => String(item.payment_status || '').toLowerCase() === 'paid');
+  const parentDocsQuery = useQuery({
+    queryKey: ['service-order-documents', parent_order_id],
+    queryFn: () => fetchParentOrderDocuments(parent_order_id),
+    enabled: orderPaid,
+    staleTime: 0,
+  });
+  const refetchParentDocs = parentDocsQuery.refetch;
+  // Back from Upload Documents: refresh what is outstanding.
+  useFocusEffect(useCallback(() => {
+    if (orderPaid) refetchParentDocs();
+  }, [orderPaid, refetchParentDocs]));
+
   const onRefresh = () => {
     setRefreshing(true);
     fetchOrder(true);
+    if (orderPaid) parentDocsQuery.refetch();
   };
 
   // ── Item action handlers (parent owns all side-effects) ───────────────────
@@ -316,8 +341,21 @@ export default function ServiceOrderDetail() {
   ];
   const { label: statusLabel, color: statusColor } = getOrderStatusSummary(allServiceItems);
   const allDocuments = allServiceItems.flatMap(item => item.documents);
-  const pendingDocumentCount = allDocuments.filter(document => !document.uploaded).length;
-  const uploadedDocumentCount = allDocuments.length - pendingDocumentCount;
+  const parentDocs = parentDocsQuery.data?.data;
+  // Prefer the parent-level requirements (one per applicant slot); fall back to the
+  // per-item list for unpaid orders or while it loads.
+  const documentTotals = parentDocs
+    ? {
+        total: parentDocs.documents.filter(isMandatoryDocument).length || parentDocs.documents.length,
+        pending: outstandingIds(parentDocs).length,
+      }
+    : { total: allDocuments.length, pending: allDocuments.filter(document => !document.uploaded).length };
+  const pendingDocumentCount = documentTotals.pending;
+  const uploadedDocumentCount = Math.max(0, documentTotals.total - pendingDocumentCount);
+  const applicantDocumentGroups = parentDocs && isSlotMode(parentDocs)
+    ? groupDocumentsByApplicant(parentDocs.documents, true)
+    : [];
+  const hasDocuments = parentDocs ? parentDocs.documents.length > 0 : allDocuments.length > 0;
   const documentsUnlocked =
     allServiceItems.length > 0 &&
     allServiceItems.every(item => String(item.payment_status || '').toLowerCase() === 'paid');
@@ -445,9 +483,14 @@ export default function ServiceOrderDetail() {
         )}
 
         {/* ── Order-level journey (reused ecommerce component) ──────── */}
-        {allDocuments.length > 0 && (
+        {hasDocuments && (
           <OrderDocumentsCard
-            total={allDocuments.length}
+            applicants={applicantDocumentGroups.length > 1 ? applicantDocumentGroups.map(g => ({
+              key: g.key,
+              label: g.subtitle ? `${g.title} (${g.subtitle})` : String(g.title),
+              outstanding: g.outstanding,
+            })) : []}
+            total={documentTotals.total}
             uploaded={uploadedDocumentCount}
             pending={pendingDocumentCount}
             canUpload={documentsUnlocked}
@@ -523,6 +566,7 @@ function SectionCard({
 }
 
 function OrderDocumentsCard({
+  applicants,
   total,
   uploaded,
   pending,
@@ -531,6 +575,8 @@ function OrderDocumentsCard({
   onPay,
   onUpload,
 }: {
+  /** Per-applicant status on multi-applicant orders (empty otherwise). */
+  applicants: Array<{ key: string; label: string; outstanding: number }>;
   total: number;
   uploaded: number;
   pending: number;
@@ -561,6 +607,25 @@ function OrderDocumentsCard({
             ? 'Document upload unlocks after payment'
             : `${pending} document${pending > 1 ? 's' : ''} still needed`}
         </Text>
+        {canUpload && applicants.length ? (
+          <View style={styles.applicantList}>
+            {applicants.map(applicant => (
+              <View key={applicant.key} style={styles.applicantRow}>
+                <MaterialCommunityIcons
+                  name={applicant.outstanding ? 'account-clock-outline' : 'account-check-outline'}
+                  size={14}
+                  color={applicant.outstanding ? '#B45309' : '#16A34A'}
+                />
+                <Text style={[styles.applicantText, { color: servicesTheme.colors.text }]} numberOfLines={1}>
+                  {applicant.label}
+                  <Text style={{ color: applicant.outstanding ? '#B45309' : '#16A34A' }}>
+                    {applicant.outstanding ? ` · ${applicant.outstanding} needed` : ' · Done'}
+                  </Text>
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </View>
       {complete ? (
         <View style={styles.documentsDone}>
@@ -695,6 +760,9 @@ const styles = StyleSheet.create({
   documentsCopy: { flex: 1, marginLeft: 12, marginRight: 8 },
   documentsTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
   documentsText: { fontSize: 12, color: '#6B7280', fontWeight: '500', marginTop: 3 },
+  applicantList: { marginTop: 6, gap: 3 },
+  applicantRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  applicantText: { flex: 1, fontSize: 12, fontWeight: '600' },
   documentsDone: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#ECFDF3', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9 },
   documentsDoneText: { fontSize: 10, color: '#16A34A', fontWeight: '800' },
   uploadDocumentsButton: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: PURPLE, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 10 },

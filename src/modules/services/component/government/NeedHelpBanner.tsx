@@ -5,8 +5,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const StartConversationAvatars = require('../../assete/service/Gov_Conversation.png');
 
-const CONTACT_NUMBER = '918660583751';
-const CONTACT_NUMBER_DISPLAY = '+91 8660 583751';
+import { SUPPORT_PHONE_DISPLAY as CONTACT_NUMBER_DISPLAY, supportCallUrl, supportWhatsAppUrl } from '../../../../config/supportConfig';
 
 export default function NeedHelpBanner() {
   const { t: translateUi } = useTranslation('common');
@@ -46,7 +45,7 @@ export default function NeedHelpBanner() {
       <View style={styles.buttonsRow}>
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => Linking.openURL(`tel:+${CONTACT_NUMBER}`)}
+          onPress={() => Linking.openURL(supportCallUrl())}
           style={styles.buttonWrap}
         >
           <LinearGradient
@@ -67,7 +66,7 @@ export default function NeedHelpBanner() {
 
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => Linking.openURL(`https://wa.me/${CONTACT_NUMBER}`)}
+          onPress={() => Linking.openURL(supportWhatsAppUrl())}
           style={styles.buttonWrap}
         >
           <LinearGradient

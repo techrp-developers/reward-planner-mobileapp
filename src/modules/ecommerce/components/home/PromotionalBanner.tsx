@@ -6,7 +6,7 @@ import {
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import CmsBannerCopy from '../../../common/cms/CmsBannerCopy';
 import { CMS_IMAGE_ASPECT_RATIOS } from '../../../common/cms/cmsImageLayout';
-import type { CmsModuleKey, CmsOfferImage } from '../../../common/cms/cmsContentApi';
+import type { CmsModuleKey, CmsOfferImage, CmsZoneEntry } from '../../../common/cms/cmsContentApi';
 import { useModuleContent, moduleContentQueryOptions } from '../../../common/cms/useModuleContent';
 import { queryClient } from '../../../../query/queryClient';
 import { getCmsPromotionPress, type CmsPromotionNavigation } from '../../utils/cmsBannerNavigation';
@@ -17,11 +17,17 @@ type Slide = { id: string; url: string; image?: CmsOfferImage };
 type Props = {
   module?: CmsModuleKey;
   zone?: 'promotional_banner' | 'brand_promotional_banner';
+  /**
+   * Already-resolved entry for this zone (Service Home layout). When passed,
+   * even as null, the component renders it and skips its own CMS fetch.
+   */
+  content?: CmsZoneEntry | null;
 };
 
-function PromotionalBanner({ module = 'product', zone = 'promotional_banner' }: Props) {
-  const { moduleContent } = useModuleContent(module);
-  const banner = moduleContent?.[zone] ?? null;
+function PromotionalBanner({ module = 'product', zone = 'promotional_banner', content }: Props) {
+  const controlled = content !== undefined;
+  const { moduleContent } = useModuleContent(module, { enabled: !controlled });
+  const banner = controlled ? content : moduleContent?.[zone] ?? null;
   const isFocused = useIsFocused();
   const navigation = useNavigation<CmsPromotionNavigation>();
   const { width: windowWidth } = useWindowDimensions();

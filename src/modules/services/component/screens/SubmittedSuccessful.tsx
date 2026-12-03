@@ -21,7 +21,9 @@ function SubmittedSuccessful({ navigation }: any) {
   const title = route.params?.title ?? 'Enquiry Submitted Successfully';
   const description =
     route.params?.description ?? 'Our team will review the details and get back to you shortly.';
-  const enquiryId = route.params?.enquiryId ?? '#RP-ENQ-19472';
+  // Only a real server reference is shown; never a placeholder.
+  const enquiryId = route.params?.enquiryId || undefined;
+  const referenceLabel = route.params?.referenceLabel;
   const redirectToHome = route.params?.redirectToHome ?? false;
   const redirectDelayMs = route.params?.redirectDelayMs ?? DEFAULT_REDIRECT_DELAY_MS;
 
@@ -60,6 +62,7 @@ function SubmittedSuccessful({ navigation }: any) {
           title={title}
           description={description}
           enquiryId={enquiryId}
+          referenceLabel={referenceLabel}
         />
 
         {redirectToHome && (

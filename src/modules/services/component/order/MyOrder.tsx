@@ -51,16 +51,21 @@ const TIME_FILTERS = [
 const STATUS_FILTERS = [
   { key: "", label: "All" },
   { key: "in_progress", label: "In Progress" },
-  { key: "pending_payment", label: "Pending" },
-  { key: "completed", label: "Delivered" },
+  { key: "pending_payment", label: "Payment Pending" },
+  { key: "completed", label: "Completed" },
   { key: "cancelled", label: "Cancelled" },
 ];
 
+// Customer labels for the backend's service order statuses (no new statuses invented).
 const STATUS_META: Record<string, { color: string; label: string }> = {
-  in_progress: { color: "#2563EB", label: "Order In Progress" },
-  pending_payment: { color: "#D97706", label: "Order Confirmed" },
-  completed: { color: "#16A34A", label: "Order Delivered" },
-  cancelled: { color: "#DC2626", label: "Order Cancelled" },
+  pending_payment: { color: "#D97706", label: "Payment Pending" },
+  payment_done: { color: "#16A34A", label: "Booking Confirmed" },
+  documents_pending: { color: "#D97706", label: "Documents Pending" },
+  pending_documents: { color: "#D97706", label: "Documents Pending" },
+  documents_uploaded: { color: "#7C3AED", label: "Documents Uploaded" },
+  in_progress: { color: "#2563EB", label: "In Progress" },
+  completed: { color: "#16A34A", label: "Completed" },
+  cancelled: { color: "#DC2626", label: "Cancelled" },
 };
 
 const PURPLE = "#8665FF";

@@ -19,6 +19,7 @@ import { secureDeleteItem, secureGetItem, secureSetItem } from "../services/secu
 import { chatSocket } from "../../../chat/services/chatSocket";
 import { getPushTokenForLogout } from "../../notifications/pushRegistration";
 import { resetPushSession } from "../../notifications/pushSession";
+import { clearBookingSession } from "../../../services/utils/bookingSession";
 
 const REFRESH_TOKEN_KEY = "@rewardsplanners_refresh_token";
 const DEVICE_ID_KEY = "@rewardsplanners_device_id";
@@ -139,6 +140,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const clearLocalSession = useCallback(async () => {
     // Stop the chat socket from reconnecting with the signed-out user's token.
     chatSocket.disconnect();
+    // Drop service booking references so the next account can't reach them.
+    clearBookingSession();
     updateAccessToken(null);
     setUser(null);
     setTermsAccepted(null); // reset so next login re-checks

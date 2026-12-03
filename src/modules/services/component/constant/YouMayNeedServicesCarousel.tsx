@@ -7,10 +7,16 @@ import Card from './Card';
 import { HomeStackParamList, type ServiceItem } from '../../navigation/type';
 import { useServiceHome } from '../../hooks/useServiceHome';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { formatInr } from '../../utils/formatInr';
 
 const fallbackImg = require('../../assete/gov_documet/aadhar card.png');
 
-const YouMayNeedServicesCarousel = () => {
+type Props = {
+  /** The service being viewed is never recommended to itself. */
+  excludeServiceId?: number;
+};
+
+const YouMayNeedServicesCarousel = ({ excludeServiceId }: Props = {}) => {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
   const servicesTheme = useServicesTheme();
   const { data, isLoading, error } = useServiceHome();
@@ -18,15 +24,20 @@ const YouMayNeedServicesCarousel = () => {
   const services = useMemo((): ServiceItem[] => {
     if (!data?.data) return [];
     const section = data.data.find(s => s.section_key === 'featured_services');
-    return (section?.items as ServiceItem[]) ?? [];
-  }, [data]);
+    // One card per service, excluding the current one.
+    const seen = new Set<number>();
+    return ((section?.items as ServiceItem[]) ?? []).filter(item => {
+      if (!item?.service_id || item.service_id === excludeServiceId || seen.has(item.service_id)) return false;
+      seen.add(item.service_id);
+      return true;
+    });
+  }, [data, excludeServiceId]);
 
   if (isLoading) {
     return (
       <View style={styles.wrapper}>
         <View style={styles.headerRow}>
-          <Text style={[styles.heading, { color: servicesTheme.colors.textStrong }]}>You may also need</Text>
-          <Text style={[styles.subheading, { color: servicesTheme.colors.muted }]}>Handy add-ons for this service</Text>
+          <Text style={[styles.heading, { color: servicesTheme.colors.textStrong }]}>You May Also Need</Text>
         </View>
         <ActivityIndicator size="small" color="#8665FF" style={styles.loader} />
       </View>
@@ -38,8 +49,7 @@ const YouMayNeedServicesCarousel = () => {
   return (
     <View style={styles.wrapper}>
       <View style={styles.headerRow}>
-        <Text style={[styles.heading, { color: servicesTheme.colors.textStrong }]}>You may also need</Text>
-        <Text style={[styles.subheading, { color: servicesTheme.colors.muted }]}>Handy add-ons for this service</Text>
+        <Text style={[styles.heading, { color: servicesTheme.colors.textStrong }]}>You May Also Need</Text>
       </View>
 
       <ScrollView
@@ -50,30 +60,21 @@ const YouMayNeedServicesCarousel = () => {
         {services.map(item => {
           const imageUri = item.variant_image || item.service_image || item.image;
           const imageSource = imageUri ? { uri: imageUri } : fallbackImg;
-          const discount =
-            item.discount_percent && item.discount_percent > 0
-              ? `${item.discount_percent}%`
-              : undefined;
-          const coinsText = item.coins ? String(item.coins) : '';
+          // Listing prices only: no unconfirmed strike-throughs, discounts or coin claims.
+          const hasReviews = Number(item.review_count ?? 0) > 0 && Number(item.rating ?? 0) > 0;
 
           return (
             <Card
               key={`${item.service_id}-${item.variant_id}`}
               title={item.name}
               image={imageSource}
-              price={item.price > 0 ? `₹${item.price}` : 'Get Quote'}
-              oldPrice={
-                item.mrp && item.mrp > item.price
-                  ? `₹${item.mrp}`
-                  : undefined
-              }
-              rating={item.rating}
-              users={String(item.review_count ?? 0)}
-              coins={coinsText}
-              discount={discount}
+              price={item.price > 0 ? (formatInr(String(item.price)) ?? `₹${item.price}`) : 'Enquire Now'}
+              rating={hasReviews ? item.rating : undefined}
+              users={hasReviews ? String(item.review_count) : undefined}
               onPress={() =>
                 navigation.navigate('ServiceDescription', {
                   serviceId: item.service_id,
+                  variantId: item.variant_id || undefined,
                   title: item.name,
                 })
               }

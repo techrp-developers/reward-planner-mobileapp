@@ -11,7 +11,7 @@ import {
   fetchFeaturedCampaignProducts,
 } from '../ProductApi';
 import { normalizeProduct } from '../../utils/normalizeProduct';
-import { API_BASE_URL, API_ENVIRONMENT, LOCAL_SERVER_HOST } from '../../../../config/apiConfig';
+import { LIVE_API_BASE_URL, resolveApiEnvironment } from '../../../../config/apiConfig';
 
 const mockedGet = jest.mocked(api.get);
 
@@ -20,10 +20,17 @@ describe('featured campaign API', () => {
     jest.clearAllMocks();
   });
 
-  it('uses the live API portal instead of the local port 5000 backend', () => {
-    expect(API_ENVIRONMENT).toBe('live');
-    expect(API_BASE_URL).toBe('https://rewardplanners.com/api/crm');
-    expect(LOCAL_SERVER_HOST).toBe('');
+  // Checks the environment rule itself, so the suite passes whichever backend
+  // the developer's debug build currently points at.
+  it('release builds use the live API portal, never the local port 5000 backend', () => {
+    expect(resolveApiEnvironment(false, null)).toBe('live');
+    expect(resolveApiEnvironment(false, 'local')).toBe('live');
+    expect(LIVE_API_BASE_URL).toBe('https://rewardplanners.com/api/crm');
+  });
+
+  it('debug builds use the local API unless overridden', () => {
+    expect(resolveApiEnvironment(true, null)).toBe('local');
+    expect(resolveApiEnvironment(true, 'live')).toBe('live');
   });
 
   it('returns the active campaign from the home feed contract', async () => {

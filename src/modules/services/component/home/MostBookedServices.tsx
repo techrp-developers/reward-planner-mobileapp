@@ -1,12 +1,20 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   StyleSheet,
   Text,
+  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
+import CachedImage from '../../../common/components/CachedImage';
+import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
+import type { HomeServiceItem, SectionOf } from '../../types/ServiceHomeTypes';
+import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
+import { prefersLightText } from '../../utils/colorContrast';
+import { useServicesTheme } from '../../utils/useServicesTheme';
+import HomeSectionHeader, { useHomeAccent } from './HomeSectionHeader';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NavigationProp } from '@react-navigation/native';
@@ -21,7 +29,204 @@ const GRID_GAP = 12;
 
 const CardSeparator = () => <View style={styles.cardGap} />;
 
-export default function MostBookedServices() {
+/** Figma card backgrounds (light cyan, light peach, …), cycled when none is configured. */
+const OFFER_CARD_PALETTE = ['#DDF4FB', '#FDE7D3', '#EDE5FD', '#E3F6E8', '#FDE3EC'];
+const OFFER_CARD_PALETTE_DARK = ['#1F3640', '#3D3024', '#2E2840', '#22362A', '#3A2630'];
+const CUTOUT_SIZE = 22;
+
+type OfferCardProps = {
+  item: HomeServiceItem;
+  index: number;
+  /** Colour behind the card, used for the ticket cutouts. */
+  pageColor: string;
+  onOpen: (item: HomeServiceItem) => void;
+};
+
+/** Figma 04 coupon card: copy and price left, artwork right, full-width CTA. */
+export const ServiceOfferCard = memo(function ServiceOfferCard({ item, index, pageColor, onOpen }: OfferCardProps) {
+  const servicesTheme = useServicesTheme();
+  const accent = useHomeAccent();
+  const price = getServicePriceDisplay(item.pricing);
+  const isEnquiry = item.pricing.enquiry_only;
+  const palette = servicesTheme.isDark ? OFFER_CARD_PALETTE_DARK : OFFER_CARD_PALETTE;
+  const fill = (!servicesTheme.isDark && item.background_color) || palette[index % palette.length];
+  const gradient = !servicesTheme.isDark && item.background ? [item.background.from, item.background.to] : null;
+  const ctaLabel = isEnquiry ? item.cta_label || 'Enquire Now' : item.cta_label || 'Book Now';
+  // Manager-chosen colours can be dark; switch to light copy when that reads better.
+  const lightCopy = servicesTheme.isDark || prefersLightText(gradient ? item.background : item.background_color, '#14123B');
+  const titleColor = lightCopy ? '#F9FAFB' : '#14123B';
+  const mutedColor = lightCopy ? '#E4E4E7' : '#4B5563';
+
+  const body = (
+    <>
+      {price?.kind === 'price' && price.discountLabel ? (
+        <View style={offerStyles.badge}>
+          <Text style={offerStyles.badgeText}>{price.discountLabel}</Text>
+        </View>
+      ) : null}
+
+      <View style={offerStyles.topRow}>
+        <View style={offerStyles.copy}>
+          <Text style={[offerStyles.title, { color: titleColor }]} numberOfLines={2}>{item.title}</Text>
+          {item.subtitle ? (
+            <Text style={[offerStyles.subtitle, { color: mutedColor }]} numberOfLines={2}>{item.subtitle}</Text>
+          ) : null}
+
+          {price?.kind === 'price' ? (
+            <View style={offerStyles.priceBlock}>
+              <View style={offerStyles.priceRow}>
+                {price.regular ? (
+                  <Text style={[offerStyles.regular, { color: mutedColor }]}>{price.regular}</Text>
+                ) : null}
+                <View style={[offerStyles.pricePill, lightCopy && offerStyles.pricePillDark]}>
+                  <Text
+                    style={[offerStyles.payable, lightCopy ? offerStyles.payableDark : offerStyles.payableLight]}
+                    accessibilityLabel={`Price ${price.payable}`}
+                  >
+                    {price.payable}
+                  </Text>
+                </View>
+              </View>
+              {price.coinsLabel ? (
+                <Text style={[offerStyles.note, { color: mutedColor }]} numberOfLines={1}>{price.coinsLabel}</Text>
+              ) : null}
+            </View>
+          ) : null}
+          {price?.feeNotice ? (
+            <Text style={[offerStyles.feeNotice, { color: mutedColor }]} numberOfLines={2}>{price.feeNotice}</Text>
+          ) : null}
+        </View>
+
+        <View style={offerStyles.artWrap}>
+          <CachedImage uri={item.image_url} style={offerStyles.art} resizeMode="contain" />
+        </View>
+      </View>
+
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => onOpen(item)}
+        style={[offerStyles.cta, { backgroundColor: accent }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${ctaLabel}, ${item.title}`}
+      >
+        <Text style={offerStyles.ctaText}>{ctaLabel}</Text>
+      </TouchableOpacity>
+
+      <View pointerEvents="none" style={[offerStyles.cutout, offerStyles.cutoutLeft, { backgroundColor: pageColor }]} />
+      <View pointerEvents="none" style={[offerStyles.cutout, offerStyles.cutoutRight, { backgroundColor: pageColor }]} />
+    </>
+  );
+
+  return (
+    <TouchableOpacity activeOpacity={0.95} onPress={() => onOpen(item)} accessibilityRole="button">
+      {gradient ? (
+        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={offerStyles.card}>
+          {body}
+        </LinearGradient>
+      ) : (
+        <View style={[offerStyles.card, { backgroundColor: fill }]}>{body}</View>
+      )}
+    </TouchableOpacity>
+  );
+});
+
+type DynamicProps = { section: SectionOf<'service_offer_cards'> };
+
+export function ServiceOfferCardList({ items }: { items: HomeServiceItem[] }) {
+  const { colors } = useServicesTheme();
+  const openDestination = useServiceHomeNavigation();
+  const onOpen = useCallback((item: HomeServiceItem) => openDestination(item.navigation, item.title, { displayed: item }), [openDestination]);
+  return (
+    <View style={offerStyles.list}>
+      {items.map((item, index) => (
+        <ServiceOfferCard key={item.key} item={item} index={index} pageColor={colors.surface} onOpen={onOpen} />
+      ))}
+    </View>
+  );
+}
+
+function DynamicMostBookedServices({ section }: DynamicProps) {
+  const openDestination = useServiceHomeNavigation();
+  return (
+    <View style={offerStyles.section}>
+      <HomeSectionHeader
+        title={section.title}
+        subtitle={section.subtitle}
+        seeAll={section.see_all}
+        onSeeAll={(destination, title) => openDestination(destination, title)}
+      />
+      <ServiceOfferCardList items={section.items} />
+    </View>
+  );
+}
+
+export default function MostBookedServices({ section }: Partial<DynamicProps> = {}) {
+  return section ? <DynamicMostBookedServices section={section} /> : <LegacyMostBookedServices />;
+}
+
+const offerStyles = StyleSheet.create({
+  section: { marginTop: 28 },
+  list: { paddingHorizontal: CONTAINER_PADDING, gap: 16 },
+  card: {
+    borderRadius: 18,
+    paddingTop: 18,
+    paddingHorizontal: 18,
+    paddingBottom: 16,
+    overflow: 'hidden',
+  },
+  badge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    zIndex: 2,
+    backgroundColor: '#F0263C',
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  badgeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  topRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  copy: { flex: 1, paddingRight: 8 },
+  title: { fontSize: 22, lineHeight: 27, fontWeight: '800' },
+  subtitle: { fontSize: 13, lineHeight: 18, marginTop: 4 },
+  priceBlock: { marginTop: 14 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
+  regular: { fontSize: 15, fontWeight: '500', textDecorationLine: 'line-through' },
+  pricePill: {
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  pricePillDark: { backgroundColor: 'rgba(255,255,255,0.08)' },
+  payable: { fontSize: 21, fontWeight: '800' },
+  payableLight: { color: '#3D0F4F' },
+  payableDark: { color: '#F9FAFB' },
+  note: { fontSize: 11.5, marginTop: 6 },
+  feeNotice: { fontSize: 11.5, marginTop: 6, fontStyle: 'italic' },
+  artWrap: { width: '38%', aspectRatio: 1, marginTop: 18, alignItems: 'center', justifyContent: 'center' },
+  art: { width: '100%', height: '100%' },
+  cta: {
+    marginTop: 14,
+    minHeight: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  ctaText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+  cutout: {
+    position: 'absolute',
+    top: '42%',
+    width: CUTOUT_SIZE,
+    height: CUTOUT_SIZE,
+    borderRadius: CUTOUT_SIZE / 2,
+  },
+  cutoutLeft: { left: -CUTOUT_SIZE / 2 },
+  cutoutRight: { right: -CUTOUT_SIZE / 2 },
+});
+
+function LegacyMostBookedServices() {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
   const { data, isLoading, error } = useServiceHome();
   const { width } = useWindowDimensions();
