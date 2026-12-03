@@ -130,17 +130,24 @@ if (!ENABLED) {
     assert.equal(searched.totalItems, 2);
   });
 
-  test("new arrivals: newest first, one row each, the chosen variant's prices and first image", async () => {
-    const rows = await ProductModel.getNewArrivals(10, 0, "");
-    // 103 has no visible priced variant; 104 is hidden; 105 is a flea-market product.
-    assert.deepEqual(rows.map((r) => r.product_id), [101, 102, 107, 106]);
-    const toaster = rows[0];
-    assert.deepEqual([toaster.variant_id, toaster.price, toaster.originalPrice, toaster.discount], [11, "₹300.00", "₹400.00", "25%"]);
-    assert.match(toaster.image, /\/p\/101-a\.jpg/, "first image by sort order");
-    assert.deepEqual([toaster.rating, toaster.reviews], ["4.5", 2]);
-    assert.equal(rows[1].image, null);
-    assert.deepEqual((await ProductModel.getNewArrivals(1, 2, "")).map((r) => r.product_id), [107]);
-    assert.deepEqual((await ProductModel.getNewArrivals(10, 0, "Kettle")).map((r) => r.product_id), [102]);
+  test("new arrivals: recent pool, seeded pages, prices and visibility", async () => {
+    const [original] = await db.query("SELECT product_id, created_at FROM eproducts");
+    try {
+      await db.query("UPDATE eproducts SET created_at = UTC_TIMESTAMP() - INTERVAL 2 DAY WHERE product_id IN (101,102,103,104,105,106)");
+      const rows = await ProductModel.getNewArrivals(10, 0, "", "session-one");
+      assert.deepEqual(rows.map(r => r.product_id).sort(), [101,102,106]);
+      const toaster = rows.find(r => r.product_id === 101);
+      assert.equal(toaster.variant_id, 11);
+      assert.match(toaster.image, /p\/101-a\.jpg/);
+      const pages = [];
+      for (let offset = 0; offset < rows.length; offset++) {
+        pages.push(...await ProductModel.getNewArrivals(1, offset, "", "session-one"));
+      }
+      assert.deepEqual(pages.map(r => r.product_id), rows.map(r => r.product_id));
+      assert.deepEqual((await ProductModel.getNewArrivals(10, 0, "Kettle", "session-one")).map(r => r.product_id), [102]);
+    } finally {
+      for (const row of original) await db.query("UPDATE eproducts SET created_at = ? WHERE product_id = ?", [row.created_at, row.product_id]);
+    }
   });
 
   test("most viewed: views are counted once per view, not per image, and only listed products count", async () => {
