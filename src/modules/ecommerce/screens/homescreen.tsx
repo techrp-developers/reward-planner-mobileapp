@@ -7,6 +7,7 @@ import {
   ViewToken,
 } from 'react-native';
 import CategoriesSection from '../components/home/categories_section';
+import ShopByStyle from '../components/home/ShopByStyle';
 import HomeSectionSkeleton from '../components/home/HomeSectionSkeleton';
 import { TAB_BAR_HEIGHT } from '../../../bottombar/BottomTabs';
 import { useAuth } from '../../common/auth/context/AuthContext';
@@ -179,7 +180,7 @@ const HomeSectionLoader = React.memo(function HomeSectionLoader({
     case 'homeBanner':
       return <LazySection sectionKey={sectionKey}><LazyHomeBanner /></LazySection>;
     case 'categories':
-      return <MemoCategoriesSection />;
+      return <><MemoCategoriesSection /><ShopByStyle /></>;
     case 'bestSeller':
       return <LazySection sectionKey={sectionKey}><LazyBestSeller /></LazySection>;
     case 'topRated':

@@ -20,6 +20,7 @@ export default function HomeStack() {
       }}
     >
       <Stack.Screen name="Home" getComponent={() => require("../screens/homescreen").default} />
+      <Stack.Screen name="Department" getComponent={() => require("../screens/DepartmentScreen").default} />
       <Stack.Screen
         name="Category"
         getComponent={() => require("../components/product/product_section/Categories_Product").default}

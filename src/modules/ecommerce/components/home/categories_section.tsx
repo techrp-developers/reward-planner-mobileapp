@@ -52,6 +52,13 @@ const fetchCategoriesData = async (): Promise<Category[]> => {
   return getCategoryList(response);
 };
 
+export const categoriesSectionQueryOptions = {
+  queryKey: CATEGORIES_QUERY_KEY,
+  queryFn: fetchCategoriesData,
+  staleTime: CATEGORIES_STALE_TIME,
+  gcTime: 30 * 60 * 1000,
+};
+
 export const prefetchCategoriesSection = () =>
   queryClient.prefetchQuery({
     queryKey: CATEGORIES_QUERY_KEY,
@@ -158,10 +165,7 @@ export default function CategoriesSection() {
   const { isDark, theme } = useAppTheme();
 
   const { data: categories = [], isLoading: loading } = useQuery<Category[]>({
-    queryKey: CATEGORIES_QUERY_KEY,
-    queryFn: fetchCategoriesData,
-    staleTime: CATEGORIES_STALE_TIME,
-    gcTime: 30 * 60 * 1000,
+    ...categoriesSectionQueryOptions,
     placeholderData: (previousData) => previousData,
   });
 
