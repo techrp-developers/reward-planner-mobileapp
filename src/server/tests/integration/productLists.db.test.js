@@ -89,6 +89,11 @@ if (!ENABLED) {
        (5, 107, NOW() - INTERVAL 60 DAY)`,
     );
 
+    const sectionSql = require("node:fs").readFileSync(path.join(SERVER, "migrations/20261203_01_store_sections.sql"), "utf8");
+    for (const statement of sectionSql.split(";").map(s => s.trim()).filter(Boolean)) await admin.query(statement);
+    await admin.query("INSERT INTO product_sections (product_id, section_id) SELECT 101, section_id FROM store_sections WHERE slug IN ('men', 'women')");
+    await admin.query("INSERT INTO product_sections (product_id, section_id) SELECT 102, section_id FROM store_sections WHERE slug = 'women'");
+
     process.env.DB_NAME = TEST_DB;
     db = require(path.join(SERVER, "config/database"));
     ProductModel = require(path.join(SERVER, "app/ecommerce/v1/models/productModel"));
@@ -100,6 +105,50 @@ if (!ENABLED) {
       if (SAFE_NAME.test(TEST_DB)) await admin.query(`DROP DATABASE IF EXISTS \`${TEST_DB}\``);
       await admin.end();
     }
+  });
+
+  test("vendor sections: transaction rollback, ownership and inactive assignments", async () => {
+    const { saveSections, requireOwnedProduct } = require("../../services/vendorProductSections");
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+      await assert.rejects(requireOwnedProduct(conn, 101, 999), { status: 404 });
+      await requireOwnedProduct(conn, 101, 1);
+      const [[men]] = await conn.query("SELECT section_id FROM store_sections WHERE slug='men'");
+      const [[kids]] = await conn.query("SELECT section_id FROM store_sections WHERE slug='kids'");
+      await conn.query("UPDATE store_sections SET is_active=0 WHERE slug IN ('men', 'kids')");
+      await saveSections(conn, 101, [men.section_id]);
+      await assert.rejects(saveSections(conn, 101, [kids.section_id]), { status: 400 });
+      const [remaining] = await conn.query("SELECT section_id FROM product_sections WHERE product_id=101");
+      assert.deepEqual(remaining.map(r => r.section_id), [men.section_id]);
+      await saveSections(conn, 101, []);
+      await conn.rollback();
+      const [[restored]] = await db.query("SELECT COUNT(*) AS total FROM product_sections WHERE product_id=101");
+      assert.equal(Number(restored.total), 2);
+    } finally {
+      await conn.rollback();
+      conn.release();
+    }
+  });
+
+  test("sections: overlapping memberships, counts, pagination, category and subcategory filters", async () => {
+    const options = { section: "women", sortBy: "created_at", sortOrder: "DESC", limit: 1, offset: 0 };
+    const first = await ProductModel.getAllProducts(options);
+    assert.deepEqual(first.products.map(p => p.product_id), [101]);
+    assert.equal(Number(first.totalItems), 2);
+    const second = await ProductModel.getAllProducts({ ...options, offset: 1 });
+    assert.deepEqual(second.products.map(p => p.product_id), [102]);
+    for (const [method, extra] of [["getProductsByCategory", { categoryId: 50 }], ["getProductsBySubcategory", { subcategoryId: 60 }]]) {
+      const result = await ProductModel[method]({ ...options, ...extra, ratingMin: 4 });
+      assert.deepEqual(result.products.map(p => p.product_id), [101]);
+      assert.equal(Number(result.totalItems), 1);
+    }
+    const men = await ProductModel.loadProducts({ search: "Toaster", limit: 10, offset: 0, section: "men" });
+    assert.deepEqual(men.products.map(p => p.product_id), [101]);
+    assert.equal(Number((await ProductModel.getAllProducts({ ...options, section: "unknown" })).totalItems), 0);
+    await admin.query("UPDATE store_sections SET is_active=0 WHERE slug='women'");
+    assert.equal(Number((await ProductModel.getAllProducts(options)).totalItems), 0);
+    await admin.query("UPDATE store_sections SET is_active=1 WHERE slug='women'");
   });
 
   test("runs under ONLY_FULL_GROUP_BY", async () => {
@@ -130,24 +179,17 @@ if (!ENABLED) {
     assert.equal(searched.totalItems, 2);
   });
 
-  test("new arrivals: recent pool, seeded pages, prices and visibility", async () => {
-    const [original] = await db.query("SELECT product_id, created_at FROM eproducts");
-    try {
-      await db.query("UPDATE eproducts SET created_at = UTC_TIMESTAMP() - INTERVAL 2 DAY WHERE product_id IN (101,102,103,104,105,106)");
-      const rows = await ProductModel.getNewArrivals(10, 0, "", "session-one");
-      assert.deepEqual(rows.map(r => r.product_id).sort(), [101,102,106]);
-      const toaster = rows.find(r => r.product_id === 101);
-      assert.equal(toaster.variant_id, 11);
-      assert.match(toaster.image, /p\/101-a\.jpg/);
-      const pages = [];
-      for (let offset = 0; offset < rows.length; offset++) {
-        pages.push(...await ProductModel.getNewArrivals(1, offset, "", "session-one"));
-      }
-      assert.deepEqual(pages.map(r => r.product_id), rows.map(r => r.product_id));
-      assert.deepEqual((await ProductModel.getNewArrivals(10, 0, "Kettle", "session-one")).map(r => r.product_id), [102]);
-    } finally {
-      for (const row of original) await db.query("UPDATE eproducts SET created_at = ? WHERE product_id = ?", [row.created_at, row.product_id]);
-    }
+  test("new arrivals: newest first, one row each, the chosen variant's prices and first image", async () => {
+    const rows = await ProductModel.getNewArrivals(10, 0, "");
+    // 103 has no visible priced variant; 104 is hidden; 105 is a flea-market product.
+    assert.deepEqual(rows.map((r) => r.product_id), [101, 102, 107, 106]);
+    const toaster = rows[0];
+    assert.deepEqual([toaster.variant_id, toaster.price, toaster.originalPrice, toaster.discount], [11, "₹300.00", "₹400.00", "25%"]);
+    assert.match(toaster.image, /\/p\/101-a\.jpg/, "first image by sort order");
+    assert.deepEqual([toaster.rating, toaster.reviews], ["4.5", 2]);
+    assert.equal(rows[1].image, null);
+    assert.deepEqual((await ProductModel.getNewArrivals(1, 2, "")).map((r) => r.product_id), [107]);
+    assert.deepEqual((await ProductModel.getNewArrivals(10, 0, "Kettle")).map((r) => r.product_id), [102]);
   });
 
   test("most viewed: views are counted once per view, not per image, and only listed products count", async () => {
