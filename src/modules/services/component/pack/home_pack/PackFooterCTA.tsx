@@ -62,17 +62,20 @@ const PackFooterCTA: React.FC<Props> = ({
           </View>
         </TouchableOpacity>
 
-        <LinearGradient
-          colors={servicesTheme.isDark ? ['#18112A', '#111113'] : ['#F1EFFF', '#ECEBFF']}
-          style={styles.statsCard}
-        >
-          {stats.map((item, index) => (
-            <View key={index} style={styles.statItem}>
-              <Text style={[styles.statValue, { color: servicesTheme.colors.primary }]}>{item.value}</Text>
-              <Text style={[styles.statLabel, { color: servicesTheme.colors.muted }]}>{item.label}</Text>
-            </View>
-          ))}
-        </LinearGradient>
+        {/* Approved trust statistics only; hidden when there are none. */}
+        {stats.length ? (
+          <LinearGradient
+            colors={servicesTheme.isDark ? ['#18112A', '#111113'] : ['#F1EFFF', '#ECEBFF']}
+            style={styles.statsCard}
+          >
+            {stats.map((item, index) => (
+              <View key={index} style={styles.statItem}>
+                <Text style={[styles.statValue, { color: servicesTheme.colors.primary }]}>{item.value}</Text>
+                <Text style={[styles.statLabel, { color: servicesTheme.colors.muted }]}>{item.label}</Text>
+              </View>
+            ))}
+          </LinearGradient>
+        ) : null}
       </View>
 
       {/* 🔽 BOTTOM ADD TO CART BAR */}

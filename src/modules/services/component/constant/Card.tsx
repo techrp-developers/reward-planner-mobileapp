@@ -4,6 +4,7 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { HomeStackParamList } from '../../navigation/type';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import RewardCoin from '../../../../assets/product/rewards.svg';
 const fallbackImage = require('../../assete/gov_documet/aadhar card.png');
 
 const DEFAULT_CARD_WIDTH = 172;
@@ -27,6 +28,8 @@ type Props = {
   offerPrice?: string;
   coins?: string;
   discount?: string;
+  /** RP Price ("₹250"), only while the backend allows redemption for this service. */
+  rpPrice?: string | null;
   cardWidth?: number;
   onPress?: () => void;
 };
@@ -41,6 +44,7 @@ function Card({
   offerPrice,
   coins,
   discount,
+  rpPrice,
   cardWidth = DEFAULT_CARD_WIDTH,
   onPress,
 }: Props) {
@@ -51,7 +55,8 @@ function Card({
   const hasRating = rating !== undefined && rating !== null && Number.isFinite(parsedRating);
   const displayPrice = formatCardPrice(offerPrice || price);
   const displayOldPrice = oldPrice ? formatCardPrice(oldPrice) : '';
-  const isQuote = displayPrice.toLowerCase() === 'get quote';
+  // 'Get Quote' / 'Enquire Now' are labels, not amounts.
+  const isQuote = !/d/.test(displayPrice);
 
   // Same proportional formulas as ServiceGridCard so both card designs stay
   // visually consistent across the app instead of drifting on fixed pixels.
@@ -167,14 +172,8 @@ function Card({
             numberOfLines={1}
             adjustsFontSizeToFit
           >
-            {isQuote ? (
-              displayPrice
-            ) : (
-              <>
-                <Text style={styles.rpPrefix}>RP </Text>
-                {displayPrice}
-              </>
-            )}
+            {/* Service Price: the backend payable before coins, so no "RP" prefix. */}
+            {displayPrice}
           </Text>
           {displayOldPrice.length > 0 && !isQuote && (
             <Text
@@ -189,6 +188,12 @@ function Card({
             </Text>
           )}
         </View>
+        {rpPrice && !isQuote ? (
+          <View style={styles.rpRow} accessibilityLabel={`RP Price ${rpPrice} with eligible RP coins`}>
+            <RewardCoin width={12} height={12} />
+            <Text style={[styles.rpLine, { fontSize: calculations.fontSizeOriginal }]} numberOfLines={1}>RP {rpPrice}</Text>
+          </View>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -198,6 +203,8 @@ function Card({
 export default memo(Card);
 
 const styles = StyleSheet.create({
+  rpRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
+  rpLine: { color: '#F2811D', fontWeight: '800' },
   card: {
     padding: 7,
     borderWidth: 1,

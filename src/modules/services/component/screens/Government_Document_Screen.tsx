@@ -177,6 +177,10 @@ export default function Government_Document_Screen() {
           title={item.name}
           description={item.description}
           image={getServiceImageUrl(item.service_image, 'small')}
+          pricing={item.pricing}
+          enquiryOnly={item.enquiryOnly}
+          fromPrice={item.isStartingPrice}
+          variantId={item.startingVariantId}
           priceText={formatInr(String(item.price ?? '')) ?? undefined}
           days={formatDays(item.estimated_days)}
           rating={item.rating}
@@ -210,7 +214,7 @@ export default function Government_Document_Screen() {
           <View style={styles.categoryContainer}>
             <GovernmentDocumentSkeleton />
           </View>
-          <NeedHelpBanner />
+          <NeedHelpBanner categoryId={categoryId} />
         </View>
       ) : error ? (
         <View style={styles.centeredState}>
@@ -229,7 +233,7 @@ export default function Government_Document_Screen() {
           updateCellsBatchingPeriod={50}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
-          ListFooterComponent={<NeedHelpBanner />}
+          ListFooterComponent={<NeedHelpBanner categoryId={categoryId} />}
           ListEmptyComponent={
             <View style={styles.centeredState}>
               <Text style={[styles.stateText, { color: servicesTheme.colors.muted }]}>No services found in this category.</Text>

@@ -17,7 +17,9 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import type { DetailsDocument, HowItWorks, InfoBlock, VariantPrice } from '../../utils/serviceDetailsContent';
 import type { FAQItem } from '../../types/ServiceTypes';
-import { SUPPORT_PHONE_DISPLAY, supportCallUrl, supportWhatsAppUrl } from '../../../../config/supportConfig';
+import type { ServicePricing } from '../../types/ServiceHomeTypes';
+import ServicePriceDisplay, { RP_PRICE_COLOR } from '../common/ServicePriceDisplay';
+import { useServiceSupport } from '../../utils/serviceSupport';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -62,7 +64,14 @@ export const DetailsHero = memo(function DetailsHero({ uri }: { uri?: string }) 
 
 /* ── Variant selector ─────────────────────────────────────────────────── */
 
-export type VariantOption = { id: number; label: string; planTitle: string | null; price: string | null };
+export type VariantOption = {
+  id: number;
+  label: string;
+  planTitle: string | null;
+  price: string | null;
+  /** This variant's own customer_pricing (MRP, price and RP Price are never mixed across variants). */
+  pricing?: ServicePricing | null;
+};
 
 export const VariantSelector = memo(function VariantSelector({
   options, selectedId, onSelect, showPrices,
@@ -94,7 +103,9 @@ export const VariantSelector = memo(function VariantSelector({
               <Text style={[styles.variantLabel, { color: colors.text }]}>{option.label}</Text>
               {option.planTitle ? <Text style={[styles.variantPlan, { color: colors.muted }]}>{option.planTitle}</Text> : null}
             </View>
-            {showPrices && option.price ? (
+            {showPrices && option.pricing ? (
+              <ServicePriceDisplay pricing={option.pricing} mode="variant" textColor={selected ? colors.primary : colors.text} />
+            ) : showPrices && option.price ? (
               <Text style={[styles.variantPrice, { color: selected ? colors.primary : colors.text }]}>{option.price}</Text>
             ) : null}
           </TouchableOpacity>
@@ -107,14 +118,24 @@ export const VariantSelector = memo(function VariantSelector({
 /* ── Price summary ────────────────────────────────────────────────────── */
 
 export const PriceCard = memo(function PriceCard({
-  variantName, description, price, processingTime, isEnquiryOnly,
-}: { variantName: string | null; description: string | null; price: VariantPrice; processingTime: string | null; isEnquiryOnly: boolean }) {
+  variantName, description, price, pricing, processingTime, isEnquiryOnly,
+}: {
+  variantName: string | null;
+  description: string | null;
+  price: VariantPrice;
+  /** Selected variant's customer_pricing: Service Price, MRP, RP Price, earning, GST, fees. */
+  pricing?: ServicePricing | null;
+  processingTime: string | null;
+  isEnquiryOnly: boolean;
+}) {
   const { colors } = useServicesTheme();
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       {variantName ? <Text style={[styles.priceVariant, { color: colors.primary }]}>{variantName}</Text> : null}
       {isEnquiryOnly ? (
         <Text style={[styles.priceEnquiry, { color: colors.text }]}>Price on enquiry</Text>
+      ) : pricing ? (
+        <ServicePriceDisplay pricing={pricing} mode="details" />
       ) : price.price ? (
         <View style={styles.priceRow}>
           <Text style={[styles.priceAmount, { color: colors.text }]} accessibilityLabel={`Price ${price.price}`}>{price.price}</Text>
@@ -123,7 +144,7 @@ export const PriceCard = memo(function PriceCard({
       ) : null}
       {description ? <Text style={[styles.priceDesc, { color: colors.muted }]}>{description}</Text> : null}
       {!isEnquiryOnly ? (
-        <Text style={[styles.priceNote, { color: colors.subtle }]}>Final amount, taxes and any fees are confirmed on Review & Pay.</Text>
+        <Text style={[styles.priceNote, { color: colors.subtle }]}>Final amount, taxes, fees and any RP coins are confirmed on Review & Pay.</Text>
       ) : null}
       {processingTime ? (
         <View style={styles.inlineRow}>
@@ -269,31 +290,72 @@ export const FaqAccordion = memo(function FaqAccordion({ faqs }: { faqs: FAQItem
   );
 });
 
-export const SupportCard = memo(function SupportCard() {
+/**
+ * Support for this service from the dashboard-approved contact (service → category →
+ * default). With nothing approved the card offers the in-app help request instead of
+ * an unverified number; it never claims the team is online.
+ */
+export const SupportCard = memo(function SupportCard({ serviceId, onHelp }: { serviceId: number; onHelp: () => void }) {
   const { colors, isDark } = useServicesTheme();
+  const support = useServiceSupport({ serviceId });
+  const open = (url: string | null) => { if (url) Linking.openURL(url).catch(() => undefined); };
   return (
     <View style={[styles.card, styles.support, { backgroundColor: isDark ? '#1D1830' : '#F7F4FF', borderColor: colors.border }]}>
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>Need Assistance?</Text>
-      <Text style={[styles.supportText, { color: colors.muted }]}>Talk to our team about this service.</Text>
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>{support?.heading ?? 'Need Assistance?'}</Text>
+      <Text style={[styles.supportText, { color: colors.muted }]}>
+        {support ? support.message ?? 'Talk to our team about this service.' : 'Send us your question and our team will get back to you.'}
+      </Text>
+      {support?.workingHours ? (
+        <View style={styles.inlineRow}>
+          <MaterialIcons name="schedule" size={15} color={colors.muted} />
+          <Text style={[styles.inlineText, { color: colors.muted }]}>{support.workingHours}</Text>
+        </View>
+      ) : null}
       <View style={styles.supportRow}>
-        <TouchableOpacity
-          style={[styles.supportBtn, { backgroundColor: colors.primary }]}
-          onPress={() => Linking.openURL(supportCallUrl()).catch(() => undefined)}
-          accessibilityRole="button"
-          accessibilityLabel={`Call us on ${SUPPORT_PHONE_DISPLAY}`}
-        >
-          <MaterialIcons name="call" size={17} color="#FFFFFF" />
-          <Text style={styles.supportBtnText}>Call Us</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.supportBtn, styles.whatsapp]}
-          onPress={() => Linking.openURL(supportWhatsAppUrl()).catch(() => undefined)}
-          accessibilityRole="button"
-          accessibilityLabel="Chat with us on WhatsApp"
-        >
-          <MaterialCommunityIcons name="whatsapp" size={18} color="#FFFFFF" />
-          <Text style={styles.supportBtnText}>WhatsApp</Text>
-        </TouchableOpacity>
+        {support?.callUrl ? (
+          <TouchableOpacity
+            style={[styles.supportBtn, { backgroundColor: colors.primary }]}
+            onPress={() => open(support.callUrl)}
+            accessibilityRole="button"
+            accessibilityLabel={support.callDisplay ? `Call us on ${support.callDisplay}` : 'Call us'}
+          >
+            <MaterialIcons name="call" size={17} color="#FFFFFF" />
+            <Text style={styles.supportBtnText}>Call Us</Text>
+          </TouchableOpacity>
+        ) : null}
+        {support?.whatsappUrl ? (
+          <TouchableOpacity
+            style={[styles.supportBtn, styles.whatsapp]}
+            onPress={() => open(support.whatsappUrl)}
+            accessibilityRole="button"
+            accessibilityLabel="Chat with us on WhatsApp"
+          >
+            <MaterialCommunityIcons name="whatsapp" size={18} color="#FFFFFF" />
+            <Text style={styles.supportBtnText}>WhatsApp</Text>
+          </TouchableOpacity>
+        ) : null}
+        {support?.emailUrl && !(support.callUrl && support.whatsappUrl) ? (
+          <TouchableOpacity
+            style={[styles.supportBtn, { backgroundColor: colors.primary }]}
+            onPress={() => open(support.emailUrl)}
+            accessibilityRole="button"
+            accessibilityLabel="Email us"
+          >
+            <MaterialIcons name="mail-outline" size={17} color="#FFFFFF" />
+            <Text style={styles.supportBtnText}>Email</Text>
+          </TouchableOpacity>
+        ) : null}
+        {!support ? (
+          <TouchableOpacity
+            style={[styles.supportBtn, { backgroundColor: colors.primary }]}
+            onPress={onHelp}
+            accessibilityRole="button"
+            accessibilityLabel="Get help with this service"
+          >
+            <MaterialIcons name="support-agent" size={18} color="#FFFFFF" />
+            <Text style={styles.supportBtnText}>Get Help</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </View>
   );
@@ -302,9 +364,13 @@ export const SupportCard = memo(function SupportCard() {
 /* ── Sticky booking bar ───────────────────────────────────────────────── */
 
 export const BookingBar = memo(function BookingBar({
-  price, isEnquiryOnly, showAddToCart, addingToCart, onAddToCart, onBook, onEnquire, bottomOffset, onLayout,
+  price, rpPrice = null, isEnquiryOnly, showAddToCart, addingToCart, onAddToCart, onBook, onEnquire, bottomOffset, onLayout, bookable = true,
 }: {
   price: string | null;
+  /** Conditional RP Price of the selected variant; always shown with its condition. */
+  rpPrice?: string | null;
+  /** customer_pricing.purchasable: false keeps the price visible but blocks booking. */
+  bookable?: boolean;
   isEnquiryOnly: boolean;
   showAddToCart: boolean;
   addingToCart: boolean;
@@ -329,19 +395,34 @@ export const BookingBar = memo(function BookingBar({
           <View style={styles.barPrice}>
             <Text style={[styles.barPriceLabel, { color: colors.muted }]}>Price</Text>
             <Text style={[styles.barPriceValue, { color: colors.text }]} numberOfLines={1}>{price ?? '—'}</Text>
+            {rpPrice ? (
+              <Text
+                style={styles.barRp}
+                numberOfLines={1}
+                accessibilityLabel={`RP Price ${rpPrice} with eligible RP coin redemption`}
+              >
+                RP {rpPrice} <Text style={[styles.barRpCond, { color: colors.muted }]}>with eligible RP coins</Text>
+              </Text>
+            ) : null}
           </View>
           {showAddToCart ? (
             <TouchableOpacity
-              style={[styles.barCart, { borderColor: colors.primary }]}
+              style={[styles.barCart, { borderColor: colors.primary }, !bookable && styles.barDisabled]}
               onPress={onAddToCart}
-              disabled={addingToCart}
+              disabled={addingToCart || !bookable}
               accessibilityRole="button"
               accessibilityLabel="Add to cart"
             >
               {addingToCart ? <ActivityIndicator color={colors.primary} /> : <MaterialIcons name="add-shopping-cart" size={22} color={colors.primary} />}
             </TouchableOpacity>
           ) : null}
-          <TouchableOpacity style={[styles.barPrimary, { backgroundColor: colors.primary }]} onPress={onBook} accessibilityRole="button">
+          <TouchableOpacity
+            style={[styles.barPrimary, { backgroundColor: colors.primary }, !bookable && styles.barDisabled]}
+            onPress={onBook}
+            disabled={!bookable}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !bookable }}
+          >
             <Text style={styles.barPrimaryText}>Book Now</Text>
           </TouchableOpacity>
         </>
@@ -351,6 +432,8 @@ export const BookingBar = memo(function BookingBar({
 });
 
 const styles = StyleSheet.create({
+  barRp: { color: RP_PRICE_COLOR, fontSize: 11.5, fontWeight: '800', marginTop: 1 },
+  barRpCond: { fontSize: 10.5, fontWeight: '500' },
   hero: { marginHorizontal: DETAILS_MARGIN, marginTop: 12, borderRadius: 16, overflow: 'hidden' },
   block: { marginHorizontal: DETAILS_MARGIN, marginTop: 20, gap: 8 },
   blockTitle: { fontSize: 16, fontWeight: '700', marginBottom: 2 },
@@ -414,5 +497,6 @@ const styles = StyleSheet.create({
   barCart: { width: 50, height: 50, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   barPrimary: { minHeight: 50, borderRadius: 12, paddingHorizontal: 26, alignItems: 'center', justifyContent: 'center' },
   barFull: { flex: 1 },
+  barDisabled: { opacity: 0.45 },
   barPrimaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
 });

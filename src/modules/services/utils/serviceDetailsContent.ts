@@ -4,6 +4,7 @@
 import type { FAQItem, NormalizedServiceData, NormalizedVariant } from '../types/ServiceTypes';
 import type { BookingDocumentPreview } from '../types/ServiceBookingTypes';
 import { formatInr } from './formatInr';
+import { getServicePriceDisplay } from './servicePriceDisplay';
 
 /** Lower-cased, whitespace-collapsed, punctuation-free text for duplicate checks. */
 export const normalizeText = (value: unknown) =>
@@ -45,7 +46,12 @@ export interface VariantPrice {
  * Price from the details API. original_price is a listing column, not an offer,
  * so it is never shown as a strike-through on its own.
  */
-export function variantPrice(variant: Pick<NormalizedVariant, 'price' | 'offerPrice' | 'regularPrice'>): VariantPrice {
+export function variantPrice(variant: Pick<NormalizedVariant, 'price' | 'offerPrice' | 'regularPrice'> & { pricing?: NormalizedVariant['pricing'] }): VariantPrice {
+  // customer_pricing.v1 is authoritative when present (same engine as checkout).
+  if (variant.pricing) {
+    const display = getServicePriceDisplay(variant.pricing);
+    return display?.kind === 'price' ? { price: display.payable, regular: display.regular } : { price: null, regular: null };
+  }
   const current = variant.offerPrice ?? variant.price;
   const price = formatInr(String(current ?? '').trim()) ?? null;
   const hasOffer = Boolean(variant.offerPrice) && Boolean(variant.regularPrice)
@@ -143,7 +149,8 @@ export function resolveServiceDetails(data: NormalizedServiceData, variant: Norm
     howItWorks,
     important,
     faqs,
-    isEnquiryOnly: Number(service.show_enquiry) === 1,
+    // Service-level enquiry, or this variant has no bookable price (customer_pricing).
+    isEnquiryOnly: Number(service.show_enquiry) === 1 || Boolean(variant?.pricing?.enquiry_only),
   };
 }
 

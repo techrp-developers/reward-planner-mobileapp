@@ -1,3 +1,4 @@
+import type { ServicePricing } from './ServiceHomeTypes';
 // ─────────────────────────────────────────────────────────────
 //  Raw API shapes  (what the server actually sends)
 // ─────────────────────────────────────────────────────────────
@@ -53,7 +54,7 @@ export interface ServiceVariantRaw {
   regular_price?: string | number | null;
   features?: string[];
   details?: string[];
-  trust_stats?: string[];
+  trust_stats?: Array<string | { label?: string; value?: string }>;
   paragraphs?: Paragraph[];
   when_required?: WhenRequiredItem[];
   journey?: JourneyItem[];
@@ -126,6 +127,8 @@ export interface NormalizedVariant {
   /** features + details merged and de-duplicated; empty when nothing is published */
   mergedFeatures: string[];
   trust_stats: string[];
+  /** customer_pricing of this variant; null on older servers (then price/offerPrice apply). */
+  pricing: ServicePricing | null;
   paragraphs: Paragraph[];
   when_required: WhenRequiredItem[];
   journey: JourneyItem[];

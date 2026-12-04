@@ -11,6 +11,7 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import type { ServiceItem } from '../../navigation/type';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import RewardCoin from '../../../../assets/product/rewards.svg';
 
 const RP_PRICE_COLOR = '#F2811D';
 const fallbackImage = require('../../assete/gov_documet/aadhar card.png');
@@ -29,6 +30,8 @@ type Props = {
     oldPrice: string | null;
     discount: string | null;
     emptyLabel: string;
+    /** RP Price ("₹250"), only while the backend allows redemption for this service. */
+    rpPrice?: string | null;
   };
 };
 
@@ -151,7 +154,8 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
               styles.price,
               {
                 fontSize: calculations.fontSizePrice,
-                color: priceText ? RP_PRICE_COLOR : servicesTheme.appTheme.text,
+                // Backend Service Price is dark; orange is reserved for a real RP Price.
+                color: priceText && !priceOverride ? RP_PRICE_COLOR : servicesTheme.appTheme.text,
               },
             ]}
             numberOfLines={1}
@@ -185,6 +189,14 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
             </Text>
           ) : null}
         </View>
+        {priceOverride?.rpPrice ? (
+          <View style={styles.rpRow} accessibilityLabel={`RP Price ${priceOverride.rpPrice} with eligible RP coins`}>
+            <RewardCoin width={12} height={12} />
+            <Text style={[styles.rpLine, { fontSize: calculations.fontSizeOriginal }]} numberOfLines={1}>
+              RP {priceOverride.rpPrice}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -193,6 +205,8 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
 export default memo(ServiceGridCard);
 
 const styles = StyleSheet.create({
+  rpRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
+  rpLine: { color: RP_PRICE_COLOR, fontWeight: '800' },
   card: {
     padding: 7,
     borderWidth: 1,

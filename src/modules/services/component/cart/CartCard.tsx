@@ -17,6 +17,8 @@ import { getServiceImageUrl } from '../../utils/serviceImage';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import { formatInr } from '../../utils/formatInr';
 import { variantLabel } from '../../utils/serviceDetailsContent';
+import type { ServicePricing } from '../../types/ServiceHomeTypes';
+import ServicePriceDisplay from '../common/ServicePriceDisplay';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -40,6 +42,10 @@ export type CartCardProps = {
   buyingNow?: boolean;
   /** Booking Details status for this line (null while unknown). */
   bookingStatus?: 'missing' | 'invalid' | 'complete' | null;
+  /** Line customer_pricing (standalone lines only; bundles are priced by the bundle). */
+  pricing?: ServicePricing | null;
+  /** false: the cart line amount differs from today's catalogue price. */
+  priceMatchesCatalogue?: boolean | null;
 };
 
 const BOOKING_STATUS = {
@@ -64,6 +70,8 @@ const CartCard = ({
   removing = false,
   buyingNow = false,
   bookingStatus = null,
+  pricing = null,
+  priceMatchesCatalogue = null,
 }: CartCardProps) => {
   const { colors, isDark } = useServicesTheme();
   const [open, setOpen] = useState(false);
@@ -92,7 +100,15 @@ const CartCard = ({
             <Text style={[styles.chipText, { color: colors.primary }]} numberOfLines={1}>{label}</Text>
           </View>
           {planTitle ? <Text style={[styles.plan, { color: colors.muted }]} numberOfLines={2}>{planTitle}</Text> : null}
-          <Text style={[styles.price, { color: colors.text }]}>{money(price)}</Text>
+          {/* Catalogue MRP / price / RP only while it matches what this line is charged. */}
+          {pricing && priceMatchesCatalogue !== false ? (
+            <ServicePriceDisplay pricing={pricing} mode="card" />
+          ) : (
+            <Text style={[styles.price, { color: colors.text }]}>{money(price)}</Text>
+          )}
+          {priceMatchesCatalogue === false ? (
+            <Text style={[styles.plan, styles.changed]}>Price updated since you added this. Final amount is confirmed on Review & Pay.</Text>
+          ) : null}
         </View>
       </View>
 
@@ -167,6 +183,7 @@ const styles = StyleSheet.create({
   footerBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 8 },
   footerText: { fontSize: 13.5, fontWeight: '600' },
   remove: { color: '#B91C1C' },
+  changed: { color: '#B45309' },
   docs: { paddingHorizontal: 16, paddingBottom: 14 },
   docRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   docDot: { width: 6, height: 6, borderRadius: 3 },

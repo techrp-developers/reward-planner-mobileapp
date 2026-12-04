@@ -7,6 +7,16 @@ import { openCampaignPoster } from '../../../ecommerce/utils/campaignNavigation'
 import { getCampaignServices, getContentOfferServices } from '../../api/ServiceCampaignAPI';
 import type { HomeStackParamList, ServiceItem } from '../../navigation/type';
 import ServiceGridCard from '../constant/ServiceGridCard';
+import { listingPriceFromCustomerPricing } from '../../utils/servicePriceDisplay';
+
+/** Campaign rows carry customer_pricing (live offer, RP gates); older rows fall back to the card's own price. */
+const campaignPriceOverride = (item: ServiceItem) => {
+  const listing = listingPriceFromCustomerPricing(item.customer_pricing);
+  if (!listing) return undefined;
+  return listing.kind === 'price'
+    ? { price: listing.price, oldPrice: listing.oldPrice, discount: listing.discount ? `${listing.discount} OFF` : null, emptyLabel: '', rpPrice: listing.rpPrice }
+    : { price: null, oldPrice: null, discount: null, emptyLabel: 'Enquire Now' };
+};
 import { useAppTheme } from '../../../../theme/ThemeContext';
 import CampaignListingControls, { useCampaignListing } from '../../../common/cms/CampaignListingControls';
 import { campaignPrice, defaultCampaignFilters } from '../../../common/cms/campaignListing';
@@ -61,6 +71,7 @@ export function ServiceCampaignItems({
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => <ServiceGridCard
           item={item} cardWidth={horizontal ? 150 : (width - 44) / 2} image={item.image ? { uri: item.image } : null}
+          priceOverride={campaignPriceOverride(item)}
           onPress={() => navigation.navigate('ServiceDescription', {
             serviceId: item.service_id, variantId: item.variant_id || undefined, title: item.name,
           })}

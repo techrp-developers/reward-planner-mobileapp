@@ -25,11 +25,8 @@ type PackRouteProp = RouteProp<HomeStackParamList, 'PackScreen'>;
 
 
 
-const footerStats = [
-  { value: '20+', label: 'Trusted Insurance Partners' },
-  { value: '15000+', label: 'Insurance Sold' },
-  { value: '5+ Years', label: 'of Service Expertise' },
-];
+// Trust statistics come only from approved, evidenced backend claims; none → section hidden.
+const noStats: StatItem[] = [];
 
 type DisplayPackItem = {
   id: string;
@@ -112,7 +109,14 @@ const normalizeSelectionItem = (item: DisplayPackItem): NormalizedSelectionItem 
   };
 };
 
-const parseTrustStat = (raw: string): StatItem => {
+const parseTrustStat = (raw: unknown): StatItem | null => {
+  // Approved claims: { label, value }. Older payloads sent "20+ Partners" strings.
+  if (raw && typeof raw === 'object') {
+    const value = String((raw as { value?: unknown }).value ?? '').trim();
+    const label = String((raw as { label?: unknown }).label ?? '').trim();
+    return value || label ? { value, label } : null;
+  }
+  if (typeof raw !== 'string' || !raw.trim()) return null;
   const parts = String(raw || '').trim().split(/\s+/);
   if (parts.length <= 1) {
     return { value: raw || '-', label: '' };
@@ -139,10 +143,10 @@ function PackScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [dynamicTitle, setDynamicTitle] = useState('New Home Set Up Pack');
   const [dynamicBannerUrl, setDynamicBannerUrl] = useState<string | null>(null);
-  const [dynamicStats, setDynamicStats] = useState<StatItem[]>(footerStats);
+  const [dynamicStats, setDynamicStats] = useState<StatItem[]>(noStats);
   const [bundleEnquiryFields, setBundleEnquiryFields] = useState<BundleEnquiryField[]>([]);
   const [safetyInfo, setSafetyInfo] = useState({
-    title: '100% Data Safety',
+    title: 'Your Data Privacy',
     text: 'Your personal info is protected and used only for your service request.',
   });
   const [bundleTotals, setBundleTotals] = useState({
@@ -202,14 +206,14 @@ function PackScreen() {
           };
         });
 
-        const trustStats = Array.isArray(response.sections?.trust_stats)
-          ? response.sections.trust_stats.map((raw: string) => parseTrustStat(raw))
-          : footerStats;
+        const trustStats: StatItem[] = Array.isArray(response.sections?.trust_stats)
+          ? response.sections.trust_stats.map(parseTrustStat).filter((stat: StatItem | null): stat is StatItem => stat !== null)
+          : noStats;
         const enquiryFields = Array.isArray(response.enquiry_fields) ? response.enquiry_fields : [];
         const firstParagraph = Array.isArray(response.sections?.paragraphs)
           ? response.sections.paragraphs[0]
           : undefined;
-        const safetyTitle = String(firstParagraph?.title || '').trim() || '100% Data Safety';
+        const safetyTitle = String(firstParagraph?.title || '').trim() || 'Your Data Privacy';
         const safetyText = Array.isArray(firstParagraph?.content)
           ? String(firstParagraph?.content?.[0] || '').trim()
           : '';
@@ -226,7 +230,7 @@ function PackScreen() {
               .filter((entry) => entry.serviceId > 0 && entry.variantId > 0)
               .map((entry) => entry.id)
           );
-          setDynamicStats(trustStats.length ? trustStats : footerStats);
+          setDynamicStats(trustStats);
           setBundleEnquiryFields(enquiryFields);
           setSafetyInfo({
             title: safetyTitle,
@@ -282,7 +286,7 @@ function PackScreen() {
               .filter((entry) => entry.serviceId > 0 && entry.variantId > 0)
               .map((entry) => entry.id)
           );
-          setDynamicStats(footerStats);
+          setDynamicStats(noStats);
           setBundleTotals({
             bundlePrice: discounted,
             originalPrice: original,

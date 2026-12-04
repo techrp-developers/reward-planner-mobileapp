@@ -7,6 +7,18 @@ import type {
   TrustStat,
   EnquiryField,
 } from '../types/ServiceTypes';
+import { parseCustomerPricing } from './customerPricing';
+
+/** Approved trust statistics arrive as {label, value}; older payloads sent strings. */
+const trustStatText = (stat: unknown): string | null => {
+  if (typeof stat === 'string') return stat.trim() || null;
+  if (stat && typeof stat === 'object') {
+    const { value, label } = stat as { value?: unknown; label?: unknown };
+    const text = [value, label].map(part => String(part ?? '').trim()).filter(Boolean).join(' ');
+    return text || null;
+  }
+  return null;
+};
 
 // ─── Fallbacks ────────────────────────────────────────────────
 
@@ -40,7 +52,11 @@ function normalizeVariant(raw: ServiceVariantRaw): NormalizedVariant {
     regularPrice: raw.regular_price === null || raw.regular_price === undefined || raw.regular_price === '' ? null : String(raw.regular_price),
     // Only published content: an empty list hides the section.
     mergedFeatures,
-    trust_stats: Array.isArray(raw.trust_stats) ? raw.trust_stats.filter(Boolean).map(String) : [],
+    trust_stats: Array.isArray(raw.trust_stats)
+      ? raw.trust_stats.map(trustStatText).filter((text): text is string => Boolean(text))
+      : [],
+    // customer_pricing.v1: the one price for this variant (same engine as checkout).
+    pricing: parseCustomerPricing((raw as { customer_pricing?: unknown }).customer_pricing),
     paragraphs: Array.isArray(raw.paragraphs) ? raw.paragraphs : [],
     when_required: Array.isArray(raw.when_required) ? raw.when_required : [],
     journey: Array.isArray(raw.journey) ? raw.journey : [],

@@ -2,6 +2,7 @@
 // dropped at the smallest possible unit (an item, then a section) so one bad
 // entry never hides the rest of the screen.
 import type { CmsEntry } from '../types/ServiceHomeTypes';
+import { parseCustomerPricing } from './customerPricing';
 import { isApprovedHttpsUrl } from '../../common/utils/approvedUrl';
 import {
   SUPPORTED_LAYOUT_SCHEMA_VERSION,
@@ -137,44 +138,9 @@ function parseSeeAll(value: unknown): SeeAll {
   return { enabled: true, total_items: total, destination };
 }
 
+/** Home items carry the same customer_pricing.v1 object as every other surface. */
 export function parseServicePricing(value: unknown): ServicePricing | null {
-  if (!isObject(value)) return null;
-  const enquiryOnly = bool(value.enquiry_only) || value.pricing_mode === 'enquiry_only' || value.cta === 'enquire';
-  if (enquiryOnly) {
-    return {
-      pricing_mode: 'enquiry_only',
-      enquiry_only: true,
-      cta: 'enquire',
-      payable: null,
-      regular_payable: null,
-      offer_payable: null,
-      discount_percent: null,
-      payable_with_max_redemption: null,
-      can_redeem: false,
-      has_additional_fees: bool(value.has_additional_fees),
-      additional_fee_notice: str(value.additional_fee_notice),
-    };
-  }
-  const payable = amount(value.payable);
-  // A bookable service without a valid price can't be shown honestly.
-  if (!payable) return null;
-  const regular = amount(value.regular_payable);
-  const discount = percent(value.discount_percent);
-  // Only show a comparison when the backend says the prices are comparable.
-  const showDiscount = discount !== null && regular !== null && regular !== payable;
-  return {
-    pricing_mode: value.pricing_mode === 'fixed_price' ? 'fixed_price' : 'legacy',
-    enquiry_only: false,
-    cta: 'book',
-    payable,
-    regular_payable: regular,
-    offer_payable: amount(value.offer_payable),
-    discount_percent: showDiscount ? discount : null,
-    payable_with_max_redemption: amount(value.payable_with_max_redemption),
-    can_redeem: bool(value.can_redeem),
-    has_additional_fees: bool(value.has_additional_fees),
-    additional_fee_notice: str(value.additional_fee_notice),
-  };
+  return parseCustomerPricing(value);
 }
 
 function parseBundlePricing(value: unknown): BundlePricing | null {

@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NavigationProp } from '@react-navigation/native';
 
 import Card from './Card';
+import { listingPriceFromCustomerPricing } from '../../utils/servicePriceDisplay';
 import { HomeStackParamList, type ServiceItem } from '../../navigation/type';
 import { useServiceHome } from '../../hooks/useServiceHome';
 import { useServicesTheme } from '../../utils/useServicesTheme';
@@ -60,7 +61,9 @@ const YouMayNeedServicesCarousel = ({ excludeServiceId }: Props = {}) => {
         {services.map(item => {
           const imageUri = item.variant_image || item.service_image || item.image;
           const imageSource = imageUri ? { uri: imageUri } : fallbackImg;
-          // Listing prices only: no unconfirmed strike-throughs, discounts or coin claims.
+          // customer_pricing decides strike-through, discount and RP Price; older rows
+          // keep the plain listing price with no unconfirmed claims.
+          const listing = listingPriceFromCustomerPricing(item.customer_pricing);
           const hasReviews = Number(item.review_count ?? 0) > 0 && Number(item.rating ?? 0) > 0;
 
           return (
@@ -68,7 +71,10 @@ const YouMayNeedServicesCarousel = ({ excludeServiceId }: Props = {}) => {
               key={`${item.service_id}-${item.variant_id}`}
               title={item.name}
               image={imageSource}
-              price={item.price > 0 ? (formatInr(String(item.price)) ?? `₹${item.price}`) : 'Enquire Now'}
+              price={listing ? (listing.kind === 'price' ? listing.price : 'Enquire Now') : item.price > 0 ? (formatInr(String(item.price)) ?? `₹${item.price}`) : 'Enquire Now'}
+              oldPrice={listing?.kind === 'price' ? listing.oldPrice ?? undefined : undefined}
+              discount={listing?.kind === 'price' ? listing.discount ?? undefined : undefined}
+              rpPrice={listing?.kind === 'price' ? listing.rpPrice : null}
               rating={hasReviews ? item.rating : undefined}
               users={hasReviews ? String(item.review_count) : undefined}
               onPress={() =>

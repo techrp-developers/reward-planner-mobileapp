@@ -69,7 +69,7 @@ function BundleEnquiryForm() {
   const initialBundleId = Number(route?.params?.bundleId || 0);
   const [bundleId] = useState(initialBundleId);
   const [bundleTitle, setBundleTitle] = useState(route?.params?.title || 'Bundle Enquiry');
-  const [safetyTitle, setSafetyTitle] = useState(route?.params?.safetyTitle || '100% Data Safety');
+  const [safetyTitle, setSafetyTitle] = useState(route?.params?.safetyTitle || 'Your Data Privacy');
   const [safetyText, setSafetyText] = useState(route?.params?.safetyText || DEFAULT_SAFETY_TEXT);
   const [enquiryFields, setEnquiryFields] = useState<BundleEnquiryField[]>(
     Array.isArray(route?.params?.enquiryFields) && route.params.enquiryFields.length

@@ -121,6 +121,9 @@ export const getServiceCartItems = async () => {
         individual_items: data.individual_items || [],
         total: data.total || 0,
         rewards: data.rewards || EMPTY_SERVICE_CART.rewards,
+        // customerRp cart-level RP Price (never a sum of line RP prices) and wallet gates.
+        pricing: data.pricing ?? null,
+        wallet_capabilities: data.wallet_capabilities ?? null,
       };
     } catch (error: any) {
       const status = Number(error?.response?.status || 0);

@@ -12,6 +12,7 @@ import CachedImage from '../../../common/components/CachedImage';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeServiceItem, SectionOf } from '../../types/ServiceHomeTypes';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
+import { RpPriceTag } from '../common/ServicePriceDisplay';
 import { prefersLightText } from '../../utils/colorContrast';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import HomeSectionHeader, { useHomeAccent } from './HomeSectionHeader';
@@ -87,9 +88,7 @@ export const ServiceOfferCard = memo(function ServiceOfferCard({ item, index, pa
                   </Text>
                 </View>
               </View>
-              {price.coinsLabel ? (
-                <Text style={[offerStyles.note, { color: mutedColor }]} numberOfLines={1}>{price.coinsLabel}</Text>
-              ) : null}
+              {price.rp ? <RpPriceTag rp={price.rp} mutedColor={mutedColor} /> : null}
             </View>
           ) : null}
           {price?.feeNotice ? (

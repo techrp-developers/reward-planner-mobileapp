@@ -35,6 +35,9 @@ const serviceCartItemsQueryKey = SERVICE_CART_QUERY_KEY;
 type NavProps = NativeStackNavigationProp<HomeStackParamList>;
 
 import { getAppliedOffer } from '../../../common/order/appliedOffer';
+import { parseCustomerPricing, parseCustomerRp } from '../../utils/customerPricing';
+import type { ServicePricing } from '../../types/ServiceHomeTypes';
+import { RpPriceTag } from '../common/ServicePriceDisplay';
 
 type ServiceCartItem = {
   offer?: import('../../../common/order/appliedOffer').AppliedOffer | null;
@@ -51,6 +54,8 @@ type ServiceCartItem = {
   isBundle?: boolean;
   bundle_id?: number;
   bundle_items?: any[];
+  pricing?: ServicePricing | null;
+  priceMatchesCatalogue?: boolean | null;
 
 };
 
@@ -149,6 +154,8 @@ const normalizeCartItems = (response: any): ServiceCartItem[] => {
       price: Number(item.price),
       mrp: Number(item.regular_price ?? item.original_price ?? item.price),
       offer: getAppliedOffer(item),
+      pricing: parseCustomerPricing(item.customer_pricing),
+      priceMatchesCatalogue: typeof item.price_matches_catalogue === 'boolean' ? item.price_matches_catalogue : null,
       imageUrl: item.image_url || item.variant_image
         ? String(item.image_url || item.variant_image)
         : undefined,
@@ -175,6 +182,8 @@ function CartScreen() {
     return cached ? normalizeCartItems(cached) : [];
   }, [queryClient]);
   const [items, setItems] = useState<ServiceCartItem[]>(cachedCartItems);
+  // Cart-level RP Price from the server (data.pricing); informational, applied on Review & Pay.
+  const [cartRp, setCartRp] = useState(() => parseCustomerRp((queryClient.getQueryData(serviceCartItemsQueryKey) as any)?.pricing));
   const [loading, setLoading] = useState(cachedCartItems.length === 0);
   const [refreshing, setRefreshing] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | number | null>(null);
@@ -204,6 +213,7 @@ function CartScreen() {
       const normalized = normalizeCartItems(response);
 
       setItems(normalized);
+      setCartRp(parseCustomerRp((response as any)?.pricing));
       queryClient.setQueryData(serviceCartItemsQueryKey, response);
       // Prefix-invalidate so the count subkey ([...key, 'count']) used by
       // useServiceCartCount also refetches — setQueryData only updates the
@@ -318,7 +328,9 @@ function CartScreen() {
       mrp={item.mrp}
       imageUrl={item.imageUrl}
       documents={item.documents}
-      isBundle={item.isBundle} // ✅ ADD THIS
+      isBundle={item.isBundle}
+      pricing={item.pricing}
+      priceMatchesCatalogue={item.priceMatchesCatalogue}
 
       bookingStatus={statusFor(item)}
       removing={busyItemId === item.id}
@@ -351,12 +363,24 @@ function CartScreen() {
           total={totals.grandTotal}
           footnote="Add booking details next. Choose your address and RP coins on Review & Pay."
         />
-      ) : totalsQuery.isError ? (
+      ) : null}
+      {serverSummary && cartRp?.rpAvailable && cartRp.rpPrice ? (
+        <View style={[styles.rpBox, { borderColor: servicesTheme.isDark ? '#4A3218' : '#FCDDBA', backgroundColor: servicesTheme.isDark ? '#2A1E10' : '#FFF6EC' }]}>
+          <RpPriceTag
+            rp={{ amount: formatInr(cartRp.rpPrice) ?? '', coins: cartRp.rpRedeemCoins, benefit: formatInr(cartRp.rpBenefit), conditional: true }}
+            size="md"
+          />
+          <Text style={[styles.rpBoxNote, { color: servicesTheme.colors.muted }]}>
+            Uses up to {cartRp.rpRedeemCoins} RP coins{cartRp.limitedByWallet ? ' (limited by your wallet balance)' : ''}. You can apply them on Review & Pay.
+          </Text>
+        </View>
+      ) : null}
+      {!serverSummary && totalsQuery.isError ? (
         <Text style={[styles.totalsNote, { color: servicesTheme.colors.muted }]}>Totals will be confirmed on Review & Pay.</Text>
       ) : null}
       <View style={styles.listBottomSpace} />
     </>
-  ), [navigation, serverSummary, servicesTheme.colors.muted, servicesTheme.colors.primary, totals.discount, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
+  ), [cartRp, servicesTheme.isDark, navigation, serverSummary, servicesTheme.colors.muted, servicesTheme.colors.primary, totals.discount, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
 
   if (!loading && !error && !refreshing && items.length === 0) {
     return (
@@ -448,6 +472,8 @@ const styles = StyleSheet.create({
   listBottomSpace: { height: 12 },
   addMore: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 16 },
   addMoreText: { fontSize: 14, fontWeight: '700' },
+  rpBox: { marginHorizontal: 16, marginTop: 12, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
+  rpBoxNote: { fontSize: 12, marginTop: 4, lineHeight: 16 },
   totalsNote: { fontSize: 12.5, textAlign: 'center', marginHorizontal: 16, marginTop: 8, color: '#6B7280' },
   centeredWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
   errorText: { fontSize: 14, color: '#B91C1C', textAlign: 'center', marginBottom: 14 },

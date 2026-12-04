@@ -47,6 +47,7 @@ const toPriceOverride = (item: HomeServiceItem) => {
       oldPrice: display.regular,
       discount: display.discountLabel,
       emptyLabel: '',
+      rpPrice: display.rp?.amount ?? null,
     };
   }
   return { price: null, oldPrice: null, discount: null, emptyLabel: item.cta_label || 'Enquire Now' };

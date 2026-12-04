@@ -43,6 +43,7 @@ import {
   variantPrice,
 } from '../../utils/serviceDetailsContent';
 import type { NormalizedVariant } from '../../types/ServiceTypes';
+import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
 
 type DetailsRoute = RouteProp<HomeStackParamList, 'ServiceDescription'>;
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
@@ -107,6 +108,12 @@ function ServiceDescription() {
   const currentServiceId = Number(serviceData?.service?.id || serviceId || 0);
   const insurance = insuranceRoute(currentServiceId, serviceData?.service?.name);
   const isEnquiryOnly = Boolean(content?.isEnquiryOnly);
+  // Conditional RP Price of the selected variant for the sticky bar (never unconditional).
+  const activeRpPrice = useMemo(() => {
+    if (!activeVariant?.pricing) return null;
+    const d = getServicePriceDisplay(activeVariant.pricing);
+    return d?.kind === 'price' ? d.rp?.amount ?? null : null;
+  }, [activeVariant]);
 
   // The booking form's preview is the variant's effective document list (and
   // warms the same cache Booking Details reads next).
@@ -124,7 +131,7 @@ function ServiceDescription() {
   const hasConditionalDocs = documents.some(doc => doc.requirement === 'conditional');
 
   const variantOptions = useMemo<VariantOption[]>(
-    () => (serviceData?.variants ?? []).map(v => ({ id: v.id, ...variantLabel(v), price: variantPrice(v).price })),
+    () => (serviceData?.variants ?? []).map(v => ({ id: v.id, ...variantLabel(v), price: variantPrice(v).price, pricing: v.pricing })),
     [serviceData],
   );
   const price = useMemo(() => (activeVariant ? variantPrice(activeVariant) : { price: null, regular: null }), [activeVariant]);
@@ -311,6 +318,7 @@ function ServiceDescription() {
           variantName={showVariants ? selectedLabel : null}
           description={content.variantDescription}
           price={price}
+          pricing={activeVariant?.pricing ?? null}
           processingTime={content.processingTime}
           isEnquiryOnly={isEnquiryOnly}
         />
@@ -360,14 +368,16 @@ function ServiceDescription() {
           </View>
         ) : null}
 
-        <SupportCard />
+        <SupportCard serviceId={currentServiceId} onHelp={() => navigation.navigate('HelpForm', { context: 'services' })} />
 
         <YouMayNeedServicesCarousel excludeServiceId={currentServiceId} />
       </ScrollView>
 
       <BookingBar
         price={price.price}
+        rpPrice={activeRpPrice}
         isEnquiryOnly={isEnquiryOnly}
+        bookable={activeVariant?.pricing ? activeVariant.pricing.purchasable : true}
         showAddToCart={!insurance}
         addingToCart={addingToCart}
         onAddToCart={handleAddToCart}

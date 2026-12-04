@@ -188,6 +188,8 @@ export type MainTabParamList = {
 };
 
 export type ServiceItem = {
+  /** customer_pricing.v1 (raw); parsed by listingPriceFromCustomerPricing. */
+  customer_pricing?: unknown;
   service_id: number;
   variant_id: number;
   name: string;

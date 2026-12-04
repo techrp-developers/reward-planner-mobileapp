@@ -30,6 +30,7 @@ import { ORDER_PAYMENT_FLOW_ROUTES } from '../../../../modules/common/order/retu
 
 // ── Service-specific components ──────────────────────────────────────────────
 import ServiceOrderItemCard from './ServiceOrderItemCard';
+import RewardCoin from '../../../../assets/product/rewards.svg';
 import ServiceBundleCard from './ServiceBundleCard';
 import YouMayNeedServicesCarousel from '../constant/YouMayNeedServicesCarousel';
 import RecommendedServicesCarousel from '../constant/RecommendedServicesCarousel';
@@ -359,6 +360,8 @@ export default function ServiceOrderDetail() {
   const documentsUnlocked =
     allServiceItems.length > 0 &&
     allServiceItems.every(item => String(item.payment_status || '').toLowerCase() === 'paid');
+  const allCancelled = allServiceItems.length > 0 && allServiceItems.every(item => item.status === 'cancelled');
+  const allCompleted = allServiceItems.length > 0 && allServiceItems.every(item => item.status === 'completed');
   const documentOrderId =
     allServiceItems.find(item => item.documents.some(document => !document.uploaded))?.id ||
     allServiceItems[0]?.id ||
@@ -374,18 +377,19 @@ export default function ServiceOrderDetail() {
     order.summary?.subtotal ??
     allServiceItems.reduce((sum, item) => sum + Number(item.price || 0), 0),
   );
+  // Coins (count) and reward_discount (rupees) are separate server fields; neither is
+  // ever derived from the other.
   const rewardCoinsUsed = Number(
     order.reward_coins_used ??
     order.rewards?.used ??
-    order.reward_discount ??
     order.summary?.reward_coins_used ??
     0,
-  );
+  ) || 0;
   const rewardDiscount = Number(
     order.reward_discount ??
     order.summary?.reward_discount ??
-    rewardCoinsUsed,
-  );
+    0,
+  ) || 0;
   const rewardCoinsEarned = Number(
     order.reward_coins_earned ??
     order.rewards?.earned ??
@@ -526,10 +530,27 @@ export default function ServiceOrderDetail() {
             deliveryFee={0}
             rewardDiscount={rewardDiscount}
             orderTotal={orderTotal}
+            // The server has no credit-confirmation field: earned coins are never shown as
+            // credited here (isRewardCredited stays false); eligibility is noted below.
             rewardEarned={rewardCoinsEarned}
             rewardRedeemed={rewardCoinsUsed}
             paymentMethod="Online"
           />
+          {rewardCoinsEarned > 0 && !allCancelled ? (
+            <View style={styles.earnNote}>
+              <RewardCoin width={16} height={16} />
+              <View style={styles.earnNoteBody}>
+                <Text style={[styles.earnNoteTitle, { color: servicesTheme.colors.text }]}>
+                  Eligible to earn {rewardCoinsEarned} RP coins
+                </Text>
+                <Text style={[styles.earnNoteSub, { color: servicesTheme.colors.muted }]}>
+                  {allCompleted
+                    ? 'Service completed. Coins appear in your wallet once the credit is processed.'
+                    : 'Credited to your wallet after the service is completed.'}
+                </Text>
+              </View>
+            </View>
+          ) : null}
           <InvoiceDownloadRow
             downloading={invoiceDownloading}
             onDownload={handleDownloadInvoice}
@@ -692,6 +713,10 @@ function InvoiceDownloadRow({
 }
 
 const styles = StyleSheet.create({
+  earnNote: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingHorizontal: 4 },
+  earnNoteBody: { flex: 1 },
+  earnNoteTitle: { fontSize: 13, fontWeight: '700' },
+  earnNoteSub: { fontSize: 11.5, marginTop: 1, lineHeight: 15 },
   safe: { flex: 1, backgroundColor: '#FFFFFF' },
 
   scroll: { padding: 16, paddingBottom: 8 },

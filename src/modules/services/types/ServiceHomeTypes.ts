@@ -38,18 +38,46 @@ export type SeeAll =
   | { enabled: false }
   | { enabled: true; total_items: number; destination: HomeDestination };
 
+/**
+ * Parsed `customer_pricing` (contract customer_pricing.v1) — the one pricing object the
+ * backend returns on Home, Home sections, category, details, related and campaign rows.
+ * Amounts are the backend's 2-decimal rupee strings; the app never recalculates them.
+ */
 export interface ServicePricing {
   pricing_mode: 'legacy' | 'fixed_price' | 'enquiry_only';
   enquiry_only: boolean;
   cta: 'book' | 'enquire';
+  /** Show Add to Cart / Book only when true (absent on older payloads: treated as true). */
+  purchasable: boolean;
+  unavailable_reason: string | null;
+  variant_id: number | null;
   /** What the customer pays before coins, GST included. Absent for enquiry-only. */
   payable: string | null;
   regular_payable: string | null;
   offer_payable: string | null;
+  /**
+   * Approved MRP (price_display.mrp). Today mrp_source is "regular_price", so it equals the
+   * regular payable; it is struck through only with a live offer (has_strike_through).
+   */
+  mrp: string | null;
+  /** Strike-through amount; set only while a live, comparable offer applies. */
+  compare_at_price: string | null;
+  /** Rupee value of the coins behind the RP Price (price_display.rp_benefit). */
+  rp_benefit: string | null;
   /** Set only when the offer and regular prices are comparable. */
   discount_percent: number | null;
   payable_with_max_redemption: string | null;
+  /** Redemption is enabled for services and allowed for this variant right now. */
   can_redeem: boolean;
+  /** Coins applied to reach payable_with_max_redemption (0 when unknown). */
+  max_redeem_coins: number;
+  /** RP Price depends on the customer's wallet balance. */
+  redemption_conditional: boolean;
+  /** Earning is enabled for services and configured for this variant right now. */
+  can_earn: boolean;
+  earn_coins: number;
+  tax_inclusive: boolean;
+  gst_rate: string | null;
   has_additional_fees: boolean;
   additional_fee_notice: string | null;
 }

@@ -1,4 +1,6 @@
 import { getServiceByCategory } from '../api/ServiceAPI';
+import { parseCustomerPricing } from '../utils/customerPricing';
+import type { ServicePricing } from '../types/ServiceHomeTypes';
 
 const CATEGORY_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -11,6 +13,19 @@ export type CategoryServiceItem = {
   service_image: string;
   rating: number;
   review_count: number;
+  /** customer_pricing of the starting (representative) variant; null on older servers. */
+  pricing: ServicePricing | null;
+  /** Variants differ in price: show "From" (backend is_starting_price). */
+  isStartingPrice: boolean;
+  /** The variant the shown price belongs to, so details opens on the same price. */
+  startingVariantId: number | null;
+  /** purchasable_variant_count === 0: nothing can be booked, show Enquire Now. */
+  enquiryOnly: boolean;
+};
+
+const variantIdOf = (value: unknown) => {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
 };
 
 export type CategoryServicesResult =
@@ -46,6 +61,12 @@ function normalizeListPayload(response: any, categoryId: number): CategoryServic
       service_image: s?.service_image || response?.category?.icon || '',
       rating: Number(s?.rating || 0),
       review_count: Number(s?.review_count || 0),
+      pricing: parseCustomerPricing(s?.customer_pricing),
+      isStartingPrice: s?.is_starting_price === true,
+      startingVariantId: variantIdOf(
+        s?.starting_variant_id ?? s?.representative_variant?.variant_id ?? s?.customer_pricing?.variant_id,
+      ),
+      enquiryOnly: s?.purchasable_variant_count === 0,
     }));
 
     return {
@@ -65,6 +86,10 @@ function normalizeListPayload(response: any, categoryId: number): CategoryServic
     service_image: response?.service?.service_image || response?.category?.icon || '',
     rating: Number(response?.service?.rating || 0),
     review_count: Number(response?.service?.review_count || 0),
+    pricing: parseCustomerPricing(v?.customer_pricing),
+    isStartingPrice: false,
+    startingVariantId: variantIdOf(v?.id),
+    enquiryOnly: false,
   }));
 
   return {

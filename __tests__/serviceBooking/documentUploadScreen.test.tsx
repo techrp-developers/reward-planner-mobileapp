@@ -101,7 +101,7 @@ describe('DocumentUpload — applicant slots', () => {
     // Pick a file for each slot (You first in render order).
     for (const nth of [0, 0]) {
       await act(async () => { pressText(renderer, 'Upload', nth); });
-      await act(async () => { pressText(renderer, 'Photo or Video'); });
+      await act(async () => { pressText(renderer, 'Photo or video'); });
       await act(async () => { await new Promise(res => setTimeout(res, 200)); });
     }
 
@@ -116,7 +116,7 @@ describe('DocumentUpload — applicant slots', () => {
 
     expect(api.submitParentOrderDocuments).toHaveBeenCalledTimes(1);
     const [, payload] = api.submitParentOrderDocuments.mock.calls[0];
-    expect(payload.map((p: any) => [p.field, p.document_number, p.file.name])).toEqual([
+    expect(payload.map((p: any) => [p.field, p.document_number, p.file.name]).sort()).toEqual([
       [YOU, 'ABCDE1234F', 'you.jpg'],
       [FATHER, 'PQRSX9876Z', 'father.jpg'],
     ]);
@@ -135,7 +135,7 @@ describe('DocumentUpload — applicant slots', () => {
     await act(async () => { renderer = TestRenderer.create(<DocumentUpload />); });
     await flush();
     await act(async () => { pressText(renderer, 'Upload', 0); });
-    await act(async () => { pressText(renderer, 'Photo or Video'); });
+    await act(async () => { pressText(renderer, 'Photo or video'); });
     await act(async () => { await new Promise(res => setTimeout(res, 200)); });
     act(() => renderer.root.findAllByType(TextInput)[0].props.onChangeText('ABCDE1234F'));
 

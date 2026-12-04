@@ -9,6 +9,8 @@ module.exports = {
   ],
   modulePathIgnorePatterns: ['<rootDir>/src/server/'],
   setupFiles: ['<rootDir>/jest.setup.js'],
+  // .svg files are components via react-native-svg-transformer; Jest uses a stub.
+  moduleNameMapper: { '\\.svg$': '<rootDir>/__mocks__/svgMock.js' },
   // These packages ship untranspiled ESM or require image assets at import time.
   transformIgnorePatterns: [
     'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-native-firebase|@react-navigation|@notifee|react-native-.*|@d11)/)',

@@ -67,6 +67,26 @@ const THIRTY_MINUTES = 30 * 60 * 1000;
 // ];
 
 import { getAppliedOffer } from '../../../common/order/appliedOffer';
+import { parseCustomerRp, type CustomerRp } from '../../utils/customerPricing';
+
+/**
+ * GST rate for the bill label: only when every GST-priced line of the preview reports the
+ * same customer_pricing.gst_rate. Mixed or unknown rates leave the GST row without a rate.
+ */
+const sharedGstRate = (raw: any): string | null => {
+  const lines: any[] = [
+    ...(Array.isArray(raw?.individual_items) ? raw.individual_items : []),
+    ...(Array.isArray(raw?.items) ? raw.items : []),
+    ...(Array.isArray(raw?.bundles) ? raw.bundles.flatMap((b: any) => (Array.isArray(b?.items) ? b.items : [])) : []),
+    ...(raw?.item && typeof raw.item === 'object' ? [raw.item] : []),
+  ];
+  const rates = new Set<string>();
+  for (const line of lines) {
+    const rate = line?.customer_pricing?.gst_rate;
+    if (rate !== null && rate !== undefined && Number(rate) > 0) rates.add(String(Number(rate)));
+  }
+  return rates.size === 1 ? [...rates][0] : null;
+};
 
 type ServicePreviewItem = {
   offer?: import('../../../common/order/appliedOffer').AppliedOffer | null;
@@ -89,6 +109,31 @@ type ServicePreviewItem = {
   bundle_items?: any[];
 };
 
+type WalletCapabilities = {
+  redemptionEnabled: boolean;
+  earningEnabled: boolean;
+  /** Coins the customer can redeem on this checkout now (already capped by balance). */
+  maxRedeemCoins: number;
+  availableCoins: number;
+  appliedCoins: number;
+  earnCoins: number;
+  unavailableReason: string | null;
+};
+
+const parseWalletCapabilities = (raw: any): WalletCapabilities | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : 0; };
+  return {
+    redemptionEnabled: raw.redemption_enabled === true,
+    earningEnabled: raw.earning_enabled === true,
+    maxRedeemCoins: Math.floor(n(raw.max_redeem_coins)),
+    availableCoins: Math.floor(n(raw.available_coins)),
+    appliedCoins: Math.floor(n(raw.applied_redeem_coins)),
+    earnCoins: Math.floor(n(raw.earn_coins)),
+    unavailableReason: typeof raw.unavailable_reason === 'string' && raw.unavailable_reason.trim() ? raw.unavailable_reason.trim() : null,
+  };
+};
+
 type PreviewSummary = {
   subtotal: number;
   discount: number;
@@ -97,10 +142,21 @@ type PreviewSummary = {
   redeemCoins: number;
   maxRedeemCoins: number;
   walletBalance: number;
+  /** Rupee value of the coins applied (server reward_discount). */
+  rewardDiscount: number;
+  /** summary.wallet_capabilities; null on servers that predate it (legacy behaviour). */
+  wallet: WalletCapabilities | null;
+  /** Why requested coins were not applied (redemption unavailable). */
+  redemptionRefusedReason: string | null;
   /** Exact server amount; sent back as expected_payable. null until a preview loads. */
   finalPayable: number | null;
   taxBreakdown: TaxBreakdown | null;
+  gstRate: string | null;
   feeNotices: string[];
+  /** summary.rp: this customer's RP Price for the whole order (server customerRp). */
+  rp: CustomerRp | null;
+  /** reward_discount as the server's decimal string, for display. */
+  rewardDiscountText: string | null;
 };
 
 const waitForServicePayment = (milliseconds: number) =>
@@ -305,7 +361,8 @@ function normalizePreview(
   // Nothing is added up or subtracted here.
   const subtotal = parseMoney(summaryRaw.item_total ?? raw?.bundle?.bundle_total);
   const discount = parseMoney(summaryRaw.discount);
-  const redeemCoins = parseMoney(summaryRaw.redeem_coins ?? summaryRaw.reward_discount);
+  // Coins and rupees are different units: the coin count is never read from reward_discount.
+  const redeemCoins = Math.floor(parseMoney(summaryRaw.wallet_capabilities?.applied_redeem_coins ?? summaryRaw.redeem_coins));
   const finalRaw = summaryRaw.final_payable_amount ?? summaryRaw.total;
   const finalPayable = finalRaw === undefined || finalRaw === null || finalRaw === '' ? null : parseMoney(finalRaw);
   const booking = raw?.booking && typeof raw.booking === 'object' && Array.isArray(raw.booking.items)
@@ -322,9 +379,17 @@ function normalizePreview(
       redeemCoins,
       maxRedeemCoins: parseMoney(summaryRaw.max_redeem_coins),
       walletBalance: parseMoney(summaryRaw.wallet_balance),
+      rewardDiscount: parseMoney(summaryRaw.reward_discount),
+      wallet: parseWalletCapabilities(summaryRaw.wallet_capabilities),
+      redemptionRefusedReason: typeof summaryRaw.redemption_refused_reason === 'string' ? summaryRaw.redemption_refused_reason : null,
       finalPayable,
       taxBreakdown: summaryRaw.tax_breakdown ?? null,
+      gstRate: sharedGstRate(raw),
       feeNotices: Array.isArray(summaryRaw.additional_fee_notices) ? summaryRaw.additional_fee_notices.map(String) : [],
+      rp: parseCustomerRp(summaryRaw.rp),
+      rewardDiscountText: summaryRaw.reward_discount === undefined || summaryRaw.reward_discount === null
+        ? null
+        : String(summaryRaw.reward_discount),
     },
     booking,
   };
@@ -491,10 +556,30 @@ export default function ServiceCheckoutScreen() {
   const summary = useMemo<PreviewSummary>(
     () => checkoutData?.summary ?? {
       subtotal: 0, discount: 0, grandTotal: 0, earnCoins: 0, redeemCoins: 0, maxRedeemCoins: 0, walletBalance: 0,
-      finalPayable: null, taxBreakdown: null, feeNotices: [],
+      rewardDiscount: 0, wallet: null, redemptionRefusedReason: null,
+      finalPayable: null, taxBreakdown: null, gstRate: null, feeNotices: [], rp: null, rewardDiscountText: null,
     },
     [checkoutData?.summary]
   );
+
+  // Coins the customer may redeem now: the server's wallet capability (already capped by
+  // balance). Servers that predate wallet_capabilities keep the earlier rule.
+  const redeemableCoins = summary.wallet
+    ? (summary.wallet.redemptionEnabled ? summary.wallet.maxRedeemCoins : 0)
+    : Math.min(summary.walletBalance, summary.maxRedeemCoins);
+  // Paying the RP Price means asking the preview for exactly rp_redeem_coins; its
+  // final_payable_amount then equals rp_price. Older servers: the wallet maximum.
+  const coinsForRpPrice = summary.rp?.rpAvailable && summary.rp.rpRedeemCoins > 0
+    ? Math.min(summary.rp.rpRedeemCoins, redeemableCoins || summary.rp.rpRedeemCoins)
+    : redeemableCoins;
+
+  // Redemption switched off server-side: never send coins Place Order would refuse.
+  useEffect(() => {
+    if (summary.wallet && !summary.wallet.redemptionEnabled && (useRewardCoins || requestedRedeemCoins > 0)) {
+      setUseRewardCoins(false);
+      setRequestedRedeemCoins(0);
+    }
+  }, [summary.wallet, useRewardCoins, requestedRedeemCoins]);
 
   // ── booking readiness ─────────────────────────────────────────────────────
   const booking = checkoutData?.booking ?? null;
@@ -1082,35 +1167,6 @@ export default function ServiceCheckoutScreen() {
           </View>
         </View>
 
-        {/* GST, government and other fees from the pricing engine */}
-        {summary.taxBreakdown || summary.feeNotices.length ? (
-          <View style={[styles.card, { backgroundColor: servicesTheme.colors.surface, shadowColor: servicesTheme.colors.shadow }]}>
-            <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>Taxes and fees</Text>
-            {summary.taxBreakdown ? (
-              <>
-                {[
-                  ['Service charges', summary.taxBreakdown.taxable_amount],
-                  ['GST', summary.taxBreakdown.gst_amount],
-                  ['Government fees', summary.taxBreakdown.govt_fee_amount],
-                  ['Follow-up fees', summary.taxBreakdown.follow_up_fee_amount],
-                ].filter(([, amount]) => formatInr(String(amount ?? '')) && !/^0+(.0+)?$/.test(String(amount))).map(([label, amount]) => (
-                  <View key={label} style={styles.feeRow}>
-                    <Text style={[styles.feeLabel, { color: servicesTheme.colors.muted }]}>{label}</Text>
-                    <Text style={[styles.feeValue, { color: servicesTheme.colors.text }]}>{formatInr(String(amount))}</Text>
-                  </View>
-                ))}
-                <Text style={[styles.feeNote, { color: servicesTheme.colors.subtle }]}>Included in the order total.</Text>
-              </>
-            ) : null}
-            {summary.feeNotices.map(notice => (
-              <View key={notice} style={styles.feeNoticeRow}>
-                <MaterialIcons name="info-outline" size={15} color="#B45309" />
-                <Text style={styles.feeNoticeText}>{notice}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
         {bookingProblem ? (
           <View style={styles.problem}>
             <MaterialIcons name="error-outline" size={18} color="#B45309" />
@@ -1134,16 +1190,28 @@ export default function ServiceCheckoutScreen() {
           itemTotal={summary.subtotal}
           discount={summary.discount}
           coinsUsed={summary.redeemCoins}
+          coinsValue={summary.rewardDiscount}
           total={summary.grandTotal}
-          rewards={{
-            redeemable: Math.min(summary.walletBalance, summary.maxRedeemCoins),
+          // Redemption only when the server says it is enabled for services. Toggling asks
+          // the server for a fresh preview; every amount shown comes back from it.
+          rewards={redeemableCoins > 0 ? {
+            available: summary.wallet ? summary.wallet.availableCoins : summary.walletBalance,
+            maxEligible: redeemableCoins,
+            selected: summary.redeemCoins,
+            benefit: summary.redeemCoins > 0 ? formatInr(summary.rewardDiscountText) : null,
+            rpPrice: summary.rp?.rpAvailable ? formatInr(summary.rp.rpPrice) : null,
             enabled: useRewardCoins,
+            refreshing: isCheckoutFetching,
             onToggle: (enabled) => {
-              const redeemableCoins = Math.min(summary.walletBalance, summary.maxRedeemCoins);
-              setUseRewardCoins(enabled && redeemableCoins > 0);
-              setRequestedRedeemCoins(enabled && redeemableCoins > 0 ? redeemableCoins : 0);
+              setUseRewardCoins(enabled);
+              setRequestedRedeemCoins(enabled ? coinsForRpPrice : 0);
             },
-          }}
+          } : null}
+          earnCoins={summary.wallet ? (summary.wallet.earningEnabled ? summary.wallet.earnCoins : 0) : summary.earnCoins}
+          rewardsNote={summary.wallet && !summary.wallet.redemptionEnabled ? summary.redemptionRefusedReason : null}
+          taxBreakdown={summary.taxBreakdown}
+          gstRate={summary.gstRate}
+          feeNotices={summary.feeNotices}
           footnote="Inclusive of applicable taxes. Documents are uploaded after payment."
         />
 

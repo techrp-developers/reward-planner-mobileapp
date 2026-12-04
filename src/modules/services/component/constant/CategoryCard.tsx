@@ -7,13 +7,24 @@ import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { HomeStackParamList } from '../../navigation/type';
 import { getServiceImageUrl } from '../../utils/serviceImage';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import type { ServicePricing } from '../../types/ServiceHomeTypes';
+import ServicePriceDisplay from '../common/ServicePriceDisplay';
+import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
 
 type VerticalServiceCardProps = {
   serviceId: number;
   title: string;
   description: string;
   image: string | React.ComponentType<{ width?: number; height?: number }>;
-  /** Already formatted (e.g. "₹1,800"); omit to show only "Get Started". */
+  /** customer_pricing of the representative variant (preferred). */
+  pricing?: ServicePricing | null;
+  /** Backend is_starting_price: prefix "From". */
+  fromPrice?: boolean;
+  /** Variant the shown price belongs to; details opens on it. */
+  variantId?: number | null;
+  /** No purchasable variant (purchasable_variant_count 0): Enquire Now, no price. */
+  enquiryOnly?: boolean;
+  /** Legacy pre-formatted price, used only when pricing is absent (older servers). */
   priceText?: string;
   days?: string;
   rating?: number;
@@ -51,6 +62,10 @@ function CategoryCard({
   title,
   description,
   image,
+  pricing,
+  enquiryOnly = false,
+  fromPrice = false,
+  variantId,
   priceText,
   days,
   rating,
@@ -73,13 +88,18 @@ function CategoryCard({
   const handlePress = useCallback(() => {
     // Warm the cache immediately; ServiceDescription will read from it on mount.
     prefetchService(serviceId);
-    navigation.navigate('ServiceDescription', { serviceId, title });
-  }, [navigation, serviceId, title]);
+    navigation.navigate('ServiceDescription', { serviceId, title, variantId: variantId ?? undefined });
+  }, [navigation, serviceId, title, variantId]);
 
   const handleLoadStart = useCallback(() => setImageLoading(true), []);
   const handleLoadEnd = useCallback(() => setImageLoading(false), []);
 
-  const ctaText = priceText ? `${priceText} + Get Started` : 'Get Started';
+  const display = pricing ? getServicePriceDisplay(pricing) : null;
+  const isEnquiry = enquiryOnly || display?.kind === 'enquiry';
+  const ctaText = isEnquiry ? 'Enquire Now' : 'Get Started';
+  // Older servers without customer_pricing keep the plain formatted price.
+  const fallbackPrice = !pricing && !enquiryOnly && priceText ? priceText : null;
+  const a11yPrice = display?.kind === 'price' ? `${fromPrice ? 'from ' : ''}${display.payable}` : fallbackPrice;
   // A service with no reviews shows no stars rather than an alarming "0.0".
   const reviews = formatReviewCount(Number(reviewCount));
   const ratingValue = Number(rating);
@@ -95,7 +115,7 @@ function CategoryCard({
       onPress={handlePress}
       activeOpacity={0.9}
       accessibilityRole="button"
-      accessibilityLabel={`${title}${priceText ? `, ${priceText}` : ''}`}
+      accessibilityLabel={`${title}${a11yPrice ? `, ${a11yPrice}` : ''}`}
     >
       <View style={[styles.imageBox, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
         {isUrlImage ? (
@@ -141,6 +161,12 @@ function CategoryCard({
               </View>
             ) : null}
           </View>
+        ) : null}
+
+        {!enquiryOnly && display?.kind === 'price' ? (
+          <ServicePriceDisplay pricing={pricing} mode="card" fromPrefix={fromPrice} />
+        ) : fallbackPrice ? (
+          <Text style={[styles.fallbackPrice, { color: servicesTheme.colors.text }]}>{fallbackPrice}</Text>
         ) : null}
 
         <LinearGradient
@@ -201,4 +227,5 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   ctaText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '600' },
+  fallbackPrice: { fontSize: 16, fontWeight: '800', marginTop: 8 },
 });
