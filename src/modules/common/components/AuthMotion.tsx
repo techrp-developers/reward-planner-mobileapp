@@ -39,8 +39,8 @@ export function AuthEntrance({ children, delay, enabled, reducedMotion }: {
     }));
     return () => cancelAnimation(progress);
   }, [delay, enabled, progress, reducedMotion]);
+  // Slide only: content must stay visible even if the animation never runs.
   const style = useAnimatedStyle(() => ({
-    opacity: progress.value,
     transform: [{ translateY: (1 - progress.value) * 16 }],
   }));
   return <Animated.View style={style}>{children}</Animated.View>;
