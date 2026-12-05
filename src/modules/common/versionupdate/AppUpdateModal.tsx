@@ -284,7 +284,7 @@ export function AppUpdateModal({
   };
 
   const primaryCTA: Record<State, string> = {
-    maintenance: "Got It",
+    maintenance: "Check Again",
     force: "Update Now",
     optional: "Update Now",
   };
@@ -321,7 +321,7 @@ export function AppUpdateModal({
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={maintenance ? onLater : undefined}
+      onRequestClose={() => { if (!maintenance && !forceUpdate) onLater(); }}
     >
       {/* ── Layered background ─────────────────────────────────────────── */}
       <View style={styles.root}>

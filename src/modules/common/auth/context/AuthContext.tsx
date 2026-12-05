@@ -329,6 +329,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } catch (error: any) {
         const status = Number(error?.response?.status || 0);
 
+        // Maintenance blocks user-info even after token refresh succeeds.
+        // Keep restoring the saved session until that endpoint is available;
+        // otherwise exhausting the normal retry limit reveals the login screen.
+        if (status === 503 && error?.response?.data?.maintenance === true) {
+          restoreAttempts -= 1;
+          setIsInitializing(true);
+          restoreRetryRef.current = setTimeout(attemptRestore, 5000);
+          return;
+        }
+
         if (status === 401 || status === 403) {
           // The stored refresh session is definitively invalid/revoked.
           setIsInitializing(false);

@@ -1,9 +1,14 @@
+import { AppState, View } from "react-native";
 import { useEffect, useState } from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { useNavigation } from "@react-navigation/native";
+import axios, { AxiosError } from "axios";
+import api from "../modules/common/auth/api/axios";
 
 import { useAuth } from "../modules/common/auth/context/AuthContext";
 import { checkAppVersion } from "../modules/common/versionupdate/checkAppVersion";
 import { AppUpdateModal } from "../modules/common/versionupdate/AppUpdateModal";
+import { DrainModeBanner } from "../modules/common/versionupdate/DrainModeBanner";
 import { RewardModal } from "../modules/common/reward/RewardModal";
 
 // import Dashbord from "../modules/dashboard/dashboard";
@@ -343,34 +348,79 @@ const MODAL_HIDDEN: VersionModalState = {
 // const BYPASS_LOGIN_SCREEN = true;
 
 export default function RootNavigator() {
+  const navigation = useNavigation();
   const { isAuthenticated, isInitializing, termsAccepted, firstLoginReward, markFirstLoginRewardShown } = useAuth();
   const [versionModal, setVersionModal] = useState<VersionModalState>(MODAL_HIDDEN);
   const [biometricCleared, setBiometricCleared] = useState(false);
+  const [drainMode, setDrainMode] = useState(false);
+  const [drainNoticeDismissed, setDrainNoticeDismissed] = useState(false);
+
+  useEffect(() => {
+    if (!drainMode) setDrainNoticeDismissed(false);
+  }, [drainMode]);
 
   useEffect(() => {
     let mounted = true;
 
+    let checking = false;
+    let checkedVersion = false;
     const checkVersion = async () => {
+      if (checking) return;
+      checking = true;
       const result = await checkAppVersion();
+      checking = false;
 
       if (!mounted || !result.success) return;
+      setDrainMode(result.drainMode);
 
-      if (result.maintenance || result.updateAvailable) {
+      const showUpdate = !checkedVersion && result.updateAvailable;
+      checkedVersion = true;
+      if (result.maintenance || showUpdate) {
         setVersionModal({
           visible: true,
           maintenance: result.maintenance,
           forceUpdate: result.forceUpdate,
           updateUrl: result.updateUrl,
         });
+      } else {
+        setVersionModal(previous => previous.maintenance
+          ? { ...result, visible: result.updateAvailable }
+          : previous);
       }
     };
 
+    // Only an explicit maintenance response locks browsing. Drain-mode 503s
+    // reject new transactions without locking the rest of the app.
+    const onApiError = (error: AxiosError<{ maintenance?: boolean; drain_mode?: boolean }>) => {
+      if (mounted && error.response?.status === 503 && error.response.data?.drain_mode === true) {
+        setDrainMode(true);
+      }
+      if (mounted && error.response?.status === 503 && error.response.data?.maintenance === true) {
+        setVersionModal({ ...MODAL_HIDDEN, visible: true, maintenance: true });
+      }
+      return Promise.reject(error);
+    };
+    const apiInterceptor = api.interceptors.response.use(undefined, onApiError);
+    const legacyInterceptor = axios.interceptors.response.use(undefined, onApiError);
+    const unsubscribeNavigation = navigation.addListener("state", () => void checkVersion());
+
     checkVersion();
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") void checkVersion();
+    }, 15000);
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") void checkVersion();
+    });
 
     return () => {
+      clearInterval(timer);
+      subscription.remove();
+      unsubscribeNavigation();
+      api.interceptors.response.eject(apiInterceptor);
+      axios.interceptors.response.eject(legacyInterceptor);
       mounted = false;
     };
-  }, []);
+  }, [navigation]);
 
   // Show Splash while: (a) session is hydrating, OR (b) authenticated but
   // terms status API call hasn't resolved yet (termsAccepted is still null).
@@ -426,12 +476,17 @@ export default function RootNavigator() {
 
   return (
     <>
-      {navigator}
+      <View style={{ flex: 1 }}>
+        {drainMode && !drainNoticeDismissed && !versionModal.visible && !showSplash && (
+          <DrainModeBanner onClose={() => setDrainNoticeDismissed(true)} />
+        )}
+        {navigator}
+      </View>
       <BiometricLockScreen
         // The biometric gate protects an existing authenticated session. Showing
         // it over the logged-out auth stack can leave users on its dark modal
         // while the native biometric availability check is still pending.
-        visible={!showSplash && isAuthenticated && !biometricCleared}
+        visible={!versionModal.maintenance && !showSplash && isAuthenticated && !biometricCleared}
         onSuccess={() => setBiometricCleared(true)}
         onUseFallback={() => setBiometricCleared(true)}
       />
@@ -440,10 +495,20 @@ export default function RootNavigator() {
         forceUpdate={versionModal.forceUpdate}
         maintenance={versionModal.maintenance}
         updateUrl={versionModal.updateUrl}
-        onLater={() => setVersionModal(MODAL_HIDDEN)}
+        onLater={async () => {
+          if (versionModal.maintenance) {
+            const result = await checkAppVersion();
+            if (result.success) {
+              setDrainMode(result.drainMode);
+              setVersionModal({ ...result, visible: result.maintenance || result.updateAvailable });
+            }
+          } else if (!versionModal.forceUpdate) {
+            setVersionModal(MODAL_HIDDEN);
+          }
+        }}
       />
       <RewardModal
-        visible={showRewardModal}
+        visible={!versionModal.visible && showRewardModal}
         points={firstLoginReward ?? 0}
         onClose={markFirstLoginRewardShown}
       />
