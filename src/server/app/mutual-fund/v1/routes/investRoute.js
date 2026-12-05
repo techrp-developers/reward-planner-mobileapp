@@ -115,4 +115,3 @@ function createInvestRouter({ services, config, auth, adminAuth }) {
 }
 
 module.exports = { createInvestRouter };
-  

@@ -341,3 +341,4 @@ class GlobalController {
   }
 }
 module.exports = new GlobalController();
+  
