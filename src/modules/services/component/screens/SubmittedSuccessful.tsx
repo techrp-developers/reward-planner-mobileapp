@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { HomeStackParamList } from '../../navigation/type';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import Successfully from '../constant/Successfully';
-import ReturnHomeButton from '../../../common/order/ReturnHomeButton';
+import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
+import { returnToModuleHome } from '../../../common/order/returnToModuleHome';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 
 type SubmittedSuccessfulRoute = RouteProp<HomeStackParamList, 'SubmittedSuccessful'>;
@@ -20,7 +21,9 @@ function SubmittedSuccessful({ navigation }: any) {
   const title = route.params?.title ?? 'Enquiry Submitted Successfully';
   const description =
     route.params?.description ?? 'Our team will review the details and get back to you shortly.';
-  const enquiryId = route.params?.enquiryId ?? '#RP-ENQ-19472';
+  // Only a real server reference is shown; never a placeholder.
+  const enquiryId = route.params?.enquiryId || undefined;
+  const referenceLabel = route.params?.referenceLabel;
   const redirectToHome = route.params?.redirectToHome ?? false;
   const redirectDelayMs = route.params?.redirectDelayMs ?? DEFAULT_REDIRECT_DELAY_MS;
 
@@ -34,7 +37,7 @@ function SubmittedSuccessful({ navigation }: any) {
     }, 1000);
 
     const redirect = setTimeout(() => {
-      navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+      returnToModuleHome(navigation);
     }, redirectDelayMs);
 
     return () => {
@@ -44,14 +47,14 @@ function SubmittedSuccessful({ navigation }: any) {
   }, [redirectToHome, redirectDelayMs, navigation]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: servicesTheme.colors.background }}>
-      {/* BACK BUTTON */}
-      <TouchableOpacity 
-        style={styles.backButton} 
-        onPress={() => navigation?.goBack()}
-      >
-        <MaterialIcons name="chevron-left" size={32} color={servicesTheme.colors.text} />
-      </TouchableOpacity>
+    <View style={{ flex: 1, backgroundColor: servicesTheme.colors.background }}>
+      <OrderHeading
+        title={title}
+        showHelp={false}
+        showHomeButton
+        interceptSystemBack
+        fallbackRouteNames={['Home']}
+      />
 
       <View style={{ flex: 1 }}>
         <Successfully
@@ -59,6 +62,7 @@ function SubmittedSuccessful({ navigation }: any) {
           title={title}
           description={description}
           enquiryId={enquiryId}
+          referenceLabel={referenceLabel}
         />
 
         {redirectToHome && (
@@ -66,8 +70,6 @@ function SubmittedSuccessful({ navigation }: any) {
             Redirecting to home in {secondsLeft}s…
           </Text>
         )}
-        <ReturnHomeButton />
-
         {/* APP RATING CARD */}
         <View style={[styles.wrapper, { backgroundColor: servicesTheme.isDark ? '#181811' : '#FFFADF' }]}>
           <View style={styles.iconWrap}>
@@ -82,7 +84,7 @@ function SubmittedSuccessful({ navigation }: any) {
           </View>
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -94,13 +96,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: -8,
     marginBottom: 8,
-  },
-  backButton: {
-    position: 'absolute',
-    top: 20, 
-    left: 16,
-    zIndex: 10, 
-    padding: 8,
   },
   wrapper: {
     marginHorizontal: 16,

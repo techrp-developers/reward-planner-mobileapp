@@ -20,8 +20,23 @@ import { getServiceImageUrl } from '../../utils/serviceImage';
 import { useCategoryServices } from '../../hooks/useCategoryServices';
 import { getCachedService, prefetchServiceDetails } from '../../utils/serviceCache';
 import type { CategoryServiceItem } from '../../services/categoryServices';
-import CartHead from '../constant/navbar/CartHead';
+import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
+import HeaderCartButton from '../common/HeaderCartButton';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { formatInr } from '../../utils/formatInr';
+import { TAB_BAR_HEIGHT } from '../../../../bottombar/BottomTabs';
+
+/** Soft lavender page behind white cards (dark mode keeps the theme background). */
+const usePageBackground = () => {
+  const { isDark, colors } = useServicesTheme();
+  return isDark ? colors.background : '#F4EFFF';
+};
+
+const formatDays = (days: unknown) => {
+  const n = Number(days);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return n === 1 ? '1 Day' : `${n} Days`;
+};
 
 type RouteProps = RouteProp<
   HomeStackParamList,
@@ -93,6 +108,7 @@ function GovernmentDocumentSkeleton() {
 export default function Government_Document_Screen() {
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const servicesTheme = useServicesTheme();
+  const pageBackground = usePageBackground();
   const route = useRoute<RouteProps>();
   const categoryId = Number(route?.params?.categoryId || 0);
   const hasNavigatedRef = useRef(false);
@@ -161,8 +177,12 @@ export default function Government_Document_Screen() {
           title={item.name}
           description={item.description}
           image={getServiceImageUrl(item.service_image, 'small')}
-          priceText={`₹${item.price}`}
-          days={`${item.estimated_days} Days`}
+          pricing={item.pricing}
+          enquiryOnly={item.enquiryOnly}
+          fromPrice={item.isStartingPrice}
+          variantId={item.startingVariantId}
+          priceText={formatInr(String(item.price ?? '')) ?? undefined}
+          days={formatDays(item.estimated_days)}
           rating={item.rating}
           reviewCount={item.review_count}
         />
@@ -172,7 +192,7 @@ export default function Government_Document_Screen() {
 
   if (!Number.isFinite(categoryId) || categoryId <= 0) {
     return (
-      <View style={[styles.root, { backgroundColor: servicesTheme.colors.background }]}>
+      <View style={[styles.root, { backgroundColor: pageBackground }]}>
         <View style={styles.centeredState}>
           <Text style={[styles.stateText, { color: servicesTheme.colors.muted }]}>Unable to open this category.</Text>
         </View>
@@ -181,15 +201,20 @@ export default function Government_Document_Screen() {
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: servicesTheme.colors.background }]}>
-      <CartHead />
+    <View style={[styles.root, { backgroundColor: pageBackground }]}>
+      <ScreenHeader
+        title={route?.params?.title || directTitle || 'Services'}
+        onBackPress={() => navigation.goBack()}
+        rightAction={<HeaderCartButton onPress={() => navigation.navigate('CartScreen')} />}
+        compact
+      />
 
       {loading ? (
         <View style={styles.scrollContent}>
           <View style={styles.categoryContainer}>
             <GovernmentDocumentSkeleton />
           </View>
-          <NeedHelpBanner />
+          <NeedHelpBanner categoryId={categoryId} />
         </View>
       ) : error ? (
         <View style={styles.centeredState}>
@@ -208,7 +233,7 @@ export default function Government_Document_Screen() {
           updateCellsBatchingPeriod={50}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
-          ListFooterComponent={<NeedHelpBanner />}
+          ListFooterComponent={<NeedHelpBanner categoryId={categoryId} />}
           ListEmptyComponent={
             <View style={styles.centeredState}>
               <Text style={[styles.stateText, { color: servicesTheme.colors.muted }]}>No services found in this category.</Text>
@@ -226,7 +251,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFF',
   },
   scrollContent: {
-    paddingBottom: 24,
+    paddingTop: 12,
+    // Clear the floating bottom tab bar so the help card is fully visible.
+    paddingBottom: TAB_BAR_HEIGHT + 16,
   },
   categoryContainer: {
     marginTop: 10,

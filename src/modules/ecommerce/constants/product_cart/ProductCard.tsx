@@ -1,3 +1,4 @@
+import appI18n from '../../../../i18n';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -59,7 +60,11 @@ const getRpPriceText = (rpPrice: unknown): string | undefined => {
     return undefined;
   }
 
-  const numericRpPrice = Number(rpPrice);
+  const normalizedRpPrice =
+    typeof rpPrice === "string"
+      ? rpPrice.replace(/[^0-9.-]/g, "")
+      : rpPrice;
+  const numericRpPrice = Number(normalizedRpPrice);
 
   if (!Number.isFinite(numericRpPrice) || numericRpPrice <= 0) {
     return undefined;
@@ -229,12 +234,12 @@ const ProductCardComponent = ({
     const parsedVariantId = Number(resolvedVariantId ?? variantId);
 
     if (!parsedProductId || Number.isNaN(parsedProductId)) {
-      Alert.alert("Wishlist", "Invalid product");
+      Alert.alert(appI18n.t('common:wishlist'), appI18n.t('common:invalidProduct'));
       return;
     }
 
     if (!parsedVariantId || Number.isNaN(parsedVariantId)) {
-      Alert.alert("Wishlist", "Product variant is missing");
+      Alert.alert(appI18n.t('common:wishlist'), appI18n.t('common:missingVariant'));
       return;
     }
 
@@ -248,7 +253,7 @@ const ProductCardComponent = ({
         error?.response?.data?.error ||
         error?.message ||
         "Failed to update wishlist";
-      Alert.alert("Wishlist", String(message));
+      Alert.alert(appI18n.t('common:wishlist'), String(message));
     } finally {
       setWishLoading(false);
     }
@@ -393,7 +398,7 @@ const ProductCardComponent = ({
             style={[
               styles.price,
               {
-                fontSize: calculations.fontSizePrice,
+                fontSize: calculations.fontSizeOriginal,
                 color: rpPriceText ? RP_PRICE_COLOR : theme.text,
               },
             ]}
@@ -430,12 +435,20 @@ const ProductCard = React.memo(ProductCardComponent, (prevProps, nextProps) => {
     prevItem?.discount_percent === nextItem?.discount_percent &&
     prevItem?.rp_price === nextItem?.rp_price &&
     prevItem?.rpPrice === nextItem?.rpPrice &&
+    prevItem?.rp_amount === nextItem?.rp_amount &&
+    prevItem?.rpAmount === nextItem?.rpAmount &&
+    prevItem?.reward_price === nextItem?.reward_price &&
+    prevItem?.rewardPrice === nextItem?.rewardPrice &&
+    prevItem?.member_price === nextItem?.member_price &&
+    prevItem?.memberPrice === nextItem?.memberPrice &&
     prevItem?.price === nextItem?.price &&
     prevItem?.selling_price === nextItem?.selling_price &&
     prevItem?.final_price === nextItem?.final_price &&
     prevItem?.originalPrice === nextItem?.originalPrice &&
     prevItem?.original_price === nextItem?.original_price &&
     prevItem?.mrp === nextItem?.mrp &&
+    prevItem?.compare_at_price === nextItem?.compare_at_price &&
+    prevItem?.regular_price === nextItem?.regular_price &&
     getProductImage(prevItem) === getProductImage(nextItem) &&
     prevItem?.product_name === nextItem?.product_name &&
     prevItem?.title === nextItem?.title &&

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,13 +14,13 @@ import OrderStatusJourney, { OrderStatusItem } from "../../common/order/OrderSta
 import DeliveryDetailsCard from "../../common/order/DeliveryDetailsCard";
 import PriceDetailsCard from "../../common/order/PriceDetailsCard";
 import OfferDetails from '../../common/order/OfferDetails';
-import ReturnHomeButton from '../../common/order/ReturnHomeButton';
 import type { AppliedOffer } from '../../common/order/appliedOffer';
 import InvoiceAndServiceBanner from "../../common/order/InvoiceAndServiceBanner";
 import ProductCarousel from "../components/order/ProductCarousel";
 import { fetchOrderDetails, OrderItemReturnRequest } from "../api/OrderApi";
 import { fetchAllProducts, getProductImageUrl } from "../api/ProductApi";
 import { useAppTheme } from "../../../theme/ThemeContext";
+import { ORDER_PAYMENT_FLOW_ROUTES } from "../../common/order/returnToModuleHome";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type OrderConfirmedRoute = RouteProp<HomeStackParamList, "OrderConfirmedScreen">;
@@ -125,7 +126,6 @@ type OrderDetailsResponse = {
         reward_coins_used?: number;
         reward_coins_earned?: number;
         reward_coins_potential?: number;
-        bag_discount?: number;
         order_total?: string | number;
     };
 };
@@ -166,9 +166,17 @@ const toTitleCase = (value?: string) => {
 };
 
 export default function OrderConfirmedScreen() {
+  const { t: translateUi } = useTranslation('common');
     const navigation = useNavigation<Nav>();
     const route = useRoute<OrderConfirmedRoute>();
     const { isDark, theme } = useAppTheme();
+    const helpContext = navigation.getState().routeNames.map(String).includes('ServiceOrderDetail')
+        ? 'services'
+        : 'ecommerce';
+    const handleHelpPress = useCallback(
+        () => navigation.navigate('HelpForm', { context: helpContext }),
+        [helpContext, navigation],
+    );
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -392,7 +400,6 @@ export default function OrderConfirmedScreen() {
     const rewardCoinsEarned = Number(orderData?.summary?.reward_coins_earned ?? 0);
     const rewardCoinsPotential = Number(orderData?.summary?.reward_coins_potential ?? 0);
     const isRewardCredited = Boolean(orderData?.order?.is_reward_credited);
-    const bagDiscount = Number(orderData?.summary?.bag_discount ?? 0);
     const orderTotal = Number(orderData?.summary?.order_total ?? orderData?.order?.total_amount ?? 0);
 
     const cancellationGrace = orderData?.order?.cancellation_grace;
@@ -449,11 +456,15 @@ export default function OrderConfirmedScreen() {
 
     if (loading) {
         return (
-            <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+            <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
                 <OrderHeading
-                    title="Order Confirmed"
-                    onBackPress={() => navigation.goBack()}
+                    title={translateUi('common:orderConfirmed')}
                     isDark={isDark}
+                    showHomeButton
+                    interceptSystemBack
+                    fallbackRouteNames={["MyOrder", "Home"]}
+                    blockedPreviousRouteNames={ORDER_PAYMENT_FLOW_ROUTES}
+                    onHelpPress={handleHelpPress}
                 />
                 <View style={styles.centeredState}>
                     <ActivityIndicator size="large" color={theme.primary} />
@@ -465,11 +476,15 @@ export default function OrderConfirmedScreen() {
 
     if (error || !orderData?.order) {
         return (
-            <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+            <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
                 <OrderHeading
-                    title="Order Confirmed"
-                    onBackPress={() => navigation.goBack()}
+                    title={translateUi('common:orderConfirmed')}
                     isDark={isDark}
+                    showHomeButton
+                    interceptSystemBack
+                    fallbackRouteNames={["MyOrder", "Home"]}
+                    blockedPreviousRouteNames={ORDER_PAYMENT_FLOW_ROUTES}
+                    onHelpPress={handleHelpPress}
                 />
                 <View style={styles.centeredState}>
                     <Text style={styles.errorText}>{error || "Unable to load order details."}</Text>
@@ -479,11 +494,15 @@ export default function OrderConfirmedScreen() {
     }
 
     return (
-        <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+        <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
             <OrderHeading
-                title="Order Confirmed"
-                onBackPress={() => navigation.goBack()}
+                title={translateUi('common:orderConfirmed')}
                 isDark={isDark}
+                showHomeButton
+                interceptSystemBack
+                fallbackRouteNames={["MyOrder", "Home"]}
+                blockedPreviousRouteNames={ORDER_PAYMENT_FLOW_ROUTES}
+                onHelpPress={handleHelpPress}
             />
 
             <ScrollView
@@ -491,7 +510,6 @@ export default function OrderConfirmedScreen() {
                 showsVerticalScrollIndicator={false}
             >
                 {/* Product Card */}
-                <ReturnHomeButton />
                 <OrderItemCard
                     image={
                         firstItem?.image ? (
@@ -672,7 +690,6 @@ export default function OrderConfirmedScreen() {
                     offerSavings={(orderData.items ?? []).reduce((sum, item) => sum + Number(item.offer?.savings || 0), 0)}
                     itemTotal={itemTotal}
                     deliveryFee={shippingTotal}
-                    bagDiscount={bagDiscount}
                     rewardDiscount={rewardDiscount}
                     orderTotal={orderTotal}
                     rewardEarned={rewardCoinsEarned}

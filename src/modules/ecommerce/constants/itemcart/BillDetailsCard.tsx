@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../utils/formatMoney';
 import React, { useEffect, useMemo } from 'react'
 import { View, Text, StyleSheet, Switch } from 'react-native'
@@ -14,7 +15,6 @@ type Props = {
   subtotal?: number
   totalDiscount?: number
   finalTotal?: number
-  bagDiscount?: number
   shippingCharges?: number
   shippingLabel?: string
   showShippingCharges?: boolean
@@ -36,7 +36,6 @@ export default function BillDetailsCard({
   onUseRewardsChange,
   subtotal,
   finalTotal,
-  bagDiscount = 0,
   shippingCharges = 0,
   shippingLabel = 'Shipping Charges',
   showShippingCharges = true,
@@ -46,12 +45,12 @@ export default function BillDetailsCard({
   showRedeemableCoins = false,
   onPayableChange,
 }: Props) {
+  const { t: translateUi } = useTranslation('common');
   const { isDark, theme } = useAppTheme()
   const safeCartTotal = useMemo(() => Math.max(0, Number(cartTotal ?? subtotal ?? 0)), [cartTotal, subtotal])
   const safeFinalPayable = useMemo(() => Math.max(0, Number(finalPayable ?? finalTotal ?? 0)), [finalPayable, finalTotal])
   const safeRewardEarn = useMemo(() => Math.max(0, Number(totalRewardEarn || 0)), [totalRewardEarn])
   const safeRedeemed = useMemo(() => Math.max(0, Number(totalRedeemed || 0)), [totalRedeemed])
-  const safeBagDiscount = useMemo(() => Math.max(0, Number(bagDiscount || 0)), [bagDiscount])
   const safeShipping = useMemo(() => Math.max(0, Number(shippingCharges || 0)), [shippingCharges])
   const safeHandlingFees = useMemo(() => Math.max(0, Number(handlingFees || 0)), [handlingFees])
   const safeAvailableRewards = useMemo(
@@ -69,7 +68,7 @@ export default function BillDetailsCard({
 
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <Text style={[styles.title, { color: theme.text }]}>Bill Details</Text>
+      <Text style={[styles.title, { color: theme.text }]}>{translateUi('common:billDetails')}</Text>
 
       <View style={styles.rewardToggleRow}>
         <View>
@@ -98,16 +97,11 @@ export default function BillDetailsCard({
 
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
-      <MemoRow label="Item Total" value={formatAmount(safeCartTotal)} />
-      <MemoRow
-        label="Bag Discount"
-        value={formatAmount(safeBagDiscount)}
-        valueStyle={safeBagDiscount > 0 ? styles.negative : undefined}
-      />
+      <MemoRow label={translateUi('common:itemTotal')} value={formatAmount(safeCartTotal)} />
 
       {rewardDiscount > 0 && (
         <MemoRow
-          label="Reward Discount"
+          label={translateUi('common:rewardDiscount')}
           value={`-${formatAmount(rewardDiscount)}`}
           valueStyle={styles.negative}
         />
@@ -124,7 +118,7 @@ export default function BillDetailsCard({
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
       <View style={styles.totalRow}>
-        <Text style={[styles.totalLabel, { color: theme.text }]}>Order Total</Text>
+        <Text style={[styles.totalLabel, { color: theme.text }]}>{translateUi('common:orderTotal')}</Text>
         <Text style={[styles.totalValue, { color: theme.text }]}>{formatAmount(payableAmount)}</Text>
       </View>
 

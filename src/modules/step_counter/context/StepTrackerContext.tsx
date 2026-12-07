@@ -7,7 +7,7 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState, type AppStateStatus, Linking } from 'react-native';
+import { AppState, type AppStateStatus, NativeModules, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,12 +17,18 @@ import {
   initialize,
   openHealthConnectDataManagement,
   readRecords,
+  requestPermission,
   SdkAvailabilityStatus,
 } from 'react-native-health-connect';
+import type { Permission } from 'react-native-health-connect';
 
 import { syncStepsToServer, type GoalSyncData } from '../api/Stepsapi';
 import { fetchProfileStepStatus } from '../api/ProfileAPI';
 import { fitnessQueryKeys } from '../api/fitnessQueryKeys';
+import { useAuth } from '../../common/auth/context/AuthContext';
+import { stepSyncStorageKey } from '../utils/stepData';
+import i18n from "../../../i18n";
+import { logFitnessAndroid } from '../utils/pendingFitnessSetup';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -59,14 +65,27 @@ export type StepTrackerContextValue = {
 const MIN_STEP_DIFF   = 100;
 const COOLDOWN_MS     = 15 * 60 * 1000; // 15 minutes
 
-const STORAGE_LAST_SYNC = '@step_tracker/last_synced_steps';
-const STORAGE_SETUP     = 'fitness_setup_completed';
+// Health permission is device- and platform-specific. Never let an Android
+// Health Connect completion (or backend account flag) bypass Apple Health
+// onboarding on a new iPhone.
+const STORAGE_SETUP = Platform.select({
+  ios: 'fitness_setup_completed_ios_healthkit',
+  default: 'fitness_setup_completed',
+}) as string;
 
-const HC_PACKAGE = 'com.google.android.healthconnect.controller';
+const HC_PACKAGE = 'com.google.android.apps.healthdata';
+const IOS_STEPS_PERMISSION = { accessType: 'read', recordType: 'Steps' };
+const HealthKitManager = NativeModules.HealthKitManager as {
+  isAvailable(): Promise<boolean>;
+  requestAuthorization(): Promise<boolean>;
+  hasHandledAuthorization(): Promise<boolean>;
+  getStepCount(startDate: number, endDate: number): Promise<number>;
+  openHealthApp(): Promise<boolean>;
+} | undefined;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function hasStepsPerm(permissions: any[]): boolean {
+export function hasStepsPerm(permissions: any[]): boolean {
   return permissions.some(p => {
     // Some library versions return raw Android permission strings
     if (typeof p === 'string') {
@@ -121,16 +140,30 @@ const StepTrackerContext = createContext<StepTrackerContextValue | null>(null);
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
 export function StepTrackerProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const accountId = user?.user_id ?? null;
+  return <StepTrackerSession key={accountId ?? "pending"} accountId={accountId}>{children}</StepTrackerSession>;
+}
+
+function StepTrackerSession({ children, accountId }: { children: ReactNode; accountId: number | null }) {
+  const storageLastSync = stepSyncStorageKey(accountId ?? "pending");
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const queryClient = useQueryClient();
 
   // ── Refs: never cause re-renders, always current ──────────────────────────
   const initialized       = useRef(false);
+  const androidPermissionRequest = useRef(false);
+  const androidVerification = useRef<Promise<any[]> | null>(null);
+  const previousAppState = useRef(AppState.currentState);
   const isSyncing         = useRef(false);  // sync lock — prevents concurrent API calls
   const lastSyncedSteps   = useRef(-1);     // -1 = never synced this session
   const lastSyncedDate    = useRef<string | null>(null);
   const lastSyncTime      = useRef(0);
   const stepsRef          = useRef(0);      // mirror of steps state for closures
-  const stepDataStateRef  = useRef<StepDataState>('loading'); // sync mirror so callbacks read fresh state
 
   // ── State ─────────────────────────────────────────────────────────────────
   const [steps,               setSteps]               = useState(0);
@@ -147,7 +180,8 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
 
   // ── Restore persisted state on mount ─────────────────────────────────────
   useEffect(() => {
-    AsyncStorage.multiGet([STORAGE_LAST_SYNC, STORAGE_SETUP]).then(async pairs => {
+    AsyncStorage.multiGet([storageLastSync, STORAGE_SETUP]).then(async pairs => {
+      if (!active.current) return;
       const [lastSyncPair, setupPair] = pairs;
       const today = localDateString(new Date());
       const rawLastSync = lastSyncPair[1];
@@ -169,7 +203,7 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
 
       if (setupPair[1] === 'true') {
         setIsSetupComplete(true);
-      } else {
+      } else if (Platform.OS !== 'ios') {
         // AsyncStorage is wiped on reinstall — check the backend so users who
         // already completed setup on a previous install skip onboarding entirely.
         try {
@@ -184,13 +218,21 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
         }
       }
     }).catch(() => {});
-  }, []);
+  }, [storageLastSync]);
 
   // ── Sync gate — only reads refs, safe to call anywhere ───────────────────
   const shouldSync = (count: number): boolean => {
     const today = localDateString(new Date());
     if (count <= 0) return false;
     if (isSyncing.current) return false;
+
+    if (Platform.OS === 'ios') {
+      // The dashboard can read steps immediately from HealthKit, but the
+      // server also needs the first few steps for summaries and rewards.
+      if (lastSyncedDate.current !== today || lastSyncedSteps.current < 0) return true;
+      if (count <= lastSyncedSteps.current) return false;
+      return Date.now() - lastSyncTime.current >= 60_000;
+    }
 
     if (lastSyncedDate.current !== today) {
       // New day — skip cooldown (fresh start) but still require MIN_STEP_DIFF
@@ -209,18 +251,19 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
 
   // ── Internal sync (accepts explicit count to avoid stale closure issues) ──
   const doSync = useCallback(async (count: number): Promise<void> => {
-    if (!shouldSync(count)) return;
+    if (accountId == null || !active.current || !shouldSync(count)) return;
 
     isSyncing.current = true;
     try {
       const payload = buildPayload(count);
       const res = await syncStepsToServer(payload);
-      if (!res.success) throw new Error(res.message || 'Sync failed');
+      if (!active.current) return;
+      if (!res.success) throw new Error(res.message || i18n.t("stepCounter:r2.syncFailed"));
 
       lastSyncedDate.current  = payload.date;
       lastSyncedSteps.current = count;
       lastSyncTime.current    = Date.now();
-      await AsyncStorage.setItem(STORAGE_LAST_SYNC, JSON.stringify({ date: payload.date, steps: count }));
+      await AsyncStorage.setItem(storageLastSync, JSON.stringify({ date: payload.date, steps: count }));
 
       // Show the celebration for either a completed daily goal OR a newly
       // unlocked lifetime achievement — these are now independent (the
@@ -231,22 +274,33 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
 
       setHealthConnectError(null);
       queryClient.invalidateQueries({ queryKey: fitnessQueryKeys.all });
-      console.log(`[Steps] Synced ${count} steps ✓`);
     } catch (e: any) {
-      console.warn('[Steps] Sync failed:', e);
+      logFitnessAndroid('STEP_SYNC_FAILED');
       setHealthConnectError(`Steps sync failed: ${e?.message || 'network error'}`);
     } finally {
       isSyncing.current = false;
     }
-  }, [queryClient]); // queryClient is stable from useQueryClient()
+  }, [accountId, queryClient, storageLastSync]);
 
   // ── Read Health Connect + conditionally sync ──────────────────────────────
-  const readAndSync = useCallback(async (): Promise<number> => {
+  const readAndSync = useCallback(async (): Promise<number | null> => {
+    if (!active.current) return null;
     setLoading(true);
     setStepDataState('loading');
     try {
       const now   = new Date();
       const start = new Date(); start.setHours(0, 0, 0, 0);
+
+      if (Platform.OS === 'ios') {
+        if (!HealthKitManager) throw new Error('Apple Health integration is unavailable');
+        const total = Number(await HealthKitManager.getStepCount(start.getTime(), now.getTime())) || 0;
+        setSteps(total);
+        const nextState: StepDataState = total > 0 ? 'ok' : 'no_steps_today';
+        setStepDataState(nextState);
+        setHealthConnectError(null);
+        if (total > 0) await doSync(total);
+        return total;
+      }
 
       const timeRangeFilter = {
         operator:  'between' as const,
@@ -256,6 +310,7 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
 
       let total = 0;
       let records: any[] = [];
+      let aggregated = false;
 
       try {
         const aggregate = await aggregateRecord({
@@ -263,11 +318,9 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
           timeRangeFilter,
         });
         total = Number(aggregate.COUNT_TOTAL) || 0;
-        console.log(
-          `[Steps] Aggregated ${total} steps today from origins: ${JSON.stringify(aggregate.dataOrigins || [])}`,
-        );
-      } catch (aggregateError: any) {
-        console.warn('[Steps] Aggregate read failed, falling back to records:', aggregateError?.message);
+        aggregated = true;
+      } catch {
+        logFitnessAndroid('STEPS_AGGREGATE_FAILED');
       }
 
       if (total <= 0) {
@@ -276,9 +329,9 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
           records = Array.isArray(result?.records) ? result.records :
                     Array.isArray(result) ? result as any[] : [];
           total = sumStepRecords(records);
-          console.log(`[Steps] Raw read ${total} steps today (${records.length} records, origins: ${records.map((r: any) => r?.metadata?.dataOrigin).join(', ')})`);
         } catch (readError: any) {
-          console.warn('[Steps] readRecords failed:', readError?.message);
+          if (!aggregated) throw readError;
+          logFitnessAndroid('STEPS_RECORD_READ_FAILED');
         }
       }
 
@@ -294,21 +347,19 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
           hasHistory = broad.records.length > 0;
         } catch {}
         const nextState: StepDataState = hasHistory ? 'no_steps_today' : 'no_source';
-        stepDataStateRef.current = nextState;
         setStepDataState(nextState);
         setSteps(0);
         return 0;
       }
 
-      stepDataStateRef.current = 'ok';
       setStepDataState('ok');
       setSteps(total);
       await doSync(total);
       return total;
     } catch (err: any) {
-      console.warn('[Steps] HC read error:', err?.message);
+      logFitnessAndroid('STEP_READ_FAILED');
       setHealthConnectError(err?.message || String(err));
-      return 0;
+      return null;
     } finally {
       setLoading(false);
     }
@@ -317,67 +368,65 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
   // ── Initialize HC + verify permissions ───────────────────────────────────
   const initAndCheck = useCallback(async (): Promise<any[]> => {
     try {
-      if (!initialized.current) {
-        console.log('[Steps] Initializing Health Connect SDK (once)');
-        // Try Android 14+ built-in HC package first, fall back to standalone app package
-        let ok = await initialize(HC_PACKAGE).catch(() => false as boolean);
-        if (!ok) {
-          ok = await initialize('com.google.android.apps.healthdata').catch(() => false as boolean);
-        }
-        if (!ok) {
-          setHealthConnectError('Health Connect could not be initialized');
+      if (Platform.OS === 'ios') {
+        const available = Boolean(HealthKitManager && await HealthKitManager.isAvailable());
+        setHealthConnectStatus(available ? String(SdkAvailabilityStatus.SDK_AVAILABLE) : '0');
+        if (!available) {
+          setHealthConnectError('Apple Health is not available on this device');
           setStepDataState('no_permission');
           setLoading(false);
           return [];
         }
-        initialized.current = true;
-      }
 
-      // Check both provider packages: Android 14+ built-in and the standalone app
-      let sdkStatus = await getSdkStatus(HC_PACKAGE).catch(() => SdkAvailabilityStatus.SDK_UNAVAILABLE);
-      if (sdkStatus !== SdkAvailabilityStatus.SDK_AVAILABLE) {
-        sdkStatus = await getSdkStatus('com.google.android.apps.healthdata').catch(() => SdkAvailabilityStatus.SDK_UNAVAILABLE);
-      }
-      setHealthConnectStatus(String(sdkStatus));
-
-      if (sdkStatus !== SdkAvailabilityStatus.SDK_AVAILABLE) {
-        // Health Connect is completely uninstalled — if the user previously
-        // completed setup, reset that flag so they are routed back through
-        // onboarding (where they'll be prompted to reinstall HC) instead of
-        // landing on a broken Dashboard with 0 steps and no explanation.
-        // Only do this for SDK_UNAVAILABLE (gone entirely), not for
-        // SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED (installed but needs update —
-        // the user shouldn't lose their onboarding progress in that case).
-        if (sdkStatus === SdkAvailabilityStatus.SDK_UNAVAILABLE) {
-          const wasSetup = await AsyncStorage.getItem(STORAGE_SETUP).catch(() => null);
-          if (wasSetup === 'true') {
-            await AsyncStorage.removeItem(STORAGE_SETUP).catch(() => {});
-            setIsSetupComplete(false);
-          }
+        const setupComplete = await AsyncStorage.getItem(STORAGE_SETUP).catch(() => null);
+        const authorizationHandled = await HealthKitManager!.hasHandledAuthorization().catch(() => false);
+        if (setupComplete === 'true' || authorizationHandled) {
+          const granted = [IOS_STEPS_PERMISSION];
+          setGrantedPermissions(granted);
+          setHealthConnectError(null);
+          return granted;
         }
-        const msg = sdkStatus === SdkAvailabilityStatus.SDK_UNAVAILABLE
-          ? 'Health Connect not installed'
-          : 'Health Connect needs setup';
-        setHealthConnectError(msg);
+        setGrantedPermissions([]);
+        setHealthConnectError('Apple Health Steps permission not granted');
         setStepDataState('no_permission');
         setLoading(false);
         return [];
       }
 
-      let granted = await getGrantedPermissions();
-      console.log('[Steps] getGrantedPermissions raw:', JSON.stringify(granted));
-
-      // On some devices/versions the permission store needs a moment to settle
-      // after initialization — retry once with a short delay if we get nothing back.
-      if (granted.length === 0) {
-        await new Promise<void>(r => setTimeout(r, 1500));
-        granted = await getGrantedPermissions();
-        console.log('[Steps] getGrantedPermissions retry:', JSON.stringify(granted));
+      // The SDK selects the system implementation on Android 14+. The package
+      // argument identifies the standalone provider on earlier Android versions.
+      const sdkStatus = await getSdkStatus(HC_PACKAGE);
+      if (!active.current) return [];
+      logFitnessAndroid(sdkStatus === SdkAvailabilityStatus.SDK_AVAILABLE ? 'SDK_STATUS_AVAILABLE' : 'SDK_STATUS_UNAVAILABLE');
+      if (sdkStatus !== SdkAvailabilityStatus.SDK_AVAILABLE) {
+        initialized.current = false;
+        setGrantedPermissions([]);
+        setHealthConnectStatus(String(sdkStatus));
+        setHealthConnectError(i18n.t(sdkStatus === SdkAvailabilityStatus.SDK_UNAVAILABLE
+          ? "stepCounter:r2.healthConnectUnsupported"
+          : "stepCounter:r2.healthConnectNeedsSetup"));
+        setStepDataState('no_permission');
+        setLoading(false);
+        return [];
       }
 
+      if (!initialized.current) {
+        if (!(await initialize(HC_PACKAGE))) {
+          throw new Error(i18n.t("stepCounter:onboarding.genericError"));
+        }
+        initialized.current = true;
+      }
+
+      if (!active.current) return [];
+      logFitnessAndroid('VERIFY_STEPS_PERMISSION');
+      const granted = await getGrantedPermissions();
+      if (!active.current) return [];
+
       setGrantedPermissions(granted);
+      setHealthConnectStatus(String(sdkStatus));
 
       if (!hasStepsPerm(granted)) {
+        logFitnessAndroid('STEPS_PERMISSION_MISSING');
         setHealthConnectError('Steps permission not granted');
         setStepDataState('no_permission');
         setLoading(false);
@@ -385,30 +434,41 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
       }
 
       setHealthConnectError(null);
+      logFitnessAndroid('STEPS_PERMISSION_GRANTED');
       return granted;
     } catch (err: any) {
-      if (
-        err?.message?.includes('Service not available') ||
-        err?.message?.includes('IllegalStateException')
-      ) {
+      if (!active.current) return [];
+      if (Platform.OS === 'android') {
+        logFitnessAndroid('PERMISSION_CHECK_FAILED');
         initialized.current = false;
-        setHealthConnectStatus('0');
-        setHealthConnectError('Health Connect not installed');
+        setHealthConnectStatus(null);
+        setGrantedPermissions([]);
         setStepDataState('no_permission');
-      } else {
-        setHealthConnectError(err?.message || String(err));
       }
+      setHealthConnectError(err?.message || String(err));
       setLoading(false);
       return [];
     }
   }, []);
 
+  const verifyAccess = useCallback(() => {
+    if (Platform.OS !== 'android') return initAndCheck();
+    if (androidVerification.current) {
+      logFitnessAndroid('DUPLICATE_PERMISSION_CHECK_COALESCED');
+      return androidVerification.current;
+    }
+    const verification = initAndCheck().finally(() => { androidVerification.current = null; });
+    androidVerification.current = verification;
+    return verification;
+  }, [initAndCheck]);
+
   // ── Public API ─────────────────────────────────────────────────────────────
 
   const refreshSteps = useCallback(async () => {
-    const granted = await initAndCheck();
-    if (hasStepsPerm(granted)) await readAndSync();
-  }, [initAndCheck, readAndSync]);
+    if (!active.current || androidPermissionRequest.current) return;
+    const granted = await verifyAccess();
+    if (active.current && !androidPermissionRequest.current && hasStepsPerm(granted)) await readAndSync();
+  }, [verifyAccess, readAndSync]);
 
   // Public syncSteps() reads from stepsRef so it's never stale in callbacks
   const syncSteps = useCallback(async () => {
@@ -416,75 +476,93 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
   }, [doSync]);
 
   const requestStepsPermission = useCallback(async (): Promise<boolean> => {
+    if (Platform.OS === 'android') {
+      if (androidPermissionRequest.current) {
+        logFitnessAndroid('DUPLICATE_PERMISSION_REQUEST_IGNORED');
+        return false;
+      }
+      androidPermissionRequest.current = true;
+    }
     try {
-      // Re-check the permission granted through Health Connect before completing
-      // onboarding. Do not call requestPermission() here: this screen only enables
-      // Continue after access is granted, and some controller versions crash the
-      // process with ActivityNotFoundException when that dialog is reopened.
-      const granted = await initAndCheck();
+      if (Platform.OS === 'ios') {
+        if (!HealthKitManager || !(await HealthKitManager.isAvailable())) {
+          setHealthConnectError('Apple Health is not available on this device');
+          return false;
+        }
+        const authorized = await HealthKitManager.requestAuthorization();
+        if (!authorized) {
+          setHealthConnectError('Please allow Steps access in Apple Health');
+          return false;
+        }
+        setGrantedPermissions([IOS_STEPS_PERMISSION]);
+        await readAndSync();
+        await AsyncStorage.setItem(STORAGE_SETUP, 'true');
+        setIsSetupComplete(true);
+        setHealthConnectError(null);
+        return true;
+      }
 
-      setGrantedPermissions(granted);
+      logFitnessAndroid('REQUEST_STEPS_PERMISSION');
+      let granted = await verifyAccess();
+      if (!active.current || !initialized.current) return false;
+      if (!hasStepsPerm(granted)) {
+        try {
+          const bridge = NativeModules.AndroidStepsPermission as { request(): Promise<void> } | undefined;
+          if (bridge) await bridge.request();
+          else {
+            // Metro can still serve this JS to an older installed debug APK.
+            const perms: Permission[] = [{ accessType: 'read', recordType: 'Steps' }];
+            await requestPermission(perms);
+          }
+          logFitnessAndroid('PERMISSION_RESULT_RECEIVED');
+        } catch {
+          logFitnessAndroid('PERMISSION_REQUEST_INTERRUPTED');
+        }
+        if (!active.current) return false;
+        granted = await verifyAccess();
+      }
+      if (!active.current) return false;
 
       if (!hasStepsPerm(granted)) {
-        await AsyncStorage.removeItem(STORAGE_SETUP);
-        setIsSetupComplete(false);
-        setHealthConnectError('Enable Steps permission in Health Connect → App permissions');
+        logFitnessAndroid('STEPS_PERMISSION_DENIED_OR_CANCELLED');
         return false;
       }
 
-      await readAndSync();
-
-      // If no fitness app is writing steps to Health Connect at all, keep the user
-      // in onboarding so they can connect a source — completing setup now would
-      // leave them permanently stuck with 0 steps and no way back.
-      // Use the ref (not state) because React state updates are async and would
-      // be stale at this point in the same async call chain.
-      if (stepDataStateRef.current === 'no_source') {
-        setHealthConnectError(
-          'No step data found. Open Google Fit or Samsung Health, enable Health Connect sync, then tap Continue.',
-        );
-        return false;
-      }
-
-      // Permission is granted and we have a usable data source — mark setup complete.
-      // Steps may still be 0 for today (user hasn't walked yet); that's fine.
-      await AsyncStorage.setItem(STORAGE_SETUP, 'true');
       setIsSetupComplete(true);
-      setHealthConnectError(null);
+      readAndSync();
       return true;
     } catch (err: any) {
       setHealthConnectError(err?.message || String(err));
       return false;
+    } finally {
+      androidPermissionRequest.current = false;
     }
-  }, [initAndCheck, readAndSync]);
+  }, [verifyAccess, readAndSync]);
 
   const openHealthConnect = useCallback(async () => {
     try {
-      // Mirror the same two-package fallback used in initAndCheck so Android 9-13
-      // users (standalone HC app) are sent to the data management screen, not the Play Store.
-      let status: number = SdkAvailabilityStatus.SDK_UNAVAILABLE;
-      try { status = await getSdkStatus(HC_PACKAGE); } catch {}
-      if (status !== SdkAvailabilityStatus.SDK_AVAILABLE) {
-        try { status = await getSdkStatus('com.google.android.apps.healthdata'); } catch {}
-      }
-
-      if (status !== SdkAvailabilityStatus.SDK_AVAILABLE) {
-        try {
-          await Linking.openURL('market://details?id=com.google.android.apps.healthdata');
-        } catch {
-          await Linking.openURL('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata');
+      if (Platform.OS === 'ios') {
+        if (!HealthKitManager) return;
+        const authorized = await HealthKitManager.requestAuthorization();
+        if (authorized) {
+          setGrantedPermissions([IOS_STEPS_PERMISSION]);
+          setHealthConnectError(null);
+          await readAndSync();
+        } else {
+          setHealthConnectError('Apple Health authorization was not completed');
         }
         return;
       }
-      openHealthConnectDataManagement();
-    } catch {
-      try {
-        await Linking.openURL('market://details?id=com.google.android.apps.healthdata');
-      } catch {
-        await Linking.openURL('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata');
+
+      if (await getSdkStatus(HC_PACKAGE) === SdkAvailabilityStatus.SDK_AVAILABLE) {
+        logFitnessAndroid('OPEN_HEALTH_CONNECT_SETTINGS');
+        openHealthConnectDataManagement(HC_PACKAGE);
       }
+    } catch (error) {
+      logFitnessAndroid('HEALTH_SETTINGS_LAUNCH_FAILED');
+      setHealthConnectError(error instanceof Error ? error.message : String(error));
     }
-  }, []);
+  }, [readAndSync]);
 
   const dismissCelebration = useCallback(() => setCelebrationData(null), []);
 
@@ -492,11 +570,16 @@ export function StepTrackerProvider({ children }: { children: ReactNode }) {
   // The ref is updated every render so the listener always calls the latest logic.
   const appStateHandlerRef = useRef<(s: AppStateStatus) => void>(() => {});
   appStateHandlerRef.current = async (nextState: AppStateStatus) => {
+    if (Platform.OS === 'android') {
+      if (previousAppState.current === nextState) return;
+      previousAppState.current = nextState;
+    }
     if (nextState === 'active') {
+      logFitnessAndroid('APP_RESUME');
       console.log('[Steps] App foregrounded — refreshing');
-      const granted = await initAndCheck();
-      if (hasStepsPerm(granted)) await readAndSync();
+      await refreshSteps();
     } else if (nextState === 'background') {
+      logFitnessAndroid('APP_BACKGROUND');
       // Sync once when the user leaves the app
       console.log('[Steps] App backgrounded — syncing current steps');
       await doSync(stepsRef.current);

@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from "react";
+import { useTranslation } from 'react-i18next';
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -8,7 +9,9 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  Platform,
 } from "react-native";
+import FastImage from "@d11/react-native-fast-image";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -23,10 +26,26 @@ import {
   getMyNotifications,
   markAllNotificationsAsRead,
   markNotificationAsRead,
+  NOTIFICATION_PAGE_SIZE,
+  reportNotificationOpened,
   type NotificationItem,
 } from "./NotificationAPI";
+import { queryClient } from "../../../query/queryClient";
+import { resolveNotificationTarget } from "../../common/notifications/notificationRouting";
+import { getNotificationImage, parsePushData } from "../../common/notifications/pushPayload";
+import { subscribeNotificationsChanged } from "../../common/notifications/notificationEvents";
+import { openConversationIfOwned } from "../../common/notifications/chatNotificationTarget";
 
 type Nav = NativeStackNavigationProp<any>;
+
+// Keeps the navbar bell in step with changes made on this screen.
+const refreshBellBadge = () =>
+  queryClient.invalidateQueries({ queryKey: ["notification", "badge"] });
+
+const mergeById = (current: NotificationItem[], next: NotificationItem[]) => {
+  const seen = new Set(current.map(item => item.notification_id));
+  return [...current, ...next.filter(item => !seen.has(item.notification_id))];
+};
 
 const ICON_MAP: Record<string, string> = {
   "shopping-bag": "shopping-outline",
@@ -104,6 +123,7 @@ function isUnread(item: NotificationItem) {
 }
 
 function Notification() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const { isDark, theme } = useAppTheme();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -111,6 +131,13 @@ function Notification() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [badgeCount, setBadgeCount] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [failedArtwork, setFailedArtwork] = useState<Record<string, true>>({});
+  const navigatedFromInbox = useRef(false);
+  // Only the latest list request may write state, so a slow older response
+  // cannot overwrite newer data (e.g. focus reload racing a push refresh).
+  const requestIdRef = useRef(0);
   const themed = useMemo(
     () =>
       StyleSheet.create({
@@ -135,6 +162,7 @@ function Notification() {
   );
 
   const loadNotifications = useCallback(async (refresh = false) => {
+    const requestId = ++requestIdRef.current;
     if (refresh) setRefreshing(true);
     else setLoading(true);
     setError("");
@@ -144,31 +172,68 @@ function Notification() {
         getMyNotifications(),
         getNotificationBadge(),
       ]);
+      if (requestId !== requestIdRef.current) return;
       const fetched = notificationsRes.success ? notificationsRes.data : [];
 
       setNotifications(fetched);
+      setHasMore(fetched.length >= NOTIFICATION_PAGE_SIZE);
       setBadgeCount(
         badgeRes.success ? badgeRes.count : fetched.filter(isUnread).length
       );
     } catch (err: any) {
+      if (requestId !== requestIdRef.current) return;
       setError(err?.message || "Failed to load notifications");
       setNotifications([]);
+      setHasMore(false);
       setBadgeCount(0);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
+  const loadMoreNotifications = useCallback(async () => {
+    const lastId = notifications[notifications.length - 1]?.notification_id;
+    if (!hasMore || loadingMore || loading || refreshing || !lastId) return;
+
+    const requestId = requestIdRef.current;
+    setLoadingMore(true);
+    try {
+      const res = await getMyNotifications({ beforeId: lastId });
+      if (requestId !== requestIdRef.current) return;
+      const page = res.success ? res.data : [];
+      const merged = mergeById(notifications, page);
+      setNotifications(merged);
+      // Older backends ignore before_id and resend page one; stop when nothing new arrives.
+      setHasMore(page.length >= NOTIFICATION_PAGE_SIZE && merged.length > notifications.length);
+    } catch {
+      // Keep what is already shown; the next scroll to the end retries.
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, loading, loadingMore, notifications, refreshing]);
+
   useFocusEffect(
     useCallback(() => {
+      navigatedFromInbox.current = false;
       loadNotifications();
+      // A push received while this screen is open should appear without a manual refresh.
+      return subscribeNotificationsChanged(() => loadNotifications(true));
     }, [loadNotifications])
   );
 
   const handleNotificationPress = (item: NotificationItem) => {
-    const actionUrl = String(item.action_url || "").trim();
-    const referenceId = String(item.reference_id || "").trim();
+    if (navigatedFromInbox.current) return;
+    const target = resolveNotificationTarget({ ...parsePushData(item), metadata: item.metadata });
+    if (target.route !== "Notification") navigatedFromInbox.current = true;
+
+    reportNotificationOpened(item.notification_id, {
+      app_state: "inbox",
+      outcome: target.isFallback ? "fallback" : "opened_target",
+      destination_type: target.destinationType,
+    }).catch(() => undefined);
 
     if (isUnread(item)) {
       setNotifications(prev =>
@@ -179,38 +244,18 @@ function Notification() {
         )
       );
       setBadgeCount(prev => Math.max(0, prev - 1));
-      markNotificationAsRead(item.notification_id).catch(() => loadNotifications(true));
+      markNotificationAsRead(item.notification_id)
+        .then(refreshBellBadge)
+        .catch(() => loadNotifications(true));
     }
 
-    if (actionUrl === "/wallet") {
-      navigation.navigate("WalletHistory");
-      return;
-    }
-
-    const ecommerceOrderMatch = actionUrl.match(/\/orders\/order-details\/(\d+)/);
-    if (ecommerceOrderMatch?.[1]) {
-      navigation.navigate("OrderConfirmedScreen", {
-        order_id: Number(ecommerceOrderMatch[1]),
-      });
-      return;
-    }
-
-    const serviceOrderMatch = actionUrl.match(/\/service-orders\/([^/]+)/);
-    const serviceDocsMatch = actionUrl.match(
-      /\/service-order-documents\/parent-documents\/([^/]+)/
-    );
-    const parentOrderId = serviceOrderMatch?.[1] || serviceDocsMatch?.[1];
-
-    if (parentOrderId || item.reference_type === "service_order") {
-      navigation.navigate("ServiceStack", {
-        screen: "ServiceOrderDetail",
-        params: { parent_order_id: parentOrderId || referenceId },
-      });
-      return;
-    }
-
-    if (actionUrl === "/fitness") {
-      navigation.navigate("RewardStack");
+    // Unknown destinations resolve to this inbox, so there is nowhere to go.
+    const route: string = target.route;
+    if (route !== "Notification") navigation.navigate(route, target.params);
+    if (target.conversationId) {
+      openConversationIfOwned(target.conversationId, (next, params) =>
+        navigation.navigate(next, params),
+      ).catch(() => undefined);
     }
   };
 
@@ -227,6 +272,7 @@ function Notification() {
 
     try {
       await markAllNotificationsAsRead();
+      refreshBellBadge();
     } catch {
       setNotifications(previousNotifications);
       setBadgeCount(previousBadgeCount);
@@ -238,9 +284,9 @@ function Notification() {
       "Delete notification",
       "Remove this notification from your list?",
       [
-        { text: "Cancel", style: "cancel" },
+        { text: translateUi('common:cancel'), style: "cancel" },
         {
-          text: "Delete",
+          text: translateUi('common:delete'),
           style: "destructive",
           onPress: async () => {
             const previousNotifications = notifications;
@@ -256,6 +302,7 @@ function Notification() {
 
             try {
               await deleteNotification(item.notification_id);
+              if (isUnread(item)) refreshBellBadge();
             } catch {
               setNotifications(previousNotifications);
               setBadgeCount(previousBadgeCount);
@@ -268,6 +315,35 @@ function Notification() {
 
   const renderNotification = ({ item }: { item: NotificationItem }) => {
     const unread = isUnread(item);
+    const artwork = Platform.OS === "android" ? getNotificationImage(item) : null;
+    if (artwork && !failedArtwork[artwork]) {
+      return (
+        <TouchableOpacity
+          accessibilityRole="button"
+          activeOpacity={0.85}
+          style={[styles.card, themed.card, unread && themed.unreadCard, styles.artworkCard]}
+          onPress={() => handleNotificationPress(item)}
+          onLongPress={() => handleDeleteNotification(item)}
+        >
+          <FastImage
+            testID="notification-artwork"
+            source={{ uri: artwork, cache: FastImage.cacheControl.web }}
+            resizeMode={FastImage.resizeMode.contain}
+            style={[styles.artwork, { backgroundColor: theme.card }]}
+            onError={() => setFailedArtwork(current => ({ ...current, [artwork]: true }))}
+          />
+          <View style={styles.artworkContent}>
+            <View style={styles.titleRow}>
+              <Text style={[styles.title, themed.text]}>{item.title}</Text>
+              {unread ? <View style={styles.unreadDot} testID="notification-unread" /> : null}
+            </View>
+            <Text style={[styles.message, themed.mutedText]}>{item.message}</Text>
+            <Text style={[styles.time, themed.mutedText, styles.artworkTime]}>{formatNotificationTime(item.created_at)}</Text>
+          </View>
+        </TouchableOpacity>
+      );
+    }
+
     const highPriority = item.priority === "high";
     const meta = getModuleMeta(item.module, highPriority);
     const metaBackground = isDark ? `${meta.color}20` : meta.bg;
@@ -334,7 +410,7 @@ function Notification() {
   return (
     <SafeAreaView style={[styles.safe, themed.screen]}>
       <OrderHeading
-        title="Notifications"
+        title={translateUi('common:notifications')}
         onBackPress={() => navigation.goBack()}
         showHelp={false}
         isDark={isDark}
@@ -359,7 +435,7 @@ function Notification() {
           <MaterialCommunityIcons name="alert-circle-outline" size={42} color="#DC2626" />
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={() => loadNotifications()}>
-            <Text style={styles.retryText}>Try Again</Text>
+            <Text style={styles.retryText}>{translateUi('common:tryAgain')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -369,6 +445,13 @@ function Notification() {
           renderItem={renderNotification}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          onEndReached={loadMoreNotifications}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            loadingMore ? (
+              <ActivityIndicator style={styles.footerLoader} color="#6D5AE6" />
+            ) : null
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -402,6 +485,15 @@ function Notification() {
                       : "You are all caught up"}
                   </Text>
                 </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={translateUi('common:notificationSettings')}
+                  activeOpacity={0.78}
+                  style={[styles.summaryIcon, styles.settingsButton]}
+                  onPress={() => navigation.navigate("NotificationSettings")}
+                >
+                  <MaterialCommunityIcons name="cog-outline" size={21} color="#FFFFFF" />
+                </TouchableOpacity>
               </LinearGradient>
               {notifications.length > 0 ? (
                 <View style={styles.sectionHeader}>
@@ -551,6 +643,22 @@ const styles = StyleSheet.create({
     borderColor: "#CFC5FF",
     backgroundColor: "#FFFEFF",
   },
+  artworkCard: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    padding: 0,
+    overflow: "hidden",
+  },
+  artwork: {
+    width: "100%",
+    aspectRatio: 2,
+  },
+  artworkContent: {
+    padding: 15,
+  },
+  artworkTime: {
+    marginTop: 8,
+  },
   iconWrap: {
     width: 44,
     height: 44,
@@ -676,5 +784,12 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 13,
     fontWeight: "700",
+  },
+  footerLoader: {
+    paddingVertical: 14,
+  },
+  settingsButton: {
+    marginRight: 0,
+    marginLeft: 10,
   },
 });

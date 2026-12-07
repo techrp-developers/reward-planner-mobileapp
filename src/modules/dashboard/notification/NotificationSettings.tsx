@@ -1,146 +1,517 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import { useTranslation } from 'react-i18next';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  AppState,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useAppTheme } from "../../../theme/ThemeContext";
 import OrderHeading from "../../ecommerce/constants/heading/OrderHeading";
 import {
+  buildQuietHoursUpdate,
   getNotificationPreferences,
   updateNotificationPreferences,
-  type NotificationLanguage,
   type NotificationPreferences,
-} from "./notificationPreferencesAPI";
+  type NotificationPreferencesUpdate,
+} from "./NotificationAPI";
+import {
+  getNotificationPermissionState,
+  openNotificationSystemSettings,
+  requestNotificationPermission,
+  type NotificationPermissionState,
+} from "../../common/notifications/pushPermission";
+import { pushRegistrar } from "../../common/notifications/pushRegistration";
+import { getChannelStates, type ChannelState } from "../../common/notifications/pushDisplay";
+import { GENERAL_CHANNEL_ID, KNOWN_CHANNEL_IDS, UPDATES_CHANNEL_ID } from "../../common/notifications/pushConfig";
+import { showDebugTestNotification } from "../../common/notifications/pushDebug";
+import { NotificationPermissionPrompt } from "../../common/notifications/NotificationPermissionPrompt";
 
-const LANGUAGES: { value: NotificationLanguage; label: string }[] = [
-  { value: "en", label: "English" },
-  { value: "hi", label: "हिंदी" },
-  { value: "mr", label: "मराठी" },
+type ConsentField = "marketing_enabled" | "engagement_enabled";
+
+const CONSENT_OPTIONS: Array<{ field: ConsentField; title: string; description: string }> = [
+  {
+    field: "marketing_enabled",
+    title: "Offers & promotions",
+    description: "Deals, discounts and partner offers.",
+  },
+  {
+    field: "engagement_enabled",
+    title: "Engagement notifications",
+    description: "Challenges, streaks and suggestions to earn more rewards.",
+  },
 ];
-const QUIET_START = "22:00";
-const QUIET_END = "07:00";
 
-/**
- * Push notification preferences. Promotional switches start OFF until the
- * employee turns them on: no saved choice is never treated as consent.
- */
-export default function NotificationSettings() {
+// Always sent (no backend switch exists for these); Android still lets the
+// user silence or block each channel, so show what the phone will actually do.
+const ALWAYS_ON: Array<{ icon: string; title: string; description: string; channelId: string }> = [
+  { icon: "package-variant-closed", title: "Orders & transactions", description: "Orders, bookings, payments and account security.", channelId: GENERAL_CHANNEL_ID },
+  { icon: "message-text-outline", title: "Chat & messages", description: "Direct and group messages.", channelId: GENERAL_CHANNEL_ID },
+  { icon: "gift-outline", title: "Rewards & recognition", description: "Points, badges and announcements.", channelId: UPDATES_CHANNEL_ID },
+];
+
+const channelLabel = (channel?: ChannelState) => {
+  if (!channel) return null;
+  if (channel.blocked || channel.importance === 0) return "Off on this phone";
+  if (channel.importance === null) return null;
+  if (channel.importance >= 4) return "Pop-up alerts";
+  if (channel.importance === 3) return "Sound, no pop-up";
+  return "Silent";
+};
+
+const QUIET_HOUR_PRESETS: Array<{ label: string; start: string | null; end: string | null }> = [
+  { label: "Off", start: null, end: null },
+  { label: "10 PM – 7 AM", start: "22:00", end: "07:00" },
+  { label: "11 PM – 8 AM", start: "23:00", end: "08:00" },
+  { label: "9 PM – 9 AM", start: "21:00", end: "09:00" },
+];
+
+const REGISTRATION_LABELS: Record<string, string> = {
+  registered: "Connected",
+  registered_unattributed: "Connected",
+  registering: "Connecting…",
+  retrying: "Retrying…",
+  failed: "Not connected",
+  idle: "Not connected",
+};
+
+function NotificationSettings() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
-  const { isDark } = useAppTheme();
-  const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
-  const savingRef = useRef(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { isDark, theme } = useAppTheme();
+  const [permission, setPermission] = useState<NotificationPermissionState | null>(null);
+  const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
+  const [savingField, setSavingField] = useState<ConsentField | "quiet_hours" | null>(null);
+  const [saveError, setSaveError] = useState("");
+  const [registrationState, setRegistrationState] = useState(pushRegistrar.getStatus().state);
+  const [channels, setChannels] = useState<ChannelState[]>([]);
+  const [debugMessage, setDebugMessage] = useState("");
+  const [previewPrompt, setPreviewPrompt] = useState(false);
 
-  const load = useCallback(() => {
-    setError("");
-    getNotificationPreferences()
-      .then(setPrefs)
-      .catch(() => setError("Could not load your notification settings."));
+  const themed = useMemo(
+    () =>
+      StyleSheet.create({
+        screen: { backgroundColor: isDark ? "#09090B" : "#F5F3FA" },
+        card: {
+          backgroundColor: isDark ? "#18181B" : "#FFFFFF",
+          borderColor: isDark ? "rgba(255,255,255,0.24)" : "#ECE8F4",
+        },
+        text: { color: theme.text },
+        mutedText: { color: theme.secondaryText },
+        divider: { backgroundColor: isDark ? "rgba(255,255,255,0.12)" : "#ECE8F4" },
+        chip: { borderColor: isDark ? "rgba(255,255,255,0.24)" : "#DDD6FE" },
+      }),
+    [isDark, theme.secondaryText, theme.text],
+  );
+
+  // Everything the user can change outside the app: permission, channels, registration.
+  const refreshPermission = useCallback(() => {
+    getNotificationPermissionState().then(setPermission).catch(() => setPermission("denied"));
+    getChannelStates().then(setChannels).catch(() => setChannels([]));
+    setRegistrationState(pushRegistrar.getStatus().state);
   }, []);
-  useEffect(load, [load]);
 
-  const save = async (update: Partial<Omit<NotificationPreferences, "stored">>) => {
-    if (!prefs || savingRef.current) return;
-    savingRef.current = true;
-    setSaving(true);
+  // Bumped by every load and every save. A load whose response arrives after a
+  // newer load or a save started is stale (it may predate the saved change) and
+  // must not overwrite the switches.
+  const preferenceRequest = useRef(0);
+
+  const loadPreferences = useCallback(async () => {
+    const request = ++preferenceRequest.current;
+    setLoading(true);
+    setUnavailable(false);
     try {
-      setPrefs(await updateNotificationPreferences(update));
+      const next = await getNotificationPreferences();
+      if (request === preferenceRequest.current) setPreferences(next);
     } catch {
-      Alert.alert("Not saved", "Your change was not confirmed. Please try again. Notification preferences may be temporarily unavailable.");
+      if (request === preferenceRequest.current) setUnavailable(true);
     } finally {
-      savingRef.current = false;
-      setSaving(false);
+      if (request === preferenceRequest.current) setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshPermission();
+      loadPreferences();
+    }, [loadPreferences, refreshPermission]),
+  );
+
+  // Re-check after the user comes back from Android notification settings.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") refreshPermission();
+    });
+    return () => subscription.remove();
+  }, [refreshPermission]);
+
+  const handlePermissionAction = async () => {
+    if (permission === "not_requested") {
+      setPermission(await requestNotificationPermission());
+      return;
+    }
+    openNotificationSystemSettings();
+  };
+
+  // Optimistic save of exactly the fields in `changes`. On rejection the
+  // previous values come back and an error shows; a success is shown only with
+  // the values the backend returned. Its response is newer than any load that
+  // started before or during the save, so those loads are discarded.
+  const savePreferences = async (
+    savingKey: ConsentField | "quiet_hours",
+    changes: NotificationPreferencesUpdate,
+    errorMessage: string,
+  ) => {
+    if (!preferences || savingField) return;
+    const previous = preferences;
+    preferenceRequest.current += 1;
+    setSaveError("");
+    setSavingField(savingKey);
+    setPreferences({ ...preferences, ...changes });
+
+    try {
+      const saved = await updateNotificationPreferences(changes);
+      preferenceRequest.current += 1;
+      setLoading(false);
+      setUnavailable(false);
+      setPreferences(saved);
+    } catch {
+      setPreferences(previous);
+      setSaveError(errorMessage);
+    } finally {
+      setSavingField(null);
     }
   };
 
-  const text = { color: isDark ? "#F3F4F6" : "#111827" };
-  const muted = { color: isDark ? "#9CA3AF" : "#6B7280" };
-  const card = { backgroundColor: isDark ? "#1F2937" : "#FFFFFF" };
-  const quietOn = Boolean(prefs?.quiet_hours_start && prefs?.quiet_hours_end);
+  // Only an explicit toggle by the user changes consent, and only that field is sent.
+  const handleToggle = (field: ConsentField, value: boolean) =>
+    savePreferences(field, { [field]: value }, "Could not save your choice. Please try again.");
+
+  const handleQuietHours = (start: string | null, end: string | null) => {
+    const update = buildQuietHoursUpdate(start, end);
+    if (!update) return;
+    return savePreferences("quiet_hours", update, "Could not save quiet hours. Please try again.");
+  };
+
+  const currentQuietHours = preferences?.quiet_hours_start && preferences?.quiet_hours_end
+    ? `${preferences.quiet_hours_start}–${preferences.quiet_hours_end}`
+    : null;
+  // A custom range set elsewhere is shown as-is rather than silently replaced.
+  const quietHourChoices = currentQuietHours &&
+    !QUIET_HOUR_PRESETS.some(p => p.start && `${p.start}–${p.end}` === currentQuietHours)
+    ? [...QUIET_HOUR_PRESETS, {
+        label: currentQuietHours,
+        start: preferences!.quiet_hours_start,
+        end: preferences!.quiet_hours_end,
+      }]
+    : QUIET_HOUR_PRESETS;
+
+  const permissionGranted = permission === "granted";
 
   return (
-    <SafeAreaView style={[styles.safe, isDark ? styles.safeDark : styles.safeLight]}>
-      <OrderHeading title="Notification settings" onBackPress={() => navigation.goBack()} showHelp={false} isDark={isDark} />
-      {!prefs ? (
-        <View style={styles.centered}>
-          {error ? (
-            <TouchableOpacity onPress={load}><Text style={[styles.link]}>{error} Tap to retry.</Text></TouchableOpacity>
-          ) : <ActivityIndicator size="large" color="#6D5AE6" />}
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          {saving ? <Text accessibilityRole="alert" style={muted}>Saving preferences...</Text> : null}
-          <View style={[styles.card, card]}>
-            <Text style={[styles.heading, text]}>Notification language</Text>
-            <Text style={[styles.hint, muted]}>Notifications arrive in this language when a translation is available, otherwise in English.</Text>
-            <View style={styles.languageRow}>
-              {LANGUAGES.map((language) => {
-                const selected = prefs.language === language.value;
-                return (
-                  <TouchableOpacity
-                    key={language.value}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected, disabled: saving }}
-                    disabled={saving}
-                    style={[styles.languageButton, selected && styles.languageSelected]}
-                    onPress={() => save({ language: language.value })}
-                  >
-                    <Text style={[styles.languageText, selected ? styles.languageTextSelected : text]}>{language.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
+    <SafeAreaView style={[styles.safe, themed.screen]}>
+      <OrderHeading
+        title={translateUi('common:notificationSettings')}
+        onBackPress={() => navigation.goBack()}
+        showHelp={false}
+        isDark={isDark}
+      />
+
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={[styles.sectionTitle, themed.mutedText]}>{translateUi('notifications:thisDevice')}</Text>
+        <View style={[styles.card, themed.card]}>
+          <View style={styles.row}>
+            <MaterialCommunityIcons
+              name={permissionGranted ? "bell-check-outline" : "bell-off-outline"}
+              size={22}
+              color={permissionGranted ? "#16A34A" : "#DC2626"}
+            />
+            <View style={styles.rowCopy}>
+              <Text style={[styles.rowTitle, themed.text]}>
+                {permission === null
+                  ? "Checking…"
+                  : permissionGranted
+                    ? "Notifications are on"
+                    : "Notifications are off"}
+              </Text>
+              <Text style={[styles.rowDescription, themed.mutedText]}>
+                {permissionGranted
+                  ? "You will see alerts from Reward Planners on this phone."
+                  : "You will not see alerts on this phone. Updates still appear in your inbox."}
+              </Text>
             </View>
           </View>
-
-          <View style={[styles.card, card]}>
-            <Row label="Marketing notifications" hint="Deals, cart reminders and product updates." value={prefs.marketing_enabled}
-              onChange={(value) => save({ marketing_enabled: value })} disabled={saving} textStyle={text} mutedStyle={muted} />
-            <Row label="Activity and engagement" hint="RP Move nudges, quizzes and colleague birthdays." value={prefs.engagement_enabled}
-              onChange={(value) => save({ engagement_enabled: value })} disabled={saving} textStyle={text} mutedStyle={muted} />
-            <Row label={`Quiet hours (${prefs.quiet_hours_start || QUIET_START} - ${prefs.quiet_hours_end || QUIET_END})`} hint="Hold promotional notifications overnight." value={quietOn}
-              onChange={(value) => save(value ? { quiet_hours_start: QUIET_START, quiet_hours_end: QUIET_END } : { quiet_hours_start: null, quiet_hours_end: null })}
-              disabled={saving} textStyle={text} mutedStyle={muted} />
+          {permission !== null && !permissionGranted ? (
+            <TouchableOpacity style={styles.primaryButton} onPress={handlePermissionAction}>
+              <Text style={styles.primaryButtonText}>
+                {permission === "not_requested" ? "Enable notifications" : "Open notification settings"}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity accessibilityRole="button" onPress={() => openNotificationSystemSettings()}>
+              <Text style={[styles.linkText, styles.settingsLink]}>{translateUi('notifications:openSettings')}</Text>
+            </TouchableOpacity>
+          )}
+          <View style={[styles.divider, themed.divider]} />
+          <View style={styles.statusRow}>
+            <Text style={[styles.rowDescription, themed.mutedText]}>{translateUi('notifications:registration')}</Text>
+            <Text style={[styles.rowDescription, themed.text]}>
+              {REGISTRATION_LABELS[registrationState] || "Not connected"}
+            </Text>
           </View>
+        </View>
 
-          <Text style={[styles.footnote, muted]}>These preferences are separate from your phone notification permission. Marketing and engagement notifications stay off until you enable them.</Text>
-        </ScrollView>
-      )}
+        <Text style={[styles.sectionTitle, themed.mutedText]}>{translateUi('notifications:whatYouReceive')}</Text>
+        <View style={[styles.card, themed.card]}>
+          {ALWAYS_ON.map((item, index) => {
+            const status = channelLabel(channels.find(channel => channel.id === item.channelId));
+            return (
+              <View key={item.title}>
+                {index > 0 ? <View style={[styles.divider, themed.divider]} /> : null}
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityHint={translateUi('notifications:opensAndroid')}
+                  style={styles.row}
+                  onPress={() => openNotificationSystemSettings(item.channelId)}
+                >
+                  <MaterialCommunityIcons name={item.icon} size={22} color="#6D5AE6" />
+                  <View style={styles.rowCopy}>
+                    <Text style={[styles.rowTitle, themed.text]}>{item.title}</Text>
+                    <Text style={[styles.rowDescription, themed.mutedText]}>
+                      {item.description} Always sent{status ? ` · ${status}` : ""}.
+                    </Text>
+                  </View>
+                  <MaterialCommunityIcons name="chevron-right" size={20} color={theme.secondaryText} />
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+
+          {loading ? (
+            <ActivityIndicator style={styles.loader} color="#6D5AE6" />
+          ) : unavailable || !preferences ? (
+            <View style={styles.unavailable}>
+              <Text style={[styles.rowDescription, themed.mutedText]}>
+                {translateUi('notifications:loadFailed')}
+              </Text>
+              <TouchableOpacity onPress={loadPreferences}>
+                <Text style={styles.linkText}>{translateUi('common:tryAgainSentence')}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            CONSENT_OPTIONS.map(option => (
+              <View key={option.field}>
+                <View style={[styles.divider, themed.divider]} />
+                <View style={styles.row}>
+                  <View style={styles.rowCopy}>
+                    <Text style={[styles.rowTitle, themed.text]}>{option.title}</Text>
+                    <Text style={[styles.rowDescription, themed.mutedText]}>{option.description}</Text>
+                  </View>
+                  <Switch
+                    accessibilityLabel={option.title}
+                    value={preferences[option.field]}
+                    disabled={savingField !== null}
+                    onValueChange={value => handleToggle(option.field, value)}
+                    trackColor={{ true: "#A78BFA", false: isDark ? "#3F3F46" : "#D4D4D8" }}
+                    thumbColor={preferences[option.field] ? "#6D5AE6" : "#F4F4F5"}
+                  />
+                </View>
+              </View>
+            ))
+          )}
+
+          {preferences && !loading && !unavailable ? (
+            <View>
+              <View style={[styles.divider, themed.divider]} />
+              <Text style={[styles.rowTitle, themed.text]}>{translateUi('notifications:quietHours')}</Text>
+              <Text style={[styles.rowDescription, themed.mutedText]}>
+                {translateUi('notifications:quietHoursDescription')}
+              </Text>
+              <View style={styles.chipRow}>
+                {quietHourChoices.map(choice => {
+                  const selected =
+                    choice.start === preferences.quiet_hours_start &&
+                    choice.end === preferences.quiet_hours_end;
+                  return (
+                    <TouchableOpacity
+                      key={choice.label}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected, disabled: savingField !== null }}
+                      disabled={savingField !== null || selected}
+                      onPress={() => handleQuietHours(choice.start, choice.end)}
+                      style={[styles.chip, themed.chip, selected && styles.chipSelected]}
+                    >
+                      <Text style={[styles.chipText, themed.text, selected && styles.chipTextSelected]}>
+                        {choice.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+          {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
+        </View>
+
+        {__DEV__ ? (
+          <>
+            <Text style={[styles.sectionTitle, themed.mutedText]}>Debug build only</Text>
+            <View style={[styles.card, themed.card]}>
+              <Text style={[styles.rowDescription, themed.mutedText]}>
+                Shows one local notification on the chosen channel. It does not use Firebase.
+              </Text>
+              <View style={styles.chipRow}>
+                {KNOWN_CHANNEL_IDS.map(channelId => (
+                  <TouchableOpacity
+                    key={channelId}
+                    style={[styles.chip, themed.chip]}
+                    onPress={() =>
+                      showDebugTestNotification(channelId)
+                        .then(() => setDebugMessage(`Shown on ${channelId}`))
+                        .catch(error => setDebugMessage(String(error?.message || error)))
+                    }
+                  >
+                    <Text style={[styles.chipText, themed.text]}>{channelId.replace("reward_planners_", "Test ")}</Text>
+                  </TouchableOpacity>
+                ))}
+                <TouchableOpacity style={[styles.chip, themed.chip]} onPress={() => setPreviewPrompt(true)}>
+                  <Text style={[styles.chipText, themed.text]}>Preview permission prompt</Text>
+                </TouchableOpacity>
+              </View>
+              {debugMessage ? <Text style={[styles.rowDescription, themed.mutedText, styles.debugMessage]}>{debugMessage}</Text> : null}
+            </View>
+            <NotificationPermissionPrompt
+              visible={previewPrompt}
+              onDone={() => {
+                setPreviewPrompt(false);
+                refreshPermission();
+              }}
+            />
+          </>
+        ) : null}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
-function Row({ label, hint, value, onChange, disabled, textStyle, mutedStyle }: {
-  label: string; hint: string; value: boolean; onChange: (value: boolean) => void;
-  disabled: boolean; textStyle: object; mutedStyle: object;
-}) {
-  return (
-    <View style={styles.row}>
-      <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, textStyle]}>{label}</Text>
-        <Text style={[styles.hint, mutedStyle]}>{hint}</Text>
-      </View>
-      <Switch disabled={disabled} value={value} onValueChange={onChange} trackColor={{ true: "#852BAF" }} accessibilityLabel={label} />
-    </View>
-  );
-}
+export default NotificationSettings;
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  safeDark: { backgroundColor: "#111827" },
-  safeLight: { backgroundColor: "#F5F3FF" },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  content: { padding: 16, gap: 16 },
-  card: { borderRadius: 16, padding: 16 },
-  heading: { fontSize: 16, fontWeight: "700" },
-  hint: { fontSize: 12, marginTop: 4 },
-  languageRow: { flexDirection: "row", gap: 8, marginTop: 12 },
-  languageButton: { flex: 1, borderRadius: 12, borderWidth: 1, borderColor: "#D1D5DB", paddingVertical: 10, alignItems: "center" },
-  languageSelected: { backgroundColor: "#852BAF", borderColor: "#852BAF" },
-  languageText: { fontSize: 14, fontWeight: "600" },
-  languageTextSelected: { color: "#FFFFFF" },
-  row: { flexDirection: "row", alignItems: "center", paddingVertical: 10, gap: 12 },
-  rowText: { flex: 1 },
-  rowLabel: { fontSize: 15, fontWeight: "600" },
-  footnote: { fontSize: 12, textAlign: "center" },
-  link: { color: "#6D5AE6", fontWeight: "600", textAlign: "center" },
+  safe: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 18,
+    paddingTop: 6,
+    paddingBottom: 30,
+  },
+  sectionTitle: {
+    marginTop: 12,
+    marginBottom: 8,
+    marginLeft: 2,
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  card: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 15,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  rowCopy: {
+    flex: 1,
+  },
+  rowTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 3,
+  },
+  rowDescription: {
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: "500",
+  },
+  divider: {
+    height: 1,
+    marginVertical: 13,
+  },
+  primaryButton: {
+    marginTop: 14,
+    backgroundColor: "#6D5AE6",
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: "center",
+  },
+  primaryButtonText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  loader: {
+    marginTop: 16,
+  },
+  unavailable: {
+    marginTop: 14,
+    gap: 6,
+  },
+  linkText: {
+    color: "#6D5AE6",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  debugMessage: {
+    marginTop: 10,
+  },
+  settingsLink: {
+    marginTop: 12,
+  },
+  statusRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 10,
+  },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  chipSelected: {
+    backgroundColor: "#6D5AE6",
+    borderColor: "#6D5AE6",
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  chipTextSelected: {
+    color: "#FFFFFF",
+  },
+  errorText: {
+    marginTop: 12,
+    color: "#B91C1C",
+    fontSize: 13,
+    fontWeight: "600",
+  },
 });

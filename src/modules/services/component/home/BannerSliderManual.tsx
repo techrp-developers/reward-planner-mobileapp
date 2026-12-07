@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   ScrollView,
@@ -9,11 +9,145 @@ import {
   Image,
   TouchableOpacity,
   ActivityIndicator,
+  Text,
+  useWindowDimensions,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NavigationProp } from '@react-navigation/native';
 import { HomeStackParamList, type BannerItem } from '../../navigation/type';
 import { useServiceHome } from '../../hooks/useServiceHome';
+import CachedImage from '../../../common/components/CachedImage';
+import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
+import type { HomeBannerItem, SectionOf } from '../../types/ServiceHomeTypes';
+import { HOME_PAGE_MARGIN, useHomeAccent } from './HomeSectionHeader';
+
+const BANNER_FALLBACK_RATIO = 16 / 7;
+
+type DynamicProps = { section: SectionOf<'banner_carousel'> };
+
+/** Figma 01: full-width artwork (16:7 by spec), one per page, dots below. */
+function DynamicBannerSlider({ section }: DynamicProps) {
+  const { width: windowWidth } = useWindowDimensions();
+  const [pageWidth, setPageWidth] = useState(windowWidth);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const openDestination = useServiceHomeNavigation();
+  const accent = useHomeAccent();
+  const banners = section.items;
+  const firstUrl = banners[0]?.image_url;
+  const [naturalRatio, setNaturalRatio] = useState<number | null>(null);
+  // Artwork carries its own text, so it must never be cropped. Size the
+  // carousel from the first banner's real proportions (uploads don't always
+  // match the 16:7 hint); the hint only holds the space until that's known.
+  useEffect(() => {
+    let active = true;
+    setNaturalRatio(null);
+    if (firstUrl) {
+      Image.getSize(
+        firstUrl,
+        (w, h) => { if (active && w > 0 && h > 0) setNaturalRatio(Math.min(Math.max(w / h, 1.2), 3)); },
+        () => undefined,
+      );
+    }
+    return () => { active = false; };
+  }, [firstUrl]);
+  const ratio = naturalRatio ?? section.aspect_ratio ?? BANNER_FALLBACK_RATIO;
+  const multiple = banners.length > 1;
+
+  const onMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const index = Math.round(e.nativeEvent.contentOffset.x / Math.max(pageWidth, 1));
+    setActiveIndex(Math.min(Math.max(index, 0), banners.length - 1));
+  };
+
+  const renderBanner = (banner: HomeBannerItem) => (
+    <View key={banner.key} style={[dynamicStyles.page, { width: pageWidth }]}>
+      <TouchableOpacity
+        activeOpacity={0.9}
+        disabled={!banner.navigation}
+        onPress={() => openDestination(banner.navigation, banner.title)}
+        style={[dynamicStyles.banner, { aspectRatio: ratio }]}
+        accessibilityRole={banner.navigation ? 'button' : 'image'}
+        accessibilityLabel={banner.title || 'Service banner'}
+      >
+        {/* Text baked into the artwork is never cropped; a banner whose shape differs from the first is letterboxed. */}
+        <CachedImage
+          uri={banner.image_url}
+          style={StyleSheet.absoluteFill}
+          resizeMode={banner.text_in_artwork ? 'contain' : 'cover'}
+        />
+        {!banner.text_in_artwork ? (
+          <View style={dynamicStyles.copy} pointerEvents="none">
+            {banner.title ? (
+              <Text style={dynamicStyles.copyTitle} numberOfLines={2}>{banner.title}</Text>
+            ) : null}
+            {banner.subtitle ? (
+              <Text style={dynamicStyles.copySubtitle} numberOfLines={2}>{banner.subtitle}</Text>
+            ) : null}
+            {banner.cta_label ? (
+              <View style={[dynamicStyles.copyCta, { backgroundColor: accent }]}>
+                <Text style={dynamicStyles.copyCtaText} numberOfLines={1}>{`${banner.cta_label} →`}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </TouchableOpacity>
+    </View>
+  );
+
+  return (
+    <View
+      style={dynamicStyles.container}
+      onLayout={(e) => {
+        const next = e.nativeEvent.layout.width;
+        if (next > 0 && Math.abs(next - pageWidth) > 0.5) setPageWidth(next);
+      }}
+    >
+      {multiple ? (
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={onMomentumEnd}
+        >
+          {banners.map(renderBanner)}
+        </ScrollView>
+      ) : (
+        renderBanner(banners[0])
+      )}
+      {multiple ? (
+        <View style={dynamicStyles.dots}>
+          {banners.map((banner, i) => (
+            <View
+              key={banner.key}
+              style={[
+                dynamicStyles.dot,
+                i === activeIndex ? [dynamicStyles.dotActive, { backgroundColor: accent }] : dynamicStyles.dotIdle,
+              ]}
+            />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export default function BannerSliderManual({ section }: Partial<DynamicProps> = {}) {
+  return section ? <DynamicBannerSlider section={section} /> : <LegacyBannerSliderManual />;
+}
+
+const dynamicStyles = StyleSheet.create({
+  container: { marginTop: 8 },
+  page: { paddingHorizontal: HOME_PAGE_MARGIN },
+  banner: { width: '100%', borderRadius: 16, overflow: 'hidden', backgroundColor: '#EFEAFE' },
+  copy: { position: 'absolute', left: 16, top: 14, bottom: 14, width: '58%', justifyContent: 'center' },
+  copyTitle: { fontSize: 19, fontWeight: '800', color: '#1E1B4B' },
+  copySubtitle: { fontSize: 12.5, color: '#374151', marginTop: 4 },
+  copyCta: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
+  copyCtaText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 10, gap: 4 },
+  dot: { height: 6, borderRadius: 3 },
+  dotIdle: { width: 6, backgroundColor: '#D9D9DE' },
+  dotActive: { width: 22 },
+});
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -22,7 +156,7 @@ const CARD_WIDTH = SCREEN_WIDTH * 0.82;
 const SPACING = 12;
 const SNAP_OFFSET = CARD_WIDTH + SPACING;
 
-export default function BannerSliderManual() {
+function LegacyBannerSliderManual() {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
   const { data: homeData, isLoading, error } = useServiceHome();
   const [activeIndex, setActiveIndex] = useState(0);

@@ -1,27 +1,35 @@
 import { AppState, View } from "react-native";
 import { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
 import axios, { AxiosError } from "axios";
 import api from "../modules/common/auth/api/axios";
+import type { NavigatorScreenParams } from "@react-navigation/native";
 
 import { useAuth } from "../modules/common/auth/context/AuthContext";
 import { checkAppVersion } from "../modules/common/versionupdate/checkAppVersion";
 import { AppUpdateModal } from "../modules/common/versionupdate/AppUpdateModal";
 import { DrainModeBanner } from "../modules/common/versionupdate/DrainModeBanner";
 import { RewardModal } from "../modules/common/reward/RewardModal";
+import { shouldOfferPermissionPrompt } from "../modules/common/notifications/pushPermission";
+import { NotificationPermissionPrompt } from "../modules/common/notifications/NotificationPermissionPrompt";
 
 // import Dashbord from "../modules/dashboard/dashboard";
 import { StepTrackerProvider } from "../modules/step_counter/context/StepTrackerContext";
 
 import MainLayout from "./MainLayout";
 import SplashScreen from "../modules/common/auth/screens/SplashScreen";
+import { LaunchPresentationProvider, useLaunchPresentation } from "../modules/common/cms/splash/launchPresentation";
 import TermsGateScreen from "../modules/common/auth/screens/TermsGateScreen";
 import LoginScreen from "../modules/common/auth/screens/LoginScreen";
 import BiometricLockScreen from "../modules/common/auth/screens/BiometricLockScreen";
 import OTPScreen from "../modules/common/auth/screens/OTPScreen";
 import type { AuthStackParamList } from "../modules/common/auth/navigation/types";
 import Dashbord from "../modules/dashboard/dashboard/dashbord";
+import { useLanguagePreference } from "../i18n/LanguageContext";
+import { AppLanguageScreen, FirstLanguageScreen } from "../i18n/LanguageScreens";
+import { logFitnessAndroid, readPendingFitnessSetup } from "../modules/step_counter/utils/pendingFitnessSetup";
 export type { AuthStackParamList };
 
 export type AppStackParamList = {
@@ -38,10 +46,11 @@ export type AppStackParamList = {
   AddAddressMap: { fromCart?: boolean; manageOnly?: boolean } | undefined;
   AddressDetails: undefined | { mode?: 'add' | 'edit'; addressId?: number; manageOnly?: boolean; initialData?: any };
   Profile: { context?: 'dashboard' } | undefined;
+  AppLanguage: undefined;
   InssuranceStack: undefined;
   ServiceStack: undefined;
   HealthStack: undefined;
-  RewardStack: undefined;
+  RewardStack: { moduleName?: string; resumeSetup?: boolean } | undefined;
   BBPSHomeStack: undefined;
   Search: undefined;
   GlobalSearchScreen: undefined;
@@ -65,8 +74,9 @@ export type AppStackParamList = {
 export type RootStackParamList = {
   Splash: undefined;
   Auth: undefined;
-  App: undefined;
+  App: NavigatorScreenParams<AppStackParamList> | undefined;
   TermsGate: undefined;
+  PreferredLanguage: undefined;
   BiometricGate: undefined;
 
 };
@@ -101,6 +111,7 @@ function AppNavigator() {
   return (
     <StepTrackerProvider>
     <AppStack.Navigator
+      id="AppStack"
       screenOptions={{
         ...defaultScreenOptions,
         contentStyle: { backgroundColor: "transparent" },
@@ -108,6 +119,7 @@ function AppNavigator() {
     >
 
       <AppStack.Screen name="Dashboard" component={Dashbord} />
+      <AppStack.Screen name="AppLanguage" component={AppLanguageScreen} />
       <AppStack.Screen
         name="Quiz"
         getComponent={() => require("../modules/games/screens/QuizScreen").default}
@@ -303,7 +315,13 @@ function AppNavigator() {
           require("../modules/dashboard/notification/Notification").default
         }
       />
-      
+      <AppStack.Screen
+        name="NotificationSettings"
+        getComponent={() =>
+          require("../modules/dashboard/notification/NotificationSettings").default
+        }
+      />
+
 
     </AppStack.Navigator>
     </StepTrackerProvider>
@@ -327,6 +345,7 @@ function AppNavigator() {
 //    └─ TermsGate  (first-time acceptance; back gesture + hardware back locked)
 //
 //  isAuthenticated = true, termsAccepted = true
+//    └─ Splash  (launch promotion resolving/visible, bounded; see launchPresentation)
 //    └─ App  (normal app flow)
 
 type VersionModalState = {
@@ -349,7 +368,8 @@ const MODAL_HIDDEN: VersionModalState = {
 
 export default function RootNavigator() {
   const navigation = useNavigation();
-  const { isAuthenticated, isInitializing, termsAccepted, firstLoginReward, markFirstLoginRewardShown } = useAuth();
+  const { user, accessToken, isAuthenticated, isInitializing, termsAccepted, firstLoginReward, markFirstLoginRewardShown } = useAuth();
+  const { preferenceReady, needsLanguageChoice } = useLanguagePreference();
   const [versionModal, setVersionModal] = useState<VersionModalState>(MODAL_HIDDEN);
   const [biometricCleared, setBiometricCleared] = useState(false);
   const [drainMode, setDrainMode] = useState(false);
@@ -358,6 +378,30 @@ export default function RootNavigator() {
   useEffect(() => {
     if (!drainMode) setDrainNoticeDismissed(false);
   }, [drainMode]);
+  const restoreAccount = Platform.OS === "android" && isAuthenticated && preferenceReady && !needsLanguageChoice && termsAccepted === true
+    ? user?.user_id ?? null : null;
+  const [fitnessRestore, setFitnessRestore] = useState<{ account: number; pending: boolean }>();
+  const checkingFitnessRestore = restoreAccount !== null && fitnessRestore?.account !== restoreAccount;
+  const resumeFitness = restoreAccount !== null && fitnessRestore?.account === restoreAccount && fitnessRestore.pending;
+
+  useEffect(() => {
+    if (restoreAccount === null) {
+      setFitnessRestore(undefined);
+      return;
+    }
+    let active = true;
+    readPendingFitnessSetup(restoreAccount)
+      .catch(() => {
+        logFitnessAndroid('PENDING_SETUP_READ_FAILED');
+        return false;
+      })
+      .then(pending => {
+        if (!active) return;
+        if (pending) logFitnessAndroid('PENDING_SETUP_RESTORED');
+        setFitnessRestore({ account: restoreAccount, pending });
+      });
+    return () => { active = false; };
+  }, [restoreAccount]);
 
   useEffect(() => {
     let mounted = true;
@@ -427,16 +471,51 @@ export default function RootNavigator() {
   const isCheckingTerms = isAuthenticated && termsAccepted === null;
   // const isCheckingTerms =
   //   !BYPASS_LOGIN_SCREEN && isAuthenticated && termsAccepted === null;
-  const showSplash = isInitializing || isCheckingTerms;
+  const showSplash = isInitializing || isCheckingTerms || !preferenceReady || checkingFitnessRestore;
+  const canEnterApp = isAuthenticated && termsAccepted === true && !needsLanguageChoice;
   // const showMainApp = isAuthenticated || BYPASS_LOGIN_SCREEN;
+
+  // CMS launch promotion: when the user is about to enter the app, the Splash
+  // route is held while the campaign resolves and is shown inside it, so the
+  // dashboard never mounts underneath it. Login and terms are never delayed.
+  const launch = useLaunchPresentation({
+    isInitializing,
+    hasSession: Boolean(accessToken),
+    destination: showSplash || (isAuthenticated && termsAccepted && needsLanguageChoice)
+      ? "pending"
+      : canEnterApp ? "app" : "other",
+    userId: user?.user_id ?? null,
+    interrupted: versionModal.visible || resumeFitness,
+  });
+  const showLaunch = showSplash || launch.holding;
 
   // Only surface the first-login reward popup once the user has actually
   // reached the authenticated app (past Splash/TermsGate/biometric lock),
   // so it doesn't stack on top of those gates.
   const showRewardModal =
-    !showSplash && biometricCleared && isAuthenticated && termsAccepted === true && firstLoginReward !== null;
+    !showLaunch && biometricCleared && canEnterApp && firstLoginReward !== null;
 
-  const navigator = showSplash ? (
+  // Explain notifications only once the user is inside the app, never over
+  // Splash/Terms/biometric gates, the first-login reward or an update notice.
+  const canPromptForNotifications =
+    !showLaunch && biometricCleared && canEnterApp &&
+    firstLoginReward === null && !versionModal.visible;
+  const [showPermissionPrompt, setShowPermissionPrompt] = useState(false);
+  useEffect(() => {
+    if (!canPromptForNotifications) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      shouldOfferPermissionPrompt()
+        .then(offer => { if (!cancelled && offer) setShowPermissionPrompt(true); })
+        .catch(() => undefined);
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [canPromptForNotifications]);
+
+  const navigator = showLaunch ? (
     <RootStack.Navigator screenOptions={defaultScreenOptions}>
       <RootStack.Screen name="Splash" component={SplashScreen} />
     </RootStack.Navigator>
@@ -445,11 +524,18 @@ export default function RootNavigator() {
       {/* {showMainApp ? (
         BYPASS_LOGIN_SCREEN || termsAccepted ? ( */}
          {isAuthenticated ? (
-        termsAccepted ? (
+        termsAccepted ? needsLanguageChoice ? (
+          <RootStack.Screen
+            name="PreferredLanguage"
+            component={FirstLanguageScreen}
+            options={{ gestureEnabled: false }}
+          />
+        ) : (
           // ── Normal app — terms already accepted ─────────────────
           <RootStack.Screen
             name="App"
             component={AppNavigator}
+            initialParams={resumeFitness ? { screen: 'RewardStack', params: { resumeSetup: true }, initial: false } : undefined}
           />
         ) : (
           // ── Terms gate — must accept before entering app ─────────
@@ -477,16 +563,16 @@ export default function RootNavigator() {
   return (
     <>
       <View style={{ flex: 1 }}>
-        {drainMode && !drainNoticeDismissed && !versionModal.visible && !showSplash && (
+        {drainMode && !drainNoticeDismissed && !versionModal.visible && !showLaunch && (
           <DrainModeBanner onClose={() => setDrainNoticeDismissed(true)} />
         )}
-        {navigator}
+        <LaunchPresentationProvider value={launch}>{navigator}</LaunchPresentationProvider>
       </View>
       <BiometricLockScreen
         // The biometric gate protects an existing authenticated session. Showing
         // it over the logged-out auth stack can leave users on its dark modal
         // while the native biometric availability check is still pending.
-        visible={!versionModal.maintenance && !showSplash && isAuthenticated && !biometricCleared}
+        visible={!versionModal.maintenance && !showLaunch && isAuthenticated && !biometricCleared}
         onSuccess={() => setBiometricCleared(true)}
         onUseFallback={() => setBiometricCleared(true)}
       />
@@ -511,6 +597,10 @@ export default function RootNavigator() {
         visible={!versionModal.visible && showRewardModal}
         points={firstLoginReward ?? 0}
         onClose={markFirstLoginRewardShown}
+      />
+      <NotificationPermissionPrompt
+        visible={showPermissionPrompt && canPromptForNotifications}
+        onDone={() => setShowPermissionPrompt(false)}
       />
     </>
   );

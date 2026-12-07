@@ -34,7 +34,7 @@ const ServiceFeaturesBullet: React.FC<Props> = ({
   middlePoints,
   stats,
   showSafetyCard = true,
-  safetyTitle = '100% Data Safety',
+  safetyTitle = 'Your Data Privacy',
   safetyText = 'Your personal information is protected and used only for your service request.',
 }) => {
   const servicesTheme = useServicesTheme();

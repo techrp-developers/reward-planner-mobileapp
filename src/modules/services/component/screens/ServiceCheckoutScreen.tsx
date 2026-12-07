@@ -1,8 +1,8 @@
+import appI18n from '../../../../i18n';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Alert,
-  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,24 +16,34 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
-import BillDetailsCard from '../../../ecommerce/constants/itemcart/BillDetailsCard';
-// import CouponsSection from '../../../ecommerce/constants/coupan/CouponsSection';
-import OrderProcedbutton from '../../../ecommerce/components/checkout/OrderProcedbutton';
+import ServiceBillCard from '../common/ServiceBillCard';
+import { getServiceBillEarnCoins } from '../../utils/serviceBillRewards';
+import ServiceBottomBar from '../common/ServiceBottomBar';
+import CartCard from '../cart/CartCard';
 import EmptyCart from '../../../ecommerce/components/cart/EmptyCart';
 import SkeletonBox from '../constant/SkeletonBox';
-import { getBuyNowPreview, getCheckoutPreview, placeBuyNowOrder, placeCartOrder, removeServiceCartItem, addServiceToCart, clearServiceCart } from '../../api/CartAPI';
+import { getBuyNowPreview, getCheckoutPreview, placeBuyNowOrder, placeCartOrder, removeServiceCartItem } from '../../api/CartAPI';
 import { buyNowBundle, getBuyNowBundlePreview } from '../../api/BundleAPI';
 import { fetchAllAddress } from '../../../ecommerce/api/AddressApi';
 import { useAuth } from '../../../common/auth/context/AuthContext';
 import { useAlert } from '../../../ecommerce/components/alerts/useAlert';
 import { addressesQueryKey } from '../../../ecommerce/navigation/navigationPerformance';
 import { HomeStackParamList } from '../../navigation/type';
-import { createServicePaymentOrder, verifyServicePayment, checkServicePaymentStatus, isServicePaymentVerified } from '../../api/ServicepaymentAPI';
+import { createServicePaymentOrder, verifyServicePayment, checkServicePaymentStatus, isServicePaymentVerified, settleZeroPayableOrder } from '../../api/ServicepaymentAPI';
 import { SERVICE_CART_QUERY_KEY, SERVICE_CHECKOUT_QUERY_KEY } from '../../constant/queryKeys';
 import RazorpayCheckout from "react-native-razorpay";
 import { useStickyBottomCTA } from '../../../../bottombar/hooks/useStickyBottomCTA';
-import { getServiceImageUrl } from '../../utils/serviceImage';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import BookingProgress from '../booking/BookingProgress';
+import { formatInr } from '../../utils/formatInr';
+import { relationshipLabel } from '../../utils/bookingForm';
+import { forgetBookingRefValue } from '../../utils/bookingSession';
+import type {
+  BookingItemStatus,
+  CheckoutBookingBlock,
+  TaxBreakdown,
+  VerifyPaymentData,
+} from '../../types/ServiceBookingTypes';
 
 type RouteT = RouteProp<HomeStackParamList, 'ServiceCheckoutScreen'>;
 type NavProps = NativeStackNavigationProp<HomeStackParamList>;
@@ -41,23 +51,58 @@ type NavProps = NativeStackNavigationProp<HomeStackParamList>;
 const TEN_MINUTES = 10 * 60 * 1000;
 const THIRTY_MINUTES = 30 * 60 * 1000;
 
-// const COUPONS = [
-//   {
-//     id: 1,
-//     code: 'RPSLAY200',
-//     title: 'Add ₹248 more to avail this offer',
-//     subtitle: 'Get Flat ₹200 off',
-//   },
-//   {
-//     id: 2,
-//     code: 'RPCC200',
-//     title: 'Buy for ₹7777 to avail',
-//     subtitle: 'BOB Credit Card Offer',
-//   },
-// ];
-
 import { getAppliedOffer } from '../../../common/order/appliedOffer';
-import OfferDetails from '../../../common/order/OfferDetails';
+import { parseCustomerPricing, parseCustomerRp, type CustomerRp } from '../../utils/customerPricing';
+import type { ServicePricing } from '../../types/ServiceHomeTypes';
+
+/**
+ * The server's bill (preview summary.bill): regular price, promotion, RP coins and their value,
+ * taxable value, GST, fees and the final payable, computed by the same functions Place Order
+ * uses. The GST rate is shown only when every taxed line shares one rate; the tax breakdown
+ * only when every line has a configured tax (tax_complete). Nothing is recalculated here.
+ */
+type PreviewBill = {
+  regularPrice: number;
+  promoDiscount: number;
+  rpCoins: number | null;
+  rpBenefit: number;
+  rpBenefitText: string | null;
+  taxBreakdown: TaxBreakdown | null;
+  gstRate: string | null;
+  /** Some lines have no configured GST rate (legacy/bundle prices are GST-inclusive). */
+  taxIncomplete: boolean;
+  finalPayable: number | null;
+  feeNotices: string[];
+};
+
+const parseBill = (raw: any): PreviewBill | null => {
+  const totals = raw?.totals;
+  if (!raw || typeof raw !== 'object' || !totals || typeof totals !== 'object') return null;
+  const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+  const money = (v: unknown) => { const n = num(v); return n !== null && Number.isFinite(n) && n >= 0 ? n : 0; };
+  const rates: unknown[] = Array.isArray(raw.gst_rates) ? raw.gst_rates : [];
+  const complete = raw.tax_complete === true;
+  const final = num(totals.final_payable);
+  return {
+    regularPrice: money(totals.regular_price),
+    promoDiscount: money(totals.promo_discount),
+    rpCoins: totals.rp_coins == null ? null : Math.floor(money(totals.rp_coins)),
+    rpBenefit: money(totals.rp_benefit),
+    rpBenefitText: totals.rp_benefit === null || totals.rp_benefit === undefined ? null : String(totals.rp_benefit),
+    taxBreakdown: complete && totals.taxable_amount != null && totals.gst_amount != null
+      ? {
+          taxable_amount: String(totals.taxable_amount),
+          gst_amount: String(totals.gst_amount),
+          govt_fee_amount: String(totals.govt_fee ?? '0.00'),
+          follow_up_fee_amount: String(totals.follow_up_fee ?? '0.00'),
+        }
+      : null,
+    gstRate: complete && rates.length === 1 && Number(rates[0]) > 0 ? String(Number(rates[0])) : null,
+    taxIncomplete: !complete,
+    finalPayable: final !== null && Number.isFinite(final) && final >= 0 ? final : null,
+    feeNotices: Array.isArray(raw.additional_fee_notices) ? raw.additional_fee_notices.map(String) : [],
+  };
+};
 
 type ServicePreviewItem = {
   offer?: import('../../../common/order/appliedOffer').AppliedOffer | null;
@@ -75,9 +120,30 @@ type ServicePreviewItem = {
 
   documents: string[];
 
-  // ✅ ADD THESE
   isBundle?: boolean;
   bundle_items?: any[];
+  /** Line customer_pricing: MRP / service price / RP Price exactly as Cart shows them. */
+  pricing?: ServicePricing | null;
+  priceMatchesCatalogue?: boolean | null;
+};
+
+type WalletCapabilities = {
+  redemptionEnabled: boolean;
+  /** Coins the customer can redeem on this checkout now (already capped by balance). */
+  maxRedeemCoins: number;
+  availableCoins: number;
+  unavailableReason: string | null;
+};
+
+const parseWalletCapabilities = (raw: any): WalletCapabilities | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : 0; };
+  return {
+    redemptionEnabled: raw.redemption_enabled === true,
+    maxRedeemCoins: Math.floor(n(raw.max_redeem_coins)),
+    availableCoins: Math.floor(n(raw.available_coins)),
+    unavailableReason: typeof raw.unavailable_reason === 'string' && raw.unavailable_reason.trim() ? raw.unavailable_reason.trim() : null,
+  };
 };
 
 type PreviewSummary = {
@@ -88,6 +154,25 @@ type PreviewSummary = {
   redeemCoins: number;
   maxRedeemCoins: number;
   walletBalance: number;
+  /** Rupee value of the coins applied (server reward_discount). */
+  rewardDiscount: number;
+  /** summary.wallet_capabilities; null on servers that predate it (legacy behaviour). */
+  wallet: WalletCapabilities | null;
+  /** Why requested coins were not applied (redemption unavailable). */
+  redemptionRefusedReason: string | null;
+  /** Exact server amount; sent back as expected_payable. null until a preview loads. */
+  finalPayable: number | null;
+  taxBreakdown: TaxBreakdown | null;
+  gstRate: string | null;
+  /** Some lines have no configured GST rate: their prices already include GST. */
+  taxIncomplete: boolean;
+  /** The server bill and the final payable disagree: the preview can't be paid. */
+  billMismatch: boolean;
+  feeNotices: string[];
+  /** summary.rp: this customer's RP Price for the whole order (server customerRp). */
+  rp: CustomerRp | null;
+  /** reward_discount as the server's decimal string, for display. */
+  rewardDiscountText: string | null;
 };
 
 const waitForServicePayment = (milliseconds: number) =>
@@ -121,13 +206,6 @@ const parseMoney = (value: unknown): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-const sumBundleItemPrices = (items: any[], fields: string[]): number => {
-  return items.reduce((total, item) => {
-    const field = fields.find((key) => item?.[key] !== undefined && item?.[key] !== null);
-    return total + parseMoney(field ? item?.[field] : 0);
-  }, 0);
-};
-
 const getFirstImage = (source: any, fields: string[]): string | undefined => {
   const field = fields.find((key) => {
     const value = source?.[key];
@@ -142,7 +220,7 @@ function normalizePreview(
   mode: 'buy_now' | 'cart',
   service_id?: number,
   variant_id?: number,
-): { items: ServicePreviewItem[]; summary: PreviewSummary } {
+): { items: ServicePreviewItem[]; summary: PreviewSummary; booking: CheckoutBookingBlock | null } {
   const raw = data?.data ?? data ?? {};
   let sourceItems: any[] = [];
 
@@ -153,15 +231,8 @@ function normalizePreview(
     // ✅ Convert bundle → SINGLE ITEM
     const bundleCards = bundles.map((bundle: any) => {
       const bundleItems = bundle.items || [];
-      const selectedItemsTotal = sumBundleItemPrices(bundleItems, ['price']);
-      const selectedItemsMrp = sumBundleItemPrices(bundleItems, [
-        'individual_price',
-        'mrp',
-        'original_price',
-        'price',
-      ]);
-      const displayPrice = selectedItemsTotal || parseMoney(bundle.bundle_total);
-      const displayMrp = selectedItemsMrp || displayPrice;
+      // The server's bundle_total is authoritative.
+      const displayPrice = parseMoney(bundle.bundle_total);
 
       // ✅ Merge documents (no duplicate)
       const allDocs = bundleItems.flatMap((i: any) =>
@@ -180,14 +251,13 @@ function normalizePreview(
         description: bundle.bundle_description || `${bundleItems.length} services included`,
 
         price: displayPrice,
-        mrp: Math.max(displayMrp, displayPrice),
+        mrp: displayPrice,
         imageUrl: getFirstImage(bundle, ['bundle_image']),
 
         documents: uniqueDocs,
 
         bundle_id: bundle.bundle_id,
 
-        // ✅ FIXED
         isBundle: true,
         bundle_items: bundleItems,
       };
@@ -201,15 +271,8 @@ function normalizePreview(
     if (raw?.bundle) {
       const bundle = raw.bundle;
       const bundleItems = bundle.items || [];
-      const selectedItemsTotal = sumBundleItemPrices(bundleItems, ['price']);
-      const selectedItemsMrp = sumBundleItemPrices(bundleItems, [
-        'individual_price',
-        'mrp',
-        'original_price',
-        'price',
-      ]);
-      const displayPrice = selectedItemsTotal || parseMoney(bundle.bundle_total);
-      const displayMrp = selectedItemsMrp || displayPrice;
+      // The server's bundle_total is authoritative.
+      const displayPrice = parseMoney(bundle.bundle_total);
 
       const bundleCard = {
         id: `bundle-${bundle.bundle_id}`,
@@ -221,7 +284,7 @@ function normalizePreview(
         description: bundle.bundle_description || `${bundleItems.length} services included`,
 
         price: displayPrice,
-        mrp: Math.max(displayMrp, displayPrice),
+        mrp: displayPrice,
         imageUrl: getFirstImage(bundle, ['bundle_image']),
 
         documents: [],
@@ -264,11 +327,14 @@ function normalizePreview(
 
         service_name: String(entry?.service_name ?? entry?.title ?? 'Service').trim(),
         variant_name: String(entry?.variant_name ?? 'Plan').trim(),
-        description: String(entry?.description ?? entry?.short_description ?? '').trim(),
+        // Same label source as Cart: the variant title names "Default" variants.
+        description: String(entry?.title ?? entry?.description ?? entry?.short_description ?? '').trim(),
 
         price: parseMoney(entry?.price),
         mrp: parseMoney(entry?.regular_price ?? entry?.original_price ?? entry?.mrp ?? entry?.price),
         offer: getAppliedOffer(entry),
+        pricing: parseCustomerPricing(entry?.customer_pricing),
+        priceMatchesCatalogue: typeof entry?.price_matches_catalogue === 'boolean' ? entry.price_matches_catalogue : null,
 
         imageUrl: getFirstImage(entry, ['image_url', 'variant_image']),
 
@@ -287,42 +353,68 @@ function normalizePreview(
         (item.service_id > 0 && item.variant_id > 0)
     )
   const summaryRaw = raw?.summary ?? {};
+  const bill = parseBill(summaryRaw.bill);
 
-// ✅ DIRECTLY USE API BUNDLE TOTAL
-let subtotal = 0;
+  // Every amount is the server's: the bill when present, else item_total, discount, coins and
+  // the final payable. Nothing is added up or subtracted here.
+  const subtotal = bill ? bill.regularPrice : parseMoney(summaryRaw.item_total ?? raw?.bundle?.bundle_total);
+  const discount = bill ? bill.promoDiscount : parseMoney(summaryRaw.discount);
+  // Coins and rupees are different units: the coin count is never read from reward_discount.
+  const redeemCoins = Math.floor(parseMoney(summaryRaw.wallet_capabilities?.applied_redeem_coins ?? bill?.rpCoins ?? summaryRaw.redeem_coins));
+  const finalRaw = summaryRaw.final_payable_amount ?? summaryRaw.total;
+  const finalPayable = finalRaw === undefined || finalRaw === null || finalRaw === '' ? null : parseMoney(finalRaw);
+  const booking = raw?.booking && typeof raw.booking === 'object' && Array.isArray(raw.booking.items)
+    ? (raw.booking as CheckoutBookingBlock)
+    : null;
 
-if (raw?.bundle?.bundle_total) {
-  subtotal = parseMoney(raw.bundle.bundle_total); // ✅ MOST RELIABLE
-} else if (items.length === 1 && items[0].isBundle) {
-  subtotal = parseMoney(items[0].price);
-} else {
-  subtotal = items.reduce((s, it) => s + parseMoney(it.price), 0);
+  return {
+    items,
+    summary: {
+      subtotal,
+      discount,
+      grandTotal: finalPayable ?? 0,
+      earnCoins: getServiceBillEarnCoins(summaryRaw),
+      redeemCoins,
+      maxRedeemCoins: parseMoney(summaryRaw.max_redeem_coins),
+      walletBalance: parseMoney(summaryRaw.wallet_balance),
+      rewardDiscount: bill ? bill.rpBenefit : parseMoney(summaryRaw.reward_discount),
+      wallet: parseWalletCapabilities(summaryRaw.wallet_capabilities),
+      redemptionRefusedReason: typeof summaryRaw.redemption_refused_reason === 'string' ? summaryRaw.redemption_refused_reason : null,
+      finalPayable,
+      // Without a bill (older servers) the legacy breakdown has no rate: never guess one.
+      taxBreakdown: bill ? bill.taxBreakdown : summaryRaw.tax_breakdown ?? null,
+      gstRate: bill ? bill.gstRate : null,
+      taxIncomplete: bill ? bill.taxIncomplete && bill.taxBreakdown === null : false,
+      billMismatch: Boolean(bill && finalPayable !== null && bill.finalPayable !== null
+        && Math.round(bill.finalPayable * 100) !== Math.round(finalPayable * 100)),
+      feeNotices: bill?.feeNotices.length
+        ? bill.feeNotices
+        : Array.isArray(summaryRaw.additional_fee_notices) ? summaryRaw.additional_fee_notices.map(String) : [],
+      rp: parseCustomerRp(summaryRaw.rp),
+      rewardDiscountText: bill
+        ? bill.rpBenefitText
+        : summaryRaw.reward_discount === undefined || summaryRaw.reward_discount === null
+          ? null
+          : String(summaryRaw.reward_discount),
+    },
+    booking,
+  };
 }
 
-// ✅ discount
-const discount =
-  parseMoney(summaryRaw.discount);
-const redeemCoins = parseMoney(summaryRaw.redeem_coins ?? summaryRaw.reward_discount);
-
-// ✅ total
-const grandTotal =
-  mode === 'cart'
-    ? parseMoney(summaryRaw.total ?? Math.max(subtotal - discount - redeemCoins, 0))
-    : parseMoney(summaryRaw.total ?? subtotal);
-
-return {
-  items,
-  summary: {
-    subtotal,
-    discount,
-    grandTotal,
-    earnCoins: parseMoney(summaryRaw.earn_coins),
-    redeemCoins,
-    maxRedeemCoins: parseMoney(summaryRaw.max_redeem_coins),
-    walletBalance: parseMoney(summaryRaw.wallet_balance),
-  },
+/** Line id used by Booking Details for a preview booking item (matches BookingDetailsScreen). */
+const bookingLineId = (item: BookingItemStatus, bundleId?: number) => {
+  if (item.cart_item_id) return `ct-${item.cart_item_id}`;
+  if (item.bundle_item_id && bundleId) return `bd-${bundleId}-${item.bundle_item_id}`;
+  return `bn-${item.service_id}-${item.variant_id}`;
 };
-}
+
+/** Reads the backend error body that CartAPI/BundleAPI rethrow (or an Axios error). */
+const checkoutErrorOf = (e: any): { status: number; code: string | null; message: string; data: any } => ({
+  status: Number(e?.response?.status ?? e?.status ?? 0),
+  code: e?.code ?? e?.response?.data?.code ?? null,
+  message: String(e?.message ?? e?.response?.data?.message ?? ''),
+  data: e?.data ?? e?.response?.data?.data ?? null,
+});
 
  
 
@@ -331,20 +423,36 @@ const serviceCheckoutQueryKey = (
   service_id?: number,
   variant_id?: number,
   redeemCoins = 0,
+  bookingRefs = '',
+  bundleId?: number,
 ) => {
   if (mode === 'buy_now') {
-    return [...SERVICE_CHECKOUT_QUERY_KEY, 'buy-now', String(service_id ?? ''), String(variant_id ?? ''), redeemCoins] as const;
+    return [...SERVICE_CHECKOUT_QUERY_KEY, 'buy-now', String(service_id ?? ''), String(variant_id ?? ''), String(bundleId ?? ''), redeemCoins, bookingRefs] as const;
   }
   return [...SERVICE_CHECKOUT_QUERY_KEY, 'cart', redeemCoins] as const;
 };
 
+/**
+ * Unpaid orders placed in this app session, by checkout identity. Place Order has no
+ * idempotency key, so Continue to Pay resumes the existing order (create-order is idempotent
+ * per parent order) instead of placing a second one, even after the screen remounts.
+ */
+const unresolvedOrders = new Map<string, string>();
+/** The server refused to open a payment (e.g. RAZORPAY_LIVE_BLOCKED): don't create more orders. */
+let paymentUnavailableMessage: string | null = null;
+/** settle-zero-payable is switched off server-side: don't create ₹0 orders that can't settle. */
+let zeroPayableUnavailableMessage: string | null = null;
+/** A preview older than this is refreshed before paying. */
+const PREVIEW_MAX_AGE_MS = 5 * 60 * 1000;
+/** Axios errors with no server response: the request may or may not have reached the server. */
+const isOutcomeUnknown = (e: any) =>
+  ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(String(e?.code ?? '')) || (e?.isAxiosError === true && !e?.response);
+
 export default function ServiceCheckoutScreen() {
+
   const navigation = useNavigation<NavProps>();
   const servicesTheme = useServicesTheme();
-  // MainLayout already reserves space for the services-module bottom bar via
-  // paddingBottom on the content wrapper, so the CTA must not also offset by
-  // the tab bar height itself (tabBarAware:false) — otherwise it floats above
-  // the bottom bar with a visible gap instead of sitting right on top of it.
+  // The sticky CTA uses the safe area after MainLayout hides tabs on checkout.
   const stickyCTA = useStickyBottomCTA();
   const queryClient = useQueryClient();
   const route = useRoute<RouteT>();
@@ -356,14 +464,22 @@ export default function ServiceCheckoutScreen() {
     selected_items: routeSelectedItems,
     previewData: passedPreview,
     redeem_coins: initialRedeemCoins = 0,
+    booking_ref,
+    booking_refs,
   } = route.params ?? {};
   const mode = routeMode === 'buy_now' ? 'buy_now' : 'cart';
+  const bookingRefsKey = (booking_refs ?? (booking_ref ? [booking_ref] : [])).join(',');
 
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const alert = useAlert();
+  // Identifies this checkout for the unresolved-order guard.
+  const checkoutIdentity = mode === 'cart'
+    ? `cart:${user?.user_id ?? 0}`
+    : `bn:${user?.user_id ?? 0}:${service_id ?? ''}:${variant_id ?? ''}:${bundle_id ?? ''}:${bookingRefsKey}`;
+  // Place Order got no response (network): the booking may exist. Never retry blindly.
+  const [outcomeUnknown, setOutcomeUnknown] = useState(false);
 
   const pulse = useRef(new Animated.Value(0)).current;
-  // const [showAllCoupons, setShowAllCoupons] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [useRewardCoins, setUseRewardCoins] = useState(initialRedeemCoins > 0);
   const [requestedRedeemCoins, setRequestedRedeemCoins] = useState(initialRedeemCoins);
@@ -409,13 +525,15 @@ export default function ServiceCheckoutScreen() {
 
   // ── checkout/buy-now preview query ─────────────────────────────────────────
   const checkoutQueryKey = useMemo(
-    () => serviceCheckoutQueryKey(mode, service_id, variant_id, redeemCoinsForRequest),
-    [mode, redeemCoinsForRequest, service_id, variant_id],
+    () => serviceCheckoutQueryKey(mode, service_id, variant_id, redeemCoinsForRequest, bookingRefsKey, bundle_id),
+    [bookingRefsKey, bundle_id, mode, redeemCoinsForRequest, service_id, variant_id],
   );
 
   const {
     data: checkoutData,
     isFetching: isCheckoutFetching,
+    isPlaceholderData: isPreviewPlaceholder,
+    dataUpdatedAt: previewUpdatedAt,
     error: checkoutError,
     refetch: refetchCheckout,
   } = useQuery({
@@ -427,11 +545,13 @@ export default function ServiceCheckoutScreen() {
             bundle_id: Number(bundle_id),
             selected_items: routeSelectedItems ?? [],
             redeem_coins: redeemCoinsForRequest,
+            booking_refs,
           });
         }
-        if (passedPreview && redeemCoinsForRequest === 0) return Promise.resolve(passedPreview);
+        // A booking journey always fetches a fresh preview with its draft.
+        if (passedPreview && redeemCoinsForRequest === 0 && !booking_ref) return Promise.resolve(passedPreview);
         if (service_id && variant_id) {
-          return getBuyNowPreview({ service_id, variant_id, redeem_coins: redeemCoinsForRequest });
+          return getBuyNowPreview({ service_id, variant_id, redeem_coins: redeemCoinsForRequest, booking_ref });
         }
         return Promise.resolve({ data: { items: [], summary: {} } });
       }
@@ -462,10 +582,81 @@ export default function ServiceCheckoutScreen() {
     [checkoutData?.items]
   );
 
-  const summary = useMemo(
-    () => checkoutData?.summary ?? { subtotal: 0, discount: 0, grandTotal: 0, earnCoins: 0, redeemCoins: 0, maxRedeemCoins: 0, walletBalance: 0 },
+  const summary = useMemo<PreviewSummary>(
+    () => checkoutData?.summary ?? {
+      subtotal: 0, discount: 0, grandTotal: 0, earnCoins: 0, redeemCoins: 0, maxRedeemCoins: 0, walletBalance: 0,
+      rewardDiscount: 0, wallet: null, redemptionRefusedReason: null,
+      finalPayable: null, taxBreakdown: null, gstRate: null, taxIncomplete: false, billMismatch: false, feeNotices: [], rp: null, rewardDiscountText: null,
+    },
     [checkoutData?.summary]
   );
+
+  // Coins the customer may redeem now: the server's wallet capability (already capped by
+  // balance). Servers that predate wallet_capabilities keep the earlier rule.
+  const redeemableCoins = summary.wallet
+    ? (summary.wallet.redemptionEnabled ? summary.wallet.maxRedeemCoins : 0)
+    : Math.min(summary.walletBalance, summary.maxRedeemCoins);
+  // Paying the RP Price means asking the preview for exactly rp_redeem_coins; its
+  // final_payable_amount then equals rp_price. Older servers: the wallet maximum.
+  const coinsForRpPrice = summary.rp?.rpAvailable && summary.rp.rpRedeemCoins > 0
+    ? Math.min(summary.rp.rpRedeemCoins, redeemableCoins)
+    : redeemableCoins;
+
+  // Redemption switched off server-side: never send coins Place Order would refuse.
+  useEffect(() => {
+    if (summary.wallet && !summary.wallet.redemptionEnabled && (useRewardCoins || requestedRedeemCoins > 0)) {
+      setUseRewardCoins(false);
+      setRequestedRedeemCoins(0);
+    }
+  }, [summary.wallet, useRewardCoins, requestedRedeemCoins]);
+
+  // ── booking readiness ─────────────────────────────────────────────────────
+  const booking = checkoutData?.booking ?? null;
+  const bookingItems = useMemo(() => booking?.items ?? [], [booking?.items]);
+  // The new journey never pays without complete details, whatever the server's
+  // enforcement setting: every line must be present and "complete".
+  const bookingProblem: string | null = !checkoutData
+    ? null
+    : !booking || !booking.available
+      ? 'Booking details are unavailable right now. Please try again shortly.'
+      : !booking.ready || !bookingItems.length || bookingItems.some(item => item.status !== 'complete')
+        ? 'Some booking details are missing. Review them to continue.'
+        : null;
+  const addressLabel = booking?.required_address_type === 'service_location' ? 'Service Address' : 'Billing Address';
+
+  // Everything Continue to Pay needs besides booking details and an address. The preview must be
+  // the current one (not a placeholder from another coin selection), agree with its own bill, and
+  // belong to the selected service; payment must not be known to be unavailable.
+  const payBlockReason: string | null = outcomeUnknown
+    ? "We couldn't confirm whether your last attempt created a booking. Check My Orders before trying again."
+    : paymentUnavailableMessage
+      ? paymentUnavailableMessage
+      : checkoutError
+        ? 'We could not update your bill. Try refreshing the price.'
+      : !checkoutData || isPreviewPlaceholder
+        ? null
+        : summary.billMismatch
+          ? 'We could not confirm your total. Pull down to refresh it.'
+          : mode === 'buy_now' && !bundle_id && (items.length !== 1 || Number(items[0]?.variant_id) !== Number(variant_id))
+            ? 'The selected service option changed. Go back and choose it again.'
+            : summary.finalPayable === 0 && zeroPayableUnavailableMessage
+              ? zeroPayableUnavailableMessage
+              : null;
+
+  const openBookingDetails = useCallback((editLineId?: string) => {
+    if (mode === 'cart') {
+      navigation.navigate('BookingDetails', { mode: 'cart', editLineId });
+    } else if (bundle_id) {
+      navigation.navigate('BookingDetails', {
+        mode: 'bundle',
+        bundleId: Number(bundle_id),
+        selectedItems: routeSelectedItems ?? [],
+        editLineId,
+      });
+    } else if (service_id && variant_id) {
+      navigation.navigate('BookingDetails', { mode: 'buy_now', serviceId: service_id, variantId: variant_id, editLineId });
+    }
+  }, [bundle_id, mode, navigation, routeSelectedItems, service_id, variant_id]);
 
   const addressLine = address
     ? [address.address1, address.city, address.state ?? address.state_name, address.zipcode]
@@ -478,45 +669,73 @@ export default function ServiceCheckoutScreen() {
     if (paymentFlowInProgress.current) return;
     paymentFlowInProgress.current = true;
     let createdParentOrderId: string | null = null;
-    const cartSnapshot =
-      mode !== "buy_now"
-        ? items
-          .map((item) => ({
-            service_id: Number(item.service_id),
-            variant_id: Number(item.variant_id),
-          }))
-          .filter(
-            (item) =>
-              Number.isFinite(item.service_id) &&
-              item.service_id > 0 &&
-              Number.isFinite(item.variant_id) &&
-              item.variant_id > 0
-          )
-        : [];
 
-    const restoreCartAfterPaymentFailure = async () => {
-      if (mode === "buy_now" || cartSnapshot.length === 0) {
+    // Booking details must be complete before any order is created.
+    if (bookingProblem) {
+      paymentFlowInProgress.current = false;
+      Alert.alert('Booking details needed', bookingProblem, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Review Details', onPress: () => openBookingDetails(bookingItems.find(item => item.status !== 'complete') ? bookingLineId(bookingItems.find(item => item.status !== 'complete') as BookingItemStatus, bundle_id) : undefined) },
+      ]);
+      return;
+    }
+    if (payBlockReason) {
+      paymentFlowInProgress.current = false;
+      Alert.alert('Payment not available', payBlockReason);
+      return;
+    }
+    // Only the current, fully loaded preview can be paid.
+    if (isCheckoutFetching || isPreviewPlaceholder || !checkoutData) {
+      paymentFlowInProgress.current = false;
+      return;
+    }
+    if (Date.now() - previewUpdatedAt > PREVIEW_MAX_AGE_MS) {
+      paymentFlowInProgress.current = false;
+      await refetchCheckout().catch(() => undefined);
+      Alert.alert('Total refreshed', 'We updated your total. Review it, then tap Continue to Pay.');
+      return;
+    }
+    const expectedPayable = summary.finalPayable;
+    if (expectedPayable === null || !Number.isFinite(expectedPayable) || expectedPayable < 0) {
+      paymentFlowInProgress.current = false;
+      return;
+    }
+    const sentRefs = booking_refs ?? (booking_ref ? [booking_ref] : []);
+
+    // Failed / unsure payments go to the order, which has its own "Pay now".
+    // (The order already exists and the cart was consumed: rebuilding the cart
+    // would create new cart lines and lose their booking details.)
+    const openOrder = (parentOrderId: string) =>
+      navigation.reset({
+        index: 1,
+        routes: [{ name: 'Home' }, { name: 'ServiceOrderDetail', params: { parent_order_id: parentOrderId } }],
+      });
+
+    // An order from this checkout is still unpaid: resume it, never place a second one.
+    const existingOrder = unresolvedOrders.get(checkoutIdentity);
+    if (existingOrder) {
+      let status = '';
+      try {
+        const res = await checkServicePaymentStatus(existingOrder);
+        status = String(res?.payment_status ?? '').toLowerCase();
+      } catch (statusError: any) {
+        if (Number(statusError?.response?.status ?? statusError?.status) === 404) status = 'missing';
+      }
+      if (status === 'missing') {
+        unresolvedOrders.delete(checkoutIdentity);
+      } else {
+        paymentFlowInProgress.current = false;
+        if (status === 'paid') unresolvedOrders.delete(checkoutIdentity);
+        alert.info?.(
+          status === 'paid' ? 'Already paid' : 'Booking already created',
+          status === 'paid'
+            ? 'This booking is already paid.'
+            : 'Complete the payment from your booking. A second booking is not created.',
+        );
+        openOrder(existingOrder);
         return;
       }
-
-      try {
-        // placeCartOrder() consumes the cart at checkout-preview level while cart-items
-        // endpoint may still return stale entries. Always clear first so a clean set
-        // of items is added back from the pre-order snapshot.
-        await clearServiceCart().catch(() => { });
-
-        for (const cartItem of cartSnapshot) {
-          await addServiceToCart({
-            service_id: cartItem.service_id,
-            variant_id: cartItem.variant_id,
-          });
-        }
-
-        __DEV__ && console.log("↩️ Cart restored after payment failure/cancel");
-      } catch (restoreErr) {
-        console.error("❌ Failed to restore cart after payment failure:", restoreErr);
-      }
-    };
+    }
 
     try {
       if (placing) {
@@ -527,17 +746,15 @@ export default function ServiceCheckoutScreen() {
       setPlacing(true);
 
       __DEV__ && console.log("📦 Creating order...");
-
-      __DEV__ && console.log("🏠 Address debug:", JSON.stringify(address, null, 2));
       const address_id = Number(address?.id ?? (address as any)?.address_id ?? 0);
       if (!address_id) {
         setPlacing(false);
         paymentFlowInProgress.current = false;
         Alert.alert(
-          "Select Address",
-          "Please select an address.",
+          appI18n.t('common:selectAddress'),
+          appI18n.t('common:chooseAddress'),
           [
-            { text: "Cancel", style: "cancel" },
+            { text: appI18n.t('common:cancel'), style: "cancel" },
             { text: "Add Address", onPress: () => navigation.navigate('AddressSelect') },
           ],
         );
@@ -552,16 +769,25 @@ export default function ServiceCheckoutScreen() {
           .map((i: any) => Number(i.bundle_item_id ?? i.item_id ?? i.id)))
           .filter((id) => Number.isFinite(id) && id > 0);
 
-        orderRes = await buyNowBundle({ bundle_id: Number(bundle_id), selected_items, address_id, redeem_coins: redeemCoinsForRequest });
+        orderRes = await buyNowBundle({
+          bundle_id: Number(bundle_id),
+          selected_items,
+          address_id,
+          redeem_coins: redeemCoinsForRequest,
+          booking_refs: sentRefs,
+          expected_payable: expectedPayable,
+        });
       } else if (mode === "buy_now" && service_id && variant_id) {
         orderRes = await placeBuyNowOrder({
           service_id: Number(service_id),
           variant_id: Number(variant_id),
           address_id,
           redeem_coins: redeemCoinsForRequest,
+          booking_ref,
+          expected_payable: expectedPayable,
         });
       } else {
-        orderRes = await placeCartOrder({ address_id, redeem_coins: redeemCoinsForRequest });
+        orderRes = await placeCartOrder({ address_id, redeem_coins: redeemCoinsForRequest, expected_payable: expectedPayable });
       }
 
       // Check for explicit API failure
@@ -573,7 +799,7 @@ export default function ServiceCheckoutScreen() {
           orderRes.error ||
           orderRes.details ||
           "Order creation failed";
-        console.error("❌ Order API returned failure:", serverMessage, orderRes);
+        console.error("❌ Order API returned failure");
         Alert.alert("Checkout failed", String(serverMessage));
         return;
       }
@@ -602,31 +828,66 @@ export default function ServiceCheckoutScreen() {
         ? String(raw_uuid).trim()
         : String(numeric_order_id);
       createdParentOrderId = parent_order_id;
-
-      __DEV__ && console.log("🔍 Order Extraction Debug:", {
-        mode,
-        numeric_order_id,
-        parent_order_id,
-        raw_uuid,
-        full_data: orderRes?.data,
-      });
+      unresolvedOrders.set(checkoutIdentity, parent_order_id);
 
       if (!Number.isFinite(numeric_order_id) || numeric_order_id <= 0) {
         setPlacing(false);
         paymentFlowInProgress.current = false;
-        console.error("❌ Order ID extraction failed:", orderRes);
+        console.error("❌ Order ID extraction failed");
         Alert.alert("Order Error", "Failed to create order. Please try again.");
         return;
       }
 
       __DEV__ && console.log("✅ Order created successfully:", { numeric_order_id, parent_order_id, mode });
 
+      // Place Order consumed the drafts and froze the booking on the order.
+      sentRefs.forEach(forgetBookingRefValue);
+      await queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
+      const serviceNames = items.map(item => item.service_name).filter(Boolean);
+
+      // ₹0 payable: confirm through the server's zero-payable settlement, never Razorpay.
+      if (expectedPayable === 0) {
+        try {
+          const settled = await settleZeroPayableOrder(parent_order_id);
+          unresolvedOrders.delete(checkoutIdentity);
+          setPlacing(false);
+          paymentFlowInProgress.current = false;
+          await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY });
+          navigation.reset({
+            index: 1,
+            routes: [
+              { name: 'Home' },
+              {
+                name: 'BookingSuccess',
+                params: {
+                  parent_order_id,
+                  order_id: numeric_order_id,
+                  booking_references: settled?.data?.booking_references,
+                  next_action: settled?.data?.next_action as any,
+                  documents_required: settled?.data?.documents_required,
+                  documents_optional: settled?.data?.documents_optional,
+                  service_names: serviceNames,
+                },
+              },
+            ],
+          });
+        } catch (settleError) {
+          const err = checkoutErrorOf(settleError);
+          if (err.code === 'SERVICE_ZERO_PAYABLE_DISABLED') {
+            zeroPayableUnavailableMessage = err.message || 'Bookings fully covered by RP coins are not available right now.';
+          }
+          setPlacing(false);
+          paymentFlowInProgress.current = false;
+          alert.info?.('Booking not confirmed', err.message || "We couldn't confirm this booking. Check it from your orders.");
+          openOrder(parent_order_id);
+        }
+        return;
+      }
+
       // ✅ Step 2: Create Payment Order
       __DEV__ && console.log("💳 Creating payment order with parent_order_id:", parent_order_id);
       const paymentRes = await createServicePaymentOrder(parent_order_id);
       const paymentData = paymentRes.data;
-
-      __DEV__ && console.log("💳 Payment Order Response:", paymentData);
 
       if (!paymentData?.key || !paymentData?.orderId || !Number(paymentData?.amount)) {
         throw new Error("Invalid payment order response");
@@ -642,17 +903,15 @@ export default function ServiceCheckoutScreen() {
         theme: { color: "#8665FF" },
       };
 
-      __DEV__ && console.log("🔑 Razorpay options:", { order_id: options.order_id, amount: options.amount, key: options.key });
-
       setPlacing(false);
 
       // ✅ Step 3: Open Razorpay Checkout
       RazorpayCheckout.open(options)
         .then(async (response) => {
-          __DEV__ && console.log("💰 Payment successful:", response);
           try {
             setPlacing(true);
             let paymentOutcome: 'paid' | 'failed' | 'pending' = 'pending';
+            let verified: Partial<VerifyPaymentData> | null = null;
 
             try {
               const verifyRes = await verifyServicePayment({
@@ -661,57 +920,65 @@ export default function ServiceCheckoutScreen() {
                 razorpay_signature: response.razorpay_signature,
               });
 
-              __DEV__ && console.log("🔐 Payment verified:", verifyRes);
               paymentOutcome = isServicePaymentVerified(verifyRes) ? 'paid' : 'pending';
+              verified = verifyRes?.data ?? null;
             } catch (verifyError) {
-              console.error("⚠️ Direct verification failed; polling status:", verifyError);
+              console.error("⚠️ Direct verification failed; polling status:", (verifyError as { status?: number })?.status);
             }
 
             if (paymentOutcome !== 'paid') {
               const statusResult = await pollServicePaymentStatus(parent_order_id);
               paymentOutcome = statusResult.outcome;
-              __DEV__ && console.log("📊 Payment status result:", statusResult.response);
             }
 
             setPlacing(false);
             paymentFlowInProgress.current = false;
 
             if (paymentOutcome === 'paid') {
+              unresolvedOrders.delete(checkoutIdentity);
               await queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
               await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY });
-              navigation.navigate("DocumentUpload", {
-                order_id: numeric_order_id,
-                parent_order_id,
+              // Booking Successful replaces the journey: back never reopens a paid checkout.
+              navigation.reset({
+                index: 1,
+                routes: [
+                  { name: 'Home' },
+                  {
+                    name: 'BookingSuccess',
+                    params: {
+                      parent_order_id: verified?.parent_order_id || parent_order_id,
+                      order_id: numeric_order_id,
+                      booking_references: verified?.booking_references,
+                      next_action: verified?.next_action,
+                      documents_required: verified?.documents_required,
+                      documents_optional: verified?.documents_optional,
+                      service_names: serviceNames,
+                    },
+                  },
+                ],
               });
               return;
             }
 
             if (paymentOutcome === 'failed') {
-              await restoreCartAfterPaymentFailure();
-              await refetchCheckout();
-              alert.error?.("Payment Failed", "The payment failed. Your cart has been restored.");
+              alert.error?.("Payment Failed", "The payment didn't go through. You can try again from your booking.");
+              openOrder(parent_order_id);
               return;
             }
 
-            alert.info?.(
-              "Payment Processing",
-              "Do not pay again. Your payment is still being confirmed.",
-            );
-            navigation.navigate("ServiceOrderDetail", { parent_order_id });
-          } catch (error) {
-            console.error("❌ Post-payment flow failed:", error);
+            alert.info?.("Confirming Payment", "We're confirming your payment. Please do not pay again.");
+            openOrder(parent_order_id);
+          } catch {
+            console.error("❌ Post-payment flow failed");
             setPlacing(false);
             paymentFlowInProgress.current = false;
-            alert.info?.(
-              "Payment Status Unavailable",
-              "Do not pay again yet. Check this order after a few minutes.",
-            );
-            navigation.navigate("ServiceOrderDetail", { parent_order_id });
+            alert.info?.("Confirming Payment", "We're confirming your payment. Please do not pay again.");
+            openOrder(parent_order_id);
           }
         })
         .catch(async (error: any) => {
           setPlacing(false);
-          console.error("❌ Payment cancelled/failed:", error);
+          console.error("❌ Payment cancelled/failed:", error?.code ?? "");
 
           const errorCode = String(error?.code ?? "");
           const errorText =
@@ -730,36 +997,35 @@ export default function ServiceCheckoutScreen() {
             paymentFlowInProgress.current = false;
 
             if (statusResult.outcome === 'paid') {
-              navigation.navigate("DocumentUpload", {
-                order_id: numeric_order_id,
-                parent_order_id,
+              unresolvedOrders.delete(checkoutIdentity);
+              // Confirmed by status polling (no verify response): Booking Successful
+              // reads the order's documents to choose the next step.
+              navigation.reset({
+                index: 1,
+                routes: [
+                  { name: 'Home' },
+                  { name: 'BookingSuccess', params: { parent_order_id, order_id: numeric_order_id, service_names: serviceNames } },
+                ],
               });
               return;
             }
 
             if (statusResult.outcome === 'failed') {
-              await restoreCartAfterPaymentFailure();
-              await refetchCheckout();
               alert.error?.(
                 isUserCancelled ? "Payment Cancelled" : "Payment Failed",
-                "The payment was not completed. Your cart has been restored.",
+                "The payment wasn't completed. You can pay from your booking when you're ready.",
               );
+              openOrder(parent_order_id);
               return;
             }
 
-            alert.info?.(
-              isUserCancelled ? "Cancellation Processing" : "Payment Processing",
-              "Do not pay again. Check the order status shortly.",
-            );
-            navigation.navigate("ServiceOrderDetail", { parent_order_id });
-          } catch (statusError) {
+            // Dismissing the SDK is not proof the payment failed.
+            alert.info?.("Confirming Payment", "We're confirming your payment. Please do not pay again.");
+            openOrder(parent_order_id);
+          } catch {
             paymentFlowInProgress.current = false;
-            console.error("❌ Payment status unavailable:", statusError);
-            alert.info?.(
-              "Payment Status Unavailable",
-              "Do not pay again yet. Check this order after a few minutes.",
-            );
-            navigation.navigate("ServiceOrderDetail", { parent_order_id });
+            alert.info?.("Confirming Payment", "We're confirming your payment. Please do not pay again.");
+            openOrder(parent_order_id);
             return;
           }
         });
@@ -773,35 +1039,102 @@ export default function ServiceCheckoutScreen() {
         return;
       }
 
-      console.error("❌ Order/Payment failed:", {
-        status: e?.response?.status,
-        message: e?.response?.data?.message || e?.message,
-        data: e?.response?.data,
-        error: e?.error
-      });
+      const err = checkoutErrorOf(e);
 
-      const serverMessage =
-        e?.response?.data?.message ||
-        e?.response?.data?.error ||
-        e?.response?.data?.details ||
-        e?.message ||
-        "Failed to place order";
-      alert.error?.("Error", serverMessage);
+      // The order exists: never create a second one. Resume it instead.
       if (createdParentOrderId) {
-        navigation.navigate("ServiceOrderDetail", {
-          parent_order_id: createdParentOrderId,
-        });
+        if (err.code === 'RAZORPAY_LIVE_BLOCKED') {
+          paymentUnavailableMessage = err.message || 'Online payment is not available right now.';
+        }
+        const known = ['RAZORPAY_LIVE_BLOCKED', 'SERVICE_PAYMENT_CLOSED', 'SERVICE_ORDER_EXPIRED'].includes(String(err.code));
+        alert.info?.(
+          'Payment not started',
+          known && err.message ? err.message : 'Your booking was created. Continue from the booking to complete payment.',
+        );
+        openOrder(createdParentOrderId);
+        return;
+      }
+
+      // No response to Place Order: the booking may already exist. Don't retry blindly.
+      if (isOutcomeUnknown(e)) {
+        setOutcomeUnknown(true);
+        Alert.alert(
+          'Connection problem',
+          "We couldn't confirm whether your booking was created. Check My Orders before trying again.",
+          [
+            { text: 'Close', style: 'cancel' },
+            { text: 'View My Orders', onPress: () => navigation.navigate('MyOrder') },
+          ],
+        );
+        return;
+      }
+
+      console.error("❌ Place order refused:", err.status, err.code);
+
+      switch (err.code) {
+        case 'BOOKING_DETAILS_REQUIRED':
+        case 'BOOKING_DETAILS_INVALID':
+        case 'BOOKING_VARIANT_CHANGED': {
+          const failing = Array.isArray(err.data?.items) ? (err.data.items as BookingItemStatus[]) : [];
+          const firstLine = failing[0] ? bookingLineId(failing[0], bundle_id) : undefined;
+          Alert.alert(
+            err.code === 'BOOKING_VARIANT_CHANGED' ? 'Service option changed' : 'Booking details need attention',
+            err.message || 'Review the booking details before paying.',
+            [{ text: 'Review Details', onPress: () => openBookingDetails(firstLine) }],
+          );
+          refetchCheckout().catch(() => undefined);
+          return;
+        }
+        case 'SERVICE_PRICE_CHANGED': {
+          // New total from the server; the customer must accept it before paying.
+          await refetchCheckout().catch(() => undefined);
+          const newPayable = err.data?.payable !== undefined ? formatInr(String(err.data.payable)) : null;
+          Alert.alert(
+            'Price updated',
+            newPayable
+              ? `The amount payable is now ${newPayable}. Review the updated total, then tap Continue to Pay.`
+              : err.message || 'The amount payable changed. Review the updated total, then tap Continue to Pay.',
+          );
+          return;
+        }
+        case 'SERVICE_ENQUIRY_ONLY':
+          Alert.alert(
+            'Available by enquiry',
+            err.message || 'This service can no longer be booked online. You can send an enquiry instead.',
+            [{ text: 'OK', onPress: () => navigation.goBack() }],
+          );
+          return;
+        case 'SERVICE_SETTLEMENT_DISABLED':
+          // Coins can't be redeemed right now. Only with the customer's consent,
+          // fetch a fresh no-coins preview; they see the new total before paying.
+          Alert.alert(
+            'RP coins unavailable',
+            'RP coin redemption is temporarily unavailable for this booking. Your coins have not been used. You can pay the full amount instead.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Continue Without RP Coins',
+                onPress: () => {
+                  setUseRewardCoins(false);
+                  setRequestedRedeemCoins(0);
+                },
+              },
+            ],
+          );
+          return;
+        default:
+          alert.error?.("Error", err.message || "We couldn't place your booking. Please try again.");
       }
     }
-  }, [mode, service_id, variant_id, bundle_id, routeSelectedItems, address, navigation, placing, alert, items, queryClient, refetchCheckout, redeemCoinsForRequest]);
+  }, [mode, service_id, variant_id, bundle_id, routeSelectedItems, address, navigation, placing, alert, items, queryClient, refetchCheckout, redeemCoinsForRequest, bookingProblem, openBookingDetails, bookingItems, summary.finalPayable, booking_ref, booking_refs, checkoutData, checkoutIdentity, isCheckoutFetching, isPreviewPlaceholder, payBlockReason, previewUpdatedAt]);
   const handleRemoveFromCheckout = useCallback(async (item: ServicePreviewItem) => {
     if (mode !== 'cart' || !item.id) return;
     if (removingId === item.id) return;
 
     try {
       setRemovingId(item.id);
-      queryClient.setQueryData(
-        SERVICE_CHECKOUT_QUERY_KEY,
+      queryClient.setQueriesData(
+        { queryKey: SERVICE_CHECKOUT_QUERY_KEY },
         (oldData: any) => {
           if (!oldData?.items || !Array.isArray(oldData.items)) return oldData;
           return {
@@ -824,8 +1157,8 @@ export default function ServiceCheckoutScreen() {
       await queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
       await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY });
 
-    } catch (err) {
-      console.error("❌ Failed to remove item:", err);
+    } catch {
+      console.error("❌ Failed to remove item");
       // Revert optimistic state when backend removal fails.
       await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY });
       alert.error?.("Error", "Failed to remove item. Please try again.");
@@ -842,7 +1175,7 @@ export default function ServiceCheckoutScreen() {
   if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-        <ScreenHeader title="Checkout" onBackPress={() => navigation.goBack()} />
+        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} />
         <View style={styles.loadingWrapper}>
           <View style={[styles.checkoutSkeletonCard, { backgroundColor: servicesTheme.colors.surface }]}>
             <SkeletonBox pulse={pulse} width="60%" height={24} borderRadius={10} />
@@ -856,11 +1189,26 @@ export default function ServiceCheckoutScreen() {
     );
   }
 
-  // ── empty / error state ────────────────────────────────────────────────────
+  if (checkoutError && !checkoutData) {
+    return (
+      <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
+        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} />
+        <View style={styles.problem}>
+          <MaterialIcons name="error-outline" size={18} color="#B45309" />
+          <Text style={styles.problemText}>We could not load your bill.</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => { void refetchCheckout(); }}>
+            <Text style={[styles.changeText, { color: servicesTheme.colors.primary }]}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  // ── empty state ────────────────────────────────────────────────────────────
   if (!isLoading && hasStarted && !isCheckoutFetching && items.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-        <ScreenHeader title="Checkout" onBackPress={() => navigation.goBack()} />
+        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} />
         <EmptyCart
           variant="services"
           onBrowse={() => navigation.goBack()}
@@ -877,21 +1225,77 @@ export default function ServiceCheckoutScreen() {
   // ── main checkout UI ───────────────────────────────────────────────────────
   return (
     <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-      <ScreenHeader title="Checkout" onBackPress={() => navigation.goBack()} />
+      <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} />
 
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom }]}
         showsVerticalScrollIndicator={false}
       >
 
+        <BookingProgress step={2} />
+
+        {/* Selected services: same card as the cart */}
+        {items.map((item, idx) => (
+          <CartCard
+            key={`${item.id}-${item.service_id}-${item.variant_id}-${idx}`}
+            id={item.id}
+            offer={item.offer}
+            serviceName={item.service_name}
+            variantName={item.variant_name}
+            description={item.description}
+            price={item.price}
+            mrp={item.mrp}
+            imageUrl={item.imageUrl}
+            documents={item.documents}
+            isBundle={item.isBundle}
+            pricing={item.pricing}
+            priceMatchesCatalogue={item.priceMatchesCatalogue}
+            removing={removingId === item.id}
+            onRemove={mode === 'cart' && !item.isBundle ? () => handleRemoveFromCheckout(item) : undefined}
+          />
+        ))}
+
+        {/* Applicant summary (masked by the server) */}
+        {bookingItems.length ? (
+          <View style={[styles.card, { backgroundColor: servicesTheme.colors.surface, shadowColor: servicesTheme.colors.shadow }]}>
+            <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>Booking details</Text>
+            {bookingItems.map(item => (
+              <View key={item.key} style={[styles.applicantRow, { borderTopColor: servicesTheme.colors.divider }]}>
+                <View style={styles.applicantBody}>
+                  {bookingItems.length > 1 ? (
+                    <Text style={[styles.applicantService, { color: servicesTheme.colors.muted }]} numberOfLines={1}>{item.service_name}</Text>
+                  ) : null}
+                  {item.applicant ? (
+                    <>
+                      <Text style={[styles.applicantName, { color: servicesTheme.colors.textStrong }]}>
+                        {item.applicant.name}
+                        {item.applicant.applicant_type === 'self' ? ' (You)' : item.applicant.relationship ? ` · ${relationshipLabel(item.applicant.relationship)}` : ''}
+                      </Text>
+                      {item.applicant.mobile ? (
+                        <Text style={[styles.applicantMeta, { color: servicesTheme.colors.muted }]}>{item.applicant.mobile}</Text>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {item.status !== 'complete' ? (
+                    <Text style={styles.applicantWarn}>{item.status === 'missing' ? 'Details not added' : 'Needs attention'}</Text>
+                  ) : null}
+                </View>
+                <TouchableOpacity onPress={() => openBookingDetails(bookingLineId(item, bundle_id))} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <Text style={[styles.changeText, { color: servicesTheme.colors.primary }]}>{item.status === 'missing' ? 'Add' : 'Edit'}</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {/* Address card */}
         <View style={[styles.card, { backgroundColor: servicesTheme.colors.surface, shadowColor: servicesTheme.colors.shadow }]}>
           <View style={styles.addressRow}>
-            <MaterialCommunityIcons name="home-variant" size={28} color={address ? servicesTheme.colors.primary : '#EF4444'} />
+            <MaterialCommunityIcons name={addressLabel === 'Service Address' ? 'map-marker' : 'home-variant'} size={28} color={address ? servicesTheme.colors.primary : '#EF4444'} />
             <View style={styles.addressBody}>
               <View style={styles.addressTopRow}>
                 <Text style={[styles.addressTitle, { color: servicesTheme.colors.textStrong }]}>
-                  {address ? `Delivering to ${address.contact_name || 'User'}` : 'No delivery address'}
+                  {address ? `${addressLabel} · ${address.contact_name || 'You'}` : `Add a ${addressLabel.toLowerCase()}`}
                 </Text>
                 <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.navigate('AddressSelect')}>
                   <Text style={[styles.changeText, { color: servicesTheme.colors.primary }]}>{address ? 'Change' : '+ Add Address'}</Text>
@@ -901,120 +1305,80 @@ export default function ServiceCheckoutScreen() {
                 <Text style={[styles.addressSub, { color: servicesTheme.colors.muted }]} numberOfLines={2}>{addressLine}</Text>
               ) : (
                 <Text style={[styles.addressSub, styles.addressMissing]}>
-                  Please add a delivery address to continue
+                  {addressLabel === 'Service Address' ? 'Add the address where the service is needed to continue.' : 'Add your billing address to continue.'}
                 </Text>
               )}
             </View>
           </View>
         </View>
 
-        {/* Service item cards */}
-        {items.map((item, idx) => (
-          <View key={`${item.id}-${item.service_id}-${item.variant_id}-${idx}`} style={[styles.card, { backgroundColor: servicesTheme.colors.surface, shadowColor: servicesTheme.colors.shadow }]}>
-            <View style={styles.itemRow}>
-              <View style={[styles.iconBg, { backgroundColor: servicesTheme.colors.iconBg }]}>
-                {item.imageUrl ? (
-                  <Image
-                    source={{ uri: getServiceImageUrl(item.imageUrl) }}
-                    style={styles.itemImage}
-                    resizeMode="contain"
-                  />
-                ) : (
-                  <MaterialIcons name="description" size={28} color="#8665FF" />
-                )}
-              </View>
-              <View style={styles.itemInfo}>
-                {mode === 'cart' && !item.isBundle && (<View style={styles.itemTopActions}>
-                  <TouchableOpacity
-                    disabled={removingId === item.id}
-                    style={styles.removeBtn}
-                    onPress={() => handleRemoveFromCheckout(item)}
-                  >
-                    <Text style={styles.removeBtnText}>{removingId === item.id ? 'Removing...' : 'Remove'}</Text>
-                  </TouchableOpacity>
-                </View>
-                )}
-                <Text style={[styles.serviceName, { color: servicesTheme.colors.textStrong }]} numberOfLines={2}>{item.service_name
-                }</Text>
-                <View style={[styles.variantTag, { backgroundColor: servicesTheme.colors.iconBg }]}>
-                  <Text style={[styles.variantText, { color: servicesTheme.colors.primary }]}>{item.variant_name}</Text>
-                </View>
-                {!!item.description && (
-                  <Text style={[styles.descText, { color: servicesTheme.colors.muted }]} numberOfLines={2}>{item.description}</Text>
-                )}
-                <View style={styles.priceRow}>
-                  <Text style={[styles.priceText, { color: servicesTheme.colors.success }]}>₹{item.price.toLocaleString('en-IN')}</Text>
-                  {item.mrp > item.price && (
-                    <Text style={[styles.mrpText, { color: servicesTheme.colors.subtle }]}>₹{item.mrp.toLocaleString('en-IN')}</Text>
-                  )}
-                  {item.mrp > item.price && (
-                    <View style={styles.saveBadge}>
-                      <Text style={styles.saveText}>
-                        Save ₹{(item.mrp - item.price).toLocaleString('en-IN')}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              </View>
-            </View>
-
-            <OfferDetails item={item} />
-            {item.documents.length > 0 && (
-              <View style={[styles.docsSection, { borderTopColor: servicesTheme.colors.divider }]}>
-                <Text style={[styles.docsTitle, { color: servicesTheme.colors.textStrong }]} >Documents Required</Text>
-                {item.documents.map((doc, i) => (
-                  <View key={`${doc}-${i}`} style={styles.docRow}>
-                    <View style={styles.docDot} />
-                    <Text style={[styles.docText, { color: servicesTheme.colors.text }]}>{doc}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
+        {payBlockReason ? (
+          <View style={styles.problem}>
+            <MaterialIcons name="error-outline" size={18} color="#B45309" />
+            <Text style={styles.problemText}>{payBlockReason}</Text>
+            {checkoutError ? (
+              <TouchableOpacity accessibilityRole="button" onPress={() => { void refetchCheckout(); }} disabled={isCheckoutFetching}>
+                <Text style={[styles.changeText, { color: servicesTheme.colors.primary }]}>Retry</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
-        ))}
+        ) : null}
 
-        {/* Coupons */}
-        {/* <View style={styles.couponsWrapper}>
-          <View style={styles.couponsHeader}>
-            <Text style={styles.couponsTitle}>Coupons and Offers</Text>
-            <TouchableOpacity onPress={() => setShowAllCoupons((p) => !p)}>
-              <Text style={styles.viewAllText}>{showAllCoupons ? 'Hide' : 'View All'}</Text>
-            </TouchableOpacity>
+        {bookingProblem ? (
+          <View style={styles.problem}>
+            <MaterialIcons name="error-outline" size={18} color="#B45309" />
+            <Text style={styles.problemText}>{bookingProblem}</Text>
           </View>
-          <CouponsSection coupons={showAllCoupons ? COUPONS : COUPONS.slice(0, 1)} />
-        </View> */}
+        ) : null}
 
-        {/* Bill details */}
-        <BillDetailsCard
-          subtotal={summary.subtotal}
-          bagDiscount={summary.discount}
-          finalTotal={summary.grandTotal}
-          totalRewardEarn={summary.earnCoins}
-          totalRedeemed={summary.redeemCoins}
-          rewardCoinsAvailable={Math.min(summary.walletBalance, summary.maxRedeemCoins)}
-          showRedeemableCoins
-          useRewards={useRewardCoins}
-          onUseRewardsChange={(enabled) => {
-            const redeemableCoins = Math.min(summary.walletBalance, summary.maxRedeemCoins);
-            setUseRewardCoins(enabled && redeemableCoins > 0);
-            setRequestedRedeemCoins(
-              enabled && redeemableCoins > 0 ? redeemableCoins : 0,
-            );
-          }}
-          showShippingCharges={false}
+        {/* Bill details (server amounts only) */}
+        <ServiceBillCard
+          itemTotal={summary.subtotal}
+          discount={summary.discount}
+          coinsUsed={summary.redeemCoins}
+          coinsValue={summary.rewardDiscount}
+          total={summary.grandTotal}
+          refreshing={isCheckoutFetching || isPreviewPlaceholder}
+          // Redemption only when the server says it is enabled for services. Toggling asks
+          // the server for a fresh preview; every amount shown comes back from it.
+          rewards={redeemableCoins > 0 || useRewardCoins ? {
+            available: summary.wallet ? summary.wallet.availableCoins : summary.walletBalance,
+            maxEligible: redeemableCoins,
+            selected: summary.redeemCoins,
+            benefit: summary.redeemCoins > 0 ? formatInr(summary.rewardDiscountText) : null,
+            rpPrice: summary.rp?.rpAvailable ? formatInr(summary.rp.rpPrice) : null,
+            enabled: useRewardCoins,
+            disabled: placing,
+            onToggle: (enabled) => {
+              setUseRewardCoins(enabled);
+              setRequestedRedeemCoins(enabled ? coinsForRpPrice : 0);
+            },
+          } : null}
+          earnCoins={summary.earnCoins}
+          rewardsNote={redeemableCoins === 0 || (useRewardCoins && summary.redeemCoins === 0 && !isCheckoutFetching)
+            ? summary.redemptionRefusedReason ?? summary.rp?.unavailableReason ?? summary.wallet?.unavailableReason
+              ?? (useRewardCoins ? 'No RP coins could be applied to this bill.' : null)
+            : null}
+          taxBreakdown={summary.taxBreakdown}
+          gstRate={summary.gstRate}
+          feeNotices={summary.feeNotices}
+          footnote={summary.taxIncomplete
+            ? 'Prices include applicable GST. Documents are uploaded after payment.'
+            : 'Inclusive of applicable taxes. Documents are uploaded after payment.'}
         />
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
 
-      {/* Place order button */}
-      <OrderProcedbutton
-        total={summary.grandTotal}
-        count={items.length}
+      {/* Continue to Pay */}
+      <ServiceBottomBar
+        price={!isCheckoutFetching && !isPreviewPlaceholder && summary.finalPayable !== null ? formatInr(String(summary.finalPayable)) ?? null : null}
+        caption={`Total · ${items.length === 1 ? '1 service' : `${items.length} services`}`}
+        label="Continue to Pay"
         loading={placing}
-        onPlaceOrder={handlePlaceOrder}
-        wrapperPaddingBottom={16}
-        // Sits above the bottom tab bar, or above the keyboard when it's open.
+        // No pay while pricing loads, details are incomplete or the address is missing.
+        disabled={isCheckoutFetching || isPreviewPlaceholder || Boolean(bookingProblem) || Boolean(payBlockReason) || !address || summary.finalPayable === null}
+        onPress={handlePlaceOrder}
         bottomOffset={stickyCTA.bottomOffset}
         onLayout={stickyCTA.onCtaLayout}
       />
@@ -1108,11 +1472,27 @@ const styles = StyleSheet.create({
   docDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#7C3AED', marginTop: 5, flexShrink: 0 },
   docText: { flex: 1, fontSize: 13, color: '#374151', lineHeight: 18 },
 
-  // coupons
-  couponsWrapper: { paddingHorizontal: 14, marginTop: 12 },
-  couponsHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  couponsTitle: { fontSize: 15, fontWeight: '600', color: '#111' },
-  viewAllText: { fontSize: 14, fontWeight: '600', color: '#7C3AED' },
-
   bottomSpacer: { height: 8 },
+
+  // booking details (applicant summary)
+  sectionTitle: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  applicantRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 10, marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  applicantBody: { flex: 1 },
+  applicantService: { fontSize: 12, fontWeight: '600', marginBottom: 2 },
+  applicantName: { fontSize: 14, fontWeight: '600' },
+  applicantMeta: { fontSize: 12.5, marginTop: 2 },
+  applicantWarn: { fontSize: 12.5, marginTop: 4, color: '#B45309', fontWeight: '600' },
+
+  // taxes and fees
+  feeRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+  feeLabel: { fontSize: 13 },
+  feeValue: { fontSize: 13, fontWeight: '600' },
+  feeNote: { fontSize: 11.5, marginTop: 8 },
+  feeNoticeRow: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', marginTop: 8 },
+  feeNoticeText: { flex: 1, fontSize: 12.5, color: '#92400E', lineHeight: 17 },
+  problem: {
+    flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginHorizontal: 14, marginTop: 12,
+    backgroundColor: '#FFFBEB', borderRadius: 12, padding: 12,
+  },
+  problemText: { flex: 1, fontSize: 13, color: '#92400E', lineHeight: 18 },
 });

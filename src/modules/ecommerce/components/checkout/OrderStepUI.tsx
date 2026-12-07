@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, {
   useState,
   useEffect,
@@ -25,7 +26,6 @@ import ProductHeadColor from '../../constants/heading/Poduct_Head_Color';
 import BillDetailsCard from '../../constants/itemcart/BillDetailsCard';
 import ProductGrid from '../home/productgrid';
 
-// import PaymentOptionsUI from "./PaymentOptionsUI";
 import OrderProcedbutton from './OrderProcedbutton';
 import CheckoutItemCart from './CheckoutItemCart';
 import {
@@ -164,6 +164,7 @@ const pollForFinalPaymentStatus = async (orderId: number) => {
 };
 
 export default function OrderStepUI() {
+  const { t: translateUi } = useTranslation('common');
   const { isAuthenticated, logout, user } = useAuth();
   const { isDark, theme } = useAppTheme();
   const stickyCTA = useStickyBottomCTA();
@@ -764,7 +765,7 @@ export default function OrderStepUI() {
       if (!selectedAddressId) {
         isCreatingOrder.current = false;
         setPlacing(false);
-        Alert.alert('Select Address', 'Please select an address.');
+        Alert.alert(translateUi('common:selectAddress'), translateUi('common:chooseAddress'));
         return;
       }
 
@@ -1366,7 +1367,7 @@ export default function OrderStepUI() {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <ProductHeadColor
-          title="Cart"
+          title={translateUi('common:cart')}
           onBackPress={handleEmptyCheckoutBack}
           showSearch={false}
           isDark={isDark}
@@ -1382,7 +1383,7 @@ export default function OrderStepUI() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ProductHeadColor
-        title="Checkout"
+        title={translateUi('common:checkout')}
         onBackPress={() => navigation.goBack()}
         showSearch={false}
         isDark={isDark}
@@ -1397,9 +1398,9 @@ export default function OrderStepUI() {
         <View style={styles.scrollPadding}>
           {/* Step Counter */}
           <View style={styles.stepRow}>
-            <Step status="done" label="Address" />
+            <Step status="done" label={translateUi('common:address')} />
             <Line />
-            <Step status="current" label="Order Summary" />
+            <Step status="current" label={translateUi('common:orderSummary')} />
             <Line />
             <Step status="upcoming" label="Payment" />
           </View>
@@ -1526,7 +1527,6 @@ export default function OrderStepUI() {
             totalRewardEarn={cartSummary.reward.earnCoins}
             shippingCharges={cartSummary.shippingTotal}
             shippingLabel="Shipping Fee"
-            bagDiscount={0}
             handlingFees={0}
             showHandlingFees
             rewardCoinsAvailable={rewardCoinsAvailable}
@@ -1534,7 +1534,6 @@ export default function OrderStepUI() {
             onUseRewardsChange={setUseRewards}
           />
 
-          {/* <PaymentOptionsUI /> */}
         </View>
 
         {showRecommendations && (
@@ -1543,7 +1542,7 @@ export default function OrderStepUI() {
             {relatedProductId ? (
               <View style={styles.relatedSection}>
                 <Text style={[styles.relatedTitle, { color: theme.text }]}>
-                  Related Products
+                  {translateUi('common:relatedProducts')}
                 </Text>
                 <ProductGrid
                   key={`related-${relatedProductId}`}

@@ -1,3 +1,5 @@
+import appI18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Animated, ScrollView, StyleSheet, View, Text, TouchableOpacity, Alert, InteractionManager, unstable_batchedUpdates } from "react-native";
 import { useRoute, useNavigation } from "@react-navigation/native";
@@ -7,7 +9,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from "@tanstack/react-query";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import ProductHero from "../components/cart/product_hero";
-// import OffersSection from "../components/cart/offersection";
 import DeliverySection from "../components/cart/deliverysections";
 import BenefitsRow from "../components/cart/benefitsrow";
 import ProductInfoAccordions from "../components/cart/productInioaccordions";
@@ -57,6 +58,7 @@ const isVariantAvailable = (variant: any) =>
 
 export default function
   ProductDescriptionScreen() {
+    const { t: translateUi } = useTranslation('common');
   const route = useRoute<RouteT>();
   const {
     productId,
@@ -114,7 +116,7 @@ export default function
 
   const handleBuyNow = useCallback(() => {
     if (!isAuthenticated) {
-      Alert.alert("Login Required", "Please login to buy products.");
+      Alert.alert(appI18n.t('common:loginRequired'), "Please login to buy products.");
       const parent = (navigation as any)?.getParent?.();
       if (parent && typeof parent.navigate === "function") {
         parent.navigate("AuthStack");
@@ -400,7 +402,7 @@ export default function
     if (adding) return;
 
     if (!isAuthenticated) {
-      Alert.alert("Login Required", "Please login to add products to cart.");
+      Alert.alert(appI18n.t('common:loginRequired'), "Please login to add products to cart.");
       return;
     }
 
@@ -473,12 +475,12 @@ export default function
     );
 
     if (!parsedProductId || Number.isNaN(parsedProductId)) {
-      Alert.alert("Wishlist", "Invalid product");
+      Alert.alert(appI18n.t('common:wishlist'), appI18n.t('common:invalidProduct'));
       return;
     }
 
     if (!parsedVariantId || Number.isNaN(parsedVariantId)) {
-      Alert.alert("Wishlist", "Product variant is missing");
+      Alert.alert(appI18n.t('common:wishlist'), appI18n.t('common:missingVariant'));
       return;
     }
 
@@ -492,7 +494,7 @@ export default function
         error?.response?.data?.error ||
         error?.message ||
         "Failed to update wishlist";
-      Alert.alert("Wishlist", String(message));
+      Alert.alert(appI18n.t('common:wishlist'), String(message));
     } finally {
       setWishLoading(false);
     }
@@ -621,7 +623,6 @@ export default function
           isInCart={selectedVariantInCart}
         />
 
-        {/* <OffersSection /> */}
         <DeliverySection
           delivery_sla_min_days={product?.delivery_sla_min_days}
           delivery_sla_max_days={product?.delivery_sla_max_days}
@@ -647,7 +648,7 @@ export default function
         </View>
 
         <View style={styles.relatedSection}>
-          <Text style={[styles.relatedTitle, { color: theme.text }]}>Related Products</Text>
+          <Text style={[styles.relatedTitle, { color: theme.text }]}>{translateUi('common:relatedProducts')}</Text>
           <ProductGrid
             key={`related-${relatedProductId}`}
             useFlatList={false}

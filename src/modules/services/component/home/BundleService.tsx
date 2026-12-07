@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
+  useWindowDimensions,
   Image,
   StyleSheet,
   Text,
@@ -15,8 +17,157 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { HomeStackParamList } from '../../navigation/type';
 import { useServiceBundles } from '../../hooks/useServiceBundles';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import CachedImage from '../../../common/components/CachedImage';
+import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
+import type { HomeBundleItem, SectionOf } from '../../types/ServiceHomeTypes';
+import { getBundlePriceDisplay } from '../../utils/servicePriceDisplay';
+import HomeSectionHeader, { HOME_GRID_GAP, HOME_PAGE_MARGIN, useHomeAccent } from './HomeSectionHeader';
 
 const fallbackImage = require('../../assete/service/PackBanner.png');
+
+/** Figma pastel pack cards with a matching label colour. */
+const BUNDLE_PALETTE = [
+  { fill: '#FDEBE4', label: '#C2410C' },
+  { fill: '#EFE7FD', label: '#6A2FD4' },
+  { fill: '#E2F3FB', label: '#0369A1' },
+  { fill: '#E6F6EA', label: '#15803D' },
+];
+const BUNDLE_PALETTE_DARK = [
+  { fill: '#3B2A24', label: '#FDBA74' },
+  { fill: '#2E2640', label: '#C4B5FD' },
+  { fill: '#1F3340', label: '#7DD3FC' },
+  { fill: '#22362A', label: '#86EFAC' },
+];
+const BUNDLE_FALLBACK_RATIO = 280 / 150;
+
+type BundleSectionProps = { section: SectionOf<'bundle_horizontal_cards'> };
+
+const BundlePackCard = ({
+  item,
+  index,
+  width,
+  ratio,
+  onOpen,
+}: {
+  item: HomeBundleItem;
+  index: number;
+  width: number;
+  ratio: number;
+  onOpen: (item: HomeBundleItem) => void;
+}) => {
+  const servicesTheme = useServicesTheme();
+  const accent = useHomeAccent();
+  const palette = servicesTheme.isDark ? BUNDLE_PALETTE_DARK : BUNDLE_PALETTE;
+  const tone = palette[index % palette.length];
+  const price = getBundlePriceDisplay(item.pricing);
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.88}
+      onPress={() => onOpen(item)}
+      accessibilityRole="button"
+      accessibilityLabel={item.title}
+      style={[
+        dynamicStyles.card,
+        {
+          width,
+          minHeight: Math.round(width / ratio),
+          backgroundColor: (!servicesTheme.isDark && item.background_color) || tone.fill,
+        },
+      ]}
+    >
+      <View style={dynamicStyles.copy}>
+        {item.label ? (
+          <Text style={[dynamicStyles.label, { color: tone.label }]} numberOfLines={1}>
+            {item.label.toUpperCase()}
+          </Text>
+        ) : null}
+        <Text style={[dynamicStyles.title, { color: servicesTheme.colors.text }]} numberOfLines={2}>
+          {item.title}
+        </Text>
+      </View>
+
+      <View style={dynamicStyles.footer}>
+        <View style={dynamicStyles.priceCol}>
+          {price?.kind === 'price' ? (
+            <>
+              <Text style={[dynamicStyles.price, { color: servicesTheme.colors.text }]} numberOfLines={1}>
+                {price.prefix ? <Text style={dynamicStyles.pricePrefix}>{price.prefix}</Text> : null}
+                {price.amount}
+              </Text>
+              {price.basisNote ? (
+                <Text style={[dynamicStyles.basis, { color: servicesTheme.colors.muted }]} numberOfLines={1}>
+                  {price.basisNote}
+                </Text>
+              ) : null}
+            </>
+          ) : price?.kind === 'enquiry' ? (
+            <Text style={[dynamicStyles.enquire, { color: accent }]}>{item.cta_label || 'Enquire Now'}</Text>
+          ) : null}
+        </View>
+        <CachedImage
+          uri={item.image_url}
+          fallbackSource={fallbackImage}
+          style={dynamicStyles.art}
+          resizeMode="contain"
+        />
+      </View>
+    </TouchableOpacity>
+  );
+};
+
+/** Figma 05: horizontal pastel pack cards; the next card peeks in. */
+function DynamicBundleService({ section }: BundleSectionProps) {
+  const { width } = useWindowDimensions();
+  const openDestination = useServiceHomeNavigation();
+  const cardWidth = Math.round(Math.min(width * 0.7, 300));
+  const ratio = section.aspect_ratio ?? BUNDLE_FALLBACK_RATIO;
+  const onOpen = (item: HomeBundleItem) => openDestination(item.navigation, item.title);
+
+  return (
+    <View style={dynamicStyles.section}>
+      <HomeSectionHeader
+        title={section.title}
+        subtitle={section.subtitle}
+        seeAll={section.see_all}
+        onSeeAll={(destination, title) => openDestination(destination, title)}
+      />
+      <FlatList
+        horizontal
+        data={section.items}
+        keyExtractor={(item) => item.key}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={dynamicStyles.list}
+        decelerationRate="fast"
+        snapToInterval={cardWidth + HOME_GRID_GAP}
+        snapToAlignment="start"
+        renderItem={({ item, index }) => (
+          <BundlePackCard item={item} index={index} width={cardWidth} ratio={ratio} onOpen={onOpen} />
+        )}
+      />
+    </View>
+  );
+}
+
+export default function BundleService({ section }: Partial<BundleSectionProps> = {}) {
+  return section ? <DynamicBundleService section={section} /> : <LegacyBundleService />;
+}
+
+const dynamicStyles = StyleSheet.create({
+  section: { marginTop: 28 },
+  list: { paddingHorizontal: HOME_PAGE_MARGIN, gap: HOME_GRID_GAP },
+  card: { borderRadius: 16, padding: 14, overflow: 'hidden', justifyContent: 'space-between' },
+  copy: { paddingRight: 8 },
+  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
+  title: { fontSize: 18, lineHeight: 23, fontWeight: '800', marginTop: 4 },
+  footer: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 },
+  priceCol: { flex: 1, paddingRight: 6 },
+  price: { fontSize: 18, fontWeight: '800' },
+  pricePrefix: { fontSize: 13, fontWeight: '600' },
+  basis: { fontSize: 11, marginTop: 2 },
+  enquire: { fontSize: 15, fontWeight: '700' },
+  art: { width: 84, height: 72 },
+});
 
 const PACK_TYPE_MAP: { [key: number]: 'home' | 'married' | 'job' } = {
   1: 'home',
@@ -163,7 +314,7 @@ function BundleCard({
   );
 }
 
-export default function BundleService() {
+function LegacyBundleService() {
   const navigation = useNavigation<NavProp>();
   const servicesTheme = useServicesTheme();
   const { data, isLoading } = useServiceBundles();

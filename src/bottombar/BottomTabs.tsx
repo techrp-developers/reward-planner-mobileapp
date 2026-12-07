@@ -1,5 +1,6 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Image, View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { Animated, Image, View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsFocused } from "@react-navigation/native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
@@ -12,15 +13,20 @@ import SearchIcon from "../assets/menu/Search.svg";
 import HistoryIcon from "../assets/menu/History.svg";
 import { useAppTheme } from "../theme/ThemeContext";
 import RewardIcon from "../assets/menu/logo.png";
+import type { resources } from '../i18n/resources';
 
 const FLOATING_BOTTOM_GAP = 10;
 const FLOATING_BAR_HEIGHT = 64;
 const CENTER_BUTTON_SIZE = 58;
 export const TAB_BAR_HEIGHT = FLOATING_BAR_HEIGHT + FLOATING_BOTTOM_GAP + 24;
 
-type AppMode = "Product" | "Services" | "Payments" | "DineOut";
+const fitnessLabelRoom = (fontScale: number) => Math.ceil(24 * Math.max(0, fontScale - 1));
+export const fitnessTabBarHeight = (fontScale: number) => TAB_BAR_HEIGHT + fitnessLabelRoom(fontScale);
 
-export type TabKey = "Home" | "Notes" | "Cart" | "History" | "Profile" | "Search" | "Chat";
+type AppMode = "Product" | "Services" | "Payments" | "DineOut" | "Fitness";
+
+export type TabKey = "Home" | "Notes" | "Cart" | "History" | "Profile" | "Search" | "Chat"
+  | "RPMove" | "Achievements" | "CoinHistory" | "MyPlan";
 
 type Props = {
   activeMode?: AppMode;
@@ -31,14 +37,13 @@ type Props = {
   activeTabKey?: TabKey;
   layoutMode?: "overlay" | "navigator";
   // Navigation for the center button is delegated to the parent so BottomTabs
-  // works correctly in both the MainLayout context (Dashboard) and the
-  // MainTabs/HomeStack context, which have different navigation scopes.
+  // works with the navigation scope of the parent that renders it.
   onCenterPress?: () => void;
 };
 
 type TabConfig = {
   key: TabKey;
-  label: string;
+  label: `common:${keyof (typeof resources)['en']['common']}` | `stepCounter:${string}`;
   Icon: React.ComponentType<{ width: number; height: number; color?: string }>;
 };
 
@@ -50,6 +55,7 @@ type TabItemProps = {
   activeIconColor: string;
   activeLabelColor: string;
   inactiveColor: string;
+  compactLabel?: boolean;
   badgeCount?: number;
   badgeBorderColor: string;
 };
@@ -62,27 +68,34 @@ const NOOP = () => {};
 // (MainLayout / Dashbord) decides where each generic tab key actually
 // navigates based on activeMode, so BottomTabs itself stays mode-agnostic.
 const TABS: TabConfig[] = [
-  { key: "Home", label: "Home", Icon: HomeIcon },
-  { key: "Search", label: "Search", Icon: SearchIcon },
-  { key: "Cart", label: "Cart", Icon: CartIcon },
-  { key: "Profile", label: "Profile", Icon: ProfileIcon },
+  { key: "Home", label: "common:home", Icon: HomeIcon },
+  { key: "Search", label: "common:search", Icon: SearchIcon },
+  { key: "Cart", label: "common:cart", Icon: CartIcon },
+  { key: "Profile", label: "common:profile", Icon: ProfileIcon },
 ];
 
 const PAYMENT_TABS: TabConfig[] = [
-  { key: "Home", label: "Home", Icon: HomeIcon },
-  { key: "Search", label: "Search", Icon: SearchIcon },
-  { key: "History", label: "History", Icon: HistoryIcon },
-  { key: "Profile", label: "Profile", Icon: ProfileIcon },
+  { key: "Home", label: "common:home", Icon: HomeIcon },
+  { key: "Search", label: "common:search", Icon: SearchIcon },
+  { key: "History", label: "common:history", Icon: HistoryIcon },
+  { key: "Profile", label: "common:profile", Icon: ProfileIcon },
+];
+
+const FITNESS_TABS: TabConfig[] = [
+  { key: "RPMove", label: "stepCounter:tabs.rpMove", Icon: HomeIcon },
+  { key: "Achievements", label: "stepCounter:tabs.achievements", Icon: ExploreIcon },
+  { key: "CoinHistory", label: "stepCounter:tabs.coinHistory", Icon: HistoryIcon },
+  { key: "MyPlan", label: "stepCounter:tabs.myPlan", Icon: ProfileIcon },
 ];
 
 // On the Dashboard, the Cart slot is replaced with Explore — cart access
 // already lives elsewhere on that screen, and Explore gives quick access
 // to the to-do list from the bottom bar.
 const DASHBOARD_TABS: TabConfig[] = [
-  { key: "Home", label: "Home", Icon: HomeIcon },
-  { key: "Search", label: "Search", Icon: SearchIcon },
-  { key: "Notes", label: "Notes", Icon: ExploreIcon },
-  { key: "Profile", label: "Profile", Icon: ProfileIcon },
+  { key: "Home", label: "common:home", Icon: HomeIcon },
+  { key: "Search", label: "common:search", Icon: SearchIcon },
+  { key: "Notes", label: "common:notes", Icon: ExploreIcon },
+  { key: "Profile", label: "common:profile", Icon: ProfileIcon },
 ];
 
 const INACTIVE_COLOR = "#9CA3AF";
@@ -103,6 +116,7 @@ const TAB_ICON_THEME: Record<AppMode, { activeIcon: string; activeLabel: string 
     activeIcon: "#E91E63",
     activeLabel: "#1F0A13",
   },
+  Fitness: { activeIcon: "#8052FF", activeLabel: "#311B75" },
 };
 const CENTER_BUTTON_THEME: Record<AppMode, { background: string; border: string; shadow: string }> = {
   Product: {
@@ -125,6 +139,7 @@ const CENTER_BUTTON_THEME: Record<AppMode, { background: string; border: string;
     border: "#FFE4F0",
     shadow: "#E91E63",
   },
+  Fitness: { background: "#8052FF", border: "#EEE6FF", shadow: "#8052FF" },
 };
 
 // Icon "pop" when a tab becomes active — spring overshoots past ACTIVE_ICON_SCALE
@@ -140,6 +155,7 @@ const TabItem = React.memo(({
   activeIconColor,
   activeLabelColor,
   inactiveColor,
+  compactLabel,
   badgeCount,
   badgeBorderColor,
 }: TabItemProps) => {
@@ -159,6 +175,9 @@ const TabItem = React.memo(({
       onPress={onPress}
       style={styles.item}
       hitSlop={HIT_SLOP}
+      accessibilityRole="tab"
+      accessibilityLabel={compactLabel ? label : undefined}
+      accessibilityState={{ selected: active }}
     >
       <View>
         <Animated.View style={{ transform: [{ scale: iconScale }] }}>
@@ -170,7 +189,16 @@ const TabItem = React.memo(({
           </View>
         )}
       </View>
-      <Text style={[styles.label, { color: inactiveColor }, active && styles.labelActive, active && { color: activeLabelColor }]}>
+      <Text
+        numberOfLines={compactLabel ? 1 : undefined}
+        adjustsFontSizeToFit={compactLabel}
+        style={[
+          styles.label,
+          compactLabel && styles.compactLabel,
+          { color: active ? activeLabelColor : inactiveColor },
+          active && styles.labelActive,
+        ]}
+      >
         {label}
       </Text>
     </TouchableOpacity>
@@ -238,6 +266,10 @@ function BottomTabs({
   onCenterPress,
   layoutMode = "overlay",
 }: Props) {
+  const { t: translateUi } = useTranslation(['common', 'chat', 'stepCounter']);
+  const { fontScale } = useWindowDimensions();
+  const fitness = activeMode === "Fitness";
+  const extraLabelRoom = fitness ? fitnessLabelRoom(fontScale) : 0;
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const { isDark, theme } = useAppTheme();
@@ -259,7 +291,7 @@ function BottomTabs({
 
   const tabs = isDashboard
     ? DASHBOARD_TABS
-    : activeMode === "Payments"
+    : fitness ? FITNESS_TABS : activeMode === "Payments"
       ? PAYMENT_TABS
       : TABS;
   const tabTheme = TAB_ICON_THEME[activeMode] ?? TAB_ICON_THEME.Product;
@@ -294,6 +326,10 @@ function BottomTabs({
       Cart: () => handlePress("Cart"),
       History: () => handlePress("History"),
       Profile: () => handlePress("Profile"),
+      RPMove: () => handlePress("RPMove"),
+      Achievements: () => handlePress("Achievements"),
+      CoinHistory: () => handlePress("CoinHistory"),
+      MyPlan: () => handlePress("MyPlan"),
     }),
     [handlePress],
   );
@@ -313,17 +349,17 @@ function BottomTabs({
     return (
       <View pointerEvents="box-none" style={[styles.dashboardWrap, { paddingBottom: bottomInset + 8 }]}>
         <View style={[styles.referenceBar, { backgroundColor: dashboardPillBackground, borderColor: dashboardPillBorder }]}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Todo List" onPress={() => handleDashboardPress("Notes")} style={styles.referenceSide}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('common:todoList')} onPress={() => handleDashboardPress("Notes")} style={styles.referenceSide}>
             <MaterialCommunityIcons name="note-text-outline" size={26} color={activeTab === "Notes" ? dashboardActiveColor : dashboardInactiveColor} />
-            <Text style={[styles.referenceLabel, { color: dashboardInactiveColor }]}>Todo List</Text>
+            <Text style={[styles.referenceLabel, { color: dashboardInactiveColor }]}>{translateUi('common:todoList')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dashboard" onPress={() => handleDashboardPress("Home")} style={[styles.referenceLogoRing, { backgroundColor: dashboardIndicatorBackground }]}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('common:dashboard')} onPress={() => handleDashboardPress("Home")} style={[styles.referenceLogoRing, { backgroundColor: dashboardIndicatorBackground }]}>
             <Image source={RewardIcon} resizeMode="contain" style={styles.referenceLogo} />
           </TouchableOpacity>
          
 <TouchableOpacity
   accessibilityRole="button"
-  accessibilityLabel={chatUnreadCount > 0 ? `Chat, ${chatUnreadCount} unread` : "Chat"}
+  accessibilityLabel={chatUnreadCount > 0 ? translateUi('chat:unread', { count: chatUnreadCount }) : translateUi('common:chat')}
   onPress={() => handleDashboardPress("Chat")}
   style={styles.referenceSide}
 >
@@ -344,7 +380,7 @@ function BottomTabs({
     )}
   </View>
   <Text style={[styles.referenceLabel, { color: dashboardInactiveColor }]}>
-    Chat
+    {translateUi('common:chat')}
   </Text>
 </TouchableOpacity>
 
@@ -355,10 +391,11 @@ function BottomTabs({
 
   return (
     <View
+      pointerEvents="box-none"
       style={[
         layoutMode === "navigator" ? styles.navigatorWrap : styles.wrap,
         {
-          height: TAB_BAR_HEIGHT + bottomInset,
+          height: TAB_BAR_HEIGHT + extraLabelRoom + bottomInset,
           backgroundColor: "transparent",
         },
       ]}
@@ -366,8 +403,9 @@ function BottomTabs({
       <View
         style={[
           styles.bar,
+          fitness && styles.fitnessBar,
           {
-            height: FLOATING_BAR_HEIGHT,
+            height: FLOATING_BAR_HEIGHT + extraLabelRoom,
             bottom: bottomInset + FLOATING_BOTTOM_GAP,
             backgroundColor: barBackgroundColor,
             borderColor: barBorderColor,
@@ -379,13 +417,14 @@ function BottomTabs({
         {tabs.slice(0, 2).map((tab) => (
           <TabItem
             key={tab.key}
-            label={tab.label}
+            label={translateUi(tab.label)}
             active={activeTab === tab.key}
             onPress={pressHandlers[tab.key]}
             Icon={tab.Icon}
             activeIconColor={tabTheme.activeIcon}
             activeLabelColor={activeLabelColor}
             inactiveColor={inactiveColor}
+            compactLabel={fitness}
             badgeBorderColor={barBackgroundColor}
           />
         ))}
@@ -396,21 +435,21 @@ function BottomTabs({
         {tabs.slice(2).map((tab) => (
           <TabItem
             key={tab.key}
-            label={tab.label}
+            label={translateUi(tab.label)}
             active={activeTab === tab.key}
             onPress={pressHandlers[tab.key]}
             Icon={tab.Icon}
             activeIconColor={tabTheme.activeIcon}
             activeLabelColor={activeLabelColor}
             inactiveColor={inactiveColor}
+            compactLabel={fitness}
             badgeCount={tab.key === "Cart" ? cartCount : undefined}
             badgeBorderColor={barBackgroundColor}
           />
         ))}
 
         {/* CENTER BUTTON — onCenterPress is supplied by the parent so this
-            component stays navigation-agnostic and works in both MainLayout
-            and MainTabs (HomeStack) contexts without needing useNavigation. */}
+            component works within the parent's navigation scope. */}
         <CenterButton
           activeMode={activeMode}
           onPress={onCenterPress ?? NOOP}
@@ -425,7 +464,7 @@ export default React.memo(BottomTabs);
 const styles = StyleSheet.create({
   referenceBar: { width: "88%", height: 64, borderRadius: 34, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", shadowColor: "#111827", shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 10 },
   referenceSide: { flex: 1, height: 60, alignItems: "center", justifyContent: "center" },
-  referenceLabel: { fontSize: 11, fontWeight: "600", marginTop: 3 },
+  referenceLabel: { fontSize: 11, fontWeight: "600", marginTop: 3, textAlign: 'center' },
   referenceLogoRing: { width: 68, height: 68, borderRadius: 34, borderWidth: 4, borderColor: "#A1A1AA", marginTop: -24, alignItems: "center", justifyContent: "center", shadowColor: "#52525B", shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.2, shadowRadius: 6, elevation: 6 },
   referenceLogo: { width: 38, height: 38 },
   dashboardWrap: {
@@ -464,20 +503,30 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 18,
   },
+  fitnessBar: {
+    left: 16,
+    right: 16,
+    paddingHorizontal: 8,
+  },
   item: {
     alignItems: "center",
     justifyContent: "center",
     flex: 1,
-    height: 56,
+    minHeight: 56,
   },
   label: {
     marginTop: 3,
     fontSize: 10.5,
     color: INACTIVE_COLOR,
     fontWeight: "600",
+    textAlign: "center",
   },
   labelActive: {
     fontWeight: "700",
+  },
+  compactLabel: {
+    alignSelf: "stretch",
+    fontSize: 9.5,
   },
   centerSpacer: {
     width: 64,

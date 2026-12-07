@@ -1,19 +1,47 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { Linking, View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 const StartConversationAvatars = require('../../assete/service/Gov_Conversation.png');
 
-const CONTACT_NUMBER = '918660583751';
-const CONTACT_NUMBER_DISPLAY = '+91 8660 583751';
+import type { HomeStackParamList } from '../../navigation/type';
+import { useServiceSupport } from '../../utils/serviceSupport';
 
-export default function NeedHelpBanner() {
+type ActionProps = { icon: string; label: string; colors: [string, string]; iconColor: string; onPress: () => void };
+
+function ActionButton({ icon, label, colors, iconColor, onPress }: ActionProps) {
+  return (
+    <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={styles.buttonWrap} accessibilityRole="button" accessibilityLabel={label}>
+      <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.actionButton}>
+        <View style={styles.actionIconCircle}>
+          <MaterialCommunityIcons name={icon} size={16} color={iconColor} />
+        </View>
+        <Text style={styles.actionText} numberOfLines={1}>{label}</Text>
+        <MaterialCommunityIcons name="chevron-right" size={18} color="#FFFFFF" />
+      </LinearGradient>
+    </TouchableOpacity>
+  );
+}
+
+/**
+ * Category help card. Contacts come from the dashboard-approved support settings
+ * (category → default); with none approved it offers the in-app help request. No
+ * "online" status is shown: there is no live availability source.
+ */
+export default function NeedHelpBanner({ categoryId }: { categoryId?: number }) {
+  const { t: translateUi } = useTranslation('common');
+  const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
+  const support = useServiceSupport({ categoryId });
+  const open = (url: string | null) => { if (url) Linking.openURL(url).catch(() => undefined); };
+  const openHelp = () => navigation.navigate('HelpForm', { context: 'services' });
+
   return (
     <LinearGradient
       colors={['#F8F9FF', '#EEF1FF']}
       style={styles.container}
     >
-      {/* TEXT + AVATAR ROW */}
       <View style={styles.topRow}>
         <View style={styles.iconBadge}>
           <MaterialCommunityIcons name="bank" size={26} color="#4F46E5" />
@@ -22,9 +50,10 @@ export default function NeedHelpBanner() {
         <View style={styles.textCol}>
           <Text style={styles.eyebrow}>WE'RE HERE TO HELP</Text>
           <Text style={styles.title}>
-            Govt. Document <Text style={styles.titleAccent}>Help</Text>
+            Govt. Document <Text style={styles.titleAccent}>{translateUi('common:help')}</Text>
           </Text>
-          <Text style={styles.subtitle}>Quick guidance from our team</Text>
+          <Text style={styles.subtitle}>{support?.message ?? 'Quick guidance from our team'}</Text>
+          {support?.workingHours ? <Text style={styles.subtitle}>{support.workingHours}</Text> : null}
         </View>
 
         <View style={styles.avatarCol}>
@@ -33,56 +62,22 @@ export default function NeedHelpBanner() {
             style={styles.avatarImage}
             resizeMode="contain"
           />
-          <View style={styles.onlineBadge}>
-            <View style={styles.onlineDot} />
-            <Text style={styles.onlineText}>Our team is online</Text>
-          </View>
         </View>
       </View>
 
-      {/* ACTION BUTTONS */}
       <View style={styles.buttonsRow}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => Linking.openURL(`tel:+${CONTACT_NUMBER}`)}
-          style={styles.buttonWrap}
-        >
-          <LinearGradient
-            colors={['#6D5DFB', '#4338CA']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.actionButton}
-          >
-            <View style={styles.actionIconCircle}>
-              <MaterialCommunityIcons name="phone" size={16} color="#4338CA" />
-            </View>
-            <Text style={styles.actionText} numberOfLines={1}>
-              {CONTACT_NUMBER_DISPLAY}
-            </Text>
-            <MaterialCommunityIcons name="chevron-right" size={18} color="#FFFFFF" />
-          </LinearGradient>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => Linking.openURL(`https://wa.me/${CONTACT_NUMBER}`)}
-          style={styles.buttonWrap}
-        >
-          <LinearGradient
-            colors={['#34D399', '#16A34A']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.actionButton}
-          >
-            <View style={styles.actionIconCircle}>
-              <MaterialCommunityIcons name="whatsapp" size={16} color="#16A34A" />
-            </View>
-            <Text style={styles.actionText} numberOfLines={1}>
-              Chat with us
-            </Text>
-            <MaterialCommunityIcons name="chevron-right" size={18} color="#FFFFFF" />
-          </LinearGradient>
-        </TouchableOpacity>
+        {support?.callUrl ? (
+          <ActionButton icon="phone" label={support.callDisplay ?? 'Call us'} colors={['#6D5DFB', '#4338CA']} iconColor="#4338CA" onPress={() => open(support.callUrl)} />
+        ) : null}
+        {support?.whatsappUrl ? (
+          <ActionButton icon="whatsapp" label="Chat with us" colors={['#34D399', '#16A34A']} iconColor="#16A34A" onPress={() => open(support.whatsappUrl)} />
+        ) : null}
+        {support?.emailUrl && !(support.callUrl && support.whatsappUrl) ? (
+          <ActionButton icon="email-outline" label="Email us" colors={['#6D5DFB', '#4338CA']} iconColor="#4338CA" onPress={() => open(support.emailUrl)} />
+        ) : null}
+        {!support ? (
+          <ActionButton icon="lifebuoy" label="Ask our team" colors={['#6D5DFB', '#4338CA']} iconColor="#4338CA" onPress={openHelp} />
+        ) : null}
       </View>
     </LinearGradient>
   );
@@ -138,27 +133,6 @@ const styles = StyleSheet.create({
   avatarImage: {
     width: 72,
     height: 26,
-  },
-  onlineBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 6,
-    backgroundColor: 'rgba(148, 163, 184, 0.16)',
-    borderRadius: 10,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-  },
-  onlineDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#22C55E',
-    marginRight: 4,
-  },
-  onlineText: {
-    fontSize: 9,
-    fontWeight: '600',
-    color: '#475569',
   },
   buttonsRow: {
     flexDirection: 'row',

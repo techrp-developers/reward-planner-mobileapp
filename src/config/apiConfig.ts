@@ -3,14 +3,22 @@ import DeviceInfo from 'react-native-device-info';
 
 export type ApiEnvironment = 'local' | 'live';
 
-// Leave this as null for the normal behavior:
-// - debug/development builds use the local API
-// - production/release builds use the live API
-// Set to 'live' or 'local' only when you need to force a target while testing.
-const API_ENVIRONMENT_OVERRIDE: ApiEnvironment | null = null;
+/**
+ * Release builds always use the live API. Debug builds use the local API
+ * unless DEBUG_API_ENVIRONMENT_OVERRIDE says otherwise; the override can never
+ * reach a release build.
+ */
+export const resolveApiEnvironment = (
+  isDevBuild: boolean,
+  debugOverride: ApiEnvironment | null,
+): ApiEnvironment => (isDevBuild ? debugOverride ?? 'local' : 'live');
+
+// Debug builds only. Leave null for the local API; set 'live' to point a
+// debug build at production while testing.
+const DEBUG_API_ENVIRONMENT_OVERRIDE: ApiEnvironment | null = null;
 
 export const API_ENVIRONMENT: ApiEnvironment =
-  API_ENVIRONMENT_OVERRIDE ?? (__DEV__ ? 'local' : 'live');
+  resolveApiEnvironment(__DEV__, DEBUG_API_ENVIRONMENT_OVERRIDE);
 export const LOCAL_API_PORT = 5000;
 
 const isLocalEnvironment = (environment: ApiEnvironment) => environment === 'local';
@@ -20,10 +28,11 @@ const IS_LOCAL_ENVIRONMENT = isLocalEnvironment(API_ENVIRONMENT);
 // renewal, new Wi-Fi network, etc). Run `ipconfig` (Windows) / `ifconfig`
 // (Mac/Linux) to find it — physical devices need this because 'localhost'
 // on-device points back at the device itself, not your PC.
-export const LOCAL_API_HOST = '192.168.1.132';
+export const LOCAL_API_HOST = '192.168.1.158';
 
-// Physical Android devices should use the dev machine's LAN IP by default.
-// Set this to true only when `adb reverse tcp:5000 tcp:5000` is running.
+// Debug + local API only (release builds never resolve a local host).
+// Physical Android devices use the dev machine's LAN IP by default; set this
+// to true only while `adb reverse tcp:5000 tcp:5000` is running.
 export const USE_ADB_REVERSE_FOR_ANDROID_PHYSICAL = true;
 
 // Resolve the right local host per target automatically:
@@ -49,10 +58,14 @@ const resolveLocalHost = (): string => {
 };
 
 export const LOCAL_SERVER_HOST = IS_LOCAL_ENVIRONMENT ? resolveLocalHost() : '';
-const LOCAL_SERVER_URL = `http://${LOCAL_SERVER_HOST}:${LOCAL_API_PORT}`;
+const LOCAL_SERVER_URL = IS_LOCAL_ENVIRONMENT
+  ? `http://${LOCAL_SERVER_HOST}:${LOCAL_API_PORT}`
+  : '';
 
 const LIVE_SERVER_URL = 'https://rewardplanners.com';
 const LIVE_IMAGE_CDN_URL = 'https://cdn.rewardplanners.com';
+/** The production API base every release build uses. */
+export const LIVE_API_BASE_URL = `${LIVE_SERVER_URL}/api/crm`;
 
 export const SERVER_URL = IS_LOCAL_ENVIRONMENT ? LOCAL_SERVER_URL : LIVE_SERVER_URL;
 export const CHAT_SERVER_URL = SERVER_URL;
@@ -60,7 +73,7 @@ export const IMAGE_CDN_URL = IS_LOCAL_ENVIRONMENT ? SERVER_URL : LIVE_IMAGE_CDN_
 
 // Live traffic uses the reverse-proxy prefix; the local Express server does not.
 export const API_BASE_URL =
-  IS_LOCAL_ENVIRONMENT ? SERVER_URL : `${SERVER_URL}/api/crm`;
+  IS_LOCAL_ENVIRONMENT ? SERVER_URL : LIVE_API_BASE_URL;
 export const CHAT_API_BASE_URL = API_BASE_URL;
 // Routed through the same /api/crm proxy as the REST API; the proxy must forward WebSocket upgrades.
 export const CHAT_SOCKET_URL = `${API_BASE_URL.replace(/^http/, 'ws')}/ws/chat`;
@@ -80,7 +93,7 @@ if (__DEV__) {
   console.log(`[API] Environment: ${API_ENVIRONMENT}`);
   console.log(`[API] Platform: ${Platform.OS} (${DeviceInfo.isEmulatorSync() ? 'emulator/simulator' : 'physical device'})`);
   console.log(`[API] Local host: ${LOCAL_SERVER_HOST || '(not used)'}`);
-  console.log(`[API] Local port: ${LOCAL_API_PORT}`);
+  console.log(`[API] Local port: ${IS_LOCAL_ENVIRONMENT ? LOCAL_API_PORT : '(not used)'}`);
   console.log(`[API] Base URL: ${API_BASE_URL}`);
 }
 

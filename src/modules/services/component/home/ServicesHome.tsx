@@ -7,8 +7,12 @@ import {
   StyleSheet,
   Image,
   TouchableOpacity,
-
+  useWindowDimensions,
 } from 'react-native';
+import CachedImage from '../../../common/components/CachedImage';
+import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
+import type { HomeCategoryItem, HomeDestination, SectionOf } from '../../types/ServiceHomeTypes';
+import HomeSectionHeader, { HOME_GRID_GAP, HOME_PAGE_MARGIN, HOME_SECTION_GAP } from './HomeSectionHeader';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -22,6 +26,87 @@ import {
 import { prefetchService } from '../../utils/serviceCache';
 import { getServiceImageUrl } from '../../utils/serviceImage';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+
+/** Figma pastel tiles, cycled when the manager sets no background colour. */
+const EXPLORE_PALETTE = ['#FDE3F0', '#DCEBFB', '#CDBAF8', '#FDE4CF', '#EADCFB', '#DDF3E8'];
+const EXPLORE_PALETTE_DARK = ['#3A2A35', '#26323F', '#33294A', '#3D3126', '#30283F', '#243630'];
+
+type ExploreProps = { section: SectionOf<'category_grid'> };
+
+/** Figma 02: three-column grid of coloured rounded tiles with the name below. */
+function DynamicExploreServices({ section }: ExploreProps) {
+  const { width } = useWindowDimensions();
+  const servicesTheme = useServicesTheme();
+  const openDestination = useServiceHomeNavigation();
+  const columns = section.columns ?? 3;
+  const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - HOME_GRID_GAP * (columns - 1)) / columns);
+  // Soft, roomy tiles: ~0.68 height-to-width with a large centred icon.
+  const tileHeight = Math.round(tileWidth * 0.68);
+  const iconSize = Math.round(Math.min(tileHeight * 0.6, 72));
+  const palette = servicesTheme.isDark ? EXPLORE_PALETTE_DARK : EXPLORE_PALETTE;
+
+  const onPress = (item: HomeCategoryItem) => openDestination(item.navigation, item.title);
+  const onSeeAll = (destination: HomeDestination, title: string) => openDestination(destination, title);
+
+  return (
+    <View style={dynamicStyles.section}>
+      <HomeSectionHeader title={section.title} subtitle={section.subtitle} seeAll={section.see_all} onSeeAll={onSeeAll} />
+      <View style={dynamicStyles.grid}>
+        {section.items.map((item, index) => (
+          <TouchableOpacity
+            key={item.key}
+            activeOpacity={0.85}
+            onPress={() => onPress(item)}
+            style={{ width: tileWidth }}
+            accessibilityRole="button"
+            accessibilityLabel={item.title}
+          >
+            <View
+              style={[
+                dynamicStyles.tile,
+                {
+                  height: tileHeight,
+                  backgroundColor: (!servicesTheme.isDark && item.background_color) || palette[index % palette.length],
+                },
+              ]}
+            >
+              <CachedImage uri={item.icon_url} style={{ width: iconSize, height: iconSize }} resizeMode="contain" />
+            </View>
+            <Text
+              style={[dynamicStyles.label, { color: servicesTheme.colors.text }]}
+              numberOfLines={2}
+            >
+              {item.title}
+            </Text>
+            {item.subtitle ? (
+              <Text style={[dynamicStyles.sublabel, { color: servicesTheme.colors.muted }]} numberOfLines={1}>
+                {item.subtitle}
+              </Text>
+            ) : null}
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export default function ServicesHome({ section }: Partial<ExploreProps> = {}) {
+  return section ? <DynamicExploreServices section={section} /> : <LegacyServicesHome />;
+}
+
+const dynamicStyles = StyleSheet.create({
+  section: { marginTop: HOME_SECTION_GAP },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: HOME_PAGE_MARGIN,
+    columnGap: HOME_GRID_GAP,
+    rowGap: 20,
+  },
+  tile: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  label: { marginTop: 10, fontSize: 15, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
+  sublabel: { marginTop: 2, fontSize: 12.5, lineHeight: 17, textAlign: 'center' },
+});
 
 type CardType = 'small' | 'wide' | 'narrow';
 const SERVICE_CATEGORIES_QUERY_KEY = ['services', 'categories'] as const;
@@ -85,7 +170,7 @@ export const prefetchServiceCategories = () => queryClient.prefetchQuery({
   staleTime: SERVICE_CATEGORIES_STALE_TIME,
 });
 
-export default function ServicesHome() {
+function LegacyServicesHome() {
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const { data: categories = [], isLoading: loading } = useQuery({
     queryKey: SERVICE_CATEGORIES_QUERY_KEY,

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   View,
@@ -8,6 +9,7 @@ import {
   StyleSheet,
   useWindowDimensions,
   StatusBar,
+  type ImageSourcePropType,
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
@@ -24,7 +26,6 @@ const Explore3 = require('../../../assets/sampleImages/ExploreSevice(3).png');
 const Explore4 = require('../../../assets/sampleImages/ExploreSevice(4).png');
 const Explore5 = require('../../../assets/sampleImages/ExploreSevice(5).png');
 const Explore6 = require('../../../assets/sampleImages/ExploreSevice(6).png');
-const Explore8 = require('../../../assets/sampleImages/ExploreSevice(8).png');
 
 type CategoryItem = {
   image?: ReturnType<typeof require>;
@@ -49,12 +50,6 @@ const upcomingServices: CategoryItem[] = [
   { image: Explore6, tab: 'Product' },
 ];
 
-const hiddenUpcomingServices: CategoryItem[] = [
-  { image: Explore8, tab: 'Product', title: 'Expense Tracker' },
-];
-
-const SHOW_HIDDEN_UPCOMING_SERVICES = false;
-
 const TAB_TO_MODULE: Record<TopTab, { screen: string; moduleName: TopTab }> = {
   Product: { screen: 'ProductModule', moduleName: 'Product' },
   Services: { screen: 'ServicesModule', moduleName: 'Services' },
@@ -63,6 +58,7 @@ const TAB_TO_MODULE: Record<TopTab, { screen: string; moduleName: TopTab }> = {
 };
 
 function ExploreModule() {
+  const { t: translateUi } = useTranslation('common');
   const { isDark, theme } = useAppTheme();
   const { width } = useWindowDimensions();
   const navigation = useNavigation<any>();
@@ -138,7 +134,7 @@ function ExploreModule() {
           <Text style={[styles.backArrow, t.backArrow]}>{'‹'}</Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, t.headerTitle]}>
-          Explore Services
+          {translateUi('common:exploreServices')}
         </Text>
         <View style={styles.backBtn} />
       </View>
@@ -159,15 +155,11 @@ function ExploreModule() {
             ]}
             onPress={() => handleCategoryPress(item)}
           >
-            {item.SvgCard ? (
-              <item.SvgCard width={CARD_WIDTH} height={CARD_HEIGHT} />
-            ) : (
-              <Image
-                source={item.image}
-                style={styles.exploreImage}
-                resizeMode="cover"
-              />
-            )}
+            <Image
+              source={item.image}
+              style={styles.exploreImage}
+              resizeMode="cover"
+            />
           </TouchableOpacity>
         ))}
 
@@ -196,30 +188,6 @@ function ExploreModule() {
           </TouchableOpacity>
         ))}
 
-        {SHOW_HIDDEN_UPCOMING_SERVICES
-          ? hiddenUpcomingServices.map((item, i) => (
-              <TouchableOpacity
-                key={`hidden-upcoming-${i}`}
-                activeOpacity={1}
-                disabled
-                style={[
-                  styles.exploreItem,
-                  styles.disabledItem,
-                  t.exploreItem,
-                  { width: CARD_WIDTH, height: CARD_HEIGHT },
-                ]}
-              >
-                <View style={styles.hiddenDisabledCardContent}>
-                  <Text style={styles.hiddenDisabledCardTitle}>
-                    {item.title}
-                  </Text>
-                  <Text style={styles.hiddenDisabledCardSubtitle}>
-                    Coming Soon
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            ))
-          : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -289,25 +257,6 @@ const styles = StyleSheet.create({
   disabledOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(229, 231, 235, 0.22)',
-  },
-  hiddenDisabledCardContent: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: rs(20),
-  },
-  hiddenDisabledCardTitle: {
-    fontSize: fs(20),
-    fontWeight: '700',
-    color: '#4B5563',
-    textAlign: 'center',
-  },
-  hiddenDisabledCardSubtitle: {
-    marginTop: rs(8),
-    fontSize: fs(13),
-    fontWeight: '600',
-    color: '#9CA3AF',
-    textAlign: 'center',
   },
 
   exploreImage: {

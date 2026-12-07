@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import {
   View,
@@ -14,6 +15,12 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import type { EnquiryField } from '../../types/ServiceTypes';
+
+/** "Car Number" → "Enter car number"; labels that already start with "Enter" are kept as they are. */
+export const placeholderFor = (label: string) => {
+  const text = String(label || '').trim();
+  return /^enter/i.test(text) ? text : `Enter ${text.toLowerCase()}`;
+};
 import { useServicesTheme } from '../../utils/useServicesTheme';
 
 interface Props {
@@ -47,6 +54,7 @@ const DynamicEnquiryForm: React.FC<Props> = ({
   onSubmit,
   isSubmitting = false,
 }) => {
+  const { t: translateUi } = useTranslation('common');
   const [selectState, setSelectState] = useState<SelectState>({ open: false, field: null });
   const servicesTheme = useServicesTheme();
   const formSurface = servicesTheme.isDark ? '#000000' : '#FFFFFF';
@@ -94,7 +102,7 @@ const DynamicEnquiryForm: React.FC<Props> = ({
             <TextInput
               value={value}
               onChangeText={(t) => onChange(field.field_name, t)}
-              placeholder={`Enter ${field.label.toLowerCase()}`}
+              placeholder={placeholderFor(field.label)}
               placeholderTextColor={servicesTheme.colors.subtle}
               style={[styles.inputText, styles.textArea, { color: servicesTheme.colors.text }]}
               multiline
@@ -110,7 +118,7 @@ const DynamicEnquiryForm: React.FC<Props> = ({
                 const sanitized = fieldType === 'number' ? t.replace(/[^0-9]/g, '') : t;
                 onChange(field.field_name, sanitized);
               }}
-              placeholder={`Enter ${field.label.toLowerCase()}`}
+              placeholder={placeholderFor(field.label)}
               placeholderTextColor={servicesTheme.colors.subtle}
               style={[styles.inputTextWithPadding, { color: servicesTheme.colors.text }]}
               keyboardType={getKeyboardType(fieldType)}
@@ -147,7 +155,7 @@ const DynamicEnquiryForm: React.FC<Props> = ({
           {isSubmitting ? (
             <ActivityIndicator color="#FFF" size="small" />
           ) : (
-            <Text style={styles.submitText}>Submit</Text>
+            <Text style={styles.submitText}>{translateUi('common:submit')}</Text>
           )}
         </LinearGradient>
       </TouchableOpacity>

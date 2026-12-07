@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -30,9 +31,7 @@ type ServicesModuleProps = {
   onModulePress?: (tab: ExploreServiceTab) => void;
 };
 
-// Purpose-built transparent icon glyphs — unlike the bundled Categories(N).png
-// tile photos these replaced, these have no baked-in white canvas, so a
-// module without a published dashboard/nav icon yet still renders cleanly.
+// Use transparent fallback icons until a module has a published dashboard icon.
 const FALLBACK_ICON_BY_TAB: Record<TopTab, React.ComponentType<{ width: number; height: number }>> = {
   Product: ProductIcon,
   Services: ServiceIcon,
@@ -127,6 +126,7 @@ const ServiceCard = React.memo(
 ServiceCard.displayName = 'ServiceCard';
 
 function ServicesModule({ onModulePress }: ServicesModuleProps) {
+  const { t: translateUi } = useTranslation('common');
   const { isDark } = useAppTheme();
   const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
@@ -218,7 +218,7 @@ function ServicesModule({ onModulePress }: ServicesModuleProps) {
     <View style={[styles.wrapper, t.wrapper]}>
       <View style={styles.header}>
         <Text style={[styles.headerTitle, t.headerTitle]}>
-          Explore Services
+          {translateUi('common:exploreServices')}
         </Text>
         <TouchableOpacity
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
