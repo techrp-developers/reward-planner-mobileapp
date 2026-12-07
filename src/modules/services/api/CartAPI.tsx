@@ -79,7 +79,7 @@ export const addServiceToCart = async ({
     if (Number(error?.response?.status) === 401) {
       await clearAuthToken();
     }
-    console.error("❌ Add Service Cart Error:", error?.response || error);
+    console.error("❌ Add Service Cart Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -142,7 +142,7 @@ export const getServiceCartItems = async () => {
         continue;
       }
 
-      console.error('❌ Get Service Cart Error:', error?.response || error);
+      console.error('❌ Get Service Cart Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
       throw error?.response?.data || error;
     }
   }
@@ -170,7 +170,7 @@ export const getServiceCartItems = async () => {
       console.error('🚨 404 ERROR - Check BASE_API_URL or endpoint path');
       return EMPTY_SERVICE_CART;
     }
-    console.error('❌ Get Service Cart Fallback Error:', error?.response || error);
+    console.error('❌ Get Service Cart Fallback Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -203,7 +203,7 @@ export const removeServiceCartItem = async (cartItemId: number) => {
     if (Number(error?.response?.status) === 401) {
       await clearAuthToken();
     }
-    console.error("❌ Remove Cart Item Error:", error?.response || error);
+    console.error("❌ Remove Cart Item Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -232,7 +232,7 @@ export const clearServiceCart = async () => {
     if (Number(error?.response?.status) === 401) {
       await clearAuthToken();
     }
-    console.error("❌ Clear Cart Error:", error?.response || error);
+    console.error("❌ Clear Cart Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -277,7 +277,7 @@ export const getBuyNowPreview = async ({
 
     return res.data;
   } catch (error: any) {
-    console.error("❌ Buy Now Preview Error:", error?.response || error);
+    console.error("❌ Buy Now Preview Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -327,7 +327,7 @@ export const getCheckoutPreview = async (redeem_coins = 0) => {
       };
     }
 
-    console.error("❌ Checkout Preview Error:", error?.response || error);
+    console.error("❌ Checkout Preview Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -349,7 +349,6 @@ export const placeCartOrder = async ({
 
     __DEV__ && console.log('📦 Placing cart service order...', {
       url,
-      address_id,
       hasAuthToken: !!headers?.Authorization,
     });
 
@@ -365,7 +364,7 @@ export const placeCartOrder = async ({
       await clearAuthToken();
     }
 
-    console.error("❌ Place Cart Order Error:", error?.response || error);
+    console.error("❌ Place Cart Order Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -395,7 +394,6 @@ export const placeBuyNowOrder = async ({
       url,
       service_id,
       variant_id,
-      address_id,
       hasAuthToken: !!headers?.Authorization,
     });
 
@@ -418,7 +416,7 @@ export const placeBuyNowOrder = async ({
       await clearAuthToken();
     }
 
-    console.error("❌ Buy Now Order Error:", error?.response || error);
+    console.error("❌ Buy Now Order Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };

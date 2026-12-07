@@ -37,25 +37,27 @@ type PriceDisplay = Extract<Display, { kind: 'price' }>;
 /** Product-style RP Price line: coin + "RP ₹250", with its condition underneath. */
 export const RpPriceTag = memo(function RpPriceTag({
   rp, size = 'sm', fromPrefix = false, showCondition = true, mutedColor,
-}: { rp: RpPriceDisplay; size?: 'sm' | 'md' | 'lg'; fromPrefix?: boolean; showCondition?: boolean; mutedColor?: string }) {
-  const { colors } = useServicesTheme();
+}: { rp: Pick<RpPriceDisplay, 'amount'>; size?: 'sm' | 'md' | 'lg'; fromPrefix?: boolean; showCondition?: boolean; mutedColor?: string }) {
+  const { colors, isDark } = useServicesTheme();
   const icon = size === 'lg' ? 22 : size === 'md' ? 18 : 14;
   return (
     <View
       style={styles.rpWrap}
       accessibilityLabel={`RP Price ${fromPrefix ? 'from ' : ''}${rp.amount}, ${RP_CONDITION_TEXT.toLowerCase()}`}
     >
-      <View style={styles.rpRow}>
+      <View style={[styles.rpRow, { backgroundColor: isDark ? '#3C2919' : '#FFF1E2' }]}>
         <RewardCoin width={icon} height={icon} />
         <Text
-          style={[styles.rpText, size === 'md' && styles.rpTextMd, size === 'lg' && styles.rpTextLg]}
+          style={[styles.rpText, { color: isDark ? '#FDB875' : '#9A430B' }, size === 'md' && styles.rpTextMd, size === 'lg' && styles.rpTextLg]}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
           numberOfLines={1}
         >
           {fromPrefix ? 'RP from ' : 'RP '}{rp.amount}
         </Text>
       </View>
       {showCondition ? (
-        <Text style={[styles.rpNote, { color: mutedColor ?? colors.muted }]} numberOfLines={1}>
+        <Text style={[styles.rpNote, { color: mutedColor ?? colors.muted }]}>
           {RP_CONDITION_TEXT}
         </Text>
       ) : null}
@@ -65,8 +67,8 @@ export const RpPriceTag = memo(function RpPriceTag({
 
 /**
  * The price line above the RP Price. With an offer: dark Service Price, struck MRP and
- * discount. With an RP Price but no offer: a muted "MRP ₹300" so the orange RP Price
- * reads as the reward benefit. Otherwise a single dark price; never the same amount twice.
+ * discount. With an RP Price but no offer: Product-style muted, struck "MRP ₹300" above the
+ * orange RP Price. Otherwise a single dark price; never the same amount twice.
  */
 function PriceLine({ display, size, fromPrefix, ink }: {
   display: PriceDisplay; size: 'card' | 'variant' | 'details'; fromPrefix: boolean; ink: string;
@@ -82,7 +84,7 @@ function PriceLine({ display, size, fromPrefix, ink }: {
         numberOfLines={1}
         accessibilityLabel={`MRP ${from}${display.payable}`}
       >
-        MRP {from}<Text style={[styles.mrpAmount, { color: ink }]}>{display.payable}</Text>
+        MRP {from}<Text style={styles.struck}>{display.payable}</Text>
       </Text>
     );
   }
@@ -171,7 +173,7 @@ function ServicePriceDisplay({ pricing, mode = 'card', fromPrefix = false, textC
           <View style={styles.earnRow}>
             <RewardCoin width={14} height={14} />
             <Text style={[styles.note, styles.earnText, { color: colors.text }]}>
-              Earn {display.earnCoins} RP coins after the service is completed
+              Earn {display.earnCoins} RP Coins after the service is completed
             </Text>
           </View>
         ) : null}
@@ -189,7 +191,7 @@ function ServicePriceDisplay({ pricing, mode = 'card', fromPrefix = false, textC
       {display.rp ? <RpPriceTag rp={display.rp} fromPrefix={fromPrefix} /> : null}
       {display.earnCoins ? (
         <Text style={[styles.cardNote, { color: colors.muted }]} numberOfLines={1}>
-          Earn {display.earnCoins} RP coins
+          Earn {display.earnCoins} RP Coins
         </Text>
       ) : null}
       {display.feeNotice ? <Text style={[styles.cardNote, { color: colors.muted }]} numberOfLines={2}>{display.feeNotice}</Text> : null}
@@ -203,8 +205,8 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: 'line-through' },
   // RP tag
   rpWrap: { marginTop: 3 },
-  rpRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  rpText: { color: RP_PRICE_COLOR, fontSize: 13, fontWeight: '800' },
+  rpRow: { alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 7 },
+  rpText: { flexShrink: 1, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
   rpTextMd: { fontSize: 15 },
   rpTextLg: { fontSize: 20 },
   rpNote: { fontSize: 11, marginTop: 1 },
@@ -216,7 +218,6 @@ const styles = StyleSheet.create({
   payableBig: { fontSize: 26 },
   mrpLabel: { fontSize: 12.5, fontWeight: '500' },
   mrpLabelBig: { fontSize: 15 },
-  mrpAmount: { fontWeight: '700' },
   cardOff: { color: OFFER_COLOR, fontSize: 12, fontWeight: '700' },
   offBadge: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
   offText: { color: OFFER_COLOR, fontSize: 12.5, fontWeight: '800' },

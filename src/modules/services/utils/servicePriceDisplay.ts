@@ -12,12 +12,12 @@ export type RpPriceDisplay = {
   coins: number;
   /** Rupee value of those coins (price_display.rp_benefit), when the backend sends it. */
   benefit: string | null;
-  /** Depends on the wallet balance: always labelled "With eligible RP coin redemption". */
+  /** Depends on the wallet balance: always labelled "With eligible RP coins". */
   conditional: boolean;
 };
 
 /** The condition that always travels with an RP Price; an RP Price is never unconditional. */
-export const RP_CONDITION_TEXT = 'With eligible RP coin redemption';
+export const RP_CONDITION_TEXT = 'With eligible RP coins';
 
 export type ServicePriceDisplay =
   | { kind: 'enquiry'; feeNotice: string | null }
@@ -28,8 +28,9 @@ export type ServicePriceDisplay =
       /** Struck-through MRP, only when the backend confirms a live, comparable offer. */
       regular: string | null;
       /**
-       * No offer but an RP Price: the payable is labelled "MRP ₹300" (muted) beside the
-       * orange RP Price, Product-style, instead of repeating the same amount twice.
+       * No offer but an RP Price: Product-style "MRP ~~₹300~~" (muted, struck) above the
+       * orange RP Price, instead of repeating the same amount twice. No % badge: nothing
+       * is discounted unless the customer redeems eligible coins.
        */
       payableAsMrp: boolean;
       discountLabel: string | null;
@@ -98,7 +99,7 @@ export function getServicePriceDisplay(pricing: ServicePricing): ServicePriceDis
     payableAsMrp: !showOffer && rp !== null,
     discountLabel: percentLabel ? `${percentLabel}% OFF` : null,
     rp,
-    coinsLabel: rp ? `RP ${rp.amount} with eligible RP coin redemption` : null,
+    coinsLabel: rp ? `RP ${rp.amount} with eligible RP coins` : null,
     earnCoins: pricing.can_earn && pricing.earn_coins > 0 ? pricing.earn_coins : null,
     taxNote: gst,
     feeNotice,

@@ -47,6 +47,7 @@ jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('reac
 const { getServiceHome, getServiceHomeSection } = require('../../src/modules/services/api/ServiceAPI');
 const { fetchResolvedZones } = require('../../src/modules/common/cms/cmsContentApi');
 const HomeScreen = require('../../src/modules/services/component/screens/HomeScreen').default;
+const ServiceCardPressable = require('../../src/modules/services/component/common/ServiceCardPressable').default;
 const SectionScreenModule = require('../../src/modules/services/component/screens/ServiceHomeSectionScreen');
 const ServiceHomeSectionScreen = SectionScreenModule.default;
 const { SECTION_RENDERERS } = require('../../src/modules/services/component/home/DynamicServiceHome');
@@ -163,7 +164,7 @@ describe('Service Home (dynamic layout)', () => {
     const all = texts((await render(<HomeScreen />)).renderer);
     expect(all).toEqual(expect.arrayContaining(['₹1,300', '₹1,500', '13% OFF', '₹250.60', 'Govt fees at actuals', 'Enquire Now']));
     // Product-style RP Price, labelled conditional (wallet-dependent).
-    expect(all).toEqual(expect.arrayContaining(['RP ₹850', 'With eligible RP coin redemption']));
+    expect(all).toEqual(expect.arrayContaining(['RP ₹850', 'With eligible RP coins']));
     // Only one discount badge (the offer card); no ₹0 or Free anywhere.
     expect(all.filter(t => t.endsWith('% OFF'))).toEqual(['13% OFF']);
     expect(all.some(t => t === '₹0' || /free/i.test(t))).toBe(false);
@@ -199,7 +200,9 @@ describe('Service Home (dynamic layout)', () => {
   it('opens one screen for a rapid double tap', async () => {
     getServiceHome.mockResolvedValueOnce(response([quick]));
     const { renderer } = await render(<HomeScreen />);
-    const tile = renderer.root.findAll(n => n.type === TouchableOpacity && n.props.accessibilityLabel === 'Aadhaar Correction')[0];
+    const tile = renderer.root.findByType(ServiceCardPressable);
+    expect(tile.props.accessibilityLabel).toContain('Aadhaar Correction');
+    expect(texts(renderer)).toEqual(expect.arrayContaining(['₹1,000', 'RP ₹850', 'With eligible RP coins']));
     act(() => { tile.props.onPress(); tile.props.onPress(); });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('ServiceDescription', expect.objectContaining({ serviceId: 2 }));

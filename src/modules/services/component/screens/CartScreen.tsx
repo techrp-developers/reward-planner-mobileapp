@@ -30,14 +30,15 @@ import SkeletonBox from '../constant/SkeletonBox';
 import { useStickyBottomCTA } from '../../../../bottombar/hooks/useStickyBottomCTA';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 
-const serviceCartItemsQueryKey = SERVICE_CART_QUERY_KEY;
+/** Raw cart response, cached per account so another user's cart is never shown. */
+const serviceCartItemsQueryKey = (userId: number) => [...SERVICE_CART_QUERY_KEY, 'items', userId] as const;
 
 type NavProps = NativeStackNavigationProp<HomeStackParamList>;
 
 import { getAppliedOffer } from '../../../common/order/appliedOffer';
 import { parseCustomerPricing, parseCustomerRp } from '../../utils/customerPricing';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
-import { RpPriceTag } from '../common/ServicePriceDisplay';
+import { getServiceBillEarnCoins } from '../../utils/serviceBillRewards';
 
 type ServiceCartItem = {
   offer?: import('../../../common/order/appliedOffer').AppliedOffer | null;
@@ -68,18 +69,6 @@ const parseMoney = (value: unknown): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-const sumBundleItemPrices = (items: any[], fields: string[]): number => {
-  return items.reduce((total, item) => {
-    const field = fields.find((key) => item?.[key] !== undefined && item?.[key] !== null);
-    return total + parseMoney(field ? item?.[field] : 0);
-  }, 0);
-};
-
-// const parsePositiveId = (value: unknown): number | null => {
-//   const parsed = Number(value);
-//   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-// };
-
 const normalizeCartItems = (response: any): ServiceCartItem[] => {
   // getServiceCartItems() returns a flat { bundles, individual_items } shape;
   // getCheckoutPreview() nests the same shape under .data. Handle both.
@@ -92,15 +81,9 @@ const normalizeCartItems = (response: any): ServiceCartItem[] => {
   // ✅ Handle Bundles as SINGLE ITEM
   bundles.forEach((bundle: any) => {
     const bundleItems = bundle.items || [];
-    const selectedItemsTotal = sumBundleItemPrices(bundleItems, ['price']);
-    const selectedItemsMrp = sumBundleItemPrices(bundleItems, [
-      'individual_price',
-      'mrp',
-      'original_price',
-      'price',
-    ]);
-    const displayPrice = selectedItemsTotal || parseMoney(bundle.bundle_total);
-    const displayMrp = selectedItemsMrp || displayPrice;
+    // The server's bundle_total is authoritative; the app never re-adds item prices.
+    const displayPrice = parseMoney(bundle.bundle_total);
+
 
     // ✅ Collect all documents
 
@@ -130,7 +113,7 @@ const normalizeCartItems = (response: any): ServiceCartItem[] => {
       description: bundle.bundle_description || `${bundleItems.length} services included`,
 
       price: displayPrice,
-      mrp: Math.max(displayMrp, displayPrice),
+      mrp: displayPrice,
       imageUrl: bundle.bundle_image ? String(bundle.bundle_image) : undefined,
 
       // 🔥 FIXED (no duplicate docs)
@@ -174,32 +157,22 @@ function CartScreen() {
   const servicesTheme = useServicesTheme();
   // The sticky CTA uses the safe area after MainLayout hides tabs on cart.
   const stickyCTA = useStickyBottomCTA();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const userId = Number(user?.user_id ?? 0);
+  const cartKey = useMemo(() => serviceCartItemsQueryKey(userId), [userId]);
   const queryClient = useQueryClient();
   const pulse = useRef(new Animated.Value(0)).current;
   const cachedCartItems = useMemo(() => {
-    const cached = queryClient.getQueryData(serviceCartItemsQueryKey);
+    const cached = queryClient.getQueryData(cartKey);
     return cached ? normalizeCartItems(cached) : [];
-  }, [queryClient]);
+  }, [cartKey, queryClient]);
   const [items, setItems] = useState<ServiceCartItem[]>(cachedCartItems);
   // Cart-level RP Price from the server (data.pricing); informational, applied on Review & Pay.
-  const [cartRp, setCartRp] = useState(() => parseCustomerRp((queryClient.getQueryData(serviceCartItemsQueryKey) as any)?.pricing));
+  const [cartRp, setCartRp] = useState(() => parseCustomerRp((queryClient.getQueryData(cartKey) as any)?.pricing));
   const [loading, setLoading] = useState(cachedCartItems.length === 0);
   const [refreshing, setRefreshing] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | number | null>(null);
   const [error, setError] = useState('');
-
-  // const syncCartInBackground = useCallback(() => {
-  //   queryClient
-  //     .prefetchQuery({
-  //       queryKey: serviceCartItemsQueryKey,
-  //       queryFn: getServiceCartItems,
-  //       staleTime: TEN_MINUTES,
-  //     })
-  //     .catch(() => {
-  //       // Ignore prefetch failures and keep the visible cart flow responsive.
-  //     });
-  // }, [queryClient]);
 
   const loadCart = useCallback(async (isRefresh = false) => {
     try {
@@ -214,11 +187,11 @@ function CartScreen() {
 
       setItems(normalized);
       setCartRp(parseCustomerRp((response as any)?.pricing));
-      queryClient.setQueryData(serviceCartItemsQueryKey, response);
+      queryClient.setQueryData(cartKey, response);
       // Prefix-invalidate so the count subkey ([...key, 'count']) used by
       // useServiceCartCount also refetches — setQueryData only updates the
       // exact key and does not propagate to sub-keys on its own.
-      queryClient.invalidateQueries({ queryKey: serviceCartItemsQueryKey });
+      queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
       setError('');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to fetch cart items.';
@@ -227,7 +200,7 @@ function CartScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [items.length, queryClient]);
+  }, [cartKey, items.length, queryClient]);
 
   useEffect(() => {
     loadCart();
@@ -266,29 +239,29 @@ function CartScreen() {
     }
   }, [loadCart]);
 
-
-
-
   // All money comes from the server's checkout preview (no coins here: the
   // customer chooses RP redemption once, on Review & Pay).
   const cartSignature = items.map(item => `${item.id}:${item.variant_id ?? ''}`).join(',');
   const totalsQuery = useQuery({
-    queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals', cartSignature],
+    // Keyed by account and the exact cart lines: after a removal the old totals are never
+    // shown (no placeholder from a previous cart); the bill reappears with the new server totals.
+    queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals', userId, cartSignature],
     queryFn: () => getCheckoutPreview(0),
     enabled: isAuthenticated && items.length > 0,
     staleTime: 15 * 1000,
-    placeholderData: previous => previous,
   });
   const serverSummary = (totalsQuery.data as { data?: { summary?: Record<string, unknown> } } | undefined)?.data?.summary ?? null;
   const money = (value: unknown) => {
     const n = Number(String(value ?? '').replace(/[^0-9.]/g, ''));
     return Number.isFinite(n) ? n : 0;
   };
+  const billRp = useMemo(() => parseCustomerRp(serverSummary?.rp) ?? cartRp, [serverSummary?.rp, cartRp]);
+  const rpPrice = billRp?.rpAvailable ? formatInr(billRp.rpPrice) : null;
   const totals = {
     subtotal: money(serverSummary?.item_total),
     discount: money(serverSummary?.discount),
     grandTotal: money(serverSummary?.final_payable_amount ?? serverSummary?.total),
-    earnCoins: money(serverSummary?.earn_coins),
+    earnCoins: getServiceBillEarnCoins(serverSummary),
   };
 
   // Booking details status per cart line (server matches drafts by cart_item_id).
@@ -342,17 +315,6 @@ function CartScreen() {
 
   const footer = useMemo(() => (
     <>
-      {/* ── Coupons & Offers (temporarily disabled) ──────────────────────
-      <View style={styles.wrapper}>
-        <View style={styles.headerRow}>
-          <Text style={styles.headerText}>Coupons and Offers</Text>
-          <TouchableOpacity onPress={() => setShowAllCoupons(p => !p)}>
-            <Text style={styles.viewAllText}>{showAllCoupons ? 'Hide' : 'View All'}</Text>
-          </TouchableOpacity>
-        </View>
-        <CouponsSection coupons={showAllCoupons ? SERVICE_COUPONS : SERVICE_COUPONS.slice(0, 1)} />
-      </View>
-      ── end Coupons & Offers ───────────────────────────────────────── */}
       <TouchableOpacity style={styles.addMore} onPress={() => navigation.navigate('Home')} accessibilityRole="button">
         <Text style={[styles.addMoreText, { color: servicesTheme.colors.primary }]}>+ Add More Services</Text>
       </TouchableOpacity>
@@ -361,26 +323,17 @@ function CartScreen() {
           itemTotal={totals.subtotal}
           discount={totals.discount}
           total={totals.grandTotal}
-          footnote="Add booking details next. Choose your address and RP coins on Review & Pay."
+          earnCoins={totals.earnCoins}
+          rpOffer={billRp && rpPrice ? { amount: rpPrice, coins: billRp.rpRedeemCoins, limitedByWallet: billRp.limitedByWallet } : null}
+          footnote="Add booking details next, then choose your address on Review & Pay."
         />
-      ) : null}
-      {serverSummary && cartRp?.rpAvailable && cartRp.rpPrice ? (
-        <View style={[styles.rpBox, { borderColor: servicesTheme.isDark ? '#4A3218' : '#FCDDBA', backgroundColor: servicesTheme.isDark ? '#2A1E10' : '#FFF6EC' }]}>
-          <RpPriceTag
-            rp={{ amount: formatInr(cartRp.rpPrice) ?? '', coins: cartRp.rpRedeemCoins, benefit: formatInr(cartRp.rpBenefit), conditional: true }}
-            size="md"
-          />
-          <Text style={[styles.rpBoxNote, { color: servicesTheme.colors.muted }]}>
-            Uses up to {cartRp.rpRedeemCoins} RP coins{cartRp.limitedByWallet ? ' (limited by your wallet balance)' : ''}. You can apply them on Review & Pay.
-          </Text>
-        </View>
       ) : null}
       {!serverSummary && totalsQuery.isError ? (
         <Text style={[styles.totalsNote, { color: servicesTheme.colors.muted }]}>Totals will be confirmed on Review & Pay.</Text>
       ) : null}
       <View style={styles.listBottomSpace} />
     </>
-  ), [cartRp, servicesTheme.isDark, navigation, serverSummary, servicesTheme.colors.muted, servicesTheme.colors.primary, totals.discount, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
+  ), [billRp, rpPrice, navigation, serverSummary, servicesTheme.colors.muted, servicesTheme.colors.primary, totals.discount, totals.earnCoins, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
 
   if (!loading && !error && !refreshing && items.length === 0) {
     return (
@@ -472,8 +425,6 @@ const styles = StyleSheet.create({
   listBottomSpace: { height: 12 },
   addMore: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 16 },
   addMoreText: { fontSize: 14, fontWeight: '700' },
-  rpBox: { marginHorizontal: 16, marginTop: 12, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
-  rpBoxNote: { fontSize: 12, marginTop: 4, lineHeight: 16 },
   totalsNote: { fontSize: 12.5, textAlign: 'center', marginHorizontal: 16, marginTop: 8, color: '#6B7280' },
   centeredWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
   errorText: { fontSize: 14, color: '#B91C1C', textAlign: 'center', marginBottom: 14 },

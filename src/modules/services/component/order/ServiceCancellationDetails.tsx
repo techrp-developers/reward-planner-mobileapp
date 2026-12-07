@@ -369,11 +369,13 @@ export default function ServiceCancellationDetails() {
         <PriceDetailsCard
           itemTotal={details.summary.service_total}
           deliveryFee={0}
-          rewardDiscount={details.rewards.used}
+          // rewards.used is a coin count; this payload has no rupee value for it.
+          rewardDiscount={0}
           orderTotal={details.summary.order_total}
           rewardEarned={0}
           rewardRedeemed={details.rewards.used}
           paymentMethod="Online"
+          variant="service"
         />
 
         <InvoiceDownloadRow

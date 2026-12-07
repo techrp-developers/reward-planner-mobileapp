@@ -67,3 +67,26 @@ export function useServiceSupport(params: { serviceId?: number; categoryId?: num
   });
   return query.data ?? null;
 }
+
+export type ServiceWalletCapabilities = { earningEnabled: boolean; redemptionEnabled: boolean };
+
+/**
+ * Live service wallet capability (support-config wallet_capabilities). Orders store the
+ * configured earn amount even while earning is off, so screens gate earning text on this.
+ * null while loading or on error: treat as "not enabled".
+ */
+export function useServiceWalletCapabilities(enabled = true): ServiceWalletCapabilities | null {
+  const query = useQuery({
+    queryKey: ['service-wallet-capabilities'],
+    queryFn: async () => {
+      const res = await api.get('/v1/service/support-config');
+      const caps = res?.data?.data?.wallet_capabilities;
+      if (!caps || typeof caps !== 'object') return null;
+      return { earningEnabled: caps.earning_enabled === true, redemptionEnabled: caps.redemption_enabled === true };
+    },
+    enabled,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  return query.data ?? null;
+}

@@ -280,7 +280,7 @@ describe('service price display', () => {
   });
 
   it('labels the coins price as conditional', () => {
-    expect(getServicePriceDisplay(parsedPricing({}))).toMatchObject({ coinsLabel: 'RP ₹850 with eligible RP coin redemption' });
+    expect(getServicePriceDisplay(parsedPricing({}))).toMatchObject({ coinsLabel: 'RP ₹850 with eligible RP coins' });
     expect(getServicePriceDisplay(parsedPricing({ can_redeem: false }))).toMatchObject({ coinsLabel: null });
   });
 

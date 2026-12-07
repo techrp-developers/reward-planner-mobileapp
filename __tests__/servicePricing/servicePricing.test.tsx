@@ -10,6 +10,7 @@ import {
 import { normalizeServiceData } from '../../src/modules/services/utils/normalizeServiceData';
 import { variantPrice } from '../../src/modules/services/utils/serviceDetailsContent';
 import { parseServiceSupport } from '../../src/modules/services/utils/serviceSupport';
+import { getServiceBillEarnCoins } from '../../src/modules/services/utils/serviceBillRewards';
 
 jest.mock('../../src/theme/ThemeContext', () => ({
   useAppTheme: () => ({ isDark: false, theme: { text: '#111', secondaryText: '#555' } }),
@@ -21,6 +22,7 @@ jest.mock('../../src/modules/services/api/ServiceAPI', () => ({
 
 const ServicePriceDisplay = require('../../src/modules/services/component/common/ServicePriceDisplay').default;
 const ServiceBillCard = require('../../src/modules/services/component/common/ServiceBillCard').default;
+const ServiceGridCard = require('../../src/modules/services/component/constant/ServiceGridCard').default;
 const { getCategoryServices } = require('../../src/modules/services/services/categoryServices');
 
 const details = require('./fixtures/details-1.json');
@@ -88,7 +90,7 @@ describe('customer_pricing.v1 parsing (real responses)', () => {
 
   it('RP Price available: conditional, with the coins the backend says', () => {
     const display = getServicePriceDisplay(parseCustomerPricing(v1({ payable_with_max_redemption: '200.00' }, enabledRewards))!);
-    expect(display).toMatchObject({ rp: { amount: '₹200', coins: 50, conditional: true }, coinsLabel: 'RP ₹200 with eligible RP coin redemption', earnCoins: 50 });
+    expect(display).toMatchObject({ rp: { amount: '₹200', coins: 50, conditional: true }, coinsLabel: 'RP ₹200 with eligible RP coins', earnCoins: 50 });
   });
 
   it('partial redemption keeps the exact backend RP amount (no rounding)', () => {
@@ -267,7 +269,7 @@ describe('ServicePriceDisplay component', () => {
       />,
     );
     const all = texts(r);
-    expect(all).toEqual(expect.arrayContaining(['From ₹250', 'MRP ₹300', '16% OFF', 'RP from ₹200', 'With eligible RP coin redemption', 'Earn 50 RP coins']));
+    expect(all).toEqual(expect.arrayContaining(['From ₹250', 'MRP ₹300', '16% OFF', 'RP from ₹200', 'With eligible RP coins', 'Earn 50 RP Coins']));
   });
 
   it('card without an offer: "MRP ₹300" muted + orange "RP ₹250", the amount never repeated', () => {
@@ -280,7 +282,7 @@ describe('ServicePriceDisplay component', () => {
       />,
     );
     const all = texts(r);
-    expect(all).toEqual(expect.arrayContaining(['MRP ₹300', 'RP ₹250', 'With eligible RP coin redemption']));
+    expect(all).toEqual(expect.arrayContaining(['MRP ₹300', 'RP ₹250', 'With eligible RP coins']));
     expect(all.filter(t => t.includes('₹300'))).toHaveLength(2); // outer "MRP ₹300" + its nested amount span
     expect(all.join(' ')).not.toMatch(/%/);
   });
@@ -290,8 +292,8 @@ describe('ServicePriceDisplay component', () => {
       <ServicePriceDisplay mode="details" pricing={parseCustomerPricing(v1({ payable_with_max_redemption: '200.00', gst_rate: '18.00' }, enabledRewards))} />,
     );
     expect(texts(on)).toEqual(expect.arrayContaining([
-      'MRP ₹250', 'Inclusive of 18% GST', 'RP ₹200', 'With eligible RP coin redemption · uses up to 50 RP coins',
-      'Earn 50 RP coins after the service is completed',
+      'MRP ₹250', 'Inclusive of 18% GST', 'RP ₹200', 'With eligible RP coins · uses up to 50 RP coins',
+      'Earn 50 RP Coins after the service is completed',
     ]));
     const off = mount(<ServicePriceDisplay mode="details" pricing={parseCustomerPricing(livePan)} />);
     expect(texts(off)).toEqual(['₹250']);
@@ -304,6 +306,43 @@ describe('ServicePriceDisplay component', () => {
 });
 
 describe('Review & Pay bill', () => {
+  it('honours the wallet gate and uses the bill estimate when the wallet omits the count', () => {
+    const bill = { earning_enabled: true, totals: { earn_coins: '12' } };
+    expect(getServiceBillEarnCoins({ bill, wallet_capabilities: { earning_enabled: true } })).toBe(12);
+    expect(getServiceBillEarnCoins({ bill, wallet_capabilities: { earning_enabled: false } })).toBe(0);
+    expect(getServiceBillEarnCoins({ earn_coins: 8 })).toBe(8);
+  });
+
+  it('keeps conditional cart RP pricing and estimated earnings in the same bill', () => {
+    const r = mount(
+      <ServiceBillCard
+        itemTotal={250}
+        total={250}
+        earnCoins={8}
+        rpOffer={{ amount: '₹225', coins: 50, limitedByWallet: false }}
+      />,
+    );
+    expect(texts(r)).toEqual(expect.arrayContaining(['RP ₹225', '₹250', 'Earn 8 RP Coins']));
+    expect(r.root.findAllByType(Switch)).toHaveLength(0);
+  });
+
+  it('holds back confirmed savings and payable total during repricing', () => {
+    const r = mount(
+      <ServiceBillCard
+        itemTotal={250}
+        total={225}
+        coinsUsed={50}
+        coinsValue={25}
+        refreshing
+        rewards={{ available: 120, maxEligible: 50, selected: 50, benefit: '₹25', rpPrice: '₹225', enabled: true, onToggle: jest.fn() }}
+      />,
+    );
+    expect(texts(r)).toContain('Updating');
+    expect(texts(r)).not.toContain('₹225');
+    expect(texts(r)).not.toContain('RP benefit ₹25 applied');
+    expect(r.root.findByType(Switch).props.disabled).toBe(true);
+  });
+
   it('no rewards: no toggle, no coin wording', () => {
     const r = mount(<ServiceBillCard itemTotal={250} total={250} rewards={null} earnCoins={0} />);
     expect(r.root.findAllByType(Switch)).toHaveLength(0);
@@ -356,6 +395,92 @@ describe('Review & Pay bill', () => {
   });
 });
 
+it('shows the backend RP Price on legacy grid rows and keeps a plain legacy price when absent', () => {
+  const item = { service_id: 1, variant_id: 14, name: 'PAN', price: 250 };
+  const eligible = {
+    ...item,
+    customer_pricing: v1({ payable_with_max_redemption: '200.00' }, enabledRewards),
+  };
+  const card = (row: typeof item) => mount(<ServiceGridCard item={row} cardWidth={112} onPress={jest.fn()} />);
+  expect(texts(card(eligible))).toEqual(expect.arrayContaining(['₹250', 'RP ₹200', 'With eligible RP coins']));
+  expect(texts(card(item))).toContain('₹250');
+  expect(texts(card(item)).join(' ')).not.toMatch(/\bRP\b/);
+});
+
+/**
+ * Wallet-enabled verification fixture (test values only, not live configuration):
+ * MRP ₹300 = regular payable ₹300, RP Price ₹250 with 50 coins, earn 15 on completion,
+ * 18% GST inclusive. Every amount below is what the backend would send; none is computed.
+ */
+describe('wallet-enabled fixture: MRP ₹300 / RP ₹250 / 50 coins / earn 15', () => {
+  const pricing = parseCustomerPricing(withDisplay({
+    mrp: '300.00', service_price: '300.00', has_strike_through: false, discount_percent: null,
+    rp_available: true, rp_price: '250.00', rp_redeem_coins: 50, rp_benefit: '50.00', rp_unavailable_reason: null,
+    earn_available: true, earn_coins: 15,
+  }, { payable: '300.00', regular_payable: '300.00', pricing_mode: 'fixed_price', gst_rate: '18.00', tax_inclusive: true }));
+
+  it('card and variant: muted MRP ₹300, orange RP ₹250 with its condition, earn 15', () => {
+    const card = texts(mount(<ServicePriceDisplay mode="card" pricing={pricing} />));
+    expect(card).toEqual(expect.arrayContaining(['MRP ₹300', 'RP ₹250', 'With eligible RP coins', 'Earn 15 RP Coins']));
+    expect(card.join(' ')).not.toMatch(/OFF|%/);
+    const variant = texts(mount(<ServicePriceDisplay mode="variant" pricing={pricing} />));
+    expect(variant).toEqual(expect.arrayContaining(['MRP ₹300', 'RP ₹250']));
+  });
+
+  it('details: RP panel with coins and monetary benefit, GST note, earning on completion', () => {
+    expect(texts(mount(<ServicePriceDisplay mode="details" pricing={pricing} />))).toEqual(expect.arrayContaining([
+      'MRP ₹300', 'Inclusive of 18% GST', 'RP ₹250',
+      'With eligible RP coins · uses up to 50 RP coins (₹50 off)',
+      'Earn 15 RP Coins after the service is completed',
+    ]));
+  });
+
+  it('Review & Pay, full redemption: 50 coins, ₹50 benefit, GST re-quoted, final ₹250', () => {
+    const r = mount(
+      <ServiceBillCard
+        itemTotal={300} total={250} coinsUsed={50} coinsValue={50}
+        rewards={{ available: 120, maxEligible: 50, selected: 50, benefit: '₹50', rpPrice: '₹250', enabled: true, onToggle: jest.fn() }}
+        taxBreakdown={{ taxable_amount: '211.86', gst_amount: '38.14', govt_fee_amount: '0.00', follow_up_fee_amount: '0.00' }}
+        gstRate="18" earnCoins={15}
+      />,
+    );
+    expect(texts(r)).toEqual(expect.arrayContaining([
+      '120 coins', '50 coins', 'RP benefit ₹50 applied', 'Regular price', '₹300', 'RP benefit (50 coins)', '− ₹50',
+      'Taxable value', '₹211.86', 'GST (18%)', '₹38.14', 'Final payable', '₹250', 'Earn 15 RP Coins',
+    ]));
+  });
+
+  it('partial redemption (wallet holds 30): server limits coins and benefit; app shows them as sent', () => {
+    expect(parseCustomerRp({
+      payable_without_redemption: '300.00', wallet_coins: 30, configured_rp_redeem_coins: 50,
+      rp_available: true, rp_price: '270.00', rp_redeem_coins: 30, rp_benefit: '30.00', rp_limited_by_wallet: true,
+    })).toMatchObject({ rpPrice: '270.00', rpRedeemCoins: 30, rpBenefit: '30.00', limitedByWallet: true });
+    const r = mount(
+      <ServiceBillCard
+        itemTotal={300} total={270} coinsUsed={30} coinsValue={30}
+        rewards={{ available: 30, maxEligible: 30, selected: 30, benefit: '₹30', rpPrice: '₹270', enabled: true, onToggle: jest.fn() }}
+        taxBreakdown={{ taxable_amount: '228.81', gst_amount: '41.19', govt_fee_amount: '0.00', follow_up_fee_amount: '0.00' }}
+        gstRate="18" earnCoins={15}
+      />,
+    );
+    expect(texts(r)).toEqual(expect.arrayContaining([
+      'RP benefit (30 coins)', '− ₹30', 'Taxable value', '₹228.81', 'GST (18%)', '₹41.19', 'Final payable', '₹270',
+    ]));
+  });
+
+  it('coins off: nothing applied, final payable is the regular ₹300', () => {
+    const all = texts(mount(
+      <ServiceBillCard
+        itemTotal={300} total={300}
+        rewards={{ available: 120, maxEligible: 50, selected: 0, benefit: null, rpPrice: '₹250', enabled: false, onToggle: jest.fn() }}
+        earnCoins={15}
+      />,
+    ));
+    expect(all).toEqual(expect.arrayContaining(['0 coins', 'Turn on to pay the RP Price ₹250', 'Final payable', '₹300']));
+    expect(all.join(' ')).not.toMatch(/RP benefit [(]/);
+  });
+});
+
 describe('support contact', () => {
   it('shows nothing invented when no contact is approved', () => {
     expect(parseServiceSupport(null)).toBeNull();
@@ -368,5 +493,42 @@ describe('support contact', () => {
       heading: 'Need help?', message: null, callUrl: 'tel:+919876543210', callDisplay: '+91 98765 43210',
       whatsappUrl: null, emailUrl: 'mailto:help@example.invalid', workingHours: 'Mon–Sat 10–7',
     });
+  });
+});
+
+describe('shared PriceDetailsCard', () => {
+  const PriceDetailsCard = require('../../src/modules/common/order/PriceDetailsCard').default;
+  const base = { itemTotal: 300, deliveryFee: 0, rewardDiscount: 0, orderTotal: 300, rewardEarned: 0, rewardRedeemed: 0, paymentMethod: 'Online' };
+
+  it('product (default) keeps its rows and points wording', () => {
+    let node!: TestRenderer.ReactTestRenderer;
+    act(() => { node = TestRenderer.create(<PriceDetailsCard {...base} rewardPotential={15} />); });
+    const all = texts(node).join('|');
+    expect(all).toContain('₹0');
+    expect(all).toContain("You'll earn 15 RP Points on delivery");
+    expect(all).toContain('0 RP Points Redeemed');
+  });
+
+  it('service: no delivery or zero rows, included GST/fees, earning only when credited', () => {
+    let node!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      node = TestRenderer.create(
+        <PriceDetailsCard
+          {...base}
+          rewardDiscount={25}
+          orderTotal={275}
+          rewardRedeemed={50}
+          rewardEarned={15}
+          variant="service"
+          includedRows={[{ label: 'GST (18%)', value: '₹38.14' }]}
+        />,
+      );
+    });
+    const all = texts(node).join('|');
+    expect(all).not.toContain('₹0');
+    expect(all).toContain('GST (18%)');
+    expect(all).toContain('RP benefit|-₹25');
+    expect(all).toContain('50 RP Coins Redeemed');
+    expect(all).not.toMatch(/RP Coins credited|Points Earned/);
   });
 });

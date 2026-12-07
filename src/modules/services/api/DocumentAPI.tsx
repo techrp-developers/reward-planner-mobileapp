@@ -64,7 +64,7 @@ export const getRequiredDocuments = async (order_id: number) => {
       await clearAuthToken();
     }
 
-    console.error("❌ Get Documents Error:", error?.response || error);
+    console.error("❌ Get Documents Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw new Error(getErrorMessage(error, 'Unable to fetch required documents'));
   }
 };

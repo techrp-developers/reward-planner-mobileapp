@@ -169,6 +169,7 @@ function LegacyExclusiveOffers() {
                 onPress={() =>
                   navigation.navigate('ServiceDescription', {
                     serviceId: item.service_id,
+                    variantId: item.variant_id || undefined,
                     title: item.name,
                   })
                 }

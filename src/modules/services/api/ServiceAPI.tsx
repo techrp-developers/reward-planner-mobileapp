@@ -193,7 +193,7 @@ export const getServiceDetails = async (serviceId: number) => {
     __DEV__ && console.log("✅ Service Details Response:", res.data);
     return res.data;
   } catch (error: any) {
-    console.error("❌ Service Details Error:", error?.response || error);
+    console.error("❌ Service Details Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error;
   }
 };
@@ -324,7 +324,7 @@ export const getAllServices = async (search = '') => {
 
     return response.data;
   } catch (error) {
-    __DEV__ && console.log('Get Services API Error:', error?.response || error);
+    __DEV__ && console.log('Get Services API Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
 
     throw error?.response?.data || {
       success: false,

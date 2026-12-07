@@ -1,21 +1,19 @@
 import React, { memo, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { HomeStackParamList } from '../../navigation/type';
 import { useServicesTheme } from '../../utils/useServicesTheme';
-import RewardCoin from '../../../../assets/product/rewards.svg';
+import { RpPriceTag } from '../common/ServicePriceDisplay';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 const fallbackImage = require('../../assete/gov_documet/aadhar card.png');
 
 const DEFAULT_CARD_WIDTH = 172;
 
 const formatCardPrice = (value: string) => {
   const trimmedValue = value.trim();
-  if (!trimmedValue || trimmedValue.toLowerCase() === 'get quote') {
-    return trimmedValue;
-  }
-
-  return `₹${trimmedValue.replace(/^(?:₹\s*)+/, '')}`;
+  const amount = trimmedValue.replace(/^(?:₹\s*)+/, '');
+  return /^\d/.test(amount) ? `₹${amount}` : trimmedValue;
 };
 
 type Props = {
@@ -56,7 +54,7 @@ function Card({
   const displayPrice = formatCardPrice(offerPrice || price);
   const displayOldPrice = oldPrice ? formatCardPrice(oldPrice) : '';
   // 'Get Quote' / 'Enquire Now' are labels, not amounts.
-  const isQuote = !/d/.test(displayPrice);
+  const isQuote = !displayPrice.startsWith('₹');
 
   // Same proportional formulas as ServiceGridCard so both card designs stay
   // visually consistent across the app instead of drifting on fixed pixels.
@@ -85,14 +83,13 @@ function Card({
   };
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.88}
+    <ServiceCardPressable
       onPress={handlePress}
       style={[
         styles.card,
         {
           width: cardWidth,
-          borderRadius: calculations.borderRadius,
+          borderRadius: 16,
           backgroundColor: servicesTheme.isDark ? servicesTheme.appTheme.card : '#FFFFFF',
           borderColor: servicesTheme.isDark ? servicesTheme.appTheme.border : '#EEF0F4',
         },
@@ -188,14 +185,9 @@ function Card({
             </Text>
           )}
         </View>
-        {rpPrice && !isQuote ? (
-          <View style={styles.rpRow} accessibilityLabel={`RP Price ${rpPrice} with eligible RP coins`}>
-            <RewardCoin width={12} height={12} />
-            <Text style={[styles.rpLine, { fontSize: calculations.fontSizeOriginal }]} numberOfLines={1}>RP {rpPrice}</Text>
-          </View>
-        ) : null}
+        {rpPrice && !isQuote ? <RpPriceTag rp={{ amount: rpPrice }} /> : null}
       </View>
-    </TouchableOpacity>
+    </ServiceCardPressable>
   );
 }
 
@@ -203,17 +195,15 @@ function Card({
 export default memo(Card);
 
 const styles = StyleSheet.create({
-  rpRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
-  rpLine: { color: '#F2811D', fontWeight: '800' },
   card: {
     padding: 7,
     borderWidth: 1,
     marginRight: 14,
     justifyContent: 'space-between',
-    elevation: 5,
+    elevation: 2,
     shadowColor: '#111827',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.08,
     shadowRadius: 8,
   },
   imageWrap: {

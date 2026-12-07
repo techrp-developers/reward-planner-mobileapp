@@ -15,6 +15,9 @@ import { useServiceHome } from '../../hooks/useServiceHome';
 import type { ServiceItem } from '../../navigation/type';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import ServiceGridCard from '../constant/ServiceGridCard';
+import ServiceCardPressable from '../common/ServiceCardPressable';
+import { RpPriceTag } from '../common/ServicePriceDisplay';
+import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
 import CachedImage from '../../../common/components/CachedImage';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeServiceItem, SectionOf } from '../../types/ServiceHomeTypes';
@@ -32,10 +35,7 @@ const QUICK_PALETTE_DARK = ['#3D2E28', '#3A2A31', '#26323F', '#30283F', '#252E3B
 
 type QuickProps = { section: SectionOf<'quick_picks_grid'> };
 
-/**
- * Figma 03: circular icons, three per row, name below. No prices or CTAs.
- * The server already applied the manager's item limit, so nothing is sliced here.
- */
+/** Compact shortcuts sized to the section's configured column count. */
 export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeServiceItem[]; columns?: number }) {
   const { width } = useWindowDimensions();
   const servicesTheme = useServicesTheme();
@@ -46,39 +46,48 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeS
 
   return (
     <View style={dynamicStyles.grid}>
-      {items.map((item, index) => (
-        <TouchableOpacity
-          key={item.key}
-          activeOpacity={0.8}
-          onPress={() => openDestination(item.navigation, item.title, { displayed: item })}
-          style={[dynamicStyles.cell, { width: cellWidth }]}
-          accessibilityRole="button"
-          accessibilityLabel={item.title}
-        >
-          <View
-            style={[
-              dynamicStyles.circle,
-              servicesTheme.isDark && dynamicStyles.circleDark,
-              {
-                width: circle,
-                height: circle,
-                borderRadius: circle / 2,
-                backgroundColor: (!servicesTheme.isDark && item.background_color) || palette[index % palette.length],
-              },
-            ]}
+      {items.map((item, index) => {
+        const display = getServicePriceDisplay(item.pricing);
+        const price = display?.kind === 'price' ? display : null;
+
+        return (
+          <ServiceCardPressable
+            key={item.key}
+            onPress={() => openDestination(item.navigation, item.title, { displayed: item })}
+            style={[dynamicStyles.cell, { width: cellWidth }]}
+            accessibilityLabel={price ? `${item.title}, ${price.payable}${price.rp ? `, RP Price ${price.rp.amount} with eligible RP coins` : ''}` : item.title}
           >
-            <CachedImage
-              uri={item.image_url}
-              fallbackSource={fallbackImg}
-              style={{ width: circle * 0.58, height: circle * 0.58 }}
-              resizeMode="contain"
-            />
-          </View>
-          <Text style={[dynamicStyles.label, { color: servicesTheme.colors.text }]} numberOfLines={2}>
-            {item.title}
-          </Text>
-        </TouchableOpacity>
-      ))}
+            <View
+              style={[
+                dynamicStyles.circle,
+                servicesTheme.isDark && dynamicStyles.circleDark,
+                {
+                  width: circle,
+                  height: circle,
+                  borderRadius: circle / 2,
+                  backgroundColor: (!servicesTheme.isDark && item.background_color) || palette[index % palette.length],
+                },
+              ]}
+            >
+              <CachedImage
+                uri={item.image_url}
+                fallbackSource={fallbackImg}
+                style={{ width: circle * 0.58, height: circle * 0.58 }}
+                resizeMode="contain"
+              />
+            </View>
+            <Text style={[dynamicStyles.label, { color: servicesTheme.colors.text }]} numberOfLines={2}>
+              {item.title}
+            </Text>
+            {price ? (
+              <Text style={[dynamicStyles.price, { color: servicesTheme.colors.text }]} numberOfLines={1}>
+                {price.payable}
+              </Text>
+            ) : null}
+            {price?.rp ? <RpPriceTag rp={price.rp} /> : null}
+          </ServiceCardPressable>
+        );
+      })}
     </View>
   );
 }
@@ -111,7 +120,7 @@ const dynamicStyles = StyleSheet.create({
     columnGap: GRID_GAP,
     rowGap: 20,
   },
-  cell: { alignItems: 'center' },
+  cell: { alignItems: 'center', borderRadius: 14, paddingHorizontal: 4, paddingVertical: 6 },
   // Soft ring + light shadow around each pastel circle.
   circle: {
     alignItems: 'center',
@@ -125,7 +134,8 @@ const dynamicStyles = StyleSheet.create({
     elevation: 3,
   },
   circleDark: { borderColor: 'rgba(255,255,255,0.08)', shadowOpacity: 0 },
-  label: { marginTop: 10, fontSize: 15, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
+  label: { marginTop: 10, minHeight: 40, fontSize: 15, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
+  price: { marginTop: 2, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
 
 function LegacyQuickServices() {
@@ -178,6 +188,7 @@ function LegacyQuickServices() {
   const openService = (item: ServiceItem) => {
     navigation.navigate('ServiceDescription', {
       serviceId: item.service_id,
+      variantId: item.variant_id || undefined,
       title: item.name,
     });
   };

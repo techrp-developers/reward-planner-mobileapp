@@ -30,7 +30,6 @@ import { ORDER_PAYMENT_FLOW_ROUTES } from '../../../../modules/common/order/retu
 
 // ── Service-specific components ──────────────────────────────────────────────
 import ServiceOrderItemCard from './ServiceOrderItemCard';
-import RewardCoin from '../../../../assets/product/rewards.svg';
 import ServiceBundleCard from './ServiceBundleCard';
 import YouMayNeedServicesCarousel from '../constant/YouMayNeedServicesCarousel';
 import RecommendedServicesCarousel from '../constant/RecommendedServicesCarousel';
@@ -49,6 +48,7 @@ import {
   createServicePaymentOrder,
   getServicePaymentError,
   isServicePaymentVerified,
+  settleZeroPayableOrder,
   verifyServicePayment,
 } from '../../api/ServicepaymentAPI';
 import { fetchParentOrderDocuments } from '../../api/DocumentAPI';
@@ -125,6 +125,8 @@ export default function ServiceOrderDetail() {
   const [refreshing, setRefreshing] = useState(false);
   const [invoiceDownloading, setInvoiceDownloading] = useState(false);
   const [paymentLoading, setPaymentLoading] = useState(false);
+  // The server refused payment for this order (closed, expired, under review, unavailable).
+  const [payBlockedMessage, setPayBlockedMessage] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   // ── API call ───────────────────────────────────────────────────────────────
@@ -242,6 +244,20 @@ export default function ServiceOrderDetail() {
         Alert.alert('Payment confirmed', 'Your payment is already complete. Document upload is now available.');
         return;
       }
+      if (String(currentStatus?.payment_status ?? '').toLowerCase() === 'missing') {
+        await fetchOrder(true);
+        Alert.alert('Order unavailable', 'This order can no longer be paid. Pull down to refresh it.');
+        return;
+      }
+
+      // ₹0 payable: the server settles it; Razorpay is never opened for ₹0.
+      if (Number(order?.total_amount) === 0) {
+        const settled = await settleZeroPayableOrder(parent_order_id);
+        await fetchOrder(true);
+        if (settled?.success === false) throw new Error('Unable to confirm this booking');
+        Alert.alert('Booking confirmed', 'You can now upload the required documents.');
+        return;
+      }
 
       const paymentResponse = await createServicePaymentOrder(parent_order_id);
       const payment = paymentResponse?.data;
@@ -281,12 +297,25 @@ export default function ServiceOrderDetail() {
       Alert.alert('Payment successful', 'You can now upload the required documents.');
     } catch (error: any) {
       const message = getServicePaymentError(error, 'Unable to complete payment');
+      const code = String(error?.response?.data?.code ?? '');
+      if ([
+        'SERVICE_PAYMENT_CLOSED',
+        'SERVICE_ORDER_EXPIRED',
+        'SERVICE_LATE_PAYMENT_REVIEW',
+        'RAZORPAY_LIVE_BLOCKED',
+        'SERVICE_ZERO_PAYABLE_DISABLED',
+      ].includes(code)) {
+        setPayBlockedMessage(message);
+        Alert.alert('Payment not available', message);
+        fetchOrder(true);
+        return;
+      }
       const cancelled = /cancel|dismiss/i.test(message) || Number(error?.code) === 0;
       if (!cancelled) Alert.alert('Payment unsuccessful', message);
     } finally {
       setPaymentLoading(false);
     }
-  }, [fetchOrder, parent_order_id, paymentLoading]);
+  }, [fetchOrder, order?.total_amount, parent_order_id, paymentLoading]);
 
   // ── Loading / error states ────────────────────────────────────────────────
   if (loading) {
@@ -361,7 +390,11 @@ export default function ServiceOrderDetail() {
     allServiceItems.length > 0 &&
     allServiceItems.every(item => String(item.payment_status || '').toLowerCase() === 'paid');
   const allCancelled = allServiceItems.length > 0 && allServiceItems.every(item => item.status === 'cancelled');
-  const allCompleted = allServiceItems.length > 0 && allServiceItems.every(item => item.status === 'completed');
+  // Pay Now follows payment state only (not documents): an unpaid item still awaiting payment.
+  // Paid, cancelled and expired orders, and orders the server refused, never get it.
+  const awaitingPayment = !allCancelled && allServiceItems.some(item =>
+    item.status === 'pending_payment' && String(item.payment_status || '').toLowerCase() !== 'paid');
+  const canPayNow = awaitingPayment && !payBlockedMessage;
   const documentOrderId =
     allServiceItems.find(item => item.documents.some(document => !document.uploaded))?.id ||
     allServiceItems[0]?.id ||
@@ -372,11 +405,12 @@ export default function ServiceOrderDetail() {
     primaryService?.variant_name ||
     `${allServiceItems.length} service${allServiceItems.length === 1 ? '' : 's'}`;
   const primaryImage = primaryService?.image_url;
-  const itemSubtotal = Number(
-    order.subtotal ??
-    order.summary?.subtotal ??
-    allServiceItems.reduce((sum, item) => sum + Number(item.price || 0), 0),
-  );
+  // Server amounts only; nothing is totalled in the app.
+  const serverSubtotal = order.subtotal ?? order.summary?.subtotal;
+  const serverTotal = order.total_amount ?? order.summary?.total;
+  const amountsAvailable = Number.isFinite(Number(serverSubtotal)) && Number.isFinite(Number(serverTotal))
+    && serverSubtotal !== null && serverTotal !== null;
+  const itemSubtotal = Number(serverSubtotal ?? 0);
   // Coins (count) and reward_discount (rupees) are separate server fields; neither is
   // ever derived from the other.
   const rewardCoinsUsed = Number(
@@ -390,17 +424,21 @@ export default function ServiceOrderDetail() {
     order.summary?.reward_discount ??
     0,
   ) || 0;
-  const rewardCoinsEarned = Number(
-    order.reward_coins_earned ??
-    order.rewards?.earned ??
-    order.summary?.reward_coins_earned ??
-    0,
-  );
-  const orderTotal = Number(
-    order.total_amount ??
-    order.summary?.total ??
-    Math.max(0, itemSubtotal - rewardDiscount),
-  );
+  const orderTotal = Number(serverTotal ?? 0);
+  // Historical GST/fees: the order-time snapshot, only when the server sends it for a single
+  // line (never summed here). The customer endpoint does not send it today.
+  const breakdown = (order as { pricing_breakdown?: Array<Record<string, unknown>> }).pricing_breakdown;
+  const snapshot = Array.isArray(breakdown) && breakdown.length === 1 ? breakdown[0] : null;
+  const includedRows = snapshot
+    ? ([
+        ['Taxable value', snapshot.taxable_amount],
+        [Number(snapshot.gst_rate) > 0 ? `GST (${Number(snapshot.gst_rate)}%)` : 'GST', snapshot.gst_amount],
+        ['Government fees', snapshot.govt_fee_amount],
+        ['Follow-up fees', snapshot.follow_up_fee_amount],
+      ] as Array<[string, unknown]>)
+        .filter(([, v]) => Number(v) > 0)
+        .map(([label, v]) => ({ label, value: `₹${Number(v)}` }))
+    : [];
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
@@ -451,6 +489,34 @@ export default function ServiceOrderDetail() {
           </Text>
         </View>
 
+        {awaitingPayment ? (
+          <View style={[styles.payCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
+            <View style={styles.documentsCopy}>
+              <Text style={[styles.documentsTitle, { color: servicesTheme.colors.textStrong }]}>Payment pending</Text>
+              <Text style={[styles.documentsText, { color: payBlockedMessage ? '#B45309' : servicesTheme.colors.muted }]}>
+                {payBlockedMessage ?? 'Complete the payment to confirm this booking.'}
+              </Text>
+            </View>
+            {canPayNow ? (
+              <TouchableOpacity
+                style={[styles.payNowButton, paymentLoading && styles.payNowButtonDisabled]}
+                activeOpacity={0.82}
+                disabled={paymentLoading}
+                onPress={handlePayNow}
+              >
+                {paymentLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <MaterialCommunityIcons name="credit-card-outline" size={15} color="#FFFFFF" />
+                    <Text style={styles.payNowText}>Pay now</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+
         {/* ── Standalone service items ───────────────────────────────── */}
         {hasStandaloneItems && (
           <SectionCard title={`Services (${order.items.length})`}>
@@ -498,8 +564,6 @@ export default function ServiceOrderDetail() {
             uploaded={uploadedDocumentCount}
             pending={pendingDocumentCount}
             canUpload={documentsUnlocked}
-            paymentLoading={paymentLoading}
-            onPay={handlePayNow}
             onUpload={() =>
               navigation.navigate('DocumentUpload', {
                 order_id: documentOrderId,
@@ -524,33 +588,26 @@ export default function ServiceOrderDetail() {
 
         {/* ── Price summary (reused ecommerce component) ────────────── */}
         <SectionCard title="Payment Summary">
-          <PriceDetailsCard
-            offerSavings={allServiceItems.reduce((sum, item) => sum + Number(item.offer?.savings || 0), 0)}
-            itemTotal={itemSubtotal}
-            deliveryFee={0}
-            rewardDiscount={rewardDiscount}
-            orderTotal={orderTotal}
-            // The server has no credit-confirmation field: earned coins are never shown as
-            // credited here (isRewardCredited stays false); eligibility is noted below.
-            rewardEarned={rewardCoinsEarned}
-            rewardRedeemed={rewardCoinsUsed}
-            paymentMethod="Online"
-          />
-          {rewardCoinsEarned > 0 && !allCancelled ? (
-            <View style={styles.earnNote}>
-              <RewardCoin width={16} height={16} />
-              <View style={styles.earnNoteBody}>
-                <Text style={[styles.earnNoteTitle, { color: servicesTheme.colors.text }]}>
-                  Eligible to earn {rewardCoinsEarned} RP coins
-                </Text>
-                <Text style={[styles.earnNoteSub, { color: servicesTheme.colors.muted }]}>
-                  {allCompleted
-                    ? 'Service completed. Coins appear in your wallet once the credit is processed.'
-                    : 'Credited to your wallet after the service is completed.'}
-                </Text>
-              </View>
-            </View>
-          ) : null}
+          {amountsAvailable ? (
+            <PriceDetailsCard
+              offerSavings={allServiceItems.reduce((sum, item) => sum + Number(item.offer?.savings || 0), 0)}
+              itemTotal={itemSubtotal}
+              deliveryFee={0}
+              rewardDiscount={rewardDiscount}
+              orderTotal={orderTotal}
+              // No order-level credit status exists, and orders store the configured earn amount
+              // even while earning is off: earned coins are never claimed here.
+              rewardEarned={0}
+              rewardRedeemed={rewardCoinsUsed}
+              paymentMethod="Online"
+              variant="service"
+              includedRows={includedRows}
+            />
+          ) : (
+            <Text style={[styles.documentsText, { color: servicesTheme.colors.muted }]}>
+              Payment details are not available right now. Pull down to refresh.
+            </Text>
+          )}
           <InvoiceDownloadRow
             downloading={invoiceDownloading}
             onDownload={handleDownloadInvoice}
@@ -592,8 +649,6 @@ function OrderDocumentsCard({
   uploaded,
   pending,
   canUpload,
-  paymentLoading,
-  onPay,
   onUpload,
 }: {
   /** Per-applicant status on multi-applicant orders (empty otherwise). */
@@ -602,8 +657,6 @@ function OrderDocumentsCard({
   uploaded: number;
   pending: number;
   canUpload: boolean;
-  paymentLoading: boolean;
-  onPay: () => void;
   onUpload: () => void;
 }) {
   const { t: translateUi } = useTranslation('common');
@@ -658,23 +711,7 @@ function OrderDocumentsCard({
           <Text style={styles.uploadDocumentsText}>{translateUi('common:upload')}</Text>
           <MaterialCommunityIcons name="arrow-right" size={15} color="#FFF" />
         </TouchableOpacity>
-      ) : (
-        <TouchableOpacity
-          style={[styles.payNowButton, paymentLoading && styles.payNowButtonDisabled]}
-          activeOpacity={0.82}
-          disabled={paymentLoading}
-          onPress={onPay}
-        >
-          {paymentLoading ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <>
-              <MaterialCommunityIcons name="credit-card-outline" size={15} color="#FFFFFF" />
-              <Text style={styles.payNowText}>Pay now</Text>
-            </>
-          )}
-        </TouchableOpacity>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -713,10 +750,6 @@ function InvoiceDownloadRow({
 }
 
 const styles = StyleSheet.create({
-  earnNote: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingHorizontal: 4 },
-  earnNoteBody: { flex: 1 },
-  earnNoteTitle: { fontSize: 13, fontWeight: '700' },
-  earnNoteSub: { fontSize: 11.5, marginTop: 1, lineHeight: 15 },
   safe: { flex: 1, backgroundColor: '#FFFFFF' },
 
   scroll: { padding: 16, paddingBottom: 8 },
@@ -794,6 +827,7 @@ const styles = StyleSheet.create({
   uploadDocumentsText: { fontSize: 11, color: '#FFF', fontWeight: '800' },
   documentsLocked: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1F5F9', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9 },
   documentsLockedText: { fontSize: 10, color: '#64748B', fontWeight: '800' },
+  payCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1 },
   payNowButton: { minWidth: 82, minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#D97706', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10 },
   payNowButtonDisabled: { opacity: 0.65 },
   payNowText: { fontSize: 11, color: '#FFFFFF', fontWeight: '800' },

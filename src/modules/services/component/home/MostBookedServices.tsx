@@ -4,15 +4,16 @@ import {
   FlatList,
   StyleSheet,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
 import CachedImage from '../../../common/components/CachedImage';
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeServiceItem, SectionOf } from '../../types/ServiceHomeTypes';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
 import { RpPriceTag } from '../common/ServicePriceDisplay';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 import { prefersLightText } from '../../utils/colorContrast';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import HomeSectionHeader, { useHomeAccent } from './HomeSectionHeader';
@@ -101,15 +102,10 @@ export const ServiceOfferCard = memo(function ServiceOfferCard({ item, index, pa
         </View>
       </View>
 
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => onOpen(item)}
-        style={[offerStyles.cta, { backgroundColor: accent }]}
-        accessibilityRole="button"
-        accessibilityLabel={`${ctaLabel}, ${item.title}`}
-      >
+      <View style={[offerStyles.cta, { backgroundColor: accent }]}>
         <Text style={offerStyles.ctaText}>{ctaLabel}</Text>
-      </TouchableOpacity>
+        <MaterialIcons name="arrow-forward" size={17} color="#FFFFFF" />
+      </View>
 
       <View pointerEvents="none" style={[offerStyles.cutout, offerStyles.cutoutLeft, { backgroundColor: pageColor }]} />
       <View pointerEvents="none" style={[offerStyles.cutout, offerStyles.cutoutRight, { backgroundColor: pageColor }]} />
@@ -117,7 +113,7 @@ export const ServiceOfferCard = memo(function ServiceOfferCard({ item, index, pa
   );
 
   return (
-    <TouchableOpacity activeOpacity={0.95} onPress={() => onOpen(item)} accessibilityRole="button">
+    <ServiceCardPressable onPress={() => onOpen(item)} style={offerStyles.outline}>
       {gradient ? (
         <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={offerStyles.card}>
           {body}
@@ -125,7 +121,7 @@ export const ServiceOfferCard = memo(function ServiceOfferCard({ item, index, pa
       ) : (
         <View style={[offerStyles.card, { backgroundColor: fill }]}>{body}</View>
       )}
-    </TouchableOpacity>
+    </ServiceCardPressable>
   );
 });
 
@@ -166,6 +162,7 @@ export default function MostBookedServices({ section }: Partial<DynamicProps> = 
 const offerStyles = StyleSheet.create({
   section: { marginTop: 28 },
   list: { paddingHorizontal: CONTAINER_PADDING, gap: 16 },
+  outline: { borderRadius: 19 },
   card: {
     borderRadius: 18,
     paddingTop: 18,
@@ -209,6 +206,8 @@ const offerStyles = StyleSheet.create({
     marginTop: 14,
     minHeight: 48,
     borderRadius: 12,
+    flexDirection: 'row',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
@@ -321,6 +320,7 @@ function LegacyMostBookedServices() {
               onPress={() =>
                 navigation.navigate('ServiceDescription', {
                   serviceId: item.service_id,
+                  variantId: item.variant_id || undefined,
                   title: item.name,
                 })
               }

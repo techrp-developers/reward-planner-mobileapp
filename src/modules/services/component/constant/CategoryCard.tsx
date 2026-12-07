@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import { prefetchService } from '../../utils/serviceCache';
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
@@ -9,6 +9,7 @@ import { getServiceImageUrl } from '../../utils/serviceImage';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import ServicePriceDisplay from '../common/ServicePriceDisplay';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
 
 type VerticalServiceCardProps = {
@@ -106,16 +107,14 @@ function CategoryCard({
   const showRating = Boolean(reviews) && Number.isFinite(ratingValue) && ratingValue > 0;
 
   return (
-    <TouchableOpacity
+    <ServiceCardPressable
       style={[
         styles.card,
         { backgroundColor: servicesTheme.colors.surface },
         servicesTheme.isDark && styles.cardDark,
       ]}
       onPress={handlePress}
-      activeOpacity={0.9}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}${a11yPrice ? `, ${a11yPrice}` : ''}`}
+      accessibilityLabel={`${title}${a11yPrice ? `, ${a11yPrice}` : ''}${!isEnquiry && display?.kind === 'price' && display.rp ? `, RP Price ${display.rp.amount} with eligible RP coins` : ''}`}
     >
       <View style={[styles.imageBox, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
         {isUrlImage ? (
@@ -175,12 +174,13 @@ function CategoryCard({
           end={{ x: 1, y: 0 }}
           style={styles.ctaButton}
         >
+          <MaterialIcons name="arrow-forward" size={15} color="#FFFFFF" />
           <Text style={styles.ctaText} numberOfLines={1}>
             {ctaText}
           </Text>
         </LinearGradient>
       </View>
-    </TouchableOpacity>
+    </ServiceCardPressable>
   );
 }
 
@@ -220,7 +220,9 @@ const styles = StyleSheet.create({
   ctaButton: {
     marginTop: 10,
     borderRadius: 10,
-    height: 36,
+    minHeight: 36,
+    flexDirection: 'row-reverse',
+    gap: 7,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,

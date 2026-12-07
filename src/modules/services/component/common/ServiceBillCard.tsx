@@ -5,10 +5,10 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import { formatInr } from '../../utils/formatInr';
 import RewardCoin from '../../../../assets/product/rewards.svg';
-import { RP_PRICE_COLOR } from './ServicePriceDisplay';
+import { RpPriceTag } from './ServicePriceDisplay';
 import type { TaxBreakdown } from '../../types/ServiceBookingTypes';
 
-type Row = { label: string; amount: number; negative?: boolean; accent?: boolean };
+type Row = { label: string; amount: number | null; negative?: boolean; accent?: boolean };
 
 export type BillRewards = {
   /** Coins in the customer's wallet (server available_coins). */
@@ -24,6 +24,7 @@ export type BillRewards = {
   enabled: boolean;
   /** A fresh preview is loading after a toggle; amounts below are being refreshed. */
   refreshing?: boolean;
+  disabled?: boolean;
   onToggle: (enabled: boolean) => void;
 };
 
@@ -38,6 +39,8 @@ type Props = {
   total: number;
   /** RP coin redemption, offered only on Review & Pay when the server's wallet capability allows it. */
   rewards?: BillRewards | null;
+  rpOffer?: { amount: string; coins: number; limitedByWallet: boolean } | null;
+  refreshing?: boolean;
   /** RP coins this order may earn; shown only when the server says earning is enabled. */
   earnCoins?: number;
   /** Customer-safe reason coins can't be used right now (server text). */
@@ -56,13 +59,20 @@ const isPositive = (v: string | null | undefined) => typeof v === 'string' && Nu
 /** Bill summary for the service journey. Every amount comes from the server preview. */
 function ServiceBillCard({
   title = 'Bill Details', itemTotal, discount = 0, coinsUsed = 0, coinsValue = 0, total, rewards, earnCoins = 0,
-  rewardsNote, taxBreakdown, gstRate, feeNotices = [], footnote,
+  rewardsNote, rpOffer, refreshing = false, taxBreakdown, gstRate, feeNotices = [], footnote,
 }: Props) {
-  const { colors } = useServicesTheme();
+  const { colors, isDark } = useServicesTheme();
+  const rewardInk = isDark ? '#FDB875' : '#9A430B';
+  const updating = refreshing || rewards?.refreshing;
   const rows: Row[] = [{ label: 'Regular price', amount: itemTotal }];
   if (discount > 0) rows.push({ label: 'Promotional discount', amount: discount, negative: true });
-  if (coinsUsed > 0 && coinsValue > 0) {
-    rows.push({ label: `RP benefit (${coinsUsed} coins)`, amount: coinsValue, negative: true, accent: true });
+  if (!updating && (coinsUsed > 0 || coinsValue > 0)) {
+    rows.push({
+      label: coinsUsed > 0 && coinsValue > 0 ? `RP benefit (${coinsUsed} coins)` : coinsValue > 0 ? 'RP benefit' : `${coinsUsed} RP coins applied`,
+      amount: coinsValue > 0 ? coinsValue : null,
+      negative: true,
+      accent: true,
+    });
   }
 
   const taxRows: Array<[string, string]> = taxBreakdown
@@ -76,20 +86,24 @@ function ServiceBillCard({
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      <View style={styles.header}>
+        <View style={[styles.headerIcon, { backgroundColor: colors.iconBg }]}>
+          <MaterialIcons name="receipt-long" size={19} color={colors.primaryDark} />
+        </View>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
+      </View>
 
       {rewards && rewards.maxEligible > 0 ? (
-        <View style={[styles.rewards, { backgroundColor: colors.iconBg }]}>
+        <View style={[styles.rewards, { backgroundColor: rewards.enabled ? colors.iconBg : colors.surfaceAlt, borderColor: rewards.enabled ? colors.primary : colors.border }]} accessibilityLiveRegion="polite">
           <View style={styles.rewardsTop}>
             <View style={styles.rewardsHead}>
               <RewardCoin width={18} height={18} />
               <Text style={[styles.rewardsTitle, { color: colors.text }]}>Use RP coins</Text>
             </View>
-            {rewards.refreshing ? <ActivityIndicator size="small" color={colors.primary} /> : null}
             <Switch
               value={rewards.enabled}
               onValueChange={rewards.onToggle}
-              disabled={rewards.refreshing}
+              disabled={updating || rewards.disabled}
               trackColor={{ true: colors.primary, false: colors.divider }}
               thumbColor="#FFFFFF"
               accessibilityLabel="Use RP coins"
@@ -98,24 +112,33 @@ function ServiceBillCard({
           <View style={styles.rewardsGrid}>
             <Stat label="Available" value={`${rewards.available} coins`} />
             <Stat label="Max eligible" value={`${rewards.maxEligible} coins`} />
-            <Stat label="Selected" value={`${rewards.enabled ? rewards.selected : 0} coins`} />
+            <Stat label="Selected" value={updating ? '—' : `${rewards.enabled ? rewards.selected : 0} coins`} />
           </View>
-          {rewards.enabled && rewards.selected > 0 && rewards.benefit ? (
-            <Text style={styles.rewardsBenefit}>RP benefit {rewards.benefit} applied</Text>
-          ) : !rewards.enabled && rewards.rpPrice ? (
+          {!updating && rewards.enabled && rewards.selected > 0 && rewards.benefit ? (
+            <Text style={[styles.rewardsBenefit, { color: rewardInk }]}>RP benefit {rewards.benefit} applied</Text>
+          ) : !updating && !rewards.enabled && rewards.rpPrice ? (
             <Text style={[styles.rewardsSub, { color: colors.muted }]}>
-              Turn on to pay the RP Price <Text style={styles.rewardsBenefit}>{rewards.rpPrice}</Text>
+              Turn on to pay the RP Price <Text style={[styles.rewardsBenefit, { color: rewardInk }]}>{rewards.rpPrice}</Text>
             </Text>
           ) : null}
+        </View>
+      ) : rpOffer ? (
+        <View style={[styles.rewards, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+          <RpPriceTag rp={rpOffer} size="md" showCondition={false} />
+          <Text style={[styles.rewardsSub, { color: colors.muted }]}>
+            Uses up to {rpOffer.coins} RP coins{rpOffer.limitedByWallet ? ' (limited by your wallet balance)' : ''}. Apply on Review & Pay.
+          </Text>
         </View>
       ) : null}
 
       {rows.map(row => (
         <View key={row.label} style={styles.row}>
           <Text style={[styles.label, { color: colors.muted }]}>{row.label}</Text>
-          <Text style={[styles.value, { color: row.accent ? RP_PRICE_COLOR : row.negative ? colors.success : colors.text }]}>
-            {row.negative ? `− ${money(row.amount)}` : money(row.amount)}
-          </Text>
+          {row.amount !== null ? (
+            <Text style={[styles.value, { color: row.accent ? rewardInk : row.negative ? colors.success : colors.text }]}>
+              {row.negative ? `− ${money(row.amount)}` : money(row.amount)}
+            </Text>
+          ) : null}
         </View>
       ))}
 
@@ -131,9 +154,14 @@ function ServiceBillCard({
         </View>
       ) : null}
 
-      <View style={[styles.totalRow, { borderTopColor: colors.divider }]}>
+      <View style={[styles.totalRow, { backgroundColor: colors.surfaceAlt }]} accessibilityLiveRegion="polite">
         <Text style={[styles.totalLabel, { color: colors.text }]}>Final payable</Text>
-        <Text style={[styles.totalValue, { color: colors.text }]}>{money(total)}</Text>
+        {updating ? (
+          <View style={styles.updating}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[styles.label, { color: colors.muted }]}>Updating</Text>
+          </View>
+        ) : <Text style={[styles.totalValue, { color: colors.text }]}>{money(total)}</Text>}
       </View>
 
       {feeNotices.map(notice => (
@@ -143,8 +171,8 @@ function ServiceBillCard({
         </View>
       ))}
 
-      {earnCoins > 0 ? (
-        <View style={[styles.earnBox, { borderColor: colors.divider }]}>
+      {!updating && earnCoins > 0 ? (
+        <View style={[styles.earnBox, { backgroundColor: isDark ? '#17352B' : '#EFFAF4' }]}>
           <RewardCoin width={16} height={16} />
           <View style={styles.earnBody}>
             <Text style={[styles.earnText, { color: colors.text }]}>Earn {earnCoins} RP Coins</Text>
@@ -171,9 +199,11 @@ function Stat({ label, value }: { label: string; value: string }) {
 export default memo(ServiceBillCard);
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 16, marginTop: 16, borderRadius: 14, borderWidth: 1, padding: 16 },
-  title: { fontSize: 16, fontWeight: '700', marginBottom: 6 },
-  rewards: { borderRadius: 12, padding: 12, marginVertical: 8 },
+  card: { marginHorizontal: 16, marginTop: 16, borderRadius: 20, borderWidth: 1, padding: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
+  headerIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 18, fontWeight: '800', flex: 1 },
+  rewards: { borderRadius: 14, borderWidth: 1, padding: 12, marginVertical: 8 },
   rewardsTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rewardsHead: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   rewardsTitle: { fontSize: 14, fontWeight: '700' },
@@ -182,21 +212,22 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 11.5 },
   statValue: { fontSize: 13, fontWeight: '700', marginTop: 1 },
   rewardsSub: { fontSize: 12.5, marginTop: 8 },
-  rewardsBenefit: { color: RP_PRICE_COLOR, fontSize: 12.5, fontWeight: '800', marginTop: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  label: { fontSize: 14 },
-  value: { fontSize: 14, fontWeight: '600' },
+  rewardsBenefit: { fontSize: 12.5, fontWeight: '800', marginTop: 8 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 10 },
+  label: { fontSize: 14, flexShrink: 1 },
+  value: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
   taxBox: { marginTop: 10, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
   taxHead: { fontSize: 11.5, fontWeight: '600' },
   taxRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 5, paddingLeft: 8 },
   taxLabel: { fontSize: 12.5 },
   taxValue: { fontSize: 12.5, fontWeight: '600' },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  totalLabel: { fontSize: 16, fontWeight: '700' },
-  totalValue: { fontSize: 17, fontWeight: '800' },
+  totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, padding: 12, borderRadius: 12 },
+  totalLabel: { fontSize: 15, fontWeight: '700', flexShrink: 1 },
+  totalValue: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  updating: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   noticeRow: { flexDirection: 'row', gap: 6, marginTop: 10 },
   noticeText: { flex: 1, color: '#B45309', fontSize: 12.5, lineHeight: 17 },
-  earnBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  earnBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, padding: 12, borderRadius: 12 },
   earnBody: { flex: 1 },
   earnText: { fontSize: 13, fontWeight: '700' },
   earnSub: { fontSize: 11.5, marginTop: 1 },
