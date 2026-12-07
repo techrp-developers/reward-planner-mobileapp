@@ -315,12 +315,6 @@ function AppNavigator() {
           require("../modules/dashboard/notification/Notification").default
         }
       />
-      <AppStack.Screen
-        name="NotificationSettings"
-        getComponent={() =>
-          require("../modules/dashboard/notification/NotificationSettings").default
-        }
-      />
 
 
     </AppStack.Navigator>
