@@ -10,6 +10,7 @@ import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import ServicePriceDisplay from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
+import { useCategoryTheme } from '../../theme/serviceTheme';
 
 type VerticalServiceCardProps = {
   serviceId: number;
@@ -73,6 +74,7 @@ function CategoryCard({
 }: VerticalServiceCardProps) {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
   const servicesTheme = useServicesTheme();
+  const theme = useCategoryTheme();
   const isUrlImage = typeof image === 'string';
   const [imageLoading, setImageLoading] = useState(isUrlImage);
 
@@ -109,20 +111,22 @@ function CategoryCard({
     <ServiceCardPressable
       style={[
         styles.card,
-        { backgroundColor: servicesTheme.colors.surface },
-        servicesTheme.isDark && styles.cardDark,
+        {
+          backgroundColor: servicesTheme.colors.surface,
+          borderColor: servicesTheme.isDark ? servicesTheme.colors.border : theme.border,
+        },
       ]}
       onPress={handlePress}
       accessibilityLabel={`${title}${a11yPrice ? `, ${a11yPrice}` : ''}${!isEnquiry && display?.kind === 'price' && display.rp ? `, RP Price ${display.rp.amount} with eligible RP coins` : ''}`}
     >
-      <View style={[styles.imageBox, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
+      <View style={[styles.imageBox, { backgroundColor: theme.iconBg }]}>
         {isUrlImage ? (
           <>
             {imageLoading && <View style={[styles.imageSkeleton, { backgroundColor: servicesTheme.colors.skeleton }]} />}
             <Image
               source={{ uri: imageUri }}
               style={[styles.image, imageLoading && styles.imageHidden]}
-              resizeMode="cover"
+              resizeMode="contain"
               onLoadStart={handleLoadStart}
               onLoadEnd={handleLoadEnd}
               onError={handleLoadEnd}
@@ -168,10 +172,10 @@ function CategoryCard({
         ) : null}
 
         <View style={styles.ctaButton}>
-          <Text style={[styles.ctaText, { color: servicesTheme.colors.primaryDark }]}>
+          <Text style={[styles.ctaText, { color: theme.accentText }]}>
             {ctaText}
           </Text>
-          <MaterialIcons name="arrow-forward" size={14} color={servicesTheme.colors.primaryDark} />
+          <MaterialIcons name="arrow-forward" size={14} color={theme.accentText} />
         </View>
       </View>
     </ServiceCardPressable>
@@ -181,30 +185,28 @@ function CategoryCard({
 export default memo(CategoryCard);
 
 const styles = StyleSheet.create({
+  // White card with a thin category-tinted border; no drop shadow.
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    padding: 8,
-    marginBottom: 8,
-    shadowColor: '#6A2FD4',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    elevation: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 9,
+    marginBottom: 10,
   },
-  cardDark: { shadowOpacity: 0, elevation: 0 },
   imageBox: {
     width: IMAGE_WIDTH,
     height: IMAGE_HEIGHT,
-    borderRadius: 9,
+    borderRadius: 12,
     overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  image: { width: '100%', height: '100%' },
+  image: { width: '86%', height: '86%' },
   imageHidden: { position: 'absolute', opacity: 0 },
   imageSkeleton: { width: '100%', height: '100%' },
-  content: { flex: 1, marginLeft: 9 },
-  title: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  content: { flex: 1, marginLeft: 10 },
+  title: { fontSize: 14.5, lineHeight: 19, fontWeight: '700' },
   desc: { fontSize: 12, lineHeight: 16, marginTop: 2 },
   metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4, flexWrap: 'wrap' },
   stars: { flexDirection: 'row', marginRight: 4 },

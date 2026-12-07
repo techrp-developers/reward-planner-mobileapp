@@ -27,6 +27,8 @@ import { useNavbarScroll } from '../../../../navbar/NavbarScrollContext';
 import { useModuleContent } from '../../../common/cms/useModuleContent';
 import ModuleSkeleton from '../../../common/components/ModuleSkeleton';
 import DynamicServiceHome from '../home/DynamicServiceHome';
+import LinearGradient from 'react-native-linear-gradient';
+import { useCategoryTheme } from '../../theme/serviceTheme';
 import { SERVICE_HOME_QUERY_KEY, useServiceHomeLayout } from '../../hooks/useServiceHome';
 
 type ServiceSectionKey =
@@ -95,6 +97,20 @@ const ServicePromotionalBanner = React.memo(() => (
 ));
 ServicePromotionalBanner.displayName = 'ServicePromotionalBanner';
 
+/** Soft Service Home gradient behind the top of the page (banners and categories). */
+function HomeBackdrop() {
+  const theme = useCategoryTheme();
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={theme.headerGradient}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0, y: 1 }}
+      style={styles.backdrop}
+    />
+  );
+}
+
 /** The original hard-coded screen, used whenever no valid layout is available. */
 function LegacyServiceHome() {
   const { colors } = useServicesTheme();
@@ -145,7 +161,8 @@ function LegacyServiceHome() {
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.surface }]}>
+      <HomeBackdrop />
       <FlatList
         data={SERVICE_SECTIONS}
         renderItem={renderItem}
@@ -243,6 +260,7 @@ function HomeScreen() {
   if (layout) {
     return (
       <View style={[styles.root, { backgroundColor: colors.surface }]}>
+        <HomeBackdrop />
         <DynamicServiceHome layout={layout} refreshing={pulling} onRefresh={onRefresh} onScroll={onScroll} />
       </View>
     );
@@ -262,8 +280,15 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: 32,
   },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 300,
+  },
   sectionPlaceholder: {
-    minHeight: 180,
+    minHeight: 140,
   },
   skeleton: {
     paddingTop: 16,

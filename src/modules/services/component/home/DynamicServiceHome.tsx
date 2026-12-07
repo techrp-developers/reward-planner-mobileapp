@@ -112,7 +112,7 @@ function DynamicServiceHome({ layout, refreshing, onRefresh, onScroll }: Props) 
   return (
     <FlatList
       testID="service-home-dynamic"
-      style={{ backgroundColor: colors.surface }}
+      style={styles.list}
       data={layout.sections}
       renderItem={renderItem}
       keyExtractor={(section) => section.section_key}
@@ -138,6 +138,8 @@ export default memo(DynamicServiceHome);
 
 const styles = StyleSheet.create({
   // Clear the floating bottom tab bar so the last section is fully visible.
+  // Transparent so the screen's soft gradient shows behind the first sections.
+  list: { backgroundColor: 'transparent' },
   content: { paddingBottom: TAB_BAR_HEIGHT + 24 },
   cmsPlacement: { marginTop: HOME_SECTION_GAP },
   empty: { textAlign: 'center', marginTop: 64, paddingHorizontal: 32, fontSize: 14 },

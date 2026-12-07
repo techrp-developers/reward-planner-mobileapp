@@ -187,6 +187,26 @@ describe('Booking Details (single service)', () => {
 });
 
 describe('Booking Details (cart)', () => {
+  it('allows opening Review & Pay from the progress steps only when every service is complete', async () => {
+    mockParams = { mode: 'cart' };
+    api.getBookingSummary.mockResolvedValue({
+      enforced: true, ready: true, required_address_type: 'billing',
+      items: [
+        { key: 'c1', service_id: 1, variant_id: 14, cart_item_id: 11, bundle_item_id: null, service_name: 'PAN Card Services', form_version: 1, has_form_fields: true, status: 'complete', booking_ref: 'r-11', applicant: { applicant_type: 'self', name: 'Customer', mobile: '••••••2345', email: null, relationship: null }, errors: {}, code: null },
+        { key: 'c2', service_id: 2, variant_id: 11, cart_item_id: 12, bundle_item_id: null, service_name: 'Aadhaar Update', form_version: null, has_form_fields: false, status: 'complete', booking_ref: 'r-12', applicant: { applicant_type: 'self', name: 'Customer', mobile: '••••••2345', email: null, relationship: null }, errors: {}, code: null },
+      ],
+    });
+
+    const r = await render();
+    expect(texts(r)).toContain('2 of 2 services ready');
+    const reviewStep = r.root.findAll(button => button.props.accessibilityLabel === 'Go to step 2: Review & Pay')[0];
+
+    expect(reviewStep).toBeTruthy();
+    expect(reviewStep?.props.disabled).toBe(false);
+    await act(async () => { reviewStep?.props.onPress(); });
+    expect(mockNavigate).toHaveBeenCalledWith('ServiceCheckoutScreen', { mode: 'cart' });
+  });
+
   it('lists every cart line with its status and blocks continuing until all are complete', async () => {
     mockParams = { mode: 'cart' };
     api.getBookingSummary.mockResolvedValue({
@@ -204,5 +224,7 @@ describe('Booking Details (cart)', () => {
     ]));
     const cta = r.root.findAll(n => n.type === ServiceCardPressable && n.props.accessibilityState?.disabled === true)[0];
     expect(cta).toBeTruthy();
+    const reviewStep = r.root.findAll(button => button.props.accessibilityLabel === 'Step 2: Review & Pay')[0];
+    expect(reviewStep?.props.disabled).toBe(true);
   });
 });

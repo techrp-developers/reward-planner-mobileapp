@@ -16,7 +16,8 @@ import { RpPriceTag } from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
 import { prefersLightText } from '../../utils/colorContrast';
 import { useServicesTheme } from '../../utils/useServicesTheme';
-import HomeSectionHeader, { useHomeAccent } from './HomeSectionHeader';
+import HomeSectionHeader, { HOME_SECTION_GAP, useHomeAccent } from './HomeSectionHeader';
+import { useCategoryTheme } from '../../theme/serviceTheme';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NavigationProp } from '@react-navigation/native';
@@ -27,7 +28,7 @@ import ServiceGridCard from '../constant/ServiceGridCard';
 
 const CONTAINER_PADDING = 16;
 const GRID_COLUMNS = 3;
-const GRID_GAP = 12;
+const GRID_GAP = 10;
 
 const CardSeparator = () => <View style={styles.cardGap} />;
 
@@ -160,14 +161,14 @@ export default function MostBookedServices({ section }: Partial<DynamicProps> = 
 }
 
 const offerStyles = StyleSheet.create({
-  section: { marginTop: 28 },
-  list: { paddingHorizontal: CONTAINER_PADDING, gap: 16 },
-  outline: { borderRadius: 19 },
+  section: { marginTop: HOME_SECTION_GAP },
+  list: { paddingHorizontal: CONTAINER_PADDING, gap: 10 },
+  outline: { borderRadius: 17 },
   card: {
-    borderRadius: 18,
-    paddingTop: 13,
+    borderRadius: 16,
+    paddingTop: 11,
     paddingHorizontal: 12,
-    paddingBottom: 11,
+    paddingBottom: 10,
     overflow: 'hidden',
   },
   badge: {
@@ -183,9 +184,9 @@ const offerStyles = StyleSheet.create({
   badgeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   topRow: { flexDirection: 'row', alignItems: 'flex-start' },
   copy: { flex: 1, paddingRight: 8 },
-  title: { fontSize: 18, lineHeight: 22, fontWeight: '800' },
-  subtitle: { fontSize: 13, lineHeight: 18, marginTop: 4 },
-  priceBlock: { marginTop: 7 },
+  title: { fontSize: 16, lineHeight: 20, fontWeight: '800' },
+  subtitle: { fontSize: 12.5, lineHeight: 17, marginTop: 3 },
+  priceBlock: { marginTop: 6 },
   priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   regular: { fontSize: 15, fontWeight: '500', textDecorationLine: 'line-through' },
   pricePill: {
@@ -195,12 +196,12 @@ const offerStyles = StyleSheet.create({
     paddingVertical: 4,
   },
   pricePillDark: { backgroundColor: 'rgba(255,255,255,0.08)' },
-  payable: { fontSize: 18, fontWeight: '800' },
+  payable: { fontSize: 17, fontWeight: '800' },
   payableLight: { color: '#3D0F4F' },
   payableDark: { color: '#F9FAFB' },
   note: { fontSize: 11.5, marginTop: 6 },
   feeNotice: { fontSize: 11.5, marginTop: 6, fontStyle: 'italic' },
-  artWrap: { width: '33%', aspectRatio: 1, marginTop: 12, alignItems: 'center', justifyContent: 'center' },
+  artWrap: { width: '28%', maxWidth: 104, aspectRatio: 1, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
   art: { width: '100%', height: '100%' },
   cta: {
     marginTop: 7,
@@ -247,26 +248,25 @@ function LegacyMostBookedServices() {
     },
   ]);
 
-  const services = useMemo((): ServiceItem[] => {
-    if (!data?.data || !Array.isArray(data.data)) return [];
+  const { colors } = useServicesTheme();
+  const theme = useCategoryTheme();
 
-    const section = data.data.find(
-      s => s.section_key === 'popular_services',
-    );
-
-    return (section?.items as ServiceItem[]) ?? [];
+  const section = useMemo(() => {
+    if (!data?.data || !Array.isArray(data.data)) return null;
+    return data.data.find(s => s.section_key === 'popular_services') ?? null;
   }, [data]);
+  const services = (section?.items as ServiceItem[] | undefined) ?? [];
+  const title = section?.title || 'Most Booked Services';
 
   if (isLoading) {
     return (
       <LinearGradient
-        colors={['#080B26', '#171F59', '#3545A3']}
+        colors={theme.headerGradient}
         start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+        end={{ x: 0, y: 1 }}
         style={[styles.container, styles.loaderContainer]}
       >
-        <Text style={styles.title}>Most Booked Services</Text>
-        <ActivityIndicator size="large" color="#FFFFFF" />
+        <ActivityIndicator size="small" color={theme.primary} />
       </LinearGradient>
     );
   }
@@ -277,19 +277,13 @@ function LegacyMostBookedServices() {
 
   return (
     <LinearGradient
-      colors={['#080B26', '#171F59', '#3545A3']}
+      colors={theme.headerGradient}
       start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
+      end={{ x: 0, y: 1 }}
       style={styles.container}
     >
       <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>Most Booked Services</Text>
-          <Text style={styles.subtitle}>Trusted by thousands of customers</Text>
-        </View>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>Trending</Text>
-        </View>
+        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">{title}</Text>
       </View>
 
       <FlatList
@@ -329,62 +323,40 @@ function LegacyMostBookedServices() {
         }}
       />
 
-      <View style={styles.dotContainer}>
-        {services.map((_, index) => (
-          <View
-            key={index}
-            style={[
-              styles.dot,
-              activeIdx === index && styles.activeDot,
-            ]}
-          />
-        ))}
-      </View>
+      {services.length > 3 ? (
+        <View style={styles.dotContainer}>
+          {services.map((_, index) => (
+            <View
+              key={index}
+              style={[
+                styles.dot,
+                activeIdx === index && [styles.activeDot, { backgroundColor: theme.primary }],
+              ]}
+            />
+          ))}
+        </View>
+      ) : null}
     </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
+  // Soft themed band (was a heavy navy block with a large shadow).
   container: {
-    marginTop: 24,
-    paddingTop: 22,
-    paddingBottom: 20,
+    marginTop: HOME_SECTION_GAP,
+    paddingTop: 12,
+    paddingBottom: 14,
     overflow: 'hidden',
-    shadowColor: '#080B26',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.28,
-    shadowRadius: 20,
-    elevation: 8,
   },
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
     paddingHorizontal: CONTAINER_PADDING,
-    marginBottom: 18,
+    marginBottom: 10,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    textAlign: 'left',
-  },
-  subtitle: {
-    fontSize: 12.5,
-    color: 'rgba(255, 255, 255, 0.78)',
-    marginTop: 4,
-    fontWeight: '500',
-  },
-  badge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 17,
+    lineHeight: 22,
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
   listContent: {
     paddingLeft: CONTAINER_PADDING,
@@ -396,25 +368,22 @@ const styles = StyleSheet.create({
   loaderContainer: {
     justifyContent: 'center',
     alignItems: 'center',
-    paddingBottom: 30,
+    minHeight: 120,
   },
   dotContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 18,
-    gap: 6,
+    marginTop: 10,
+    gap: 4,
   },
   dot: {
-    width: 6,
-    height: 6,
+    width: 5,
+    height: 5,
     borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.4)',
+    backgroundColor: '#D9D9DE',
   },
   activeDot: {
     width: 16,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#FFFFFF',
   },
 });

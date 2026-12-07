@@ -4,17 +4,15 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import type { HomeDestination, SeeAll } from '../../types/ServiceHomeTypes';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { SERVICE_SPACE, SERVICE_TYPE, useCategoryTheme } from '../../theme/serviceTheme';
 
-/** Shared sizes for the dynamic Service Home. */
-export const HOME_PAGE_MARGIN = 16;
-export const HOME_SECTION_GAP = 28;
-export const HOME_GRID_GAP = 12;
+/** Shared sizes for the Service Home (compact tokens from the service theme). */
+export const HOME_PAGE_MARGIN = SERVICE_SPACE.page;
+export const HOME_SECTION_GAP = SERVICE_SPACE.section;
+export const HOME_GRID_GAP = SERVICE_SPACE.card;
 
-/** Solid brand purple for See All and the Book Now buttons. */
-export const useHomeAccent = () => {
-  const { isDark } = useServicesTheme();
-  return isDark ? '#A78BFA' : '#6A2FD4';
-};
+/** Accent for See All and the Book Now buttons (the current category theme's button colour). */
+export const useHomeAccent = () => useCategoryTheme().button;
 
 type Props = {
   title: string;
@@ -24,10 +22,10 @@ type Props = {
   onSeeAll?: (destination: HomeDestination, title: string) => void;
 };
 
-/** Title with an optional subtitle on the left; "See All ›" on the right when enabled. */
+/** Title with an optional subtitle on the left; compact "See All ›" on the right when enabled. */
 function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
   const { colors } = useServicesTheme();
-  const accent = useHomeAccent();
+  const theme = useCategoryTheme();
   const destination = seeAll?.enabled ? seeAll.destination : null;
   if (!title && !destination) return null;
 
@@ -52,10 +50,10 @@ function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
           onPress={() => onSeeAll(destination, title)}
           accessibilityRole="button"
           accessibilityLabel={`See all ${title}`}
-          style={styles.seeAllButton}
+          style={[styles.seeAllButton, { backgroundColor: theme.badgeBg }]}
         >
-          <Text style={[styles.seeAll, { color: accent }]}>See All</Text>
-          <MaterialIcons name="chevron-right" size={20} color={accent} />
+          <Text style={[styles.seeAll, { color: theme.badgeText }]}>See All</Text>
+          <MaterialIcons name="chevron-right" size={16} color={theme.badgeText} />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -67,31 +65,34 @@ export default memo(HomeSectionHeader);
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: HOME_PAGE_MARGIN,
-    marginBottom: 16,
-    gap: 12,
+    marginBottom: 10,
+    gap: 10,
   },
   copy: { flex: 1 },
   title: {
-    fontSize: 20,
-    lineHeight: 26,
-    fontWeight: '600',
+    fontSize: SERVICE_TYPE.sectionTitle,
+    lineHeight: 22,
+    fontWeight: '700',
     letterSpacing: -0.2,
   },
   subtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 4,
+    fontSize: SERVICE_TYPE.support,
+    lineHeight: 17,
+    marginTop: 2,
   },
   seeAllButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingBottom: 2,
+    borderRadius: 999,
+    paddingLeft: 10,
+    paddingRight: 4,
+    paddingVertical: 4,
   },
   seeAll: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
 });

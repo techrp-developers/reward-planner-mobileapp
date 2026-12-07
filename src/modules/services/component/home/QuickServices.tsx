@@ -22,10 +22,11 @@ import CachedImage from '../../../common/components/CachedImage';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeServiceItem, SectionOf } from '../../types/ServiceHomeTypes';
 import HomeSectionHeader, { HOME_SECTION_GAP } from './HomeSectionHeader';
+import { useCategoryTheme } from '../../theme/serviceTheme';
 
 const HORIZONTAL_PADDING = 16;
 const GRID_COLUMNS = 3;
-const GRID_GAP = 12;
+const GRID_GAP = 10;
 
 const fallbackImg = require('../../assete/gov_documet/domacile_certificate.png');
 
@@ -41,12 +42,17 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeS
   const servicesTheme = useServicesTheme();
   const openDestination = useServiceHomeNavigation();
   const cellWidth = Math.floor((width - HORIZONTAL_PADDING * 2 - GRID_GAP * (columns - 1)) / columns);
-  const circle = Math.round(Math.min(cellWidth * 0.48, 58));
+  const circle = Math.round(Math.min(cellWidth * 0.44, 52));
   const palette = servicesTheme.isDark ? QUICK_PALETTE_DARK : QUICK_PALETTE;
+  // The backend picks the items; a repeated key would only be an accidental duplicate.
+  const unique = useMemo(() => {
+    const seen = new Set<string>();
+    return items.filter(item => (seen.has(item.key) ? false : (seen.add(item.key), true)));
+  }, [items]);
 
   return (
     <View style={dynamicStyles.grid}>
-      {items.map((item, index) => {
+      {unique.map((item, index) => {
         const display = getServicePriceDisplay(item.pricing);
         const price = display?.kind === 'price' ? display : null;
 
@@ -118,30 +124,26 @@ const dynamicStyles = StyleSheet.create({
     flexWrap: 'wrap',
     paddingHorizontal: HORIZONTAL_PADDING,
     columnGap: GRID_GAP,
-    rowGap: 9,
+    rowGap: 6,
   },
-  cell: { alignItems: 'center', borderRadius: 14, paddingHorizontal: 4, paddingVertical: 6 },
-  // Soft ring + light shadow around each pastel circle.
+  cell: { alignItems: 'center', borderRadius: 14, paddingHorizontal: 2, paddingVertical: 4 },
+  // Flat pastel circle with a thin white ring (no drop shadow).
   circle: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 3,
+    borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.9)',
-    shadowColor: '#6A2FD4',
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
   },
-  circleDark: { borderColor: 'rgba(255,255,255,0.08)', shadowOpacity: 0 },
-  label: { marginTop: 5, minHeight: 34, fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
-  price: { marginTop: 2, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  circleDark: { borderColor: 'rgba(255,255,255,0.08)' },
+  label: { marginTop: 4, minHeight: 32, fontSize: 12.5, lineHeight: 16, fontWeight: '600', textAlign: 'center' },
+  price: { marginTop: 1, fontSize: 12.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
 
 function LegacyQuickServices() {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
   const servicesTheme = useServicesTheme();
+  const theme = useCategoryTheme();
   const { data: homeData, isLoading, error } = useServiceHome();
   const { width } = useWindowDimensions();
 
@@ -165,7 +167,7 @@ function LegacyQuickServices() {
           Quick Picks
         </Text>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={servicesTheme.colors.primary} />
+          <ActivityIndicator size="small" color={servicesTheme.colors.primary} />
         </View>
       </View>
     );
@@ -202,9 +204,11 @@ function LegacyQuickServices() {
         <TouchableOpacity
           activeOpacity={0.75}
           onPress={() => navigation.navigate('ServiceSearch')}
-          hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+          hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}
+          style={[styles.viewAllPill, { backgroundColor: theme.badgeBg }]}
+          accessibilityRole="button"
         >
-          <Text style={[styles.viewAll, { color: servicesTheme.colors.primary }]}>{translateUi('common:viewAll')}</Text>
+          <Text style={[styles.viewAll, { color: theme.badgeText }]}>{translateUi('common:viewAll')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -225,27 +229,33 @@ function LegacyQuickServices() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: 18,
-    marginTop: 12,
+    marginTop: HOME_SECTION_GAP,
     paddingHorizontal: HORIZONTAL_PADDING,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    marginBottom: 10,
   },
   heading: {
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '700',
+    letterSpacing: -0.2,
     color: '#111827',
   },
+  viewAllPill: {
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
   viewAll: {
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   loadingContainer: {
-    paddingVertical: 60,
+    paddingVertical: 24,
     justifyContent: 'center',
     alignItems: 'center',
   },

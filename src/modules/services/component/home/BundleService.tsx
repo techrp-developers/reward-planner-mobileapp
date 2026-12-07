@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  ScrollView,
   useWindowDimensions,
   Image,
   StyleSheet,
@@ -21,23 +22,11 @@ import CachedImage from '../../../common/components/CachedImage';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeBundleItem, SectionOf } from '../../types/ServiceHomeTypes';
 import { getBundlePriceDisplay } from '../../utils/servicePriceDisplay';
-import HomeSectionHeader, { HOME_GRID_GAP, HOME_PAGE_MARGIN, useHomeAccent } from './HomeSectionHeader';
+import HomeSectionHeader, { HOME_GRID_GAP, HOME_PAGE_MARGIN, HOME_SECTION_GAP } from './HomeSectionHeader';
+import { SERVICE_RADIUS, useThemeFor } from '../../theme/serviceTheme';
 
 const fallbackImage = require('../../assete/service/PackBanner.png');
 
-/** Figma pastel pack cards with a matching label colour. */
-const BUNDLE_PALETTE = [
-  { fill: '#FDEBE4', label: '#C2410C' },
-  { fill: '#EFE7FD', label: '#6A2FD4' },
-  { fill: '#E2F3FB', label: '#0369A1' },
-  { fill: '#E6F6EA', label: '#15803D' },
-];
-const BUNDLE_PALETTE_DARK = [
-  { fill: '#3B2A24', label: '#FDBA74' },
-  { fill: '#2E2640', label: '#C4B5FD' },
-  { fill: '#1F3340', label: '#7DD3FC' },
-  { fill: '#22362A', label: '#86EFAC' },
-];
 const BUNDLE_FALLBACK_RATIO = 280 / 150;
 
 type BundleSectionProps = { section: SectionOf<'bundle_horizontal_cards'> };
@@ -56,9 +45,9 @@ const BundlePackCard = ({
   onOpen: (item: HomeBundleItem) => void;
 }) => {
   const servicesTheme = useServicesTheme();
-  const accent = useHomeAccent();
-  const palette = servicesTheme.isDark ? BUNDLE_PALETTE_DARK : BUNDLE_PALETTE;
-  const tone = palette[index % palette.length];
+  // Every package shares the bundles colour identity; a manager-set colour still wins.
+  const theme = useThemeFor({ key: 'bundles' });
+  const accent = theme.accentText;
   const price = getBundlePriceDisplay(item.pricing);
 
   return (
@@ -71,14 +60,15 @@ const BundlePackCard = ({
         dynamicStyles.card,
         {
           width,
-          minHeight: Math.round(width / ratio),
-          backgroundColor: (!servicesTheme.isDark && item.background_color) || tone.fill,
+          minHeight: Math.round(Math.min(width / ratio, 150)),
+          backgroundColor: (!servicesTheme.isDark && item.background_color) || (index % 2 ? theme.backgroundAlt : theme.background),
+          borderColor: theme.border,
         },
       ]}
     >
       <View style={dynamicStyles.copy}>
         {item.label ? (
-          <Text style={[dynamicStyles.label, { color: tone.label }]} numberOfLines={1}>
+          <Text style={[dynamicStyles.label, { color: theme.accentText }]} numberOfLines={1}>
             {item.label.toUpperCase()}
           </Text>
         ) : null}
@@ -154,19 +144,19 @@ export default function BundleService({ section }: Partial<BundleSectionProps> =
 }
 
 const dynamicStyles = StyleSheet.create({
-  section: { marginTop: 28 },
+  section: { marginTop: HOME_SECTION_GAP },
   list: { paddingHorizontal: HOME_PAGE_MARGIN, gap: HOME_GRID_GAP },
-  card: { borderRadius: 16, padding: 14, overflow: 'hidden', justifyContent: 'space-between' },
+  card: { borderRadius: SERVICE_RADIUS.card, borderWidth: 1, padding: 12, overflow: 'hidden', justifyContent: 'space-between' },
   copy: { paddingRight: 8 },
   label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
-  title: { fontSize: 18, lineHeight: 23, fontWeight: '800', marginTop: 4 },
-  footer: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 },
+  title: { fontSize: 16, lineHeight: 20, fontWeight: '800', marginTop: 3 },
+  footer: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 },
   priceCol: { flex: 1, paddingRight: 6 },
   price: { fontSize: 18, fontWeight: '800' },
-  pricePrefix: { fontSize: 13, fontWeight: '600' },
+  pricePrefix: { fontSize: 12.5, fontWeight: '600' },
   basis: { fontSize: 11, marginTop: 2 },
-  enquire: { fontSize: 15, fontWeight: '700' },
-  art: { width: 84, height: 72 },
+  enquire: { fontSize: 14, fontWeight: '700' },
+  art: { width: 76, height: 64 },
 });
 
 const PACK_TYPE_MAP: { [key: number]: 'home' | 'married' | 'job' } = {
@@ -232,6 +222,11 @@ const getShortServiceName = (label: string) => {
   return label.length > 13 ? `${label.slice(0, 12).trim()}...` : label;
 };
 
+/**
+ * Compact package card on the bundles theme: name, included-service count and
+ * chips, backend bundle price (struck original only when the backend sends a
+ * higher one), View Package, and the bundle artwork on the right.
+ */
 function BundleCard({
   title,
   description,
@@ -240,90 +235,107 @@ function BundleCard({
   imageUrl,
   onPress,
   servicesTheme,
-}: BundleCardProps) {
+  width,
+}: BundleCardProps & { width: number }) {
   const [imgError, setImgError] = useState(false);
+  const theme = useThemeFor({ key: 'bundles' });
   const services = useMemo(() => parseBundleServices(description), [description]);
   const displayPrice = formatBundlePrice(price);
   const displayOldPrice = formatBundlePrice(oldPrice);
+  const showOld = Boolean(displayOldPrice) && Number(String(oldPrice).replace(/[^0-9.]/g, '')) > Number(String(price).replace(/[^0-9.]/g, ''));
+  const shown = services.slice(0, 4);
 
   return (
-    <LinearGradient
-      colors={servicesTheme.isDark ? ['#18112A', '#27272A'] : ['#F7F0FF', '#EEF4FF']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={styles.card}
+    <TouchableOpacity
+      activeOpacity={0.88}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}${services.length ? `, ${services.length} services` : ''}${displayPrice ? `, \u20B9${displayPrice}` : ''}`}
+      style={[styles.cardOuter, { width }]}
     >
-      <View style={styles.textContainer}>
-        <Text style={[styles.cardTitle, { color: servicesTheme.colors.textStrong }]} numberOfLines={2}>
-          {title}
-        </Text>
-        <Text style={[styles.cardDesc, { color: servicesTheme.colors.muted }]}>
-          {services.length || 0} services in one convenient package
-        </Text>
-      </View>
-
-      {services.length > 0 ? (
-        <View style={styles.chipRow}>
-          {services.slice(0, 5).map((service) => (
-            <View key={service} style={styles.serviceChip}>
-              <MaterialIcons name={getServiceIcon(service)} size={11} color="#374151" />
-              <Text style={styles.serviceChipText} numberOfLines={1}>
-                {getShortServiceName(service)}
+      <LinearGradient
+        colors={theme.headerGradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.card, { borderColor: theme.border }]}
+      >
+        <View style={styles.cardTop}>
+          <View style={styles.textContainer}>
+            <Text style={[styles.cardTitle, { color: servicesTheme.colors.textStrong }]} numberOfLines={2}>
+              {title}
+            </Text>
+            {services.length ? (
+              <Text style={[styles.cardDesc, { color: theme.accentText }]}>
+                {services.length} service{services.length === 1 ? '' : 's'} included
               </Text>
-            </View>
-          ))}
+            ) : null}
+          </View>
+          <View style={[styles.imageContainer, { backgroundColor: servicesTheme.isDark ? theme.iconBg : 'rgba(255,255,255,0.7)' }]}>
+            <Image
+              source={!imgError && imageUrl ? { uri: imageUrl } : fallbackImage}
+              style={styles.bundleImage}
+              resizeMode="contain"
+              onError={(event) => {
+                __DEV__ && console.log('BundleCard image error:', event.nativeEvent.error, 'url:', imageUrl);
+                setImgError(true);
+              }}
+            />
+          </View>
         </View>
-      ) : null}
 
-      <View style={styles.priceRow}>
-        {!!displayPrice && (
-          <Text style={styles.bundlePrice}>
-            {'\u20B9'}{displayPrice}
-          </Text>
-        )}
-        {!!displayOldPrice && displayOldPrice !== displayPrice && (
-          <Text style={styles.bundleOldPrice}>
-            {'\u20B9'}{displayOldPrice}
-          </Text>
-        )}
-      </View>
+        {shown.length > 0 ? (
+          <View style={styles.chipRow}>
+            {shown.map((service) => (
+              <View key={service} style={[styles.serviceChip, { backgroundColor: servicesTheme.isDark ? theme.iconBg : '#FFFFFF' }]}>
+                <MaterialIcons name={getServiceIcon(service)} size={12} color={theme.primary} />
+                <Text style={[styles.serviceChipText, { color: servicesTheme.colors.text }]} numberOfLines={1}>
+                  {getShortServiceName(service)}
+                </Text>
+              </View>
+            ))}
+            {services.length > shown.length ? (
+              <Text style={[styles.moreChip, { color: servicesTheme.colors.muted }]}>+{services.length - shown.length}</Text>
+            ) : null}
+          </View>
+        ) : null}
 
-      <TouchableOpacity activeOpacity={0.84} style={styles.buttonWrapper} onPress={onPress}>
-        <LinearGradient
-          colors={servicesTheme.gradients.primary}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.cta}
-        >
-          <Text style={styles.ctaText}>Get Full Pack</Text>
-        </LinearGradient>
-      </TouchableOpacity>
-
-      <View style={styles.imageContainer}>
-        <Image
-          source={!imgError && imageUrl ? { uri: imageUrl } : fallbackImage}
-          style={styles.bundleImage}
-          resizeMode="contain"
-          onError={(event) => {
-            __DEV__ && console.log('BundleCard image error:', event.nativeEvent.error, 'url:', imageUrl);
-            setImgError(true);
-          }}
-        />
-      </View>
-    </LinearGradient>
+        <View style={styles.footerRow}>
+          <View style={styles.priceRow}>
+            {!!displayPrice && (
+              <Text style={[styles.bundlePrice, { color: servicesTheme.colors.text }]}>
+                {'\u20B9'}{displayPrice}
+              </Text>
+            )}
+            {showOld && (
+              <Text style={[styles.bundleOldPrice, { color: servicesTheme.colors.subtle }]}>
+                {'\u20B9'}{displayOldPrice}
+              </Text>
+            )}
+          </View>
+          <View style={[styles.cta, { backgroundColor: theme.button }]}>
+            <Text style={[styles.ctaText, { color: theme.buttonText }]}>View Package</Text>
+            <MaterialIcons name="arrow-forward" size={14} color={theme.buttonText} />
+          </View>
+        </View>
+      </LinearGradient>
+    </TouchableOpacity>
   );
 }
 
 function LegacyBundleService() {
   const navigation = useNavigation<NavProp>();
   const servicesTheme = useServicesTheme();
+  const { width } = useWindowDimensions();
   const { data, isLoading } = useServiceBundles();
+  const single = (data?.length ?? 0) <= 1;
+  // One bundle fills the row; several scroll sideways with the next one peeking in.
+  const cardWidth = single ? width - HOME_PAGE_MARGIN * 2 : Math.round(Math.min(width * 0.82, 340));
 
   if (isLoading) {
     return (
-      <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-        <Text style={[styles.mainHeading, { color: servicesTheme.colors.textStrong }]}>Bundle Services</Text>
-        <ActivityIndicator size="large" color={servicesTheme.colors.primary} style={styles.loader} />
+      <View style={styles.container}>
+        <Text style={[styles.mainHeading, { color: servicesTheme.colors.text }]}>Bundle Services</Text>
+        <ActivityIndicator size="small" color={servicesTheme.colors.primary} style={styles.loader} />
       </View>
     );
   }
@@ -331,145 +343,158 @@ function LegacyBundleService() {
   if (!data || data.length === 0) return null;
 
   return (
-    <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-      <Text style={[styles.mainHeading, { color: servicesTheme.colors.textStrong }]}>Bundle Services</Text>
+    <View style={styles.container}>
+      <Text style={[styles.mainHeading, { color: servicesTheme.colors.text }]} accessibilityRole="header">Bundle Services</Text>
 
-      {data.map((item) => (
-        <BundleCard
-          key={item.id}
-          title={item.name}
-          description={item.description}
-          price={item.bundle_price}
-          oldPrice={item.original_price}
-          imageUrl={item.banner_image || undefined}
-          servicesTheme={servicesTheme}
-          onPress={() =>
-            navigation.navigate('PackScreen', {
-              packType: PACK_TYPE_MAP[item.id] ?? 'home',
-              bundleId: item.id,
-              title: item.name,
-            })
-          }
-        />
-      ))}
+      <ScrollView
+        horizontal
+        scrollEnabled={!single}
+        showsHorizontalScrollIndicator={false}
+        decelerationRate="fast"
+        snapToInterval={cardWidth + HOME_GRID_GAP}
+        snapToAlignment="start"
+        contentContainerStyle={styles.legacyList}
+      >
+        {data.map((item) => (
+          <BundleCard
+            key={item.id}
+            title={item.name}
+            description={item.description}
+            price={item.bundle_price}
+            oldPrice={item.original_price}
+            imageUrl={item.banner_image || undefined}
+            servicesTheme={servicesTheme}
+            width={cardWidth}
+            onPress={() =>
+              navigation.navigate('PackScreen', {
+                packType: PACK_TYPE_MAP[item.id] ?? 'home',
+                bundleId: item.id,
+                title: item.name,
+              })
+            }
+          />
+        ))}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 12,
-    paddingVertical: 16,
-    backgroundColor: '#FFFFFF',
+    marginTop: HOME_SECTION_GAP,
   },
   mainHeading: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#374151',
-    marginBottom: 16,
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    marginBottom: 10,
+    paddingHorizontal: HOME_PAGE_MARGIN,
+  },
+  legacyList: {
+    paddingHorizontal: HOME_PAGE_MARGIN,
+    gap: HOME_GRID_GAP,
+  },
+  cardOuter: {
+    borderRadius: SERVICE_RADIUS.card,
   },
   card: {
-    minHeight: 442,
-    borderRadius: 14,
-    paddingTop: 18,
-    marginBottom: 20,
+    borderRadius: SERVICE_RADIUS.card,
+    borderWidth: 1,
+    padding: 12,
     overflow: 'hidden',
-    alignItems: 'center',
-    elevation: 6,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 14,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
   },
   textContainer: {
-    alignItems: 'center',
-    paddingHorizontal: 16,
+    flex: 1,
   },
   cardTitle: {
-    fontSize: 22,
+    fontSize: 16,
+    lineHeight: 20,
     fontWeight: '800',
-    color: '#111827',
-    textAlign: 'center',
-    marginBottom: 6,
   },
   cardDesc: {
-    fontSize: 16,
-    color: '#4B5563',
-    textAlign: 'center',
-    lineHeight: 21,
-    marginBottom: 18,
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginTop: 3,
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 12,
-    paddingHorizontal: 18,
-    marginBottom: 28,
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
   },
   serviceChip: {
-    height: 34,
-    minWidth: 74,
-    maxWidth: 104,
+    height: 26,
+    maxWidth: 120,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 4,
-    paddingHorizontal: 8,
+    borderRadius: 8,
+    paddingHorizontal: 7,
   },
   serviceChipText: {
     flexShrink: 1,
     marginLeft: 4,
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#374151',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  moreChip: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 12,
   },
   priceRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    columnGap: 6,
+    flexShrink: 1,
   },
   bundlePrice: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: '#7440F5',
-    marginRight: 14,
+    fontSize: 19,
+    fontWeight: '800',
   },
   bundleOldPrice: {
-    fontSize: 23,
-    fontWeight: '800',
-    color: '#6B7280',
+    fontSize: 13,
+    fontWeight: '600',
     textDecorationLine: 'line-through',
   },
-  buttonWrapper: {
-    width: '60%',
-    minWidth: 230,
-    zIndex: 10,
-  },
   cta: {
-    height: 56,
-    borderRadius: 10,
+    minHeight: 36,
+    borderRadius: SERVICE_RADIUS.button,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  ctaText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  imageContainer: {
+    width: 76,
+    height: 76,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctaText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  imageContainer: {
-    marginTop: 18,
-    width: '100%',
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
   bundleImage: {
-    width: '100%',
-    height: 145,
+    width: 64,
+    height: 64,
   },
   loader: {
-    marginTop: 20,
+    marginVertical: 20,
   },
 });

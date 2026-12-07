@@ -143,23 +143,26 @@ const dynamicStyles = StyleSheet.create({
   copySubtitle: { fontSize: 12.5, color: '#374151', marginTop: 4 },
   copyCta: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
   copyCtaText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 10, gap: 4 },
-  dot: { height: 6, borderRadius: 3 },
-  dotIdle: { width: 6, backgroundColor: '#D9D9DE' },
-  dotActive: { width: 22 },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 8, gap: 4 },
+  dot: { height: 5, borderRadius: 3 },
+  dotIdle: { width: 5, backgroundColor: '#D9D9DE' },
+  dotActive: { width: 18 },
 });
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // Card width ensures the next card peeks in
 const CARD_WIDTH = SCREEN_WIDTH * 0.82;
-const SPACING = 12;
+const SPACING = 10;
 const SNAP_OFFSET = CARD_WIDTH + SPACING;
+const LEGACY_BANNER_MIN = 120;
+const LEGACY_BANNER_MAX = 155;
 
 function LegacyBannerSliderManual() {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
   const { data: homeData, isLoading, error } = useServiceHome();
   const [activeIndex, setActiveIndex] = useState(0);
+  const accent = useHomeAccent();
 
   // Extract home_banners section
   const banners = useMemo(() => {
@@ -171,6 +174,22 @@ function LegacyBannerSliderManual() {
     
     return (bannerSection?.items || []) as BannerItem[];
   }, [homeData]);
+
+  // Compact landscape slides: height follows the artwork's own proportions,
+  // kept within 120-155 dp. When the clamp changes the shape, the artwork is
+  // letterboxed instead of cropped so text baked into it stays readable.
+  const firstUrl = banners[0]?.image_url;
+  const [naturalRatio, setNaturalRatio] = useState<number | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (firstUrl) {
+      Image.getSize(firstUrl, (w, h) => { if (active && w > 0 && h > 0) setNaturalRatio(w / h); }, () => undefined);
+    }
+    return () => { active = false; };
+  }, [firstUrl]);
+  const naturalHeight = naturalRatio ? CARD_WIDTH / naturalRatio : LEGACY_BANNER_MAX;
+  const slideHeight = Math.round(Math.min(Math.max(naturalHeight, LEGACY_BANNER_MIN), LEGACY_BANNER_MAX));
+  const fitsExactly = naturalRatio != null && Math.abs(slideHeight - naturalHeight) < 2;
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const xOffset = e.nativeEvent.contentOffset.x;
@@ -191,6 +210,7 @@ function LegacyBannerSliderManual() {
     } else if (redirect_type === 'category' && redirect_id) {
       navigation.navigate('Government_Document_Screen', {
         categoryId: redirect_id,
+        title: banner.title || undefined,
       });
     } else if (redirect_type === 'bundle' && redirect_id) {
       navigation.navigate('PackScreen', {
@@ -207,7 +227,7 @@ function LegacyBannerSliderManual() {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#8665FF" />
+        <ActivityIndicator size="small" color="#7045DB" />
       </View>
     );
   }
@@ -238,14 +258,16 @@ function LegacyBannerSliderManual() {
         {banners.map((banner) => (
           <TouchableOpacity
             key={banner.banner_id}
-            style={styles.slide}
+            style={[styles.slide, { height: slideHeight }]}
             activeOpacity={0.85}
             onPress={() => handleBannerPress(banner)}
+            accessibilityRole="button"
+            accessibilityLabel={banner.title || 'Service banner'}
           >
             <Image
               source={{ uri: banner.image_url }}
               style={styles.bannerImage}
-              resizeMode="cover"
+              resizeMode={fitsExactly ? 'cover' : 'contain'}
             />
           </TouchableOpacity>
         ))}
@@ -259,7 +281,7 @@ function LegacyBannerSliderManual() {
               key={i}
               style={[
                 styles.dot,
-                activeIndex === i ? styles.activeDot : styles.inactiveDot,
+                activeIndex === i ? [styles.activeDot, { backgroundColor: accent }] : styles.inactiveDot,
               ]}
             />
           ))}
@@ -271,44 +293,44 @@ function LegacyBannerSliderManual() {
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 16,
+    marginTop: 14,
   },
   loadingContainer: {
-    marginTop: 16,
-    paddingVertical: 60,
+    marginTop: 14,
+    height: LEGACY_BANNER_MIN,
     justifyContent: 'center',
     alignItems: 'center',
   },
   scrollContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: HOME_PAGE_MARGIN,
   },
   slide: {
     width: CARD_WIDTH,
     marginRight: SPACING,
-    borderRadius: 20,
+    borderRadius: 16,
     overflow: 'hidden',
+    backgroundColor: '#EFEAFE',
   },
   bannerImage: {
-    width: CARD_WIDTH,
-    height: 180,
+    width: '100%',
+    height: '100%',
   },
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 12,
+    marginTop: 8,
+    gap: 4,
   },
   dot: {
-    height: 6,
+    height: 5,
     borderRadius: 3,
-    marginHorizontal: 4,
   },
   inactiveDot: {
-    width: 15, 
-    backgroundColor: '#E5E7EB',
+    width: 5,
+    backgroundColor: '#D9D9DE',
   },
   activeDot: {
-    width: 50,
-    backgroundColor: '#374151',
+    width: 18,
   },
 });

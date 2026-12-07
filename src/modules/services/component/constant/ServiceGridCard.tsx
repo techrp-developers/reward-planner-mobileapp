@@ -13,6 +13,7 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 import { listingPriceFromCustomerPricing } from '../../utils/servicePriceDisplay';
 import { RpPriceTag } from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
+import { SERVICE_RADIUS, useCategoryTheme } from '../../theme/serviceTheme';
 
 const fallbackImage = require('../../assete/gov_documet/aadhar card.png');
 
@@ -38,11 +39,12 @@ type Props = {
 function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Props) {
   const servicesTheme = useServicesTheme();
 
+  const theme = useCategoryTheme();
   const calculations = useMemo(() => ({
-    imageDynamicSize: Math.round(Math.min(cardWidth * 0.63, 82)),
-    borderRadius: Math.round(cardWidth * 0.06),
-    imageWrapHeight: Math.round(Math.min(Math.max(cardWidth * 0.72, 52), 104)),
-    cardMinHeight: Math.round(Math.min(Math.max(cardWidth * 1.35, 130), 185)),
+    imageDynamicSize: Math.round(Math.min(cardWidth * 0.5, 64)),
+    borderRadius: 12,
+    imageWrapHeight: Math.round(Math.min(Math.max(cardWidth * 0.6, 50), 84)),
+    cardMinHeight: Math.round(Math.min(Math.max(cardWidth * 1.18, 118), 160)),
     fontSizeLabel: Math.max(11, Math.round(cardWidth * 0.07)),
     fontSizeReview: Math.max(9, Math.round(cardWidth * 0.066)),
     fontSizePrice: Math.max(12, Math.round(cardWidth * 0.096)),
@@ -78,9 +80,9 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
         {
           width: cardWidth,
           minHeight: calculations.cardMinHeight,
-          borderRadius: 16,
+          borderRadius: SERVICE_RADIUS.card,
           backgroundColor: servicesTheme.isDark ? servicesTheme.appTheme.card : '#FFFFFF',
-          borderColor: servicesTheme.isDark ? servicesTheme.appTheme.border : '#EEF0F4',
+          borderColor: servicesTheme.isDark ? servicesTheme.appTheme.border : theme.border,
         },
       ]}
     >
@@ -90,7 +92,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
           {
             height: calculations.imageWrapHeight,
             borderRadius: calculations.borderRadius,
-            backgroundColor: servicesTheme.isDark ? '#303038' : '#F9FAFB',
+            backgroundColor: theme.iconBg,
           },
         ]}
       >
@@ -191,15 +193,11 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
 export default memo(ServiceGridCard);
 
 const styles = StyleSheet.create({
+  // Thin tinted border instead of a drop shadow.
   card: {
     padding: 6,
     borderWidth: 1,
     justifyContent: 'space-between',
-    elevation: 2,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
   },
   imageWrap: {
     width: '100%',
@@ -240,9 +238,9 @@ const styles = StyleSheet.create({
   },
   title: {
     flexShrink: 1,
-    minHeight: 34,
-    fontWeight: '800',
-    lineHeight: 17,
+    minHeight: 32,
+    fontWeight: '700',
+    lineHeight: 16,
   },
   ratingRow: {
     flexDirection: 'row',

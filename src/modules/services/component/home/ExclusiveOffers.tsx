@@ -17,12 +17,20 @@ import ServiceGridCard from '../constant/ServiceGridCard';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeServiceItem, SectionOf } from '../../types/ServiceHomeTypes';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
-import HomeSectionHeader from './HomeSectionHeader';
+import HomeSectionHeader, { HOME_SECTION_GAP } from './HomeSectionHeader';
+import { useCategoryTheme, useThemeFor } from '../../theme/serviceTheme';
 
 const exclusiveOffer = require('../../assete/ServiceData/exclusive.png');
 const CARD_AREA_PADDING = 16;
 const GRID_COLUMNS = 3;
-const GRID_GAP = 12;
+const GRID_GAP = 10;
+
+/** Soft offer band: the Service Home lavender running into the bundles violet. */
+const useOfferGradient = () => {
+  const home = useCategoryTheme();
+  const bundles = useThemeFor({ key: 'bundles' });
+  return [bundles.headerGradient[0], home.headerGradient[0], home.background];
+};
 
 const CardSeparator = () => <View style={styles.cardGap} />;
 
@@ -57,6 +65,7 @@ const toPriceOverride = (item: HomeServiceItem) => {
 function DynamicExclusiveOffers({ section }: DynamicProps) {
   const { width } = useWindowDimensions();
   const openDestination = useServiceHomeNavigation();
+  const gradient = useOfferGradient();
   const cardWidth = Math.floor((width - CARD_AREA_PADDING * 2 - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS);
   const rows = useMemo(
     () => section.items.map((item) => ({ item, grid: toGridItem(item), price: toPriceOverride(item) })),
@@ -72,7 +81,7 @@ function DynamicExclusiveOffers({ section }: DynamicProps) {
         onSeeAll={(destination, title) => openDestination(destination, title)}
       />
       <LinearGradient
-        colors={['#7B8FFF', '#B8C9FF', '#E8F0FF']}
+        colors={gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.dynamicGradient}
@@ -111,6 +120,7 @@ function LegacyExclusiveOffers() {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
   const { data, isLoading, error } = useServiceHome();
   const { width } = useWindowDimensions();
+  const gradient = useOfferGradient();
   const cardWidth = Math.floor(
     (width - CARD_AREA_PADDING * 2 - GRID_GAP * (GRID_COLUMNS - 1)) /
     GRID_COLUMNS,
@@ -125,10 +135,10 @@ function LegacyExclusiveOffers() {
   if (isLoading) {
     return (
       <LinearGradient
-        colors={['#EEF2FF', '#C7D2FE', '#818CF8']}
+        colors={gradient}
         style={[styles.container, styles.loadingBox]}
       >
-        <ActivityIndicator size="large" color="#FFFFFF" />
+        <ActivityIndicator size="small" color="#7045DB" />
       </LinearGradient>
     );
   }
@@ -137,7 +147,7 @@ function LegacyExclusiveOffers() {
 
   return (
     <LinearGradient
-      colors={['#7B8FFF', '#B8C9FF', '#E8F0FF']}
+      colors={gradient}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.container}
@@ -184,12 +194,12 @@ function LegacyExclusiveOffers() {
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 20,
-    paddingVertical: 16,
+    marginTop: HOME_SECTION_GAP,
+    paddingVertical: 12,
     overflow: 'hidden',
   },
   loadingBox: {
-    height: 200,
+    height: 150,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -197,11 +207,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  // Offer artwork beside the cards: kept at its proportions, about 25% smaller than before.
   banner: {
-    width: 130,
-    height: 210,
-    marginLeft: 12,
-    marginRight: 8,
+    width: 100,
+    height: 160,
+    marginLeft: 10,
+    marginRight: 6,
     flexShrink: 0,
   },
   listContent: {
@@ -211,10 +222,10 @@ const styles = StyleSheet.create({
     width: GRID_GAP,
   },
   dynamicSection: {
-    marginTop: 28,
+    marginTop: HOME_SECTION_GAP,
   },
   dynamicGradient: {
-    paddingVertical: 16,
+    paddingVertical: 12,
     overflow: 'hidden',
   },
 });

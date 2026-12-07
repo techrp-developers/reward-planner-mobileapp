@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import { useServicesTheme } from '../../utils/useServicesTheme';
@@ -12,12 +12,15 @@ type Props = {
    * the journey never implies an upload that isn't needed.
    */
   showDocuments?: boolean;
+  /** Called only for a step the caller has explicitly made safe to revisit. */
+  onStepPress?: (step: 1 | 2 | 3) => void;
+  canNavigateToStep?: (step: 1 | 2 | 3) => boolean;
 };
 
 const STEPS = ['Details', 'Review & Pay', 'Documents'] as const;
 
 /** Booking journey progress: Details → Review & Pay → Documents (when applicable). */
-function BookingProgress({ step, showDocuments = true }: Props) {
+function BookingProgress({ step, showDocuments = true, onStepPress, canNavigateToStep }: Props) {
   const { colors } = useServicesTheme();
   const steps = showDocuments ? STEPS : STEPS.slice(0, 2);
 
@@ -29,15 +32,25 @@ function BookingProgress({ step, showDocuments = true }: Props) {
     >
       {steps.map((label, index) => {
         const number = index + 1;
+        const destinationStep = number as 1 | 2 | 3;
         const done = number < step;
         const active = number === step;
+        const canNavigate = !active && Boolean(onStepPress)
+          && (canNavigateToStep?.(destinationStep) ?? destinationStep < step);
         const tone = done || active ? colors.primary : colors.subtle;
         return (
           <React.Fragment key={label}>
             {index > 0 ? (
               <View style={[styles.line, { backgroundColor: number <= step ? colors.primary : colors.divider }]} />
             ) : null}
-            <View style={styles.step}>
+            <Pressable
+              style={({ pressed }) => [styles.step, pressed && canNavigate && styles.stepPressed]}
+              disabled={!canNavigate}
+              onPress={() => onStepPress?.(destinationStep)}
+              accessibilityRole="button"
+              accessibilityLabel={canNavigate ? `Go to step ${number}: ${label}` : `Step ${number}: ${label}`}
+              accessibilityState={{ disabled: !canNavigate, selected: active }}
+            >
               <View
                 style={[
                   styles.dot,
@@ -54,7 +67,7 @@ function BookingProgress({ step, showDocuments = true }: Props) {
               <Text style={[styles.label, { color: active ? colors.text : colors.muted }, active && styles.labelActive]}>
                 {label}
               </Text>
-            </View>
+            </Pressable>
           </React.Fragment>
         );
       })}
@@ -74,6 +87,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   step: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
+  stepPressed: { opacity: 0.72 },
   dot: {
     width: 19,
     height: 19,

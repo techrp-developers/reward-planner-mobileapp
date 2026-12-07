@@ -1227,14 +1227,18 @@ export default function ServiceCheckoutScreen() {
   return (
     <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
       <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact />
+      <BookingProgress
+        step={2}
+        canNavigateToStep={target => target === 1}
+        onStepPress={target => {
+          if (target === 1) openBookingDetails();
+        }}
+      />
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: stickyCTA.ctaHeight + 12 }}
         showsVerticalScrollIndicator={false}
       >
-
-        <BookingProgress step={2} />
-
         {/* Selected services: same card as the cart */}
         {items.map((item, idx) => (
           <CartCard

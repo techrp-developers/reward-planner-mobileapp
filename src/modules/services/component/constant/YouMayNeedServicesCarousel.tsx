@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { SERVICE_SPACE, useCategoryTheme } from '../../theme/serviceTheme';
 import { useNavigation } from '@react-navigation/native';
 import type { NavigationProp } from '@react-navigation/native';
 
@@ -11,6 +12,8 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 import { formatInr } from '../../utils/formatInr';
 
 const fallbackImg = require('../../assete/gov_documet/aadhar card.png');
+/** Matches Card's marginRight. */
+const CARD_GAP = 10;
 
 type Props = {
   /** The service being viewed is never recommended to itself. */
@@ -20,6 +23,10 @@ type Props = {
 const YouMayNeedServicesCarousel = ({ excludeServiceId }: Props = {}) => {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
   const servicesTheme = useServicesTheme();
+  const theme = useCategoryTheme();
+  const { width } = useWindowDimensions();
+  // About 2.2 cards per screen, so the next one visibly peeks in.
+  const cardWidth = Math.round(Math.min((width - SERVICE_SPACE.page - CARD_GAP * 2) / 2.2, 190));
   const { data, isLoading, error } = useServiceHome();
 
   const services = useMemo((): ServiceItem[] => {
@@ -40,7 +47,7 @@ const YouMayNeedServicesCarousel = ({ excludeServiceId }: Props = {}) => {
         <View style={styles.headerRow}>
           <Text style={[styles.heading, { color: servicesTheme.colors.textStrong }]}>You May Also Need</Text>
         </View>
-        <ActivityIndicator size="small" color="#8665FF" style={styles.loader} />
+        <ActivityIndicator size="small" color={theme.primary} style={styles.loader} />
       </View>
     );
   }
@@ -69,6 +76,7 @@ const YouMayNeedServicesCarousel = ({ excludeServiceId }: Props = {}) => {
           return (
             <Card
               key={`${item.service_id}-${item.variant_id}`}
+              cardWidth={cardWidth}
               title={item.name}
               image={imageSource}
               price={listing ? (listing.kind === 'price' ? listing.price : 'Enquire Now') : item.price > 0 ? (formatInr(String(item.price)) ?? `₹${item.price}`) : 'Enquire Now'}
@@ -96,11 +104,11 @@ export default YouMayNeedServicesCarousel;
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginTop: 22,
+    marginTop: 18,
   },
   headerRow: {
     marginHorizontal: 16,
-    marginBottom: 14,
+    marginBottom: 10,
   },
   heading: {
     fontSize: 17,

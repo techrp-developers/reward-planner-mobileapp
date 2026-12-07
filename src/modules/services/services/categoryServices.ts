@@ -28,17 +28,41 @@ const variantIdOf = (value: unknown) => {
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 };
 
+/** Category fields the by-category response already carries (for the header and theme). */
+export type CategoryMeta = {
+  name: string | null;
+  icon: string | null;
+  description: string | null;
+  slug: string | null;
+  /** Backend theme colour, when the category has one. */
+  color: string | null;
+};
+
+const categoryMetaOf = (raw: any): CategoryMeta | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  return {
+    name: text(raw.name),
+    icon: text(raw.icon),
+    description: text(raw.description),
+    slug: text(raw.slug),
+    color: text(raw.theme_color) ?? text(raw.primary_color) ?? text(raw.color),
+  };
+};
+
 export type CategoryServicesResult =
   | {
       kind: 'direct';
       serviceId: number;
       title?: string;
       categoryId: number;
+      category?: CategoryMeta | null;
     }
   | {
       kind: 'list';
       services: CategoryServiceItem[];
       categoryId: number;
+      category?: CategoryMeta | null;
     };
 
 type CachedCategoryResponse = {
@@ -73,6 +97,7 @@ function normalizeListPayload(response: any, categoryId: number): CategoryServic
       kind: 'list',
       services,
       categoryId,
+      category: categoryMetaOf(response?.category),
     };
   }
 
@@ -96,6 +121,7 @@ function normalizeListPayload(response: any, categoryId: number): CategoryServic
     kind: 'list',
     services,
     categoryId,
+    category: categoryMetaOf(response?.category),
   };
 }
 
@@ -134,6 +160,7 @@ export async function getCategoryServices(categoryId: number): Promise<CategoryS
       serviceId,
       title: response?.category?.name,
       categoryId,
+      category: categoryMetaOf(response?.category),
     };
   } else {
     result = normalizeListPayload(response, categoryId);

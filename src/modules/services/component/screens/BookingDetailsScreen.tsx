@@ -259,7 +259,13 @@ export default function BookingDetailsScreen() {
   const header = (
     <>
       <ScreenHeader title="Booking Details" onBackPress={onBack} compact />
-      <BookingProgress step={1} />
+      <BookingProgress
+        step={1}
+        canNavigateToStep={target => target === 2 && allComplete}
+        onStepPress={target => {
+          if (target === 2 && allComplete) goToReview(lines);
+        }}
+      />
     </>
   );
 

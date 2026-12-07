@@ -157,7 +157,7 @@ function ServicePriceDisplay({ pricing, mode = 'card', fromPrefix = false, textC
               { backgroundColor: isDark ? '#2A1E10' : '#FFF6EC', borderColor: isDark ? '#4A3218' : '#FCDDBA' },
             ]}
           >
-            <RpPriceTag rp={display.rp} size="lg" showCondition={false} />
+            <RpPriceTag rp={display.rp} size="md" showCondition={false} />
             <Text style={[styles.rpPanelSub, { color: colors.muted }]}>
               {RP_CONDITION_TEXT}
               {display.rp.coins > 0 ? ` · uses up to ${display.rp.coins} RP coins` : ''}
@@ -170,9 +170,9 @@ function ServicePriceDisplay({ pricing, mode = 'card', fromPrefix = false, textC
         ) : null}
 
         {display.earnCoins ? (
-          <View style={styles.earnRow}>
+          <View style={[styles.earnRow, { backgroundColor: isDark ? '#14321F' : '#ECFDF3' }]}>
             <RewardCoin width={14} height={14} />
-            <Text style={[styles.note, styles.earnText, { color: colors.text }]}>
+            <Text style={[styles.note, styles.earnText, { color: isDark ? '#86EFAC' : '#166534' }]}>
               Earn {display.earnCoins} RP Coins after the service is completed
             </Text>
           </View>
@@ -215,9 +215,9 @@ const styles = StyleSheet.create({
   priceRowEnd: { justifyContent: 'flex-end' },
   payable: { fontSize: 16, fontWeight: '800' },
   payableVariant: { fontSize: 13.5 },
-  payableBig: { fontSize: 26 },
+  payableBig: { fontSize: 22 },
   mrpLabel: { fontSize: 12.5, fontWeight: '500' },
-  mrpLabelBig: { fontSize: 15 },
+  mrpLabelBig: { fontSize: 14 },
   cardOff: { color: OFFER_COLOR, fontSize: 12, fontWeight: '700' },
   offBadge: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
   offText: { color: OFFER_COLOR, fontSize: 12.5, fontWeight: '800' },
@@ -227,12 +227,12 @@ const styles = StyleSheet.create({
   // variant
   variantCol: { alignItems: 'flex-end', maxWidth: '43%' },
   // details
-  detailsTop: { marginTop: 6 },
-  note: { fontSize: 12, marginTop: 6, lineHeight: 16 },
-  rpPanel: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, marginTop: 12 },
-  rpPanelSub: { fontSize: 12, marginTop: 4, lineHeight: 16 },
-  rpPanelHint: { fontSize: 11.5, marginTop: 2, lineHeight: 15 },
-  earnRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
-  earnText: { marginTop: 0, flex: 1, fontWeight: '600' },
+  detailsTop: { marginTop: 0 },
+  note: { fontSize: 12, marginTop: 5, lineHeight: 16 },
+  rpPanel: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8, marginTop: 8 },
+  rpPanelSub: { fontSize: 12, marginTop: 3, lineHeight: 16 },
+  rpPanelHint: { fontSize: 11.5, marginTop: 1, lineHeight: 15 },
+  earnRow: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  earnText: { marginTop: 0, flexShrink: 1, fontWeight: '600' },
   unavailable: { color: '#B45309', fontWeight: '600' },
 });
