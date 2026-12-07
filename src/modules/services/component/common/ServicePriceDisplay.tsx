@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6, rowGap: 2 },
   priceRowEnd: { justifyContent: 'flex-end' },
   payable: { fontSize: 16, fontWeight: '800' },
-  payableVariant: { fontSize: 15 },
+  payableVariant: { fontSize: 13.5 },
   payableBig: { fontSize: 26 },
   mrpLabel: { fontSize: 12.5, fontWeight: '500' },
   mrpLabelBig: { fontSize: 15 },
@@ -222,10 +222,10 @@ const styles = StyleSheet.create({
   offBadge: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
   offText: { color: OFFER_COLOR, fontSize: 12.5, fontWeight: '800' },
   // card
-  cardWrap: { marginTop: 8 },
+  cardWrap: { marginTop: 5 },
   cardNote: { fontSize: 11.5, marginTop: 3, lineHeight: 15 },
   // variant
-  variantCol: { alignItems: 'flex-end', maxWidth: 140 },
+  variantCol: { alignItems: 'flex-end', maxWidth: '43%' },
   // details
   detailsTop: { marginTop: 6 },
   note: { fontSize: 12, marginTop: 6, lineHeight: 16 },

@@ -1,4 +1,5 @@
 import React from 'react';
+import ServiceCardPressable from '../../src/modules/services/component/common/ServiceCardPressable';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { Text, TouchableOpacity } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -60,7 +61,7 @@ const texts = (r: ReactTestRenderer) => r.root.findAllByType(Text).map(n => {
 }).filter(Boolean);
 const count = (all: string[], value: string) => all.filter(t => t === value).length;
 const pressLabel = async (r: ReactTestRenderer, label: string) => {
-  const node = r.root.findAll(n => n.type === TouchableOpacity && (n.props.accessibilityLabel === label || n.findAllByType(Text).some(t => t.props.children === label)))[0];
+  const node = r.root.findAll(n => (n.type === TouchableOpacity || n.type === ServiceCardPressable) && (n.props.accessibilityLabel === label || n.findAllByType(Text).some(t => t.props.children === label)))[0];
   await act(async () => { await node.props.onPress(); });
 };
 
@@ -99,7 +100,7 @@ describe('Service Details (real PAN data)', () => {
   it('preselects the variant from navigation and updates on change', async () => {
     mockParams = { serviceId: 1, variantId: 15 };
     const r = await render();
-    const selected = r.root.findAll(n => n.type === TouchableOpacity && n.props.accessibilityRole === 'radio' && n.props.accessibilityState?.checked)[0];
+    const selected = r.root.findAll(n => n.type === ServiceCardPressable && n.props.accessibilityRole === 'radio' && n.props.accessibilityState?.checked)[0];
     expect(selected.props.accessibilityLabel).toBe('PAN Card Correction, ₹250');
     await pressLabel(r, 'PAN Card Reprint, ₹250');
     expect(texts(r)).toContain('Get a duplicate PAN if your card is lost, damaged, or worn out.Receive e-PAN or request a physical copy.');

@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 8,
   },
-  compactContent: { minHeight: 56 },
+  compactContent: { minHeight: 48 },
 
   backButton: {
     width: 44,

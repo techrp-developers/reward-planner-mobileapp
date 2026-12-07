@@ -1,7 +1,9 @@
 import React, { memo } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import ServiceCardPressable from './ServiceCardPressable';
 
 type Props = {
   /** Formatted amount (e.g. "₹1,150"); hidden when null. */
@@ -27,7 +29,7 @@ function ServiceBottomBar({ price, caption, label, onPress, disabled, loading, b
   return (
     <View
       onLayout={onLayout}
-      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 12 + bottomOffset }]}
+      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 8 + bottomOffset }]}
     >
       {price !== null ? (
         <View style={styles.priceBlock}>
@@ -35,15 +37,20 @@ function ServiceBottomBar({ price, caption, label, onPress, disabled, loading, b
           <Text style={[styles.price, { color: colors.text }]} numberOfLines={1}>{price}</Text>
         </View>
       ) : null}
-      <TouchableOpacity
+      <ServiceCardPressable
         onPress={onPress}
         disabled={inactive}
-        style={[styles.button, { backgroundColor: colors.primary }, price === null && styles.buttonFull, inactive && styles.disabled]}
-        accessibilityRole="button"
+        containerStyle={price === null ? styles.buttonFull : styles.buttonWithPrice}
+        style={[styles.button, { backgroundColor: colors.primaryDark }, inactive && styles.disabled]}
         accessibilityState={{ disabled: inactive, busy: Boolean(loading) }}
       >
-        {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>{label}</Text>}
-      </TouchableOpacity>
+        {loading ? <ActivityIndicator size="small" color="#FFFFFF" /> : (
+          <>
+            <Text style={styles.buttonText}>{label}</Text>
+            {!inactive ? <MaterialIcons name="arrow-forward" size={16} color="#FFFFFF" /> : null}
+          </>
+        )}
+      </ServiceCardPressable>
     </View>
   );
 }
@@ -53,13 +60,14 @@ export default memo(ServiceBottomBar);
 const styles = StyleSheet.create({
   bar: {
     position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth,
   },
   priceBlock: { flex: 1 },
   caption: { fontSize: 12 },
-  price: { fontSize: 20, fontWeight: '800' },
-  button: { minHeight: 50, minWidth: 170, borderRadius: 12, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
+  price: { fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  button: { minHeight: 44, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+  buttonWithPrice: { maxWidth: '66%', flexShrink: 1 },
   buttonFull: { flex: 1 },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
 });

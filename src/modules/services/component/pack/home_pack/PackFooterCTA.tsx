@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useServicesTheme } from '../../../utils/useServicesTheme';
+import ServiceCardPressable from '../../common/ServiceCardPressable';
 
 interface StatItem {
   value: string;
@@ -42,7 +43,7 @@ const PackFooterCTA: React.FC<Props> = ({
     <>
       {/* MAIN CTA SECTION */}
       <View style={styles.container}>
-        <TouchableOpacity activeOpacity={0.9} onPress={onPrimaryPress}>
+        <ServiceCardPressable onPress={onPrimaryPress} style={styles.primaryOutline}>
           <LinearGradient
             colors={servicesTheme.gradients.primary}
             style={styles.primaryBtn}
@@ -54,13 +55,13 @@ const PackFooterCTA: React.FC<Props> = ({
               )}
             </Text>
           </LinearGradient>
-        </TouchableOpacity>
+        </ServiceCardPressable>
 
-        <TouchableOpacity style={[styles.outlineBorder, { borderColor: servicesTheme.colors.primary }]} onPress={onEnquirePress}>
+        <ServiceCardPressable style={[styles.outlineBorder, { borderColor: servicesTheme.colors.primary }]} onPress={onEnquirePress}>
           <View style={[styles.outlineInner, { backgroundColor: servicesTheme.colors.surface }]}>
             <Text style={[styles.outlineText, { color: servicesTheme.colors.primary }]}>{translateUi('common:enquireNow')}</Text>
           </View>
-        </TouchableOpacity>
+        </ServiceCardPressable>
 
         {/* Approved trust statistics only; hidden when there are none. */}
         {stats.length ? (
@@ -81,14 +82,12 @@ const PackFooterCTA: React.FC<Props> = ({
       {/* 🔽 BOTTOM ADD TO CART BAR */}
       {showBottomBar && (
         <View style={[styles.bottomBar, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.divider }]}>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
+          <ServiceCardPressable
+            accessibilityState={{ disabled: isAddingToCart, busy: isAddingToCart }}
+            style={[
               styles.addToCartBtn,
               { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.primary },
               isAddingToCart && styles.addToCartBtnDisabled,
-              pressed && styles.addToCartBtnPressed,
-              pressed && styles.addToCartBtnScaled,
             ]}
             onPress={onAddToCart}
             disabled={isAddingToCart}
@@ -96,7 +95,7 @@ const PackFooterCTA: React.FC<Props> = ({
             <Text style={[styles.addToCartText, { color: servicesTheme.colors.primary }]}>
               {isAddingToCart ? 'Adding...' : 'Add to Cart'}
             </Text>
-          </Pressable>
+          </ServiceCardPressable>
         </View>
       )}
     </>
@@ -108,13 +107,14 @@ const styles = StyleSheet.create({
   /* MAIN WRAPPER */
   container: {
     marginHorizontal: 16,
-    marginTop: 20,
-    marginBottom: 24,
+    marginTop: 10,
+    marginBottom: 14,
   },
-
+  primaryOutline: { borderRadius: 10 },
   primaryBtn: {
-    height: 52,
-    borderRadius: 12,
+    minHeight: 44,
+    paddingHorizontal: 8,
+    borderRadius: 9,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -123,6 +123,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',
+    textAlign: 'center',
   },
 
   strike: {
@@ -132,10 +133,10 @@ const styles = StyleSheet.create({
   },
 
   outlineBorder: {
-    marginTop: 12,
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1.5,
+    marginTop: 7,
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1,
     borderColor: '#8665FF',
   },
 
@@ -181,7 +182,7 @@ const styles = StyleSheet.create({
   /* ================= BOTTOM BAR ================= */
   bottomBar: {
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 7,
     borderTopWidth: 1,
     borderColor: '#E5E7EB',
     backgroundColor: '#FFFFFF',
@@ -189,22 +190,13 @@ const styles = StyleSheet.create({
 
   addToCartBtn: {
     width: '100%',
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1.5,
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1,
     borderColor: '#8665FF',
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-  },
-
-  addToCartBtnPressed: {
-    backgroundColor: '#F2EEFF',
-    borderColor: '#7A59F0',
-  },
-
-  addToCartBtnScaled: {
-    transform: [{ scale: 0.98 }],
   },
 
   addToCartBtnDisabled: {

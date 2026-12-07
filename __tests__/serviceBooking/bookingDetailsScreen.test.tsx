@@ -1,4 +1,5 @@
 import React from 'react';
+import ServiceCardPressable from '../../src/modules/services/component/common/ServiceCardPressable';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { Text, TextInput, TouchableOpacity } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -96,7 +97,7 @@ const texts = (r: ReactTestRenderer) => r.root.findAllByType(Text).map(n => {
   return Array.isArray(c) ? c.filter(plain).join('') : plain(c) ? String(c) : '';
 }).filter(Boolean);
 const press = async (r: ReactTestRenderer, label: string) => {
-  const button = r.root.findAll(n => n.type === TouchableOpacity && (
+  const button = r.root.findAll(n => (n.type === TouchableOpacity || n.type === ServiceCardPressable) && (
     n.props.accessibilityLabel === label ||
     n.findAllByType(Text).some(t => t.props.children === label)
   ))[0];
@@ -199,9 +200,9 @@ describe('Booking Details (cart)', () => {
     const all = texts(r);
     expect(api.getBookingSummary).toHaveBeenCalledWith({ source: 'cart' });
     expect(all).toEqual(expect.arrayContaining([
-      'Booking Details — 1 of 2 services', 'PAN Card Services', 'Completed', 'Aadhaar Update', 'Not started', 'Complete 1 more',
+      '1 of 2 services ready', 'PAN Card Services', 'Completed', 'Aadhaar Update', 'Not started', 'Complete 1 more',
     ]));
-    const cta = r.root.findAll(n => n.type === TouchableOpacity && n.props.accessibilityState?.disabled === true)[0];
+    const cta = r.root.findAll(n => n.type === ServiceCardPressable && n.props.accessibilityState?.disabled === true)[0];
     expect(cta).toBeTruthy();
   });
 });

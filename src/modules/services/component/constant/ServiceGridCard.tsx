@@ -39,10 +39,10 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
   const servicesTheme = useServicesTheme();
 
   const calculations = useMemo(() => ({
-    imageDynamicSize: Math.round(Math.min(Math.max(cardWidth * 0.88, 56), 104)),
+    imageDynamicSize: Math.round(Math.min(cardWidth * 0.63, 82)),
     borderRadius: Math.round(cardWidth * 0.06),
-    imageWrapHeight: Math.round(Math.min(Math.max(cardWidth * 1.02, 104), 132)),
-    cardMinHeight: Math.round(Math.min(Math.max(cardWidth * 1.78, 196), 238)),
+    imageWrapHeight: Math.round(Math.min(Math.max(cardWidth * 0.72, 52), 104)),
+    cardMinHeight: Math.round(Math.min(Math.max(cardWidth * 1.35, 130), 185)),
     fontSizeLabel: Math.max(11, Math.round(cardWidth * 0.07)),
     fontSizeReview: Math.max(9, Math.round(cardWidth * 0.066)),
     fontSizePrice: Math.max(12, Math.round(cardWidth * 0.096)),
@@ -192,7 +192,7 @@ export default memo(ServiceGridCard);
 
 const styles = StyleSheet.create({
   card: {
-    padding: 7,
+    padding: 6,
     borderWidth: 1,
     justifyContent: 'space-between',
     elevation: 2,
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   },
   details: {
     flex: 1,
-    marginTop: 9,
+    marginTop: 5,
   },
   title: {
     flexShrink: 1,

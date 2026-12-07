@@ -51,7 +51,7 @@ function BookingProgress({ step, showDocuments = true }: Props) {
                   <Text style={[styles.dotText, { color: active ? '#FFFFFF' : tone }]}>{number}</Text>
                 )}
               </View>
-              <Text style={[styles.label, { color: active ? colors.text : colors.muted }, active && styles.labelActive]} numberOfLines={1}>
+              <Text style={[styles.label, { color: active ? colors.text : colors.muted }, active && styles.labelActive]}>
                 {label}
               </Text>
             </View>
@@ -67,22 +67,23 @@ export default memo(BookingProgress);
 const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    gap: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  step: { alignItems: 'center', width: 84 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   dot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1.5,
+    width: 19,
+    height: 19,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotText: { fontSize: 12, fontWeight: '700' },
-  label: { marginTop: 5, fontSize: 12, fontWeight: '500' },
+  dotText: { fontSize: 10, fontWeight: '700' },
+  label: { fontSize: 11.5, fontWeight: '500', flexShrink: 1 },
   labelActive: { fontWeight: '700' },
-  line: { flex: 1, height: 2, marginTop: 12, borderRadius: 1 },
+  line: { flex: 1, height: 1 },
 });

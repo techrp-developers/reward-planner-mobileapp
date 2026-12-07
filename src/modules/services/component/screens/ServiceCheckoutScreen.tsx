@@ -17,6 +17,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
 import ServiceBillCard from '../common/ServiceBillCard';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 import { getServiceBillEarnCoins } from '../../utils/serviceBillRewards';
 import ServiceBottomBar from '../common/ServiceBottomBar';
 import CartCard from '../cart/CartCard';
@@ -1175,7 +1176,7 @@ export default function ServiceCheckoutScreen() {
   if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} />
+        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact />
         <View style={styles.loadingWrapper}>
           <View style={[styles.checkoutSkeletonCard, { backgroundColor: servicesTheme.colors.surface }]}>
             <SkeletonBox pulse={pulse} width="60%" height={24} borderRadius={10} />
@@ -1192,7 +1193,7 @@ export default function ServiceCheckoutScreen() {
   if (checkoutError && !checkoutData) {
     return (
       <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} />
+        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact />
         <View style={styles.problem}>
           <MaterialIcons name="error-outline" size={18} color="#B45309" />
           <Text style={styles.problemText}>We could not load your bill.</Text>
@@ -1208,7 +1209,7 @@ export default function ServiceCheckoutScreen() {
   if (!isLoading && hasStarted && !isCheckoutFetching && items.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} />
+        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact />
         <EmptyCart
           variant="services"
           onBrowse={() => navigation.goBack()}
@@ -1225,10 +1226,10 @@ export default function ServiceCheckoutScreen() {
   // ── main checkout UI ───────────────────────────────────────────────────────
   return (
     <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-      <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} />
+      <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact />
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom }]}
+        contentContainerStyle={{ paddingBottom: stickyCTA.ctaHeight + 12 }}
         showsVerticalScrollIndicator={false}
       >
 
@@ -1257,8 +1258,11 @@ export default function ServiceCheckoutScreen() {
 
         {/* Applicant summary (masked by the server) */}
         {bookingItems.length ? (
-          <View style={[styles.card, { backgroundColor: servicesTheme.colors.surface, shadowColor: servicesTheme.colors.shadow }]}>
-            <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>Booking details</Text>
+          <View style={[styles.card, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
+            <View style={styles.sectionHead}>
+              <MaterialIcons name="assignment-ind" size={17} color={servicesTheme.colors.primaryDark} />
+              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>Booking details</Text>
+            </View>
             {bookingItems.map(item => (
               <View key={item.key} style={[styles.applicantRow, { borderTopColor: servicesTheme.colors.divider }]}>
                 <View style={styles.applicantBody}>
@@ -1280,35 +1284,45 @@ export default function ServiceCheckoutScreen() {
                     <Text style={styles.applicantWarn}>{item.status === 'missing' ? 'Details not added' : 'Needs attention'}</Text>
                   ) : null}
                 </View>
-                <TouchableOpacity onPress={() => openBookingDetails(bookingLineId(item, bundle_id))} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                  <Text style={[styles.changeText, { color: servicesTheme.colors.primary }]}>{item.status === 'missing' ? 'Add' : 'Edit'}</Text>
-                </TouchableOpacity>
+                <ServiceCardPressable
+                  onPress={() => openBookingDetails(bookingLineId(item, bundle_id))}
+                  style={[styles.inlineAction, { backgroundColor: servicesTheme.colors.iconBg }]}
+                  accessibilityLabel={`${item.status === 'missing' ? 'Add' : 'Edit'} booking details for ${item.service_name}`}
+                  hitSlop={4}
+                >
+                  <Text style={[styles.inlineActionText, { color: servicesTheme.colors.primaryDark }]}>{item.status === 'missing' ? 'Add' : 'Edit'}</Text>
+                </ServiceCardPressable>
               </View>
             ))}
           </View>
         ) : null}
 
         {/* Address card */}
-        <View style={[styles.card, { backgroundColor: servicesTheme.colors.surface, shadowColor: servicesTheme.colors.shadow }]}>
+        <View style={[styles.card, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
           <View style={styles.addressRow}>
-            <MaterialCommunityIcons name={addressLabel === 'Service Address' ? 'map-marker' : 'home-variant'} size={28} color={address ? servicesTheme.colors.primary : '#EF4444'} />
+            <View style={[styles.addressIcon, { backgroundColor: servicesTheme.colors.iconBg }]}>
+              <MaterialCommunityIcons name={addressLabel === 'Service Address' ? 'map-marker' : 'home-variant'} size={17} color={servicesTheme.colors.primaryDark} />
+            </View>
             <View style={styles.addressBody}>
-              <View style={styles.addressTopRow}>
-                <Text style={[styles.addressTitle, { color: servicesTheme.colors.textStrong }]}>
-                  {address ? `${addressLabel} · ${address.contact_name || 'You'}` : `Add a ${addressLabel.toLowerCase()}`}
-                </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.navigate('AddressSelect')}>
-                  <Text style={[styles.changeText, { color: servicesTheme.colors.primary }]}>{address ? 'Change' : '+ Add Address'}</Text>
-                </TouchableOpacity>
-              </View>
+              <Text style={[styles.addressTitle, { color: servicesTheme.colors.textStrong }]}>
+                {address ? `${addressLabel} · ${address.contact_name || 'You'}` : `Add a ${addressLabel.toLowerCase()}`}
+              </Text>
               {address ? (
                 <Text style={[styles.addressSub, { color: servicesTheme.colors.muted }]} numberOfLines={2}>{addressLine}</Text>
               ) : (
-                <Text style={[styles.addressSub, styles.addressMissing]}>
-                  {addressLabel === 'Service Address' ? 'Add the address where the service is needed to continue.' : 'Add your billing address to continue.'}
+                <Text style={[styles.addressSub, { color: servicesTheme.colors.muted }]}>
+                  Required to continue
                 </Text>
               )}
             </View>
+            <ServiceCardPressable
+              onPress={() => navigation.navigate('AddressSelect')}
+              style={[styles.inlineAction, { backgroundColor: servicesTheme.colors.iconBg }]}
+              accessibilityLabel={`${address ? 'Change' : 'Add'} ${addressLabel.toLowerCase()}`}
+              hitSlop={4}
+            >
+              <Text style={[styles.inlineActionText, { color: servicesTheme.colors.primaryDark }]}>{address ? 'Change' : 'Add'}</Text>
+            </ServiceCardPressable>
           </View>
         </View>
 
@@ -1367,7 +1381,6 @@ export default function ServiceCheckoutScreen() {
             : 'Inclusive of applicable taxes. Documents are uploaded after payment.'}
         />
 
-        <View style={styles.bottomSpacer} />
       </ScrollView>
 
       {/* Continue to Pay */}
@@ -1388,7 +1401,6 @@ export default function ServiceCheckoutScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F9FAFB' },
-  scrollContent: { paddingBottom: 16 },
 
   // skeleton
   loadingWrapper: { flex: 1, padding: 16 },
@@ -1400,26 +1412,22 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFF',
     marginHorizontal: 14,
-    marginTop: 12,
-    borderRadius: 14,
-    padding: 14,
+    marginTop: 8,
+    borderRadius: 12,
+    padding: 10,
     borderWidth: 1,
     borderColor: '#EDE9FE',
-    elevation: 2,
-    shadowColor: '#6D28D9',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
   },
 
   // address card
-  addressRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  addressIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   addressBody: { flex: 1 },
-  addressTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  addressTitle: { fontSize: 13, fontWeight: '700', color: '#111827', flex: 1 },
+  addressTitle: { fontSize: 13, fontWeight: '700' },
+  inlineAction: { paddingHorizontal: 8, minHeight: 36, justifyContent: 'center', borderRadius: 8 },
+  inlineActionText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
   changeText: { fontSize: 13, fontWeight: '600', color: '#7C3AED', marginLeft: 8 },
-  addressSub: { marginTop: 3, fontSize: 12, color: '#6B7280', lineHeight: 18 },
-  addressMissing: { color: '#EF4444', fontWeight: '500' },
+  addressSub: { marginTop: 2, fontSize: 12, lineHeight: 16 },
 
   // service item card
   itemRow: { flexDirection: 'row', gap: 12 },
@@ -1472,11 +1480,10 @@ const styles = StyleSheet.create({
   docDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#7C3AED', marginTop: 5, flexShrink: 0 },
   docText: { flex: 1, fontSize: 13, color: '#374151', lineHeight: 18 },
 
-  bottomSpacer: { height: 8 },
-
   // booking details (applicant summary)
-  sectionTitle: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
-  applicantRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 10, marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sectionTitle: { fontSize: 14, fontWeight: '700' },
+  applicantRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 5, marginTop: 5, borderTopWidth: StyleSheet.hairlineWidth },
   applicantBody: { flex: 1 },
   applicantService: { fontSize: 12, fontWeight: '600', marginBottom: 2 },
   applicantName: { fontSize: 14, fontWeight: '600' },

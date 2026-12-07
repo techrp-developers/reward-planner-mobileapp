@@ -41,7 +41,7 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeS
   const servicesTheme = useServicesTheme();
   const openDestination = useServiceHomeNavigation();
   const cellWidth = Math.floor((width - HORIZONTAL_PADDING * 2 - GRID_GAP * (columns - 1)) / columns);
-  const circle = Math.round(Math.min(cellWidth * 0.6, 80));
+  const circle = Math.round(Math.min(cellWidth * 0.48, 58));
   const palette = servicesTheme.isDark ? QUICK_PALETTE_DARK : QUICK_PALETTE;
 
   return (
@@ -118,7 +118,7 @@ const dynamicStyles = StyleSheet.create({
     flexWrap: 'wrap',
     paddingHorizontal: HORIZONTAL_PADDING,
     columnGap: GRID_GAP,
-    rowGap: 20,
+    rowGap: 9,
   },
   cell: { alignItems: 'center', borderRadius: 14, paddingHorizontal: 4, paddingVertical: 6 },
   // Soft ring + light shadow around each pastel circle.
@@ -134,7 +134,7 @@ const dynamicStyles = StyleSheet.create({
     elevation: 3,
   },
   circleDark: { borderColor: 'rgba(255,255,255,0.08)', shadowOpacity: 0 },
-  label: { marginTop: 10, minHeight: 40, fontSize: 15, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
+  label: { marginTop: 5, minHeight: 34, fontSize: 13, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
   price: { marginTop: 2, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
 

@@ -291,7 +291,7 @@ function ServiceDescription() {
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: stickyCTA.scrollContentPaddingBottom + 96 }}
+        contentContainerStyle={{ paddingBottom: stickyCTA.ctaHeight + 12 }}
       >
         <DetailsHero uri={heroUri} />
 

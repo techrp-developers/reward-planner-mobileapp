@@ -15,6 +15,8 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
 import BookingProgress from '../booking/BookingProgress';
+import ServiceBottomBar from '../common/ServiceBottomBar';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 import DynamicBookingForm from '../booking/DynamicBookingForm';
 import ApplicantSection, { type SelfFallback } from '../booking/ApplicantSection';
 import { useStickyBottomCTA } from '../../../../bottombar/hooks/useStickyBottomCTA';
@@ -317,21 +319,20 @@ export default function BookingDetailsScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {header}
-      <KeyboardAwareScrollView contentContainerStyle={[styles.content, { paddingBottom: stickyCTA.scrollContentPaddingBottom + 24 }]}>
+      <KeyboardAwareScrollView contentContainerStyle={[styles.content, { paddingBottom: stickyCTA.ctaHeight + 12 }]}>
         <Text style={[styles.overviewTitle, { color: colors.text }]}>
-          Booking Details — {completed} of {lines.length} services
+          {completed} of {lines.length} services ready
         </Text>
         <Text style={[styles.overviewSub, { color: colors.muted }]}>
-          Add who each service is for and answer a few questions. Each service can be for a different person.
+          Add applicant and service details for each booking.
         </Text>
         {lines.map(line => {
           const tone = line.status === 'complete' ? colors.success : line.status === 'invalid' ? '#D97706' : colors.subtle;
           return (
-            <TouchableOpacity
+            <ServiceCardPressable
               key={line.id}
               onPress={() => setEditingId(line.id)}
               style={[styles.lineCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              accessibilityRole="button"
               accessibilityLabel={`${line.serviceName}, ${statusLabel[line.status]}`}
             >
               <View style={styles.lineBody}>
@@ -349,26 +350,24 @@ export default function BookingDetailsScreen() {
                   <Text style={[styles.statusText, { color: tone }]}>{statusLabel[line.status]}</Text>
                 </View>
               </View>
-              <Text style={[styles.lineAction, { color: colors.primary }]}>
-                {line.status === 'missing' ? 'Add Details' : 'Edit Details'}
-              </Text>
-            </TouchableOpacity>
+              <View style={styles.lineTrailing}>
+                <Text style={[styles.lineAction, { color: colors.primaryDark }]}>
+                  {line.status === 'missing' ? 'Add Details' : 'Edit Details'}
+                </Text>
+                <MaterialIcons name="chevron-right" size={18} color={colors.primaryDark} />
+              </View>
+            </ServiceCardPressable>
           );
         })}
       </KeyboardAwareScrollView>
-      <View style={[styles.footer, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 16 + stickyCTA.bottomOffset }]} onLayout={stickyCTA.onCtaLayout}>
-        <TouchableOpacity
-          disabled={!allComplete}
-          onPress={() => goToReview(lines)}
-          style={[styles.cta, { backgroundColor: colors.primary }, !allComplete && styles.ctaDisabled]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !allComplete }}
-        >
-          <Text style={styles.ctaText}>
-            {allComplete ? 'Continue to Review & Pay' : `Complete ${lines.length - completed} more`}
-          </Text>
-        </TouchableOpacity>
-      </View>
+      <ServiceBottomBar
+        price={null}
+        label={allComplete ? 'Continue to Review & Pay' : `Complete ${lines.length - completed} more`}
+        disabled={!allComplete}
+        onPress={() => goToReview(lines)}
+        bottomOffset={stickyCTA.bottomOffset}
+        onLayout={stickyCTA.onCtaLayout}
+      />
     </View>
   );
 }
@@ -616,12 +615,17 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
       <KeyboardAwareScrollView
         ref={scrollRef}
         keyboardShouldPersistTaps="handled"
-        extraScrollHeight={24}
-        contentContainerStyle={[styles.content, { paddingBottom: stickyCTA.scrollContentPaddingBottom + 24 }]}
+        extraScrollHeight={16}
+        contentContainerStyle={[styles.content, { paddingBottom: stickyCTA.ctaHeight + 12 }]}
       >
         <View style={[styles.serviceCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.serviceName, { color: colors.text }]}>{form.service_name || line.serviceName}</Text>
-          {form.variant_title ? <Text style={[styles.variant, { color: colors.primary }]}>{form.variant_title}</Text> : null}
+          <View style={[styles.serviceIcon, { backgroundColor: colors.iconBg }]}>
+            <MaterialIcons name="description" size={17} color={colors.primaryDark} />
+          </View>
+          <View style={styles.lineBody}>
+            <Text style={[styles.serviceName, { color: colors.text }]}>{form.service_name || line.serviceName}</Text>
+            {form.variant_title ? <Text style={[styles.variant, { color: colors.muted }]}>{form.variant_title}</Text> : null}
+          </View>
         </View>
 
         {notice ? (
@@ -667,7 +671,7 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
           <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Documents after payment</Text>
             <Text style={[styles.docsNote, { color: colors.muted }]}>
-              You'll upload these after booking. Nothing is needed now.
+              Upload these after payment.
             </Text>
             {docs.map(doc => (
               <View key={doc.document_key} style={styles.docRow}>
@@ -682,19 +686,14 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
         ) : null}
       </KeyboardAwareScrollView>
 
-      <View style={[styles.footer, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 16 + stickyCTA.bottomOffset }]} onLayout={stickyCTA.onCtaLayout}>
-        <TouchableOpacity
-          disabled={busy}
-          onPress={onSave}
-          style={[styles.cta, { backgroundColor: colors.primary }, busy && styles.ctaDisabled]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: busy, busy }}
-        >
-          {busy ? <ActivityIndicator color="#FFFFFF" /> : (
-            <Text style={styles.ctaText}>{isLast ? 'Save & Continue' : 'Save Details'}</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      <ServiceBottomBar
+        price={null}
+        label={isLast ? 'Save & Continue' : 'Save Details'}
+        loading={busy}
+        onPress={onSave}
+        bottomOffset={stickyCTA.bottomOffset}
+        onLayout={stickyCTA.onCtaLayout}
+      />
     </>
   );
 }
@@ -702,15 +701,16 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
 const styles = StyleSheet.create({
   root: { flex: 1 },
   loader: { marginTop: 48 },
-  content: { padding: 16, gap: 14 },
+  content: { paddingHorizontal: 14, paddingTop: 10, gap: 8 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   centerText: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
   retry: { marginTop: 16, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12 },
   retryText: { color: '#FFFFFF', fontWeight: '700' },
   counter: { fontSize: 12.5, fontWeight: '600', paddingHorizontal: 16, paddingTop: 10 },
-  serviceCard: { borderRadius: 16, borderWidth: 1, padding: 16 },
-  serviceName: { fontSize: 17, fontWeight: '700' },
-  variant: { marginTop: 4, fontSize: 13.5, fontWeight: '600' },
+  serviceCard: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, padding: 9 },
+  serviceIcon: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  serviceName: { fontSize: 15, fontWeight: '700' },
+  variant: { marginTop: 2, fontSize: 12, fontWeight: '600' },
   notice: {
     flexDirection: 'row',
     gap: 8,
@@ -720,23 +720,20 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   noticeText: { flex: 1, fontSize: 13, color: '#92400E', lineHeight: 18 },
-  formCard: { borderRadius: 16, borderWidth: 1, padding: 16 },
-  sectionTitle: { fontSize: 16, fontWeight: '700' },
+  formCard: { borderRadius: 12, borderWidth: 1, padding: 11 },
+  sectionTitle: { fontSize: 14, fontWeight: '700' },
   docsNote: { marginTop: 4, fontSize: 12.5 },
-  docRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   docText: { flex: 1, fontSize: 13.5 },
   docTag: { fontSize: 12, fontWeight: '600' },
-  overviewTitle: { fontSize: 17, fontWeight: '700' },
+  overviewTitle: { fontSize: 15, fontWeight: '700' },
   overviewSub: { fontSize: 13, lineHeight: 18 },
-  lineCard: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
+  lineCard: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, padding: 10, gap: 8 },
   lineBody: { flex: 1 },
   lineTitle: { fontSize: 15, fontWeight: '700' },
   lineSub: { marginTop: 3, fontSize: 12.5 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   statusText: { fontSize: 12.5, fontWeight: '600' },
-  lineAction: { fontSize: 13.5, fontWeight: '700' },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  cta: { minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  ctaDisabled: { opacity: 0.5 },
-  ctaText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  lineTrailing: { flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '42%' },
+  lineAction: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
 });

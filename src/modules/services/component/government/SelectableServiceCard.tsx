@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { View, Text, StyleSheet } from 'react-native';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 
 type Props = {
   title: string;
@@ -22,42 +22,21 @@ export default function SelectableServiceCard({
 }: Props) {
   const servicesTheme = useServicesTheme();
 
-  if (selected) {
-    return (
-      <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
-        {/* GRADIENT BORDER */}
-        <LinearGradient
-          colors={['#A654CD', '#FC8BAD']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.gradientBorder}
-        >
-          <View style={[
-            styles.selectedCard,
-            { backgroundColor: servicesTheme.isDark ? '#18112A' : '#FEF4FF' },
-          ]}>
-            <CardContent title={title} planTitle={planTitle} price={price} oldPrice={oldPrice} />
-          </View>
-        </LinearGradient>
-      </TouchableOpacity>
-    );
-  }
-
-  // NOT SELECTED
   return (
-    <TouchableOpacity
+    <ServiceCardPressable
       onPress={onPress}
-      activeOpacity={0.85}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: Boolean(selected) }}
       style={[
-        styles.unselectedCard,
+        styles.card,
         {
-          backgroundColor: servicesTheme.colors.surface,
-          borderColor: servicesTheme.colors.border,
+          backgroundColor: selected ? servicesTheme.colors.iconBg : servicesTheme.colors.surface,
+          borderColor: selected ? servicesTheme.colors.primary : servicesTheme.colors.border,
         },
       ]}
     >
       <CardContent title={title} planTitle={planTitle} price={price} oldPrice={oldPrice} />
-    </TouchableOpacity>
+    </ServiceCardPressable>
   );
 }
 function CardContent({
@@ -87,29 +66,14 @@ function CardContent({
   );
 }
 const styles = StyleSheet.create({
-  gradientBorder: {
-    borderRadius: 12,
-    padding: 2, // 👈 border thickness (2px)
-  },
-
-  selectedCard: {
-    backgroundColor: '#FEF4FF',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minWidth: 150,
-    maxWidth: 190,
-  },
-
-  unselectedCard: {
+  card: {
     borderWidth: 1,
-    borderColor: '#D3D3D3',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minWidth: 150,
-    maxWidth: 190,
+    borderRadius: 9,
+    minHeight: 44,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    minWidth: 126,
+    maxWidth: 172,
   },
 
   title: {

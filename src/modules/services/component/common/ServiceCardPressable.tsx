@@ -4,11 +4,12 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } 
 
 import { useServicesTheme } from '../../utils/useServicesTheme';
 
-type Props = Pick<PressableProps, 'children' | 'onPress' | 'accessibilityLabel' | 'accessibilityHint'> & {
+type Props = Pick<PressableProps, 'children' | 'onPress' | 'disabled' | 'hitSlop' | 'accessibilityLabel' | 'accessibilityHint' | 'accessibilityRole' | 'accessibilityState'> & {
   style?: StyleProp<ViewStyle>;
+  containerStyle?: StyleProp<ViewStyle>;
 };
 
-export default function ServiceCardPressable({ style, ...props }: Props) {
+export default function ServiceCardPressable({ style, containerStyle, accessibilityRole = 'button', ...props }: Props) {
   const { colors } = useServicesTheme();
   const scale = useSharedValue(1);
   const [highlighted, setHighlighted] = useState(false);
@@ -23,17 +24,17 @@ export default function ServiceCardPressable({ style, ...props }: Props) {
   };
 
   return (
-    <Animated.View style={motion}>
+    <Animated.View style={[containerStyle, motion]}>
       <Pressable
         {...props}
-        accessibilityRole="button"
+        accessibilityRole={accessibilityRole}
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         onHoverIn={() => setHighlighted(true)}
         onHoverOut={() => setHighlighted(false)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[styles.outline, style, (highlighted || focused) && { borderColor: colors.primary }]}
+        style={[styles.outline, style, !props.disabled && (highlighted || focused) && { borderColor: colors.primary }]}
       />
     </Animated.View>
   );

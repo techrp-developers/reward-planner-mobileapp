@@ -22,6 +22,7 @@ jest.mock('../../src/modules/services/api/ServiceAPI', () => ({
 
 const ServicePriceDisplay = require('../../src/modules/services/component/common/ServicePriceDisplay').default;
 const ServiceBillCard = require('../../src/modules/services/component/common/ServiceBillCard').default;
+const ServiceCardPressable = require('../../src/modules/services/component/common/ServiceCardPressable').default;
 const ServiceGridCard = require('../../src/modules/services/component/constant/ServiceGridCard').default;
 const { getCategoryServices } = require('../../src/modules/services/services/categoryServices');
 
@@ -386,12 +387,20 @@ describe('Review & Pay bill', () => {
         gstRate="18" feeNotices={['Stamp duty at actuals, collected later.']}
       />,
     );
+    const taxToggle = () => r.root.findByType(ServiceCardPressable);
+    expect(texts(r)).not.toContain('Taxable value');
+    expect(taxToggle().props.accessibilityState.expanded).toBe(false);
+    act(() => taxToggle().props.onPress());
+    expect(taxToggle().props.accessibilityState.expanded).toBe(true);
     const all = texts(r);
     expect(all).toEqual(expect.arrayContaining([
       'Included in the final payable', 'Taxable value', '₹1,000', 'GST (18%)', '₹180', 'Government fees', '₹100',
       'Final payable', '₹1,280', 'Stamp duty at actuals, collected later.',
     ]));
     expect(all).not.toContain('Follow-up fees');
+    act(() => taxToggle().props.onPress());
+    expect(texts(r)).not.toContain('Taxable value');
+    expect(texts(r)).toContain('₹1,280');
   });
 });
 
@@ -444,6 +453,7 @@ describe('wallet-enabled fixture: MRP ₹300 / RP ₹250 / 50 coins / earn 15', 
         gstRate="18" earnCoins={15}
       />,
     );
+    act(() => r.root.findByType(ServiceCardPressable).props.onPress());
     expect(texts(r)).toEqual(expect.arrayContaining([
       '120 coins', '50 coins', 'RP benefit ₹50 applied', 'Regular price', '₹300', 'RP benefit (50 coins)', '− ₹50',
       'Taxable value', '₹211.86', 'GST (18%)', '₹38.14', 'Final payable', '₹250', 'Earn 15 RP Coins',
@@ -463,6 +473,7 @@ describe('wallet-enabled fixture: MRP ₹300 / RP ₹250 / 50 coins / earn 15', 
         gstRate="18" earnCoins={15}
       />,
     );
+    act(() => r.root.findByType(ServiceCardPressable).props.onPress());
     expect(texts(r)).toEqual(expect.arrayContaining([
       'RP benefit (30 coins)', '− ₹30', 'Taxable value', '₹228.81', 'GST (18%)', '₹41.19', 'Final payable', '₹270',
     ]));

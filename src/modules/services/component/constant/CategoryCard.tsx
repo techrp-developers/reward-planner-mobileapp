@@ -1,7 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { prefetchService } from '../../utils/serviceCache';
-import LinearGradient from 'react-native-linear-gradient';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { HomeStackParamList } from '../../navigation/type';
@@ -33,8 +32,8 @@ type VerticalServiceCardProps = {
 };
 
 const STAR_COLOR = '#F5A524';
-const IMAGE_WIDTH = 112;
-const IMAGE_HEIGHT = 108;
+const IMAGE_WIDTH = 72;
+const IMAGE_HEIGHT = 72;
 
 /** 1234 → "1.2K", 18900 → "18.9K", 1500000 → "1.5M". */
 export const formatReviewCount = (count: number) => {
@@ -168,17 +167,12 @@ function CategoryCard({
           <Text style={[styles.fallbackPrice, { color: servicesTheme.colors.text }]}>{fallbackPrice}</Text>
         ) : null}
 
-        <LinearGradient
-          colors={servicesTheme.gradients.primary}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.ctaButton}
-        >
-          <MaterialIcons name="arrow-forward" size={15} color="#FFFFFF" />
-          <Text style={styles.ctaText} numberOfLines={1}>
+        <View style={styles.ctaButton}>
+          <Text style={[styles.ctaText, { color: servicesTheme.colors.primaryDark }]}>
             {ctaText}
           </Text>
-        </LinearGradient>
+          <MaterialIcons name="arrow-forward" size={14} color={servicesTheme.colors.primaryDark} />
+        </View>
       </View>
     </ServiceCardPressable>
   );
@@ -190,44 +184,41 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 18,
-    padding: 12,
-    marginBottom: 14,
+    borderRadius: 12,
+    padding: 8,
+    marginBottom: 8,
     shadowColor: '#6A2FD4',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.08,
     shadowRadius: 14,
-    elevation: 3,
+    elevation: 1,
   },
   cardDark: { shadowOpacity: 0, elevation: 0 },
   imageBox: {
     width: IMAGE_WIDTH,
     height: IMAGE_HEIGHT,
-    borderRadius: 14,
+    borderRadius: 9,
     overflow: 'hidden',
   },
   image: { width: '100%', height: '100%' },
   imageHidden: { position: 'absolute', opacity: 0 },
   imageSkeleton: { width: '100%', height: '100%' },
-  content: { flex: 1, marginLeft: 14 },
-  title: { fontSize: 15.5, lineHeight: 20, fontWeight: '700', letterSpacing: -0.2 },
-  desc: { fontSize: 12.5, lineHeight: 17, marginTop: 4 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, flexWrap: 'wrap' },
+  content: { flex: 1, marginLeft: 9 },
+  title: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  desc: { fontSize: 12, lineHeight: 16, marginTop: 2 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4, flexWrap: 'wrap' },
   stars: { flexDirection: 'row', marginRight: 4 },
   metaText: { fontSize: 12, fontWeight: '500' },
   metaDot: { width: 3, height: 3, borderRadius: 1.5, marginHorizontal: 8 },
   days: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   ctaButton: {
-    marginTop: 10,
-    borderRadius: 10,
-    minHeight: 36,
-    flexDirection: 'row-reverse',
-    gap: 7,
+    marginTop: 4,
+    flexDirection: 'row',
+    gap: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
     alignSelf: 'flex-start',
   },
-  ctaText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '600' },
-  fallbackPrice: { fontSize: 16, fontWeight: '800', marginTop: 8 },
+  ctaText: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
+  fallbackPrice: { fontSize: 15, fontWeight: '800', marginTop: 4 },
 });

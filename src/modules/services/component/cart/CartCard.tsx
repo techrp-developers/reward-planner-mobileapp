@@ -6,7 +6,6 @@ import {
   Platform,
   StyleSheet,
   Text,
-  TouchableOpacity,
   UIManager,
   View,
 } from 'react-native';
@@ -19,6 +18,7 @@ import { formatInr } from '../../utils/formatInr';
 import { variantLabel } from '../../utils/serviceDetailsContent';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import ServicePriceDisplay from '../common/ServicePriceDisplay';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -91,7 +91,7 @@ const CartCard = ({
           {imageUrl ? (
             <Image source={{ uri: getServiceImageUrl(imageUrl) }} style={styles.thumbImage} resizeMode="cover" />
           ) : (
-            <MaterialIcons name="description" size={28} color={colors.primary} />
+            <MaterialIcons name="description" size={21} color={colors.primary} />
           )}
         </View>
         <View style={styles.body}>
@@ -124,24 +124,24 @@ const CartCard = ({
       {docs.length || onRemove || onBuyNow ? (
       <View style={[styles.footer, { borderTopColor: colors.divider }]}>
         {docs.length ? (
-          <TouchableOpacity onPress={toggleDocs} style={styles.footerBtn} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+          <ServiceCardPressable onPress={toggleDocs} style={styles.footerBtn} accessibilityState={{ expanded: open }}>
             <MaterialIcons name="description" size={16} color={colors.muted} />
             <Text style={[styles.footerText, { color: colors.text }]}>Documents ({docs.length})</Text>
             <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={18} color={colors.muted} />
-          </TouchableOpacity>
+          </ServiceCardPressable>
         ) : <View style={styles.footerSpacer} />}
         <View style={styles.footerActions}>
           {onBuyNow ? (
-            <TouchableOpacity onPress={onBuyNow} disabled={buyingNow} style={styles.footerBtn} accessibilityRole="button">
+            <ServiceCardPressable onPress={onBuyNow} disabled={buyingNow} style={styles.footerBtn} accessibilityState={{ disabled: buyingNow, busy: buyingNow }}>
               {buyingNow ? <ActivityIndicator size={14} color={colors.primary} /> : null}
               <Text style={[styles.footerText, { color: colors.primary }]}>Book Now</Text>
-            </TouchableOpacity>
+            </ServiceCardPressable>
           ) : null}
           {onRemove ? (
-            <TouchableOpacity onPress={onRemove} disabled={removing} style={styles.footerBtn} accessibilityRole="button" accessibilityLabel={`Remove ${serviceName}`}>
+            <ServiceCardPressable onPress={onRemove} disabled={removing} style={styles.footerBtn} accessibilityLabel={`Remove ${serviceName}`} accessibilityState={{ disabled: removing, busy: removing }}>
               {removing ? <ActivityIndicator size={14} color="#B91C1C" /> : <MaterialIcons name="delete-outline" size={17} color="#B91C1C" />}
               <Text style={[styles.footerText, styles.remove]}>{removing ? 'Removing…' : 'Remove'}</Text>
-            </TouchableOpacity>
+            </ServiceCardPressable>
           ) : null}
         </View>
       </View>
@@ -165,26 +165,26 @@ const CartCard = ({
 export default React.memo(CartCard);
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 16, marginTop: 12, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
-  row: { flexDirection: 'row', gap: 12, padding: 14 },
-  thumb: { width: 64, height: 64, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  card: { marginHorizontal: 14, marginTop: 8, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  row: { flexDirection: 'row', gap: 8, padding: 10 },
+  thumb: { width: 46, height: 46, borderRadius: 9, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   thumbImage: { width: '100%', height: '100%' },
   body: { flex: 1 },
-  title: { fontSize: 15, fontWeight: '700', lineHeight: 20 },
-  chip: { alignSelf: 'flex-start', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2, marginTop: 6, maxWidth: '100%' },
+  title: { fontSize: 14, fontWeight: '700', lineHeight: 18 },
+  chip: { alignSelf: 'flex-start', borderRadius: 5, paddingHorizontal: 5, paddingVertical: 1, marginTop: 3, maxWidth: '100%' },
   chipText: { fontSize: 12, fontWeight: '600' },
-  plan: { fontSize: 12.5, marginTop: 4 },
-  price: { fontSize: 17, fontWeight: '800', marginTop: 8 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingBottom: 12 },
+  plan: { fontSize: 12, marginTop: 2 },
+  price: { fontSize: 15, fontWeight: '800', marginTop: 4 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingBottom: 7 },
   statusText: { fontSize: 12.5, fontWeight: '600' },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 5 },
   footerSpacer: { flex: 1 },
-  footerActions: { flexDirection: 'row' },
-  footerBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 8 },
-  footerText: { fontSize: 13.5, fontWeight: '600' },
+  footerActions: { flexDirection: 'row', flexWrap: 'wrap' },
+  footerBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, paddingHorizontal: 6 },
+  footerText: { fontSize: 12.5, fontWeight: '600', flexShrink: 1 },
   remove: { color: '#B91C1C' },
   changed: { color: '#B45309' },
-  docs: { paddingHorizontal: 16, paddingBottom: 14 },
+  docs: { paddingHorizontal: 10, paddingBottom: 8 },
   docRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   docDot: { width: 6, height: 6, borderRadius: 3 },
   docText: { flex: 1, fontSize: 13.5 },

@@ -19,6 +19,7 @@ import type { DetailsDocument, HowItWorks, InfoBlock, VariantPrice } from '../..
 import type { FAQItem } from '../../types/ServiceTypes';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import ServicePriceDisplay, { RP_PRICE_COLOR } from '../common/ServicePriceDisplay';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 import { useServiceSupport } from '../../utils/serviceSupport';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -83,10 +84,9 @@ export const VariantSelector = memo(function VariantSelector({
       {options.map(option => {
         const selected = option.id === selectedId;
         return (
-          <TouchableOpacity
+          <ServiceCardPressable
             key={option.id}
             onPress={() => onSelect(option.id)}
-            activeOpacity={0.85}
             style={[
               styles.variant,
               {
@@ -98,7 +98,7 @@ export const VariantSelector = memo(function VariantSelector({
             accessibilityState={{ checked: selected }}
             accessibilityLabel={`${option.label}${option.price ? `, ${option.price}` : ''}`}
           >
-            <MaterialIcons name={selected ? 'radio-button-checked' : 'radio-button-unchecked'} size={20} color={selected ? colors.primary : colors.subtle} />
+            <MaterialIcons name={selected ? 'radio-button-checked' : 'radio-button-unchecked'} size={17} color={selected ? colors.primary : colors.subtle} />
             <View style={styles.variantBody}>
               <Text style={[styles.variantLabel, { color: colors.text }]}>{option.label}</Text>
               {option.planTitle ? <Text style={[styles.variantPlan, { color: colors.muted }]}>{option.planTitle}</Text> : null}
@@ -108,7 +108,7 @@ export const VariantSelector = memo(function VariantSelector({
             ) : showPrices && option.price ? (
               <Text style={[styles.variantPrice, { color: selected ? colors.primary : colors.text }]}>{option.price}</Text>
             ) : null}
-          </TouchableOpacity>
+          </ServiceCardPressable>
         );
       })}
     </View>
@@ -384,12 +384,12 @@ export const BookingBar = memo(function BookingBar({
   return (
     <View
       onLayout={onLayout}
-      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 12 + bottomOffset }]}
+      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 8 + bottomOffset }]}
     >
       {isEnquiryOnly ? (
-        <TouchableOpacity style={[styles.barPrimary, styles.barFull, { backgroundColor: colors.primary }]} onPress={onEnquire} accessibilityRole="button">
+        <ServiceCardPressable containerStyle={styles.barFull} style={[styles.barPrimary, { backgroundColor: colors.primaryDark }]} onPress={onEnquire}>
           <Text style={styles.barPrimaryText}>Enquire Now</Text>
-        </TouchableOpacity>
+        </ServiceCardPressable>
       ) : (
         <>
           <View style={styles.barPrice}>
@@ -398,7 +398,6 @@ export const BookingBar = memo(function BookingBar({
             {rpPrice ? (
               <Text
                 style={styles.barRp}
-                numberOfLines={1}
                 accessibilityLabel={`RP Price ${rpPrice} with eligible RP coin redemption`}
               >
                 RP {rpPrice} <Text style={[styles.barRpCond, { color: colors.muted }]}>with eligible RP coins</Text>
@@ -406,25 +405,25 @@ export const BookingBar = memo(function BookingBar({
             ) : null}
           </View>
           {showAddToCart ? (
-            <TouchableOpacity
+            <ServiceCardPressable
               style={[styles.barCart, { borderColor: colors.primary }, !bookable && styles.barDisabled]}
               onPress={onAddToCart}
               disabled={addingToCart || !bookable}
-              accessibilityRole="button"
+              accessibilityState={{ disabled: addingToCart || !bookable, busy: addingToCart }}
               accessibilityLabel="Add to cart"
             >
-              {addingToCart ? <ActivityIndicator color={colors.primary} /> : <MaterialIcons name="add-shopping-cart" size={22} color={colors.primary} />}
-            </TouchableOpacity>
+              {addingToCart ? <ActivityIndicator size="small" color={colors.primary} /> : <MaterialIcons name="add-shopping-cart" size={19} color={colors.primary} />}
+            </ServiceCardPressable>
           ) : null}
-          <TouchableOpacity
-            style={[styles.barPrimary, { backgroundColor: colors.primary }, !bookable && styles.barDisabled]}
+          <ServiceCardPressable
+            containerStyle={styles.barAction}
+            style={[styles.barPrimary, { backgroundColor: colors.primaryDark }, !bookable && styles.barDisabled]}
             onPress={onBook}
             disabled={!bookable}
-            accessibilityRole="button"
             accessibilityState={{ disabled: !bookable }}
           >
             <Text style={styles.barPrimaryText}>Book Now</Text>
-          </TouchableOpacity>
+          </ServiceCardPressable>
         </>
       )}
     </View>
@@ -435,14 +434,14 @@ const styles = StyleSheet.create({
   barRp: { color: RP_PRICE_COLOR, fontSize: 11.5, fontWeight: '800', marginTop: 1 },
   barRpCond: { fontSize: 10.5, fontWeight: '500' },
   hero: { marginHorizontal: DETAILS_MARGIN, marginTop: 12, borderRadius: 16, overflow: 'hidden' },
-  block: { marginHorizontal: DETAILS_MARGIN, marginTop: 20, gap: 8 },
-  blockTitle: { fontSize: 16, fontWeight: '700', marginBottom: 2 },
-  variant: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.4, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12 },
+  block: { marginHorizontal: DETAILS_MARGIN, marginTop: 14, gap: 5 },
+  blockTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
+  variant: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5 },
   variantBody: { flex: 1 },
-  variantLabel: { fontSize: 14.5, fontWeight: '600' },
-  variantPlan: { fontSize: 12.5, marginTop: 2 },
-  variantPrice: { fontSize: 15, fontWeight: '700' },
-  card: { marginHorizontal: DETAILS_MARGIN, marginTop: 16, borderRadius: 14, borderWidth: 1, padding: 16 },
+  variantLabel: { fontSize: 13.5, fontWeight: '600' },
+  variantPlan: { fontSize: 12, marginTop: 1 },
+  variantPrice: { fontSize: 13.5, fontWeight: '700', maxWidth: '42%' },
+  card: { marginHorizontal: DETAILS_MARGIN, marginTop: 10, borderRadius: 12, borderWidth: 1, padding: 11 },
   priceVariant: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.3 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 6 },
   priceAmount: { fontSize: 26, fontWeight: '800' },
@@ -488,15 +487,16 @@ const styles = StyleSheet.create({
   whatsapp: { backgroundColor: '#1FA855' },
   supportBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   bar: {
-    position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: DETAILS_MARGIN, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth,
+    position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingHorizontal: DETAILS_MARGIN, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth,
   },
   barPrice: { flex: 1 },
   barPriceLabel: { fontSize: 11.5 },
-  barPriceValue: { fontSize: 19, fontWeight: '800' },
-  barCart: { width: 50, height: 50, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  barPrimary: { minHeight: 50, borderRadius: 12, paddingHorizontal: 26, alignItems: 'center', justifyContent: 'center' },
+  barPriceValue: { fontSize: 17, fontWeight: '800' },
+  barCart: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  barPrimary: { minHeight: 44, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  barAction: { maxWidth: '48%', flexShrink: 1 },
   barFull: { flex: 1 },
   barDisabled: { opacity: 0.45 },
-  barPrimaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  barPrimaryText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', textAlign: 'center' },
 });

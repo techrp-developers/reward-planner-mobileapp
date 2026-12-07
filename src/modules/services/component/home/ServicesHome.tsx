@@ -5,15 +5,13 @@ import {
   View,
   Text,
   StyleSheet,
-  Image,
-  TouchableOpacity,
   useWindowDimensions,
 } from 'react-native';
 import CachedImage from '../../../common/components/CachedImage';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeCategoryItem, HomeDestination, SectionOf } from '../../types/ServiceHomeTypes';
 import HomeSectionHeader, { HOME_GRID_GAP, HOME_PAGE_MARGIN, HOME_SECTION_GAP } from './HomeSectionHeader';
-import LinearGradient from 'react-native-linear-gradient';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
@@ -33,16 +31,36 @@ const EXPLORE_PALETTE_DARK = ['#3A2A35', '#26323F', '#33294A', '#3D3126', '#3028
 
 type ExploreProps = { section: SectionOf<'category_grid'> };
 
-/** Figma 02: three-column grid of coloured rounded tiles with the name below. */
+function CategoryTile({ title, subtitle, image, tint, width, onPress }: {
+  title: string;
+  subtitle?: string | null;
+  image: string | null;
+  tint: string;
+  width: number;
+  onPress: () => void;
+}) {
+  const { colors } = useServicesTheme();
+  return (
+    <ServiceCardPressable
+      onPress={onPress}
+      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      style={[dynamicStyles.tile, { width, backgroundColor: colors.surface, borderColor: colors.border }]}
+    >
+      <View style={[dynamicStyles.icon, { backgroundColor: tint }]}>
+        <CachedImage uri={image} style={dynamicStyles.art} resizeMode="contain" />
+      </View>
+      <Text style={[dynamicStyles.label, { color: colors.text }]} numberOfLines={2}>{title}</Text>
+      {subtitle ? <Text style={[dynamicStyles.sublabel, { color: colors.muted }]} numberOfLines={1}>{subtitle}</Text> : null}
+    </ServiceCardPressable>
+  );
+}
+
 function DynamicExploreServices({ section }: ExploreProps) {
   const { width } = useWindowDimensions();
   const servicesTheme = useServicesTheme();
   const openDestination = useServiceHomeNavigation();
   const columns = section.columns ?? 3;
   const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - HOME_GRID_GAP * (columns - 1)) / columns);
-  // Soft, roomy tiles: ~0.68 height-to-width with a large centred icon.
-  const tileHeight = Math.round(tileWidth * 0.68);
-  const iconSize = Math.round(Math.min(tileHeight * 0.6, 72));
   const palette = servicesTheme.isDark ? EXPLORE_PALETTE_DARK : EXPLORE_PALETTE;
 
   const onPress = (item: HomeCategoryItem) => openDestination(item.navigation, item.title);
@@ -53,37 +71,15 @@ function DynamicExploreServices({ section }: ExploreProps) {
       <HomeSectionHeader title={section.title} subtitle={section.subtitle} seeAll={section.see_all} onSeeAll={onSeeAll} />
       <View style={dynamicStyles.grid}>
         {section.items.map((item, index) => (
-          <TouchableOpacity
+          <CategoryTile
             key={item.key}
-            activeOpacity={0.85}
+            title={item.title}
+            subtitle={item.subtitle}
+            image={item.icon_url}
+            tint={(!servicesTheme.isDark && item.background_color) || palette[index % palette.length]}
+            width={tileWidth}
             onPress={() => onPress(item)}
-            style={{ width: tileWidth }}
-            accessibilityRole="button"
-            accessibilityLabel={item.title}
-          >
-            <View
-              style={[
-                dynamicStyles.tile,
-                {
-                  height: tileHeight,
-                  backgroundColor: (!servicesTheme.isDark && item.background_color) || palette[index % palette.length],
-                },
-              ]}
-            >
-              <CachedImage uri={item.icon_url} style={{ width: iconSize, height: iconSize }} resizeMode="contain" />
-            </View>
-            <Text
-              style={[dynamicStyles.label, { color: servicesTheme.colors.text }]}
-              numberOfLines={2}
-            >
-              {item.title}
-            </Text>
-            {item.subtitle ? (
-              <Text style={[dynamicStyles.sublabel, { color: servicesTheme.colors.muted }]} numberOfLines={1}>
-                {item.subtitle}
-              </Text>
-            ) : null}
-          </TouchableOpacity>
+          />
         ))}
       </View>
     </View>
@@ -101,68 +97,17 @@ const dynamicStyles = StyleSheet.create({
     flexWrap: 'wrap',
     paddingHorizontal: HOME_PAGE_MARGIN,
     columnGap: HOME_GRID_GAP,
-    rowGap: 20,
+    rowGap: 8,
   },
-  tile: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  label: { marginTop: 10, fontSize: 15, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
-  sublabel: { marginTop: 2, fontSize: 12.5, lineHeight: 17, textAlign: 'center' },
+  tile: { flexGrow: 1, minHeight: 82, paddingHorizontal: 4, paddingVertical: 7, gap: 4, borderRadius: 12, alignItems: 'center' },
+  icon: { width: 36, height: 36, maxWidth: '100%', borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  art: { width: '78%', height: '78%' },
+  label: { fontSize: 12.5, lineHeight: 16, fontWeight: '700', textAlign: 'center' },
+  sublabel: { fontSize: 11, lineHeight: 14, textAlign: 'center' },
 });
 
-type CardType = 'small' | 'wide' | 'narrow';
 const SERVICE_CATEGORIES_QUERY_KEY = ['services', 'categories'] as const;
 const SERVICE_CATEGORIES_STALE_TIME = 10 * 60 * 1000;
-
-
-
-const Card = ({
-  title,
-  imageUrl,
-  type,
-  onPress,
-}: {
-  title: string;
-  imageUrl: string;
-  type: CardType;
-  onPress?: () => void;
-}) => {
-  const servicesTheme = useServicesTheme();
-  const sizeStyle =
-    type === 'wide'
-      ? styles.wideCard
-      : type === 'narrow'
-        ? styles.narrowCard
-        : styles.smallCard;
-
-  return (
-    <TouchableOpacity
-      activeOpacity={0.85}
-      onPress={onPress}
-      style={[styles.card, sizeStyle, { borderColor: servicesTheme.colors.border }]}
-    >
-      <LinearGradient
-        colors={servicesTheme.gradients.card}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <Text style={[styles.title, { color: servicesTheme.colors.textStrong }]} numberOfLines={2} ellipsizeMode="tail">
-        {title}
-      </Text>
-
-      <View style={styles.imageWrap}>
-        <Image
-          source={{ uri: imageUrl }}
-          style={[
-            styles.cardImage,
-            type === 'wide' ? styles.wideImage : styles.smallImage,
-          ]}
-          resizeMode="contain"
-        />
-      </View>
-    </TouchableOpacity>
-  );
-};
 
 export const prefetchServiceCategories = () => queryClient.prefetchQuery({
   queryKey: SERVICE_CATEGORIES_QUERY_KEY,
@@ -172,6 +117,10 @@ export const prefetchServiceCategories = () => queryClient.prefetchQuery({
 
 function LegacyServicesHome() {
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
+  const { width } = useWindowDimensions();
+  const { isDark } = useServicesTheme();
+  const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - HOME_GRID_GAP * 2) / 3);
+  const palette = isDark ? EXPLORE_PALETTE_DARK : EXPLORE_PALETTE;
   const { data: categories = [], isLoading: loading } = useQuery({
     queryKey: SERVICE_CATEGORIES_QUERY_KEY,
     queryFn: async () => {
@@ -249,92 +198,24 @@ function LegacyServicesHome() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={dynamicStyles.section}>
       {loading ? (
-        <ModuleSkeleton variant="services" height={220} />
+        <ModuleSkeleton variant="services" height={104} />
       ) : (
-        <View style={styles.row}>
-          {categories.map((item, index) => {
-            const cardType: CardType = index === 3 ? 'wide' : index === 4 ? 'narrow' : 'small';
-
-            return (
-              <Card
-                key={item.id}
-                title={item.name}
-
-                imageUrl={getServiceImageUrl(item.icon, 'small')}
-                type={cardType}
-                onPress={() => {
-                  handleCategoryPress(item);
-                }}
-              />
-            );
-          })}
+        <View style={dynamicStyles.grid}>
+          {categories.map((item, index) => (
+            <CategoryTile
+              key={item.id}
+              title={item.name}
+              image={getServiceImageUrl(item.icon, 'small')}
+              tint={palette[index % palette.length]}
+              width={tileWidth}
+              onPress={() => { void handleCategoryPress(item); }}
+            />
+          ))}
         </View>
       )}
     </View>
   );
 }
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 16,
-    marginTop: 12,
-  },
-
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-
-  card: {
-    borderRadius: 16,
-    height: 120,
-    marginBottom: 8,
-    padding: 12,
-    overflow: 'hidden',
-    borderWidth: 1.2,
-    borderColor: 'rgba(101, 73, 195, 0.18)',
-  },
-
-  /* GRID SIZES */
-  smallCard: {
-    width: '31.5%',
-  },
-
-  wideCard: {
-    width: '65.5%',
-    height: 120,
-  },
-
-  narrowCard: {
-    width: '31.5%',
-  },
-
-  title: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#374151',
-    lineHeight: 18,
-  },
-
-  imageWrap: {
-    position: 'absolute',
-    right: 4,
-    bottom: 4,
-  },
-
-  cardImage: {
-    width: 72,
-    height: 72,
-  },
-  smallImage: {
-    width: 72,
-    height: 72,
-  },
-  wideImage: {
-    width: 150,
-    height: 86,
-  },
-});
 
