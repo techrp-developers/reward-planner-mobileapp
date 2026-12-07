@@ -403,13 +403,19 @@ const ProgressBar = ({
 };
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
-const DocumentUpload = () => {
+type DocumentUploadProps = {
+  embedded?: boolean;
+  routeParams?: HomeStackParamList['DocumentUpload'];
+};
+
+const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps = {}) => {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NavProps>();
   const servicesTheme = useServicesTheme();
   const insets = useSafeAreaInsets();
   const route = useRoute<RouteT>();
-  const parentOrderId = String(route.params?.parent_order_id ?? '');
+  const params = routeParams ?? route.params;
+  const parentOrderId = String(params?.parent_order_id ?? '');
 
   const [docs, setDocs] = useState<LocalDoc[]>([]);
   const [loading, setLoading] = useState(true);
@@ -754,11 +760,13 @@ const DocumentUpload = () => {
   // ─────────────────────────────────────────────────────────────────────────────
   return (
     <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-      <ScreenHeader
-        title="Upload Documents"
-        onBackPress={() => navigation.goBack()}
-        rightAction={<ReturnHomeButton />}
-      />
+      {!embedded ? (
+        <ScreenHeader
+          title="Upload Documents"
+          onBackPress={() => navigation.goBack()}
+          rightAction={<ReturnHomeButton />}
+        />
+      ) : null}
 
       {loading ? (
         <View style={styles.centeredWrap}>
@@ -775,7 +783,7 @@ const DocumentUpload = () => {
         </View>
       ) : (
         <>
-          <BookingProgress step={3} />
+          {!embedded ? <BookingProgress step={3} /> : null}
           {/* Sticky progress — stays visible while scrolling the document list */}
           <View style={[styles.stickyProgress, { backgroundColor: servicesTheme.colors.background }]}>
             <ProgressBar done={uploadedDocs} total={totalDocs} isUploading={submitting || anyUploading} uploadFraction={uploadFraction} />

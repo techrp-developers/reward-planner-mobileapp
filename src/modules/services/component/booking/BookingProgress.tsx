@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     gap: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minHeight: 44, paddingHorizontal: 2 },
   stepPressed: { opacity: 0.72 },
   dot: {
     width: 19,

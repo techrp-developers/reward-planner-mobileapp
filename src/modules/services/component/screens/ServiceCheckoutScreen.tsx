@@ -42,12 +42,24 @@ import { forgetBookingRefValue } from '../../utils/bookingSession';
 import type {
   BookingItemStatus,
   CheckoutBookingBlock,
+  PaymentNextAction,
   TaxBreakdown,
   VerifyPaymentData,
 } from '../../types/ServiceBookingTypes';
 
 type RouteT = RouteProp<HomeStackParamList, 'ServiceCheckoutScreen'>;
 type NavProps = NativeStackNavigationProp<HomeStackParamList>;
+
+export type CheckoutPaymentCompletion = HomeStackParamList['BookingSuccess'];
+
+type Props = {
+  embedded?: boolean;
+  active?: boolean;
+  routeParams?: HomeStackParamList['ServiceCheckoutScreen'];
+  onEditDetails?: (lineId?: string) => void;
+  onPaymentComplete?: (result: CheckoutPaymentCompletion) => void;
+  onPaymentBusyChange?: (busy: boolean) => void;
+};
 
 const TEN_MINUTES = 10 * 60 * 1000;
 const THIRTY_MINUTES = 30 * 60 * 1000;
@@ -448,8 +460,19 @@ const PREVIEW_MAX_AGE_MS = 5 * 60 * 1000;
 /** Axios errors with no server response: the request may or may not have reached the server. */
 const isOutcomeUnknown = (e: any) =>
   ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(String(e?.code ?? '')) || (e?.isAxiosError === true && !e?.response);
+const parsePaymentNextAction = (value: unknown): PaymentNextAction | undefined =>
+  value === 'upload_documents' || value === 'upload_optional_documents_or_track' || value === 'track_service'
+    ? value
+    : undefined;
 
-export default function ServiceCheckoutScreen() {
+export default function ServiceCheckoutScreen({
+  embedded = false,
+  active = true,
+  routeParams,
+  onEditDetails,
+  onPaymentComplete,
+  onPaymentBusyChange,
+}: Props = {}) {
 
   const navigation = useNavigation<NavProps>();
   const servicesTheme = useServicesTheme();
@@ -457,6 +480,7 @@ export default function ServiceCheckoutScreen() {
   const stickyCTA = useStickyBottomCTA();
   const queryClient = useQueryClient();
   const route = useRoute<RouteT>();
+  const params = routeParams ?? route.params ?? {};
   const {
     mode: routeMode,
     service_id,
@@ -467,7 +491,7 @@ export default function ServiceCheckoutScreen() {
     redeem_coins: initialRedeemCoins = 0,
     booking_ref,
     booking_refs,
-  } = route.params ?? {};
+  } = params;
   const mode = routeMode === 'buy_now' ? 'buy_now' : 'cart';
   const bookingRefsKey = (booking_refs ?? (booking_ref ? [booking_ref] : [])).join(',');
 
@@ -491,14 +515,19 @@ export default function ServiceCheckoutScreen() {
   const isBuyNow = mode === 'buy_now';
   // ── redirect if not logged in ──────────────────────────────────────────────
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (active && !isAuthenticated) {
       alert.info('Login Required', 'Please login to continue checkout.');
       navigation.goBack();
     }
-  }, [alert, isAuthenticated, navigation]);
+  }, [active, alert, isAuthenticated, navigation]);
+
+  useEffect(() => {
+    onPaymentBusyChange?.(placing);
+  }, [onPaymentBusyChange, placing]);
 
   // ── skeleton pulse animation ───────────────────────────────────────────────
   useEffect(() => {
+    if (embedded && !active) return;
     const anim = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
@@ -507,7 +536,7 @@ export default function ServiceCheckoutScreen() {
     );
     anim.start();
     return () => anim.stop();
-  }, [pulse]);
+  }, [active, embedded, pulse]);
 
   // ── address query ──────────────────────────────────────────────────────────
   const {
@@ -515,7 +544,7 @@ export default function ServiceCheckoutScreen() {
   } = useQuery({
     queryKey: addressesQueryKey,
     queryFn: fetchAllAddress,
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && (!embedded || active),
     staleTime: TEN_MINUTES,
     gcTime: THIRTY_MINUTES,
     select: (res: any) => {
@@ -558,7 +587,7 @@ export default function ServiceCheckoutScreen() {
       }
       return getCheckoutPreview(redeemCoinsForRequest);
     },
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && (!embedded || active),
     staleTime: 30 * 1000,
     gcTime: THIRTY_MINUTES,
     refetchOnMount: false,
@@ -625,6 +654,17 @@ export default function ServiceCheckoutScreen() {
         : null;
   const addressLabel = booking?.required_address_type === 'service_location' ? 'Service Address' : 'Billing Address';
 
+  const completePayment = useCallback((result: CheckoutPaymentCompletion) => {
+    if (embedded && onPaymentComplete) {
+      onPaymentComplete(result);
+      return;
+    }
+    navigation.reset({
+      index: 1,
+      routes: [{ name: 'Home' }, { name: 'BookingSuccess', params: result }],
+    });
+  }, [embedded, navigation, onPaymentComplete]);
+
   // Everything Continue to Pay needs besides booking details and an address. The preview must be
   // the current one (not a placeholder from another coin selection), agree with its own bill, and
   // belong to the selected service; payment must not be known to be unavailable.
@@ -645,6 +685,10 @@ export default function ServiceCheckoutScreen() {
               : null;
 
   const openBookingDetails = useCallback((editLineId?: string) => {
+    if (embedded) {
+      onEditDetails?.(editLineId);
+      return;
+    }
     if (mode === 'cart') {
       navigation.navigate('BookingDetails', { mode: 'cart', editLineId });
     } else if (bundle_id) {
@@ -657,7 +701,7 @@ export default function ServiceCheckoutScreen() {
     } else if (service_id && variant_id) {
       navigation.navigate('BookingDetails', { mode: 'buy_now', serviceId: service_id, variantId: variant_id, editLineId });
     }
-  }, [bundle_id, mode, navigation, routeSelectedItems, service_id, variant_id]);
+  }, [bundle_id, embedded, mode, navigation, onEditDetails, routeSelectedItems, service_id, variant_id]);
 
   const addressLine = address
     ? [address.address1, address.city, address.state ?? address.state_name, address.zipcode]
@@ -854,23 +898,14 @@ export default function ServiceCheckoutScreen() {
           setPlacing(false);
           paymentFlowInProgress.current = false;
           await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY });
-          navigation.reset({
-            index: 1,
-            routes: [
-              { name: 'Home' },
-              {
-                name: 'BookingSuccess',
-                params: {
-                  parent_order_id,
-                  order_id: numeric_order_id,
-                  booking_references: settled?.data?.booking_references,
-                  next_action: settled?.data?.next_action as any,
-                  documents_required: settled?.data?.documents_required,
-                  documents_optional: settled?.data?.documents_optional,
-                  service_names: serviceNames,
-                },
-              },
-            ],
+          completePayment({
+            parent_order_id,
+            order_id: numeric_order_id,
+            booking_references: settled?.data?.booking_references,
+            next_action: parsePaymentNextAction(settled?.data?.next_action),
+            documents_required: settled?.data?.documents_required,
+            documents_optional: settled?.data?.documents_optional,
+            service_names: serviceNames,
           });
         } catch (settleError) {
           const err = checkoutErrorOf(settleError);
@@ -940,23 +975,14 @@ export default function ServiceCheckoutScreen() {
               await queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
               await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY });
               // Booking Successful replaces the journey: back never reopens a paid checkout.
-              navigation.reset({
-                index: 1,
-                routes: [
-                  { name: 'Home' },
-                  {
-                    name: 'BookingSuccess',
-                    params: {
-                      parent_order_id: verified?.parent_order_id || parent_order_id,
-                      order_id: numeric_order_id,
-                      booking_references: verified?.booking_references,
-                      next_action: verified?.next_action,
-                      documents_required: verified?.documents_required,
-                      documents_optional: verified?.documents_optional,
-                      service_names: serviceNames,
-                    },
-                  },
-                ],
+              completePayment({
+                parent_order_id: verified?.parent_order_id || parent_order_id,
+                order_id: numeric_order_id,
+                booking_references: verified?.booking_references,
+                next_action: parsePaymentNextAction(verified?.next_action),
+                documents_required: verified?.documents_required,
+                documents_optional: verified?.documents_optional,
+                service_names: serviceNames,
               });
               return;
             }
@@ -1001,12 +1027,10 @@ export default function ServiceCheckoutScreen() {
               unresolvedOrders.delete(checkoutIdentity);
               // Confirmed by status polling (no verify response): Booking Successful
               // reads the order's documents to choose the next step.
-              navigation.reset({
-                index: 1,
-                routes: [
-                  { name: 'Home' },
-                  { name: 'BookingSuccess', params: { parent_order_id, order_id: numeric_order_id, service_names: serviceNames } },
-                ],
+              completePayment({
+                parent_order_id,
+                order_id: numeric_order_id,
+                service_names: serviceNames,
               });
               return;
             }
@@ -1127,7 +1151,7 @@ export default function ServiceCheckoutScreen() {
           alert.error?.("Error", err.message || "We couldn't place your booking. Please try again.");
       }
     }
-  }, [mode, service_id, variant_id, bundle_id, routeSelectedItems, address, navigation, placing, alert, items, queryClient, refetchCheckout, redeemCoinsForRequest, bookingProblem, openBookingDetails, bookingItems, summary.finalPayable, booking_ref, booking_refs, checkoutData, checkoutIdentity, isCheckoutFetching, isPreviewPlaceholder, payBlockReason, previewUpdatedAt]);
+  }, [mode, service_id, variant_id, bundle_id, routeSelectedItems, address, navigation, placing, alert, items, queryClient, refetchCheckout, redeemCoinsForRequest, bookingProblem, openBookingDetails, bookingItems, summary.finalPayable, booking_ref, booking_refs, checkoutData, checkoutIdentity, isCheckoutFetching, isPreviewPlaceholder, payBlockReason, previewUpdatedAt, completePayment]);
   const handleRemoveFromCheckout = useCallback(async (item: ServicePreviewItem) => {
     if (mode !== 'cart' || !item.id) return;
     if (removingId === item.id) return;
@@ -1176,7 +1200,7 @@ export default function ServiceCheckoutScreen() {
   if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact />
+        {!embedded ? <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact /> : null}
         <View style={styles.loadingWrapper}>
           <View style={[styles.checkoutSkeletonCard, { backgroundColor: servicesTheme.colors.surface }]}>
             <SkeletonBox pulse={pulse} width="60%" height={24} borderRadius={10} />
@@ -1193,7 +1217,7 @@ export default function ServiceCheckoutScreen() {
   if (checkoutError && !checkoutData) {
     return (
       <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact />
+        {!embedded ? <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact /> : null}
         <View style={styles.problem}>
           <MaterialIcons name="error-outline" size={18} color="#B45309" />
           <Text style={styles.problemText}>We could not load your bill.</Text>
@@ -1209,10 +1233,10 @@ export default function ServiceCheckoutScreen() {
   if (!isLoading && hasStarted && !isCheckoutFetching && items.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-        <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact />
+        {!embedded ? <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact /> : null}
         <EmptyCart
           variant="services"
-          onBrowse={() => navigation.goBack()}
+          onBrowse={() => embedded ? onEditDetails?.() : navigation.goBack()}
           message={
             isBuyNow
               ? 'Unable to load the selected item. Please login and try again.'
@@ -1226,14 +1250,18 @@ export default function ServiceCheckoutScreen() {
   // ── main checkout UI ───────────────────────────────────────────────────────
   return (
     <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-      <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact />
-      <BookingProgress
-        step={2}
-        canNavigateToStep={target => target === 1}
-        onStepPress={target => {
-          if (target === 1) openBookingDetails();
-        }}
-      />
+      {!embedded ? (
+        <>
+          <ScreenHeader title="Review & Pay" onBackPress={() => navigation.goBack()} compact />
+          <BookingProgress
+            step={2}
+            canNavigateToStep={target => target === 1}
+            onStepPress={target => {
+              if (target === 1) openBookingDetails();
+            }}
+          />
+        </>
+      ) : null}
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: stickyCTA.ctaHeight + 12 }}
