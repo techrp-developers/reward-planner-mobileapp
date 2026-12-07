@@ -56,7 +56,7 @@ type HomeSection = {
 };
 
 const ECOMMERCE_SECTION_KEYS: readonly SectionKey[] = [
-  'homeBanner', 'categories', 'bestSeller', 'topRated', 'offerHome', 'newArrivals',
+  'homeBanner', 'categories', 'shopByStyle', 'bestSeller', 'topRated', 'offerHome', 'newArrivals',
   'mostView', 'recommended', 'features', 'recent', 'productCategory',
 ];
 
@@ -69,6 +69,7 @@ const SECTION_PREFETCH_AHEAD = 3;
 
 const SECTION_HEIGHTS: Record<SectionKey, number> = {
   categories: 260,
+  shopByStyle: 230,
   homeBanner: 180,
   bestSeller: 360,
   topRated: 360,
@@ -183,7 +184,9 @@ const HomeSectionLoader = React.memo(function HomeSectionLoader({
     case 'homeBanner':
       return <LazySection sectionKey={sectionKey}><LazyHomeBanner /></LazySection>;
     case 'categories':
-      return <><MemoCategoriesSection /><ShopByStyle /></>;
+      return <MemoCategoriesSection />;
+    case 'shopByStyle':
+      return <ShopByStyle />;
     case 'bestSeller':
       return <LazySection sectionKey={sectionKey}><LazyBestSeller /></LazySection>;
     case 'topRated':
