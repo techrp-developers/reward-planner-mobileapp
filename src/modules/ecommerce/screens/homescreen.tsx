@@ -63,6 +63,9 @@ const ECOMMERCE_SECTION_KEYS: readonly SectionKey[] = [
 const INITIAL_VISIBLE_SECTIONS = ['homeBanner', 'categories'] as const;
 const INITIAL_VISIBLE_SECTION_SET = new Set<SectionKey>(INITIAL_VISIBLE_SECTIONS);
 const SECTION_RENDER_AHEAD = 1;
+// Data is requested further ahead than UI is mounted, so it has usually
+// arrived by the time a section scrolls into view.
+const SECTION_PREFETCH_AHEAD = 3;
 
 const SECTION_HEIGHTS: Record<SectionKey, number> = {
   categories: 260,
@@ -260,7 +263,6 @@ function HomeScreen() {
   );
   const pendingReadySections = useRef<Set<SectionKey>>(new Set(INITIAL_VISIBLE_SECTION_SET));
   const prefetchedSections = useRef<Set<SectionKey>>(new Set());
-  const prefetchQueueRef = useRef(Promise.resolve());
 
   const markSectionsReady = useCallback((keys: SectionKey[]) => {
     const keysToAdd = keys.filter((key) => !pendingReadySections.current.has(key));
@@ -293,28 +295,19 @@ function HomeScreen() {
     return next;
   }, [userId]);
 
-  const enqueueSectionPrefetch = useCallback(
+  // Sections are independent of each other, so their requests run side by side;
+  // one slow endpoint must not hold back the sections after it.
+  const prefetchSections = useCallback(
     (keys: SectionKey[]) => {
-      const uniqueKeys = keys.filter((key) => {
-        if (prefetchedSections.current.has(key)) return false;
-        return Boolean(sectionPrefetchers[key]);
+      keys.forEach((key) => {
+        const prefetch = sectionPrefetchers[key];
+        if (!prefetch || prefetchedSections.current.has(key)) return;
+
+        prefetchedSections.current.add(key);
+        Promise.resolve()
+          .then(prefetch)
+          .catch(() => prefetchedSections.current.delete(key));
       });
-
-      if (uniqueKeys.length === 0) return prefetchQueueRef.current;
-
-      uniqueKeys.forEach((key) => prefetchedSections.current.add(key));
-
-      prefetchQueueRef.current = uniqueKeys.reduce(
-        (queue, key) =>
-          queue
-            .catch(() => undefined)
-            .then(() => sectionPrefetchers[key]?.())
-            .then(() => undefined)
-            .catch(() => undefined),
-        prefetchQueueRef.current,
-      );
-
-      return prefetchQueueRef.current;
     },
     [sectionPrefetchers],
   );
@@ -331,31 +324,22 @@ function HomeScreen() {
         const startIndex = homeSectionKeys.indexOf(key);
         homeSectionKeys.slice(startIndex, startIndex + SECTION_RENDER_AHEAD + 1).forEach((sectionKey) => {
           keysToRender.add(sectionKey);
+        });
+        homeSectionKeys.slice(startIndex, startIndex + SECTION_PREFETCH_AHEAD + 1).forEach((sectionKey) => {
           keysToPrefetch.add(sectionKey);
         });
       });
 
       const sectionsToRender = Array.from(keysToRender);
-      enqueueSectionPrefetch(Array.from(keysToPrefetch));
+      prefetchSections(Array.from(keysToPrefetch));
       markSectionsReady(sectionsToRender);
     },
-    [enqueueSectionPrefetch, homeSectionKeys, markSectionsReady],
+    [prefetchSections, homeSectionKeys, markSectionsReady],
   );
 
   useEffect(() => {
-    const interaction = InteractionManager.runAfterInteractions(() => {
-      enqueueSectionPrefetch(['categories'])
-        .catch(() => undefined)
-        .then(() => {
-          const phaseTwo: SectionKey[] = ['bestSeller', 'topRated'];
-          enqueueSectionPrefetch(phaseTwo);
-        });
-    });
-
-    return () => {
-      interaction.cancel();
-    };
-  }, [enqueueSectionPrefetch, isAuthenticated]);
+    prefetchSections(['homeBanner', 'categories', 'bestSeller', 'topRated']);
+  }, [prefetchSections, isAuthenticated]);
 
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 8,

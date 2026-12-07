@@ -261,7 +261,10 @@ function Dashbord() {
       const { prefetchBestSellerSection } = require('../../ecommerce/components/Promotion/BestSeller');
       const { prefetchTopRatedSection } = require('../../ecommerce/components/Promotion/TopRated');
 
+      const { prefetchPromotionalBanner } = require('../../ecommerce/components/home/PromotionalBanner');
+
       Promise.allSettled([
+        prefetchPromotionalBanner('product'),
         prefetchCategoriesSection(),
         prefetchBestSellerSection(),
         prefetchTopRatedSection(),
@@ -277,6 +280,8 @@ function Dashbord() {
       require('../../bbps/screen/HomePage');
       void Promise.allSettled([
         require('../../services/component/home/ServicesHome').prefetchServiceCategories(),
+        require('../../services/hooks/useServiceHome').prefetchServiceHome(),
+        require('../../ecommerce/components/home/PromotionalBanner').prefetchPromotionalBanner('service'),
         require('../../bbps/component/home/ReachargeBill').prefetchBillCategories(),
       ]);
       require('../../step_counter/navigation/RewardHomeStack');

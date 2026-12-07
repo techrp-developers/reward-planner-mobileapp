@@ -626,17 +626,18 @@ export default function OfferHome({ module = "product" }: Props) {
 }
 
 export const prefetchOfferHomeSection = async (module: CmsModuleKey = "product") => {
-  await queryClient.prefetchQuery({
-    queryKey: moduleContentQueryKey(module),
-    queryFn: () => fetchResolvedZones(module),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const campaignHome = await queryClient.fetchQuery({
-    queryKey: CAMPAIGN_HOME_QUERY_KEY,
-    queryFn: () => getCampaignHome(),
-    staleTime: 10 * 60 * 1000,
-  });
+  const [, campaignHome] = await Promise.all([
+    queryClient.prefetchQuery({
+      queryKey: moduleContentQueryKey(module),
+      queryFn: () => fetchResolvedZones(module),
+      staleTime: 5 * 60 * 1000,
+    }),
+    queryClient.fetchQuery({
+      queryKey: CAMPAIGN_HOME_QUERY_KEY,
+      queryFn: () => getCampaignHome(),
+      staleTime: 10 * 60 * 1000,
+    }),
+  ]);
 
   const flashCampaignId = campaignHome?.data?.flash_sales?.[0]?.campaign_id;
   if (campaignHome?.data?.show_flash_sale === false || flashCampaignId == null) return;
