@@ -1,155 +1,178 @@
 import React from "react";
-import { Animated, Image as RNImage, StyleSheet, View } from "react-native";
+import {
+  Animated,
+  Image,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import LinearGradient from "react-native-linear-gradient";
+import { NavbarBannerMap } from "./api/NavbarContentApi";
+import { TopTab } from "./navbarConstants";
+import { rs } from "../utils/responsive";
+import { CMS_IMAGE_ASPECT_RATIOS } from "../modules/common/cms/cmsImageLayout";
 
-import { TOP_TABS, TopTab } from "./navbarConstants";
-import type { NavbarBannerMap } from "./hooks/useNavbarBanners";
-
-export type NavbarBackgroundProps = {
+type Props = {
   activeTab: TopTab;
   banners: NavbarBannerMap;
   insetsTop: number;
-  isDark?: boolean;
+  isDark: boolean;
+  scrollY: Animated.Value;
 };
 
-const HEADER_HEIGHT = 280;
-const GRADIENT_HEIGHT = 110;
+export const NAVBAR_BACKGROUND_HEIGHT = 230;
+export const NAVBAR_BACKGROUND_ASPECT_RATIO = CMS_IMAGE_ASPECT_RATIOS.navbarBackground;
+// Collapsed state still needs to cover the pinned module-tabs row once the
+// profile/search block collapses away above it.
+export const NAVBAR_COLLAPSED_BACKGROUND_HEIGHT = 105;
+export const NAVBAR_COLLAPSE_DISTANCE = 90;
+export const NAVBAR_SCROLLED_BACKGROUND_OFFSET = NAVBAR_COLLAPSE_DISTANCE;
 
-function Navbar_Background({ activeTab, banners, insetsTop, isDark }: NavbarBackgroundProps) {
-  // One cross-fade opacity per tab, owned here so switching tabs never remounts
-  // the Image (a remount could briefly show the previous banner underneath).
-  const backgroundOpacities = React.useRef<Record<TopTab, Animated.Value>>({
-    Product: new Animated.Value(activeTab === "Product" ? 1 : 0),
-    Services: new Animated.Value(activeTab === "Services" ? 1 : 0),
-    Payments: new Animated.Value(activeTab === "Payments" ? 1 : 0),
-    DineOut: new Animated.Value(activeTab === "DineOut" ? 1 : 0),
-  }).current;
-
-  // Tracks remote images that failed to load so we can silently fall back to
-  // the CMS/theme background color for that tab instead of showing a broken image.
-  const [failedRemote, setFailedRemote] = React.useState<Record<TopTab, boolean>>({
-    Product: false,
-    Services: false,
-    Payments: false,
-    DineOut: false,
+export default function Navbar_Background({
+  activeTab,
+  banners,
+  insetsTop,
+  isDark,
+  scrollY,
+}: Props) {
+  const { width } = useWindowDimensions();
+  const animatedHeight = scrollY.interpolate({
+    inputRange: [0, NAVBAR_COLLAPSE_DISTANCE],
+    outputRange: [
+      NAVBAR_BACKGROUND_HEIGHT + insetsTop,
+      NAVBAR_COLLAPSED_BACKGROUND_HEIGHT + insetsTop,
+    ],
+    extrapolate: "clamp",
   });
+  const [previousTab, setPreviousTab] = React.useState<TopTab>(activeTab);
+  const [failedImages, setFailedImages] = React.useState<Record<string, true>>({});
+  const fade = React.useRef(new Animated.Value(1)).current;
 
   React.useEffect(() => {
-    const animations = TOP_TABS.map((tab) => {
-      backgroundOpacities[tab].stopAnimation();
-      return Animated.timing(backgroundOpacities[tab], {
-        toValue: tab === activeTab ? 1 : 0,
-        duration: 150,
-        useNativeDriver: true,
-      });
-    });
+    if (previousTab === activeTab) return;
 
-    Animated.parallel(animations).start();
-    return () => animations.forEach((animation) => animation.stop());
-  }, [activeTab, backgroundOpacities]);
-
-  // Reset a tab's failure flag if its campaign image URL changes (e.g. a new
-  // campaign is pushed after the previous one had failed to load).
-  const prevUrlsRef = React.useRef<Record<TopTab, string | null>>({
-    Product: banners.Product.imageUrl,
-    Services: banners.Services.imageUrl,
-    Payments: banners.Payments.imageUrl,
-    DineOut: banners.DineOut.imageUrl,
-  });
-  React.useEffect(() => {
-    TOP_TABS.forEach((tab) => {
-      if (prevUrlsRef.current[tab] !== banners[tab].imageUrl) {
-        prevUrlsRef.current[tab] = banners[tab].imageUrl;
-        setFailedRemote((prev) => (prev[tab] ? { ...prev, [tab]: false } : prev));
+    fade.setValue(0);
+    Animated.timing(fade, {
+      toValue: 1,
+      duration: 220,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) {
+        setPreviousTab(activeTab);
+        fade.setValue(1);
       }
     });
-  }, [banners]);
+  }, [activeTab, fade, previousTab]);
 
-  const markRemoteFailed = React.useCallback((tab: TopTab) => {
-    setFailedRemote((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
-  }, []);
+  const currentBanner = banners[activeTab];
+  const previousBanner = banners[previousTab];
+  // The dark scrim only exists to keep white navbar text legible over a
+  // published banner photo — applying it unconditionally muddied the
+  // default (no CMS image) background so it never read as pure white/dark.
+  const hasVisibleImage = (banner: typeof currentBanner) =>
+    Boolean(banner?.imageUrl && !failedImages[banner.imageUrl]);
+  const showOverlay = hasVisibleImage(currentBanner) || hasVisibleImage(previousBanner);
+  // The CMS only stores a single navbar_background color per module — when
+  // no color/image has been published for a module at all, fall back to a
+  // theme-aware surface instead of "transparent", which let whatever sits
+  // behind Navbar show through and read as a stuck-white bar in dark mode.
+  const defaultBgColor = "transparent";
 
-  const activeBgColor = banners[activeTab]?.bgColor ?? "#5F341A";
-  const gradientColors: string[] = isDark
-    ? ["rgba(0,0,0,0)", "rgba(0,0,0,0.55)"]
-    : ["rgba(0,0,0,0)", "rgba(0,0,0,0.25)"];
+  const renderLayer = (tab: TopTab, opacity?: Animated.Value | number) => {
+    const banner = banners[tab];
+    const imageUrl = banner?.imageUrl;
+    const showImage = Boolean(imageUrl && !failedImages[imageUrl]);
+    const bgColor = banner?.bgColor ?? defaultBgColor;
+
+    return (
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>
+        {banner?.gradient ? (
+          <LinearGradient {...banner.gradient} style={StyleSheet.absoluteFill} />
+        ) : bgColor !== "transparent" ? (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: bgColor }]} />
+        ) : null}
+        {showImage ? (
+          <Image
+            source={{ uri: imageUrl as string }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            onError={() => {
+              if (__DEV__) {
+                console.log("[CMS] Navbar image failed:", imageUrl);
+              }
+              setFailedImages((prev) => ({
+                ...prev,
+                [imageUrl as string]: true,
+              }));
+            }}
+          />
+        ) : null}
+      </Animated.View>
+    );
+  };
+
+  const resolvedBgColor =
+    currentBanner?.bgColor ?? previousBanner?.bgColor ?? defaultBgColor;
+  const hasDynamicBackground =
+    resolvedBgColor !== "transparent" || showOverlay;
+  const backgroundFrameStyle = React.useMemo(
+    () => ({
+      width,
+      height: animatedHeight,
+      backgroundColor: resolvedBgColor,
+      shadowOpacity: hasDynamicBackground ? 0.12 : 0,
+      elevation: hasDynamicBackground ? 6 : 0,
+    }),
+    [animatedHeight, hasDynamicBackground, resolvedBgColor, width],
+  );
 
   return (
-    <View style={[styles.bgWrapper, { backgroundColor: activeBgColor }]} pointerEvents="none">
-      {TOP_TABS.map((tab) => {
-        const theme = banners[tab];
-        const remoteUrl = !failedRemote[tab] ? theme.imageUrl : null;
+    // Shadow lives on this outer view (no overflow:hidden — iOS clips away
+    // any shadow on a view that also clips its own content) so the rounded
+    // bottom edge reads as a soft drop shadow instead of a hard color cutoff.
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.shadowWrap,
+        backgroundFrameStyle,
+      ]}
+    >
+      <View style={styles.root}>
+        {previousTab !== activeTab ? renderLayer(previousTab, 1) : null}
+        {renderLayer(activeTab, previousTab === activeTab ? 1 : fade)}
 
-        return (
-          <Animated.View
-            key={tab}
-            style={[styles.absoluteFill, { top: -insetsTop, opacity: backgroundOpacities[tab] }]}
-          >
-            {/* Solid fallback color shows through until the image (remote or
-                local) has painted, so slow networks never flash white. */}
-            <View style={[styles.absoluteFill, { backgroundColor: theme.bgColor }]} />
-
-            {remoteUrl ? (
-              <RNImage
-                source={{ uri: remoteUrl }}
-                style={styles.absoluteFill}
-                resizeMode="cover"
-                fadeDuration={200}
-                onLoad={() => {
-                  console.log("[CMS] Navbar image loaded:", {
-                    tab,
-                    url: remoteUrl,
-                  });
-                }}
-                onError={(event) => {
-                  console.warn("[CMS] Navbar image FAILED:", {
-                    tab,
-                    url: remoteUrl,
-                    error: event.nativeEvent,
-                  });
-
-                  markRemoteFailed(tab);
-                }}
-              />
-            ) : null}
-          </Animated.View>
-        );
-      })}
-
-      {/* Bottom scrim keeps the search bar/location row legible over any
-          campaign image, brightness-independent. */}
-      <LinearGradient colors={gradientColors} style={styles.gradientOverlay} pointerEvents="none" />
-    </View>
+        {showOverlay ? (
+          <LinearGradient
+            colors={
+              isDark
+                ? ["rgba(0,0,0,0.12)", "rgba(0,0,0,0.58)"]
+                : ["rgba(0,0,0,0.04)", "rgba(0,0,0,0.35)"]
+            }
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+      </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  bgWrapper: {
+  shadowWrap: {
     position: "absolute",
     top: 0,
     left: 0,
-    right: 0,
-    height: HEADER_HEIGHT,
+    borderBottomLeftRadius: rs(28),
+    borderBottomRightRadius: rs(28),
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: rs(6) },
+    shadowOpacity: 0.12,
+    shadowRadius: rs(10),
+    elevation: 6,
+  },
+  root: {
+    flex: 1,
     overflow: "hidden",
-  },
-
-  absoluteFill: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: "100%",
-    height: "100%",
-  },
-
-  gradientOverlay: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: GRADIENT_HEIGHT,
+    borderBottomLeftRadius: rs(28),
+    borderBottomRightRadius: rs(28),
   },
 });
-
-export default React.memo(Navbar_Background);

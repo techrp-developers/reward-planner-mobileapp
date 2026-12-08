@@ -1,14 +1,16 @@
+import { useTranslation } from 'react-i18next';
+import { formatINR, getAppLocale } from '../../../i18n/format';
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   ActivityIndicator,
   ScrollView,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -21,6 +23,9 @@ import {
 } from '../api/BillsAPI';
 import { useAlert } from '../../ecommerce/components/alerts';
 import { useBbpsTheme } from '../utils/useBbpsTheme';
+import { isPositiveAmount, isValidCheckoutOrder } from '../utils/paymentSafety';
+import BBPSSafeAreaView from '../constatnt/BBPSSafeAreaView';
+import { useBottomTabsInset } from '../../../bottombar/BottomTabsInsetContext';
 
 // Premium Design Theme Config
 const BRAND_PRIMARY = '#8665FF';
@@ -65,13 +70,13 @@ const hasDisplayValue = (value?: string | number | null) => {
 };
 
 const formatAmount = (value?: string | number) => {
-  const normalized = String(value ?? '').replace(/[^0-9.]/g, '');
-  if (!normalized) return '';
+  const normalized = String(value ?? '').trim();
+  if (!isPositiveAmount(normalized)) return '';
   const amount = Number(normalized);
   return Number.isNaN(amount) ? normalized : amount.toString();
 };
 
-const formatBillDate = (value?: string | number | null) => {
+const formatBillDate = (value: string | number | null | undefined, locale: string) => {
   if (!hasDisplayValue(value)) {
     return '-';
   }
@@ -98,7 +103,7 @@ const formatBillDate = (value?: string | number | null) => {
     return rawValue;
   }
 
-  return date.toLocaleDateString('en-IN', {
+  return date.toLocaleDateString(locale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -124,10 +129,14 @@ const InfoRow: React.FC<InfoRowProps> = React.memo(({ icon, label, value, bbpsTh
 InfoRow.displayName = 'InfoRow';
 
 const PaymentConfirmationScreenComponent = () => {
+  const { t: translateUi } = useTranslation('common');
+  const locale = getAppLocale();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const alert = useAlert();
   const bbpsTheme = useBbpsTheme();
+  const insets = useSafeAreaInsets();
+  const tabBarInset = useBottomTabsInset();
 
   const [processing, setProcessing] = useState(false);
   const paymentFlowInProgress = useRef(false);
@@ -155,8 +164,12 @@ const PaymentConfirmationScreenComponent = () => {
   }, [params.nickname, customerName]);
 
   const billAmount = useMemo(() => formatAmount(bill.amount), [bill.amount]);
-  const billDate = useMemo(() => formatBillDate(bill.billDate), [bill.billDate]);
-  const dueDate = useMemo(() => formatBillDate(bill.dueDate), [bill.dueDate]);
+  const displayAmount = formatINR(Number(billAmount || '0'), {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 20,
+  });
+  const billDate = useMemo(() => formatBillDate(bill.billDate, locale), [bill.billDate, locale]);
+  const dueDate = useMemo(() => formatBillDate(bill.dueDate, locale), [bill.dueDate, locale]);
   const billFetchId = useMemo(() => params.fetchBillData?.data?.billFetchId, [params.fetchBillData]);
   const rawMessage = useMemo(() => params.fetchBillData?.data?.raw?.message || '', [params.fetchBillData]);
 
@@ -164,7 +177,7 @@ const PaymentConfirmationScreenComponent = () => {
     return !hasDisplayValue(bill.amount) && !hasDisplayValue(bill.dueDate) && !hasDisplayValue(bill.billNumber);
   }, [bill]);
 
-  const isProceedDisabled = useMemo(() => processing || !billAmount, [processing, billAmount]);
+  const isProceedDisabled = processing || !billAmount || !billFetchId || !customer.operatorId;
   const headerTitle = useMemo(() => `Pay ${categoryName}`, [categoryName]);
   const logoText = useMemo(() => operatorName.slice(0, 2).toUpperCase() || 'BB', [operatorName]);
 
@@ -172,8 +185,8 @@ const PaymentConfirmationScreenComponent = () => {
   const handleProceed = useCallback(async () => {
     if (paymentFlowInProgress.current) return;
 
-    if (!billFetchId) {
-      alert.warning('Missing Bill', 'Bill fetch id is missing. Please fetch the bill again.');
+    if (!billFetchId || !customer.operatorId || !billAmount) {
+      alert.warning('Bill Not Payable', 'A valid bill reference, biller, and positive amount are required. Please fetch the bill again.');
       return;
     }
 
@@ -203,7 +216,7 @@ const PaymentConfirmationScreenComponent = () => {
       const order = response.data;
       transactionId = order?.transaction_id ?? null;
 
-      if (!order?.key || !order?.orderId || !Number(order?.amount)) {
+      if (!isValidCheckoutOrder(order)) {
         alert.warning('Payment Failed', 'Payment order details are missing.', PAYMENT_MESSAGE_DURATION_MS);
         return;
       }
@@ -217,7 +230,9 @@ const PaymentConfirmationScreenComponent = () => {
         description: `${operatorName} Bill Payment`,
         prefill: {
           name: customerName,
-          contact: consumerNumber,
+          ...(params.formValues?.confirmation_mobile_no
+            ? { contact: params.formValues.confirmation_mobile_no }
+            : {}),
         },
         theme: {
           color: BRAND_PRIMARY,
@@ -249,7 +264,7 @@ const PaymentConfirmationScreenComponent = () => {
         return;
       }
 
-      navigation.navigate('TransactionStatusScreen', { transactionId });
+      navigation.replace('TransactionStatusScreen', { transactionId });
     } catch (error: any) {
       // A rejected verify-payment call (e.g. HTTP 422 when the provider
       // permanently rejected the transaction) still carries a transaction_id —
@@ -257,7 +272,7 @@ const PaymentConfirmationScreenComponent = () => {
       const errorTransactionId = error?.transaction_id ?? transactionId;
 
       if (razorpaySucceeded && errorTransactionId) {
-        navigation.navigate('TransactionStatusScreen', {
+        navigation.replace('TransactionStatusScreen', {
           transactionId: errorTransactionId,
         });
         return;
@@ -267,7 +282,7 @@ const PaymentConfirmationScreenComponent = () => {
         try {
           await cancelUnpaidBillPayOrder(errorTransactionId);
         } catch {
-          navigation.navigate('TransactionStatusScreen', {
+          navigation.replace('TransactionStatusScreen', {
             transactionId: errorTransactionId,
           });
           return;
@@ -279,12 +294,12 @@ const PaymentConfirmationScreenComponent = () => {
       setProcessing(false);
       paymentFlowInProgress.current = false;
     }
-  }, [billFetchId, customer.operatorId, operatorName, customerName, consumerNumber, alert, navigation]);
+  }, [billFetchId, billAmount, customer.operatorId, operatorName, customerName, params.formValues, alert, navigation]);
 
   const handleBackPress = useCallback(() => navigation.goBack(), [navigation]);
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: bbpsTheme.colors.background }]}>
+    <BBPSSafeAreaView style={[styles.safeArea, { backgroundColor: bbpsTheme.colors.background }]}>
       {/* 1. Statically Positioned Header */}
       <BBPSHead title={headerTitle} onBackPress={handleBackPress} />
 
@@ -313,22 +328,22 @@ const PaymentConfirmationScreenComponent = () => {
             </LinearGradient>
 
             <View style={styles.customerCardBody}>
-              <InfoRow icon="apartment" label="Operator" value={operatorName} bbpsTheme={bbpsTheme} />
+              <InfoRow icon="apartment" label={translateUi('payments:operator')} value={operatorName} bbpsTheme={bbpsTheme} />
               <View style={[styles.infoRowDivider, { backgroundColor: bbpsTheme.colors.divider }]} />
-              <InfoRow icon="category" label="Category" value={categoryName} bbpsTheme={bbpsTheme} />
+              <InfoRow icon="category" label={translateUi('common:category')} value={categoryName} bbpsTheme={bbpsTheme} />
             </View>
           </View>
 
           {/* Bill Summary Card */}
           <View style={[styles.billSummaryCard, { backgroundColor: bbpsTheme.colors.surface, borderColor: bbpsTheme.colors.border }]}>
-            <Text style={[styles.cardSectionTitle, { color: bbpsTheme.colors.textStrong }]}>Bill Summary</Text>
-            <InfoRow icon="confirmation-number" label="Bill Number" value={bill.billNumber || '-'} bbpsTheme={bbpsTheme} />
+            <Text style={[styles.cardSectionTitle, { color: bbpsTheme.colors.textStrong }]}>{translateUi('payments:billSummary')}</Text>
+            <InfoRow icon="confirmation-number" label={translateUi('payments:billNumber')} value={bill.billNumber || '-'} bbpsTheme={bbpsTheme} />
             <View style={[styles.infoRowDivider, { backgroundColor: bbpsTheme.colors.divider }]} />
-            <InfoRow icon="event" label="Bill Date" value={billDate} bbpsTheme={bbpsTheme} />
+            <InfoRow icon="event" label={translateUi('payments:billDate')} value={billDate} bbpsTheme={bbpsTheme} />
             <View style={[styles.infoRowDivider, { backgroundColor: bbpsTheme.colors.divider }]} />
-            <InfoRow icon="event-busy" label="Due Date" value={dueDate} bbpsTheme={bbpsTheme} />
+            <InfoRow icon="event-busy" label={translateUi('common:dueDate')} value={dueDate} bbpsTheme={bbpsTheme} />
             <View style={[styles.infoRowDivider, { backgroundColor: bbpsTheme.colors.divider }]} />
-            <InfoRow icon="person-outline" label="Consumer No." value={String(consumerNumber)} bbpsTheme={bbpsTheme} />
+            <InfoRow icon="person-outline" label={translateUi('payments:consumerNo')} value={String(consumerNumber)} bbpsTheme={bbpsTheme} />
           </View>
 
           {/* Conditional Warning Notification Banner */}
@@ -344,14 +359,14 @@ const PaymentConfirmationScreenComponent = () => {
 
           {/* Amount Card */}
           <View style={[styles.amountCard, { backgroundColor: bbpsTheme.colors.surface }]}>
-            <Text style={[styles.amountCardLabel, { color: bbpsTheme.colors.muted }]}>Amount Payable</Text>
+            <Text style={[styles.amountCardLabel, { color: bbpsTheme.colors.muted }]}>{translateUi('common:amountPayable')}</Text>
             <LinearGradient
               colors={bbpsTheme.gradients.primary}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.amountPill}
             >
-              <Text style={styles.amountPillText}>₹{billAmount || '0'}</Text>
+              <Text style={styles.amountPillText}>{displayAmount}</Text>
             </LinearGradient>
           </View>
 
@@ -359,8 +374,8 @@ const PaymentConfirmationScreenComponent = () => {
           <View style={styles.securityTrustCard}>
             <MaterialIcons name="shield" size={22} color={COLOR_SUCCESS} style={styles.securityShieldIcon} />
             <View style={styles.securityContextWrap}>
-              <Text style={styles.securityCardTitle}>100% Secure Payment</Text>
-              <Text style={styles.securityCardSub}>Powered by Razorpay</Text>
+              <Text style={styles.securityCardTitle}>{translateUi('payments:secure')}</Text>
+              <Text style={styles.securityCardSub}>{translateUi('payments:razorpay')}</Text>
             </View>
           </View>
 
@@ -372,6 +387,10 @@ const PaymentConfirmationScreenComponent = () => {
         style={[
           styles.premiumStickyFooter,
           {
+            // Absolutely positioned, so the container's safe-area padding doesn't
+            // apply — sit above the tab bar, or above the system nav bar without one.
+            bottom: tabBarInset,
+            paddingBottom: 16 + (tabBarInset > 0 ? 0 : insets.bottom),
             backgroundColor: bbpsTheme.colors.surface,
             borderColor: bbpsTheme.colors.border,
           },
@@ -392,12 +411,12 @@ const PaymentConfirmationScreenComponent = () => {
             {processing ? (
               <>
                 <ActivityIndicator color="#FFFFFF" size="small" />
-                <Text style={styles.premiumCTAText}> Processing Payment...</Text>
+                <Text style={styles.premiumCTAText}> {translateUi('payments:processing')}</Text>
               </>
             ) : (
               <>
                 <Text style={styles.premiumCTAText}>
-                  Pay ₹{billAmount || '0'}
+                  {translateUi('payments:payAmount', { amount: displayAmount })}
                 </Text>
                 <MaterialIcons name="arrow-forward" size={20} color="#FFFFFF" style={styles.ctaForwardArrow} />
               </>
@@ -405,7 +424,7 @@ const PaymentConfirmationScreenComponent = () => {
           </LinearGradient>
         </TouchableOpacity>
       </View>
-    </SafeAreaView>
+    </BBPSSafeAreaView>
   );
 };
 
@@ -611,7 +630,6 @@ const styles = StyleSheet.create({
     backgroundColor: WHITE_CARD,
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 16,
     borderTopWidth: 1,
     borderColor: '#EFEFEF',
     ...Platform.select({

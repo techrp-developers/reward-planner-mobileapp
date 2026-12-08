@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -50,16 +51,21 @@ const TIME_FILTERS = [
 const STATUS_FILTERS = [
   { key: "", label: "All" },
   { key: "in_progress", label: "In Progress" },
-  { key: "pending_payment", label: "Pending" },
-  { key: "completed", label: "Delivered" },
+  { key: "pending_payment", label: "Payment Pending" },
+  { key: "completed", label: "Completed" },
   { key: "cancelled", label: "Cancelled" },
 ];
 
+// Customer labels for the backend's service order statuses (no new statuses invented).
 const STATUS_META: Record<string, { color: string; label: string }> = {
-  in_progress: { color: "#2563EB", label: "Order In Progress" },
-  pending_payment: { color: "#D97706", label: "Order Confirmed" },
-  completed: { color: "#16A34A", label: "Order Delivered" },
-  cancelled: { color: "#DC2626", label: "Order Cancelled" },
+  pending_payment: { color: "#D97706", label: "Payment Pending" },
+  payment_done: { color: "#16A34A", label: "Booking Confirmed" },
+  documents_pending: { color: "#D97706", label: "Documents Pending" },
+  pending_documents: { color: "#D97706", label: "Documents Pending" },
+  documents_uploaded: { color: "#7C3AED", label: "Documents Uploaded" },
+  in_progress: { color: "#2563EB", label: "In Progress" },
+  completed: { color: "#16A34A", label: "Completed" },
+  cancelled: { color: "#DC2626", label: "Cancelled" },
 };
 
 const PURPLE = "#8665FF";
@@ -254,6 +260,7 @@ function ServiceOrderRow({
             </Text>
           </View>
           <Text style={styles.actionText}>
+            {Number(order.offer_item_count) > 0 ? `${order.offer_item_count} on offer · ` : ''}
             View Order
           </Text>
         </View>
@@ -291,6 +298,7 @@ function FilterBottomSheet({
   onApply: (time: string, status: string) => void;
   servicesTheme: ServicesTheme;
 }) {
+  const { t: translateUi } = useTranslation('common');
   const [selectedTime, setSelectedTime] = useState(currentTime);
   const [selectedStatus, setSelectedStatus] = useState(currentStatus);
 
@@ -308,18 +316,18 @@ function FilterBottomSheet({
         <View style={[styles.handle, { backgroundColor: servicesTheme.colors.divider }]} />
 
         <View style={styles.sheetHeader}>
-          <Text style={[styles.sheetTitle, { color: servicesTheme.colors.textStrong }]}>Filter Orders</Text>
+          <Text style={[styles.sheetTitle, { color: servicesTheme.colors.textStrong }]}>{translateUi('common:filterOrders')}</Text>
           <TouchableOpacity
             onPress={() => {
               setSelectedTime("");
               setSelectedStatus("");
             }}
           >
-            <Text style={styles.resetText}>Reset</Text>
+            <Text style={styles.resetText}>{translateUi('common:reset')}</Text>
           </TouchableOpacity>
         </View>
 
-        <Text style={[styles.sectionLabel, { color: servicesTheme.colors.muted }]}>Order Time</Text>
+        <Text style={[styles.sectionLabel, { color: servicesTheme.colors.muted }]}>{translateUi('common:orderTime')}</Text>
         <View style={styles.chipGrid}>
           {TIME_FILTERS.map(item => (
             <TouchableOpacity
@@ -345,7 +353,7 @@ function FilterBottomSheet({
           ))}
         </View>
 
-        <Text style={[styles.sectionLabel, { color: servicesTheme.colors.muted }]}>Order Status</Text>
+        <Text style={[styles.sectionLabel, { color: servicesTheme.colors.muted }]}>{translateUi('common:orderStatus')}</Text>
         <View style={styles.chipGrid}>
           {STATUS_FILTERS.map(item => (
             <TouchableOpacity
@@ -381,7 +389,7 @@ function FilterBottomSheet({
             end={{ x: 1, y: 0 }}
             style={styles.applyBtn}
           >
-            <Text style={styles.applyBtnText}>Apply Filters</Text>
+            <Text style={styles.applyBtnText}>{translateUi('common:applyFilters')}</Text>
           </LinearGradient>
         </TouchableOpacity>
       </View>
@@ -390,6 +398,7 @@ function FilterBottomSheet({
 }
 
 export default function MyOrder() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const servicesTheme = useServicesTheme();
   const { isAuthenticated } = useAuth();
@@ -496,7 +505,7 @@ export default function MyOrder() {
         <View style={[styles.searchBox, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
           <MaterialCommunityIcons name="magnify" size={20} color={servicesTheme.colors.muted} />
           <TextInput
-            placeholder="Search your orders here"
+            placeholder={translateUi('common:searchOrders')}
             placeholderTextColor={servicesTheme.colors.subtle}
             style={[styles.searchInput, { color: servicesTheme.colors.text }]}
             value={searchQuery}
@@ -515,13 +524,13 @@ export default function MyOrder() {
           activeOpacity={0.78}
         >
           <MaterialCommunityIcons name="tune-variant" size={20} color={servicesTheme.colors.muted} />
-          <Text style={[styles.filterText, { color: servicesTheme.colors.muted }]}>Filters</Text>
+          <Text style={[styles.filterText, { color: servicesTheme.colors.muted }]}>{translateUi('common:filters')}</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.statsRow}>
         <LinearGradient colors={servicesTheme.isDark ? ["#132016", "#111113"] : ["#EFFFF4", "#DDFFE8"]} style={[styles.statCard, { borderColor: servicesTheme.colors.border }]}>
-          <Text style={styles.statLabel}>Coins Earned Till Date:</Text>
+          <Text style={styles.statLabel}>RP Points Earned Till Date:</Text>
           <View style={styles.statValueRow}>
             <Coin width={22} height={22} />
             <Text style={styles.statValue}>
@@ -552,13 +561,13 @@ export default function MyOrder() {
         <View style={styles.stateWrap}>
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryBtn} onPress={() => loadOrders(1)}>
-            <Text style={styles.retryText}>Try Again</Text>
+            <Text style={styles.retryText}>{translateUi('common:tryAgain')}</Text>
           </TouchableOpacity>
         </View>
       );
     }
 
-    return <Text style={[styles.emptyText, { color: servicesTheme.colors.muted }]}>No orders found</Text>;
+    return <Text style={[styles.emptyText, { color: servicesTheme.colors.muted }]}>{translateUi('common:noOrders')}</Text>;
   };
 
   return (
@@ -571,7 +580,7 @@ export default function MyOrder() {
         >
           <MaterialCommunityIcons name="chevron-left" size={28} color={servicesTheme.colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.headingTitle, { color: servicesTheme.colors.textStrong }]}>My Orders</Text>
+        <Text style={[styles.headingTitle, { color: servicesTheme.colors.textStrong }]}>{translateUi('common:myOrders')}</Text>
         <TouchableOpacity
           activeOpacity={0.85}
           style={[styles.helpBtn, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}
@@ -583,7 +592,7 @@ export default function MyOrder() {
             color="#EC4899"
             style={styles.helpIcon}
           />
-          <Text style={styles.helpText}>Help</Text>
+          <Text style={styles.helpText}>{translateUi('common:help')}</Text>
         </TouchableOpacity>
       </View>
 

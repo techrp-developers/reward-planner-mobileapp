@@ -114,7 +114,7 @@ android {
         applicationId "com.rewardsplanners"
         minSdkVersion 26
         targetSdkVersion 36
-        versionCode 33
+        versionCode 36
         versionName "1.0"
     }
     signingConfigs {
@@ -125,10 +125,13 @@ android {
             keyPassword 'android'
         }
         release {
-            storeFile file("$projectDir/release-key.keystore")
-            storePassword '123456'
-            keyAlias 'my-key-alias' 
-            keyPassword '123456'
+            storeFile = file(providers.gradleProperty("MYAPP_UPLOAD_STORE_FILE").getOrElse("release-key.keystore"))
+            storePassword = providers.environmentVariable("REWARDSPLANNERS_ANDROID_STORE_PASSWORD")
+                    .orElse(providers.gradleProperty("MYAPP_UPLOAD_STORE_PASSWORD")).orNull
+            keyAlias = providers.environmentVariable("REWARDSPLANNERS_ANDROID_KEY_ALIAS")
+                    .orElse(providers.gradleProperty("MYAPP_UPLOAD_KEY_ALIAS")).orNull
+            keyPassword = providers.environmentVariable("REWARDSPLANNERS_ANDROID_KEY_PASSWORD")
+                    .orElse(providers.gradleProperty("MYAPP_UPLOAD_KEY_PASSWORD")).orNull
         }
     }
     buildTypes {
@@ -150,6 +153,7 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     // Keep Fresco add-ons aligned with the Fresco version pulled by react-android.
     implementation("com.facebook.fresco:webpsupport:3.6.0")

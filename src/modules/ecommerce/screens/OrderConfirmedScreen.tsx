@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,11 +12,14 @@ import { HomeStackParamList } from "../navigation/types";
 import OrderStatusJourney, { OrderStatusItem } from "../../common/order/OrderStatusJourney";
 import DeliveryDetailsCard from "../../common/order/DeliveryDetailsCard";
 import PriceDetailsCard from "../../common/order/PriceDetailsCard";
+import OfferDetails from '../../common/order/OfferDetails';
+import type { AppliedOffer } from '../../common/order/appliedOffer';
 import InvoiceAndServiceBanner from "../../common/order/InvoiceAndServiceBanner";
 import ProductCarousel from "../components/order/ProductCarousel";
-import { fetchOrderDetails } from "../api/OrderApi";
+import { fetchOrderDetails, OrderItemReturnRequest } from "../api/OrderApi";
 import { fetchAllProducts, getProductImageUrl } from "../api/ProductApi";
 import { useAppTheme } from "../../../theme/ThemeContext";
+import { ORDER_PAYMENT_FLOW_ROUTES } from "../../common/order/returnToModuleHome";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type OrderConfirmedRoute = RouteProp<HomeStackParamList, "OrderConfirmedScreen">;
@@ -49,6 +53,7 @@ type OrderDetailsResponse = {
         landmark?: string;
     };
     items?: Array<{
+        offer?: AppliedOffer | null;
         order_item_id: number;
         vendor_order_id?: number | null;
         shipment_id?: number | null;
@@ -76,6 +81,8 @@ type OrderDetailsResponse = {
             submitted: boolean;
             review_id: number | null;
         };
+        open_box_delivery?: boolean;
+        return_request?: OrderItemReturnRequest;
     }>;
     shipments?: Array<{
         vendor_id?: number;
@@ -118,7 +125,6 @@ type OrderDetailsResponse = {
         reward_coins_used?: number;
         reward_coins_earned?: number;
         reward_coins_potential?: number;
-        bag_discount?: number;
         order_total?: string | number;
     };
 };
@@ -159,9 +165,17 @@ const toTitleCase = (value?: string) => {
 };
 
 export default function OrderConfirmedScreen() {
+  const { t: translateUi } = useTranslation('common');
     const navigation = useNavigation<Nav>();
     const route = useRoute<OrderConfirmedRoute>();
     const { isDark, theme } = useAppTheme();
+    const helpContext = navigation.getState().routeNames.map(String).includes('ServiceOrderDetail')
+        ? 'services'
+        : 'ecommerce';
+    const handleHelpPress = useCallback(
+        () => navigation.navigate('HelpForm', { context: helpContext }),
+        [helpContext, navigation],
+    );
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -385,7 +399,6 @@ export default function OrderConfirmedScreen() {
     const rewardCoinsEarned = Number(orderData?.summary?.reward_coins_earned ?? 0);
     const rewardCoinsPotential = Number(orderData?.summary?.reward_coins_potential ?? 0);
     const isRewardCredited = Boolean(orderData?.order?.is_reward_credited);
-    const bagDiscount = Number(orderData?.summary?.bag_discount ?? 0);
     const orderTotal = Number(orderData?.summary?.order_total ?? orderData?.order?.total_amount ?? 0);
 
     const cancellationGrace = orderData?.order?.cancellation_grace;
@@ -421,13 +434,36 @@ export default function OrderConfirmedScreen() {
         });
     };
 
+    const openItemReturnScreen = (item: NonNullable<OrderDetailsResponse["items"]>[number], meta: string) => {
+        navigation.navigate("ItemReturnRequest", {
+            orderItemId: Number(item.order_item_id),
+            orderId: Number(orderData?.order?.order_id),
+            orderRef: orderData?.order?.order_ref,
+            productTitle: [item.brand_name, item.product_name].filter(Boolean).join(" "),
+            productMeta: meta,
+            canReturn: Boolean(item.return_request?.can_return),
+            canReplace: Boolean(item.return_request?.can_replace),
+            windowEndsAt: item.return_request?.window_ends_at ?? null,
+        });
+    };
+
+    const openItemReturnStatus = (item: NonNullable<OrderDetailsResponse["items"]>[number]) => {
+        navigation.navigate("ItemReturnDetails", {
+            orderItemId: Number(item.order_item_id),
+        });
+    };
+
     if (loading) {
         return (
-            <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+            <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
                 <OrderHeading
-                    title="Order Confirmed"
-                    onBackPress={() => navigation.goBack()}
+                    title={translateUi('common:orderConfirmed')}
                     isDark={isDark}
+                    showHomeButton
+                    interceptSystemBack
+                    fallbackRouteNames={["MyOrder", "Home"]}
+                    blockedPreviousRouteNames={ORDER_PAYMENT_FLOW_ROUTES}
+                    onHelpPress={handleHelpPress}
                 />
                 <View style={styles.centeredState}>
                     <ActivityIndicator size="large" color={theme.primary} />
@@ -439,11 +475,15 @@ export default function OrderConfirmedScreen() {
 
     if (error || !orderData?.order) {
         return (
-            <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+            <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
                 <OrderHeading
-                    title="Order Confirmed"
-                    onBackPress={() => navigation.goBack()}
+                    title={translateUi('common:orderConfirmed')}
                     isDark={isDark}
+                    showHomeButton
+                    interceptSystemBack
+                    fallbackRouteNames={["MyOrder", "Home"]}
+                    blockedPreviousRouteNames={ORDER_PAYMENT_FLOW_ROUTES}
+                    onHelpPress={handleHelpPress}
                 />
                 <View style={styles.centeredState}>
                     <Text style={styles.errorText}>{error || "Unable to load order details."}</Text>
@@ -453,11 +493,15 @@ export default function OrderConfirmedScreen() {
     }
 
     return (
-        <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+        <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
             <OrderHeading
-                title="Order Confirmed"
-                onBackPress={() => navigation.goBack()}
+                title={translateUi('common:orderConfirmed')}
                 isDark={isDark}
+                showHomeButton
+                interceptSystemBack
+                fallbackRouteNames={["MyOrder", "Home"]}
+                blockedPreviousRouteNames={ORDER_PAYMENT_FLOW_ROUTES}
+                onHelpPress={handleHelpPress}
             />
 
             <ScrollView
@@ -517,6 +561,15 @@ export default function OrderConfirmedScreen() {
                             const cancellation = item.cancellation;
                             const feedback = item.feedback;
                             const hasCancellationRequest = !!cancellation?.status;
+                            const returnRequest = item.return_request;
+                            const hasReturnRequest = !!returnRequest?.status;
+                            const canRequestReturn = !!(returnRequest?.can_return || returnRequest?.can_replace);
+                            const returnActionLabel = returnRequest?.can_return && returnRequest?.can_replace
+                                ? "Return / Replace"
+                                : returnRequest?.can_replace
+                                    ? "Replace Item"
+                                    : "Return Item";
+                            const returnTypeLabel = returnRequest?.request_type === "replacement" ? "Replacement" : "Return";
 
                             return (
                                 <View key={item.order_item_id} style={[styles.reviewItemRow, { borderTopColor: theme.border }]}>
@@ -527,9 +580,15 @@ export default function OrderConfirmedScreen() {
                                         <Text style={[styles.reviewItemMeta, { color: theme.secondaryText }]} numberOfLines={1}>
                                             {meta}
                                         </Text>
+                                        <OfferDetails item={item} />
                                         {item.shipping_status ? (
                                             <Text style={[styles.reviewItemStatus, { color: theme.secondaryText }]} numberOfLines={1}>
                                                 {toTitleCase(item.shipping_status)}
+                                            </Text>
+                                        ) : null}
+                                        {item.open_box_delivery && item.shipping_status !== "delivered" ? (
+                                            <Text style={[styles.openBoxNote, { color: isDark ? "#93C5FD" : "#1D4ED8" }]}>
+                                                Open box delivery: check the product in front of the delivery agent before accepting it.
                                             </Text>
                                         ) : null}
                                     </View>
@@ -567,6 +626,38 @@ export default function OrderConfirmedScreen() {
                                             </TouchableOpacity>
                                         ) : null}
 
+                                        {hasReturnRequest ? (
+                                            <TouchableOpacity
+                                                style={[
+                                                    styles.reviewButton,
+                                                    {
+                                                        backgroundColor: isDark ? "#132235" : "#EFF6FF",
+                                                        borderColor: isDark ? "#1E3A5F" : "#BFDBFE",
+                                                    },
+                                                ]}
+                                                activeOpacity={0.82}
+                                                onPress={() => openItemReturnStatus(item)}
+                                            >
+                                                <Text style={[styles.reviewButtonText, { color: "#2563EB" }]}>
+                                                    {returnTypeLabel} {toTitleCase(returnRequest?.status || "")}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        ) : canRequestReturn ? (
+                                            <TouchableOpacity
+                                                style={[
+                                                    styles.reviewButton,
+                                                    {
+                                                        backgroundColor: isDark ? "#132235" : "#EFF6FF",
+                                                        borderColor: isDark ? "#1E3A5F" : "#BFDBFE",
+                                                    },
+                                                ]}
+                                                activeOpacity={0.82}
+                                                onPress={() => openItemReturnScreen(item, meta)}
+                                            >
+                                                <Text style={[styles.reviewButtonText, { color: "#2563EB" }]}>{returnActionLabel}</Text>
+                                            </TouchableOpacity>
+                                        ) : null}
+
                                         {feedback?.can_submit ? (
                                             <TouchableOpacity
                                                 style={[
@@ -598,9 +689,9 @@ export default function OrderConfirmedScreen() {
                     phone={orderData.address?.phone || "-"}
                 />
                 <PriceDetailsCard
+                    offerSavings={(orderData.items ?? []).reduce((sum, item) => sum + Number(item.offer?.savings || 0), 0)}
                     itemTotal={itemTotal}
                     deliveryFee={shippingTotal}
-                    bagDiscount={bagDiscount}
                     rewardDiscount={rewardDiscount}
                     orderTotal={orderTotal}
                     rewardEarned={rewardCoinsEarned}
@@ -692,6 +783,12 @@ const styles = StyleSheet.create({
         marginTop: 2,
         fontSize: 12,
         fontWeight: "600",
+    },
+    openBoxNote: {
+        marginTop: 4,
+        fontSize: 11,
+        fontWeight: "600",
+        lineHeight: 15,
     },
     itemActions: {
         alignItems: "flex-end",

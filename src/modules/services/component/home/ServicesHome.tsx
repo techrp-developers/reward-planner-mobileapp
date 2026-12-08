@@ -1,131 +1,142 @@
-import React, { useEffect, useRef } from 'react';
+import { queryClient } from '../../../../query/queryClient';
+import ModuleSkeleton from '../../../common/components/ModuleSkeleton';
+import React from 'react';
 import {
-  Animated,
   View,
   Text,
   StyleSheet,
-  Image,
-  TouchableOpacity,
-
+  useWindowDimensions,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import CachedImage from '../../../common/components/CachedImage';
+import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
+import type { HomeCategoryItem, HomeDestination, SectionOf } from '../../types/ServiceHomeTypes';
+import HomeSectionHeader, { HOME_COLORS, HOME_PAGE_MARGIN, HOME_SECTION_GAP } from './HomeSectionHeader';
+import { homeTilePastel } from '../../theme/homePastels';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import type { HomeStackParamList } from '../../navigation/type';
 
-import {
-  getAllServiceCategories,
-  getServiceByCategory,
-} from '../../api/ServiceAPI';
+import { getServiceByCategory } from '../../api/ServiceAPI';
 import { prefetchService } from '../../utils/serviceCache';
 import { getServiceImageUrl } from '../../utils/serviceImage';
-import SkeletonBox from '../constant/SkeletonBox';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import {
+  categoryDescriptorFrom,
+  fetchServiceCategories,
+  SERVICE_CATEGORIES_QUERY_KEY,
+  SERVICE_CATEGORIES_STALE_TIME,
+  useThemeFor,
+  type CategoryDescriptor,
+} from '../../theme/serviceTheme';
 
-type CardType = 'small' | 'wide' | 'narrow';
-const SERVICE_CATEGORIES_QUERY_KEY = ['services', 'categories'] as const;
-const SERVICE_CATEGORIES_STALE_TIME = 10 * 60 * 1000;
+type ExploreProps = { section: SectionOf<'category_grid'> };
 
-function ServiceHomeSkeleton() {
-  const servicesTheme = useServicesTheme();
-  const pulse = useRef(new Animated.Value(0)).current;
+/**
+ * Figma Explore tile: a compact pastel rectangle holding the category's
+ * illustration, with the name underneath on the white page (never inside the
+ * colour). Tiles in a row share the same height whatever the name length.
+ */
+export function CategoryTile({ title, subtitle, image, category, tileColor, width, onPress }: {
+  title: string;
+  subtitle?: string | null;
+  image: string | null;
+  /** Which category theme the fallback tint comes from. */
+  category: CategoryDescriptor;
+  /** Manager-configured tile colour (light mode only); always wins. */
+  tileColor?: string | null;
+  width: number;
+  onPress: () => void;
+}) {
+  const { colors, isDark } = useServicesTheme();
+  const theme = useThemeFor(category);
+  const tileHeight = Math.round(Math.min(Math.max(width * 0.68, 70), 80));
+  const art = Math.round(Math.min(Math.max(tileHeight * 0.64, 44), 52));
+  const fill = isDark ? theme.iconBg : homeTilePastel(title, theme.primary, tileColor);
+  return (
+    <ServiceCardPressable
+      onPress={onPress}
+      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      style={[dynamicStyles.tileWrap, { width }]}
+    >
+      <View style={[dynamicStyles.tile, { height: tileHeight, backgroundColor: fill }]}>
+        <CachedImage uri={image} style={{ width: art, height: art }} resizeMode="contain" />
+      </View>
+      <Text style={[dynamicStyles.label, { color: isDark ? colors.text : HOME_COLORS.text }]} numberOfLines={2}>{title}</Text>
+      {subtitle ? <Text style={[dynamicStyles.sublabel, { color: isDark ? colors.muted : HOME_COLORS.muted }]} numberOfLines={1}>{subtitle}</Text> : null}
+    </ServiceCardPressable>
+  );
+}
 
-  useEffect(() => {
-    const anim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 750, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 750, useNativeDriver: true }),
-      ]),
-    );
-    anim.start();
-    return () => anim.stop();
-  }, [pulse]);
+function DynamicExploreServices({ section }: ExploreProps) {
+  const { width } = useWindowDimensions();
+  const openDestination = useServiceHomeNavigation();
+  const columns = section.columns ?? 3;
+  const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - EXPLORE_GAP * (columns - 1)) / columns);
+
+  const onPress = (item: HomeCategoryItem) => openDestination(item.navigation, item.title);
+  const onSeeAll = (destination: HomeDestination, title: string) => openDestination(destination, title);
 
   return (
-    <View>
-      {/* Row 1: three equal small cards */}
-      <View style={styles.row}>
-        {[0, 1, 2].map(i => (
-          <View key={i} style={[styles.card, styles.smallCard, styles.skeletonCard, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }]}>
-            <SkeletonBox pulse={pulse} width="65%" height={14} style={styles.skeletonTitle} />
-            <SkeletonBox pulse={pulse} width={52} height={52} borderRadius={8} style={styles.skeletonImage} />
-          </View>
+    <View style={dynamicStyles.section}>
+      <HomeSectionHeader title={section.title} subtitle={section.subtitle} seeAll={section.see_all} onSeeAll={onSeeAll} />
+      <View style={dynamicStyles.grid}>
+        {section.items.map((item) => (
+          <CategoryTile
+            key={item.key}
+            title={item.title}
+            subtitle={item.subtitle}
+            image={item.icon_url}
+            category={{ name: item.title }}
+            tileColor={item.background_color}
+            width={tileWidth}
+            onPress={() => onPress(item)}
+          />
         ))}
-      </View>
-      {/* Row 2: wide card + narrow card */}
-      <View style={styles.row}>
-        <View style={[styles.card, styles.wideCard, styles.skeletonCard, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }]}>
-          <SkeletonBox pulse={pulse} width="55%" height={14} style={styles.skeletonTitle} />
-          <SkeletonBox pulse={pulse} width={76} height={76} borderRadius={8} style={styles.skeletonImage} />
-        </View>
-        <View style={[styles.card, styles.narrowCard, styles.skeletonCard, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }]}>
-          <SkeletonBox pulse={pulse} width="70%" height={14} style={styles.skeletonTitle} />
-          <SkeletonBox pulse={pulse} width={56} height={56} borderRadius={8} style={styles.skeletonImage} />
-        </View>
       </View>
     </View>
   );
 }
 
-const Card = ({
-  title,
-  imageUrl,
-  type,
-  onPress,
-}: {
-  title: string;
-  imageUrl: string;
-  type: CardType;
-  onPress?: () => void;
-}) => {
-  const servicesTheme = useServicesTheme();
-  const sizeStyle =
-    type === 'wide'
-      ? styles.wideCard
-      : type === 'narrow'
-        ? styles.narrowCard
-        : styles.smallCard;
+export default function ServicesHome({ section }: Partial<ExploreProps> = {}) {
+  return section ? <DynamicExploreServices section={section} /> : <LegacyServicesHome />;
+}
 
-  return (
-    <TouchableOpacity
-      activeOpacity={0.85}
-      onPress={onPress}
-      style={[styles.card, sizeStyle, { borderColor: servicesTheme.colors.border }]}
-    >
-      <LinearGradient
-        colors={servicesTheme.gradients.card}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
+/** Figma: 12 dp between tiles, 16 dp between rows. */
+const EXPLORE_GAP = 12;
 
-      <Text style={[styles.title, { color: servicesTheme.colors.textStrong }]} numberOfLines={2} ellipsizeMode="tail">
-        {title}
-      </Text>
+const dynamicStyles = StyleSheet.create({
+  section: { marginTop: HOME_SECTION_GAP },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    paddingHorizontal: HOME_PAGE_MARGIN,
+    columnGap: EXPLORE_GAP,
+    rowGap: 16,
+  },
+  tileWrap: { alignItems: 'center', borderRadius: 14 },
+  tile: { width: '100%', borderRadius: 15, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  label: { marginTop: 7, fontSize: 13.5, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
+  sublabel: { fontSize: 11.5, lineHeight: 15, textAlign: 'center', marginTop: 1 },
+  legacyTitle: { paddingHorizontal: HOME_PAGE_MARGIN, marginBottom: 12, fontSize: 17.5, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
+});
 
-      <View style={styles.imageWrap}>
-        <Image
-          source={{ uri: imageUrl }}
-          style={[
-            styles.cardImage,
-            type === 'wide' ? styles.wideImage : styles.smallImage,
-          ]}
-          resizeMode="contain"
-        />
-      </View>
-    </TouchableOpacity>
-  );
-};
+export const prefetchServiceCategories = () => queryClient.prefetchQuery({
+  queryKey: SERVICE_CATEGORIES_QUERY_KEY,
+  queryFn: fetchServiceCategories,
+  staleTime: SERVICE_CATEGORIES_STALE_TIME,
+});
 
-export default function ServicesHome() {
+function LegacyServicesHome() {
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
+  const { width } = useWindowDimensions();
+  const { colors } = useServicesTheme();
+  const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - EXPLORE_GAP * 2) / 3);
   const { data: categories = [], isLoading: loading } = useQuery({
     queryKey: SERVICE_CATEGORIES_QUERY_KEY,
-    queryFn: async () => {
-      const data = await getAllServiceCategories();
-      return Array.isArray(data) ? data : [];
-    },
+    queryFn: fetchServiceCategories,
     staleTime: SERVICE_CATEGORIES_STALE_TIME,
     gcTime: 30 * 60 * 1000,
     refetchOnMount: false,
@@ -181,11 +192,11 @@ export default function ServicesHome() {
         }
 
         // Last resort for malformed direct response
-        navigation.navigate('Government_Document_Screen', { categoryId });
+        navigation.navigate('Government_Document_Screen', { categoryId, title });
         return;
       }
 
-      navigation.navigate('Government_Document_Screen', { categoryId });
+      navigation.navigate('Government_Document_Screen', { categoryId, title });
       return;
     } catch {
       const parentNav = (navigation as any).getParent?.();
@@ -197,103 +208,27 @@ export default function ServicesHome() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={dynamicStyles.section}>
       {loading ? (
-        <ServiceHomeSkeleton />
-      ) : (
-        <View style={styles.row}>
-          {categories.map((item, index) => {
-            const cardType: CardType = index === 3 ? 'wide' : index === 4 ? 'narrow' : 'small';
-
-            return (
-              <Card
+        <ModuleSkeleton variant="services" height={104} />
+      ) : categories.length ? (
+        <>
+          <Text style={[dynamicStyles.legacyTitle, { color: colors.text }]} accessibilityRole="header">Explore Categories</Text>
+          <View style={dynamicStyles.grid}>
+            {categories.map((item) => (
+              <CategoryTile
                 key={item.id}
                 title={item.name}
-
-                imageUrl={getServiceImageUrl(item.icon, 'small')}
-                type={cardType}
-                onPress={() => {
-                  handleCategoryPress(item);
-                }}
+                image={getServiceImageUrl(item.icon, 'small')}
+                category={categoryDescriptorFrom(item)}
+                width={tileWidth}
+                onPress={() => { void handleCategoryPress(item); }}
               />
-            );
-          })}
-        </View>
-      )}
+            ))}
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 16,
-    marginTop: 12,
-  },
-
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-
-  card: {
-    borderRadius: 16,
-    height: 120,
-    marginBottom: 8,
-    padding: 12,
-    overflow: 'hidden',
-    borderWidth: 1.2,
-    borderColor: 'rgba(101, 73, 195, 0.18)',
-  },
-
-  /* GRID SIZES */
-  smallCard: {
-    width: '31.5%',
-  },
-
-  wideCard: {
-    width: '65.5%',
-    height: 120,
-  },
-
-  narrowCard: {
-    width: '31.5%',
-  },
-
-  title: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#374151',
-    lineHeight: 18,
-  },
-
-  imageWrap: {
-    position: 'absolute',
-    right: 4,
-    bottom: 4,
-  },
-
-  cardImage: {
-    width: 72,
-    height: 72,
-  },
-  smallImage: {
-    width: 72,
-    height: 72,
-  },
-  wideImage: {
-    width: 150,
-    height: 86,
-  },
-  skeletonCard: {
-    backgroundColor: '#F7F7FA',
-  },
-  skeletonTitle: {
-    marginTop: 4,
-  },
-  skeletonImage: {
-    position: 'absolute',
-    right: 12,
-    bottom: 12,
-  },
-});
 

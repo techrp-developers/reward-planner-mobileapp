@@ -30,64 +30,13 @@ export const setSessionHandlers = (handlers: SessionHandlers | null) => {
   sessionHandlers = handlers;
 };
 
+// Latest in-memory access token, including one rotated by the refresh interceptor.
+export const getSessionAccessToken = () => sessionHandlers?.getAccessToken?.() ?? null;
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 20000,
 });
-
-// Diagnostic-only request/response logging, gated behind __DEV__ so it
-// never ships to production. Registered FIRST on both the bare `axios`
-// singleton and the `api` instance (below), so it observes the raw
-// request/response/error before the token-attach and refresh-retry
-// interceptors touch anything — this distinguishes three failure modes
-// that otherwise all look identical from the UI ("nothing happens"):
-// server responded with an error, request sent but no response at all
-// (wrong IP/port, cleartext blocked, server down), or the request never
-// left the device (bug before the network call).
-const logRequest = (config: InternalAxiosRequestConfig) => {
-  if (__DEV__) {
-    console.log(`[API →] ${config.method?.toUpperCase()} ${config.baseURL ?? ""}${config.url}`, {
-      data: config.data,
-    });
-  }
-  return config;
-};
-
-const logRequestError = (error: unknown) => {
-  if (__DEV__) {
-    console.log("[API → ERROR]", error);
-  }
-  return Promise.reject(error);
-};
-
-const logResponse = (response: AxiosResponse) => {
-  if (__DEV__) {
-    console.log(`[API ←] ${response.status} ${response.config.url}`, response.data);
-  }
-  return response;
-};
-
-const logResponseError = (error: AxiosError) => {
-  if (__DEV__) {
-    if (error.response) {
-      console.log(`[API ← ERROR] ${error.response.status} ${error.config?.url}`, error.response.data);
-    } else if (error.request) {
-      console.log("[API ← NO RESPONSE] request sent but no response received", {
-        url: error.config?.url,
-        baseURL: error.config?.baseURL,
-        message: error.message,
-      });
-    } else {
-      console.log("[API ← SETUP ERROR] request never sent", error.message);
-    }
-  }
-  return Promise.reject(error);
-};
-
-axios.interceptors.request.use(logRequest, logRequestError);
-axios.interceptors.response.use(logResponse, logResponseError);
-api.interceptors.request.use(logRequest, logRequestError);
-api.interceptors.response.use(logResponse, logResponseError);
 
 const applyNoStoreHeaders = (config: InternalAxiosRequestConfig) => {
   const nextConfig = config;
@@ -139,20 +88,16 @@ const flushQueuedRequests = (
   });
 };
 
-// Unified passwordless OTP auth (v5) — pre-session calls that must never
-// carry a stale Authorization header or trigger the refresh-token dance on
-// a 401/404 (e.g. /check 404s on purpose for unregistered identifiers).
-// The old password system (/login, /register, /verify-email) and the old
-// split mobile/email routes all 404 on the backend now and nothing in this
-// app calls them — not whitelisted here since they're genuinely dead.
 const isAuthEndpoint = (url?: string) => {
   if (!url) return false;
   return (
-    url.includes("/v1/auth/check") ||
+    url.includes("/v1/auth/login") ||
     url.includes("/v1/auth/request-otp") ||
     url.includes("/v1/auth/verify-otp") ||
+    url.includes("/v1/auth/register") ||
     url.includes("/v1/auth/refresh") ||
-    url.includes("/v1/auth/logout")
+    url.includes("/v1/auth/logout") ||
+    url.includes("/v1/auth/verify-email")
   );
 };
 
@@ -160,6 +105,19 @@ const isAuthEndpoint = (url?: string) => {
 api.interceptors.request.use((config) => {
   const nextConfig = applyNoStoreHeaders(config);
   const token = sessionHandlers?.getAccessToken?.();
+  const isAuthRequest = isAuthEndpoint(nextConfig.url);
+
+  if (isAuthRequest) {
+    const headers: any = nextConfig.headers;
+    if (headers && typeof headers.delete === "function") {
+      headers.delete("Authorization");
+    } else if (headers) {
+      delete headers.Authorization;
+      delete headers.authorization;
+    }
+
+    return nextConfig;
+  }
 
   if (token) {
     const headers: any = nextConfig.headers;

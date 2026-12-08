@@ -1,4 +1,5 @@
 
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
@@ -8,13 +9,11 @@ import {
   Text,
   TouchableOpacity,
   Image as RNImage,
-  Animated,
   Alert,
-  Linking,
 } from "react-native";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueries } from "@tanstack/react-query";
 import HomeSectionSkeleton from "./HomeSectionSkeleton";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useIsFocused } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import LinearGradient from "react-native-linear-gradient";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
@@ -24,6 +23,7 @@ import {
   fetchProductDetailsByID,
 } from "../../api/ProductApi";
 import { getCampaignHome, getCampaignProducts } from "../../api/CampaignAPI";
+import { openCampaignPoster } from '../../utils/campaignNavigation';
 import { queryClient } from "../../../../query/queryClient";
 import { HomeStackParamList } from "../../navigation/types";
 import BgSales from "../../../../assets/homepage/Flash_Sale_Bg.svg";
@@ -33,30 +33,24 @@ import {
   productDetailsQueryKey,
 } from "../../navigation/navigationPerformance";
 import { useAppTheme } from "../../../../theme/ThemeContext";
-import { normalizeLocalCmsImageUrl } from "../../../../config/apiConfig";
-import { useProductContent } from "../../hooks/useProductContent";
-import type { ContentZoneImage } from "../../api/ProductContentApi";
+import CmsBannerCopy from "../../../common/cms/CmsBannerCopy";
+import type { CmsModuleKey } from "../../../common/cms/cmsContentApi";
+import { useModuleContent, moduleContentQueryOptions } from "../../../common/cms/useModuleContent";
+import { getCmsPromotionPress, type CmsPromotionNavigation } from "../../utils/cmsBannerNavigation";
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 // Responsive constants
 const OFFER_WIDTH = SCREEN_WIDTH * 0.38;
-// CMS offers assets are authored at 720x900. Keep every slide at the same
-// 4:5 frame and use contain so the full source image remains visible.
-const OFFER_BANNER_ASPECT_RATIO = 4 / 5;
+const OFFER_HEIGHT = OFFER_WIDTH * 1.25;
 const CARD_WIDTH = Math.round(Math.min(Math.max(SCREEN_WIDTH * 0.33, 120), 170));
 const IMAGE_BOX_HEIGHT = Math.round(CARD_WIDTH * 0.72);
 const CARD_MARGIN = 8;
 const CAMPAIGN_HOME_QUERY_KEY = ["ecommerce", "home", "campaign-home"] as const;
 const FLASH_PRODUCTS_QUERY_KEY = (campaignId: number | string) =>
   ["ecommerce", "home", "flash-products", campaignId] as const;
-// The campaign-home endpoint can omit flash_sales even while the dedicated
-// flash-sale campaign remains available. Keep the configured campaign visible
-// until the API starts returning an active flash sale again.
-const DEFAULT_FLASH_CAMPAIGN_ID = 4;
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
-// Self-contained renderer for each independent offers_banner slide.
 const OfferSlideImage = React.memo(({ uri }: { uri: string | null | undefined }) => {
   const { isDark } = useAppTheme();
   const [failed, setFailed] = useState(false);
@@ -65,32 +59,24 @@ const OfferSlideImage = React.memo(({ uri }: { uri: string | null | undefined })
     setFailed(false);
   }, [uri]);
 
-  const handleLoad = () => {
-    if (__DEV__) {
-      console.log("[CMS] Offers banner image loaded", { url: uri });
-    }
-  };
-
-  const handleError = () => {
-    setFailed(true);
-    if (__DEV__) {
-      console.error("[CMS] Offers banner image failed", { url: uri });
-    }
-  };
-
   const showImage = !!uri && !failed;
-  const baseStyle = isDark ? styles.offerImageBaseDark : styles.offerImageBaseLight;
 
   return (
-    <View style={styles.offerImageRoot}>
-      <View style={[StyleSheet.absoluteFill, baseStyle]} />
+    <View
+      style={[
+        styles.offerImage,
+        { backgroundColor: isDark ? "#111827" : "#FFF8E7" },
+      ]}
+    >
       {showImage ? (
-        <Animated.Image
+        <RNImage
           source={{ uri: uri as string }}
           style={StyleSheet.absoluteFill}
           resizeMode="contain"
-          onLoad={handleLoad}
-          onError={handleError}
+          onError={(event) => {
+            console.log('[CMS] Offer image failed:', uri, event.nativeEvent);
+            setFailed(true);
+          }}
         />
       ) : null}
     </View>
@@ -121,6 +107,7 @@ const FlashOfferProductCard = React.memo(({
   item: any;
   shouldLoadImage: boolean;
 }) => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const { isDark, theme } = useAppTheme();
   const [wishLoading, setWishLoading] = useState(false);
@@ -257,7 +244,7 @@ const FlashOfferProductCard = React.memo(({
         rpPriceValue > 0
           ? `₹${rpPriceValue.toLocaleString()}`
           : null,
-      brandName: item.brand || "brand_name",
+      brandName: item.brand || item.brand_name || '',
       productTitle: item.title || item.product_name || "Product Title",
       imageUrl: getProductImageUrl(Array.isArray(item.images) ? item.images[0] : item.image),
     };
@@ -266,9 +253,15 @@ const FlashOfferProductCard = React.memo(({
   const handlePress = () => {
     if (!productId) return;
     handleNavigateWithPrefetch({
-      navigate: () => navigation.navigate("ProductDescription", { productId: String(productId) }),
-      queryKey: productDetailsQueryKey(String(productId)),
-      queryFn: () => fetchProductDetailsByID(String(productId)),
+      navigate: () =>
+        navigation.navigate("ProductDescription", {
+          productId: String(productId),
+          variantId: variantId == null ? undefined : String(variantId),
+          campaignId: item.campaign_id,
+          contentId: item.content_id,
+        }),
+        queryKey: productDetailsQueryKey(String(productId), item.campaign_id, item.content_id),
+        queryFn: () => fetchProductDetailsByID(String(productId), item.campaign_id, item.content_id),
     });
   };
 
@@ -278,12 +271,12 @@ const FlashOfferProductCard = React.memo(({
     const parsedVariantId = Number(resolvedVariantId ?? variantId);
 
     if (!parsedProductId || isNaN(parsedProductId)) {
-      Alert.alert("Wishlist", "Invalid product");
+      Alert.alert(translateUi('common:wishlist'), translateUi('common:invalidProduct'));
       return;
     }
 
     if (!parsedVariantId || isNaN(parsedVariantId)) {
-      Alert.alert("Wishlist", "Product variant is missing");
+      Alert.alert(translateUi('common:wishlist'), translateUi('common:missingVariant'));
       return;
     }
 
@@ -293,7 +286,7 @@ const FlashOfferProductCard = React.memo(({
       setWishlisted(result.wishlisted);
     } catch (error: any) {
       Alert.alert(
-        "Wishlist",
+        translateUi('common:wishlist'),
         error?.response?.data?.message ||
           error?.response?.data?.error ||
           error?.message ||
@@ -346,8 +339,8 @@ const FlashOfferProductCard = React.memo(({
       </View>
 
       <View style={styles.infoArea}>
-        <Text style={[styles.brandText, { color: theme.text }]} numberOfLines={1}>{displayData.brandName.toUpperCase()}</Text>
-        <Text style={[styles.titleText, { color: theme.secondaryText }]} numberOfLines={1}>{displayData.productTitle}</Text>
+        <Text style={[styles.brandText, { color: theme.text }]} numberOfLines={2}>{displayData.productTitle}</Text>
+        <Text style={[styles.titleText, { color: theme.secondaryText }]} numberOfLines={1}>{displayData.brandName}</Text>
 
         <View style={styles.priceRow}>
           <Text style={styles.currentPrice}>₹{displayData.priceText}</Text>
@@ -383,216 +376,138 @@ FlashOfferProductCard.displayName = 'FlashOfferProductCard';
 // ---------------------------------------------------------------------
 // Main Component
 // ---------------------------------------------------------------------
-export default function OfferHome() {
-  const navigation = useNavigation<Nav>();
+type Props = {
+  module?: CmsModuleKey;
+};
+
+// The CMS offers-banner carousel below is module-generic; the flash-sale /
+// campaign / wishlist section is ecommerce (Product) specific business
+// logic and is intentionally NOT parameterized by module.
+export default function OfferHome({ module = "product" }: Props) {
+  const navigation = useNavigation<Nav & CmsPromotionNavigation>();
+  const focused = useIsFocused();
   const { theme } = useAppTheme();
-  const { productContent, isLoading: isProductContentLoading, isError: isProductContentError } = useProductContent();
-  const cmsOffersBanner = productContent?.offers_banner ?? null;
+  const { moduleContent } = useModuleContent(module);
+  const cmsOffersBanner = moduleContent?.offers_banner ?? null;
 
   const { data: campaignHome, isLoading: isCampaignLoading } = useQuery({
     queryKey: CAMPAIGN_HOME_QUERY_KEY,
-    queryFn: getCampaignHome,
-    staleTime: 10 * 60 * 1000,
+    queryFn: () => getCampaignHome(),
+    staleTime: 30 * 1000,
+    refetchInterval: focused ? 30 * 1000 : false,
   });
+  const flashSales = campaignHome?.data?.show_flash_sale === false ? [] : campaignHome?.data?.flash_sales ?? [];
+  const flashCampaignId = flashSales[0]?.campaign_id;
 
-  const flashCampaignId =
-    campaignHome?.data?.flash_sales?.[0]?.campaign_id ?? DEFAULT_FLASH_CAMPAIGN_ID;
-
-  const { data: products = [], isLoading: isProductsLoading } = useQuery({
-    queryKey: FLASH_PRODUCTS_QUERY_KEY(flashCampaignId!),
-    queryFn: () => getCampaignProducts(flashCampaignId!),
-    enabled: flashCampaignId != null,
-    staleTime: 5 * 60 * 1000,
-    select: (res) =>
-      (res.data ?? []).map((p) => ({
+  const flashQueries = useQueries({ queries: flashSales.map(sale => ({
+    queryKey: FLASH_PRODUCTS_QUERY_KEY(sale.campaign_id),
+    queryFn: () => getCampaignProducts(sale.campaign_id),
+    staleTime: 30 * 1000,
+    refetchInterval: focused ? 30 * 1000 : false,
+    select: (res: Awaited<ReturnType<typeof getCampaignProducts>>) =>
+      (res.show_section === false ? [] : res.data ?? []).map((p) => ({
         id: p.id,
+        sale_campaign_id: sale.campaign_id,
         product_id: p.product_id,
         variant_id: p.variant_id,
+        campaign_id: p.campaign_id ?? undefined,
+        content_id: p.content_id ?? undefined,
         product_name: p.product_name,
         title: p.product_name,
         brand: p.brand_name || '',
-        price: p.price ?? p.final_price,
+        price: p.price ?? p.sale_price ?? p.final_price,
         mrp: p.mrp,
-        originalPrice: p.originalPrice ?? p.mrp,
+        originalPrice: p.original_sale_price ?? p.originalPrice ?? p.mrp,
         discount: p.discount,
         rp_price: p.rp_price,
         image: p.image || null,
         images: p.image ? [p.image] : [],
-        is_wishlisted: false,
+        is_wishlisted: p.is_wishlisted ?? p.is_wishlist ?? false,
       })),
-  });
+  })) });
+  const products = flashQueries.flatMap(query => query.data ?? []);
+  const isProductsLoading = flashQueries.some(query => query.isLoading);
 
-  const banner = useMemo(() =>
-    (campaignHome?.data?.posters ?? []).map(p => ({
-      id: p.campaign_id,
-      title: p.title,
-      image: p.banner_image,
-      redirectType: p.redirect_type,
-      redirectId: p.redirect_id,
-      redirectUrl: p.redirect_url,
-    })),
-    [campaignHome]
-  );
-  // Backend already resolved the active campaign/priority/scheduling — this
-  // only turns its content_type into what to render. Prefer the images[]
-  // gallery (sorted, active-only); fall back to the single legacy image_url
-  // for older campaigns that never populated a gallery.
+  const campaignPosters = campaignHome?.data?.posters ?? [];
+
   const cmsOffersSlides = useMemo(() => {
-    if (cmsOffersBanner?.content_type !== 'image') return [];
-
-    const gallery: ContentZoneImage[] = Array.isArray(cmsOffersBanner.images)
-      ? cmsOffersBanner.images
-      : [];
-    const active = gallery
-      .filter((img) => Number(img?.is_active) === 1)
-      .slice()
-      .sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
-
-    if (active.length > 0) {
-      return active
-        .map((img) => ({
-          id: String(img.image_id ?? `${cmsOffersBanner.content_id}_${img.sort_order}`),
-          url: normalizeLocalCmsImageUrl(img.image_url) || '',
-        }))
-        .filter((slide) => !!slide.url);
+    if (cmsOffersBanner?.content_type !== "image") return [];
+    if (!cmsOffersBanner.images?.length) {
+      return cmsOffersBanner.image_url
+        ? [{ id: String(cmsOffersBanner.content_id), url: cmsOffersBanner.image_url, image: undefined }]
+        : [];
     }
-
-    const legacyUrl = normalizeLocalCmsImageUrl(cmsOffersBanner.image_url);
-    return legacyUrl ? [{ id: `legacy_${cmsOffersBanner.content_id}`, url: legacyUrl }] : [];
+    return cmsOffersBanner.images
+      .filter((image) => Number(image.is_active) === 1 && Boolean(image.image_url))
+      .sort((a, b) => Number(a.sort_order) - Number(b.sort_order))
+      .map((image) => ({
+        id: String(image.image_id ?? `${cmsOffersBanner.content_id}_${image.sort_order}`),
+        url: image.image_url,
+        image,
+      }));
   }, [cmsOffersBanner]);
 
-  const hasCmsOffersColor = cmsOffersSlides.length === 0 && !!cmsOffersBanner?.color_value;
-  const shouldShowCmsOffersBanner = !!cmsOffersBanner && (cmsOffersSlides.length > 0 || hasCmsOffersColor);
-
   const flashSalesPoster = useMemo(() => {
+    if (campaignHome?.data?.flash_sales?.length !== 1) return null;
     const flash = campaignHome?.data?.flash_sales?.[0];
     return flash?.banner_image ?? null;
   }, [campaignHome]);
 
-  const handleBannerPress = (offer: typeof banner[number]) => {
-    if (offer.redirectType === 'category' && offer.redirectId != null) {
-      navigation.navigate('Category', {
-        categoryId: offer.redirectId,
-        title: offer.title,
-      });
-    } else if (offer.redirectType === 'url' && offer.redirectUrl) {
-      Linking.openURL(offer.redirectUrl);
-    }
-  };
-
-  useEffect(() => {
-    if (!__DEV__) return;
-    console.log("[CMS] Product content loaded", {
-      isLoading: isProductContentLoading,
-      isError: isProductContentError,
-    });
-    console.log("[CMS] Offers banner:", cmsOffersBanner);
-    console.log("[CMS] Offers banner slides:", cmsOffersSlides);
-  }, [cmsOffersBanner, cmsOffersSlides, isProductContentError, isProductContentLoading]);
-
-  const handleCmsOffersPress = () => {
-    if (!cmsOffersBanner?.redirect_link) return;
-    Linking.openURL(cmsOffersBanner.redirect_link).catch(() => undefined);
-  };
-
-  if (isProductsLoading || isCampaignLoading) {
-    return <HomeSectionSkeleton height={390} backgroundColor={theme.background} />;
-  }
+  const cmsOffers = cmsOffersBanner?.content_type === "color"
+    ? [{ id: String(cmsOffersBanner.content_id), url: null, image: undefined }]
+    : cmsOffersSlides;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Banner Carousel */}
-      {shouldShowCmsOffersBanner ? (
+      {cmsOffersBanner && cmsOffers.length > 0 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.offersScroll}
         >
-          {cmsOffersSlides.length > 0 ? (
-            cmsOffersSlides.map((slide, index) => {
-              return (
-                <TouchableOpacity
-                  key={slide.id}
-                  style={[styles.offerCard, { backgroundColor: theme.card }]}
-                  activeOpacity={cmsOffersBanner?.redirect_link ? 0.85 : 1}
-                  onPress={cmsOffersBanner?.redirect_link ? handleCmsOffersPress : undefined}
-                  disabled={!cmsOffersBanner?.redirect_link}
-                >
-                  {/* A single failed image only loses its own slide — the
-                      rest of the carousel keeps working (OfferSlideImage
-                      falls back to its own tinted base layer on error). */}
-                  <OfferSlideImage uri={slide.url} />
-
-                  {index === 0 && (cmsOffersBanner?.title || cmsOffersBanner?.cta_text) ? (
-                    <View style={styles.cmsOfferTextBlock}>
-                      {!!cmsOffersBanner?.title && (
-                        <Text style={styles.cmsOfferTitle} numberOfLines={2}>
-                          {cmsOffersBanner.title}
-                        </Text>
-                      )}
-                      {!!cmsOffersBanner?.cta_text && (
-                        <View style={styles.cmsOfferCta}>
-                          <Text style={styles.cmsOfferCtaText} numberOfLines={1}>
-                            {cmsOffersBanner.cta_text}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                  ) : null}
-                </TouchableOpacity>
-              );
-            })
-          ) : (
-            <TouchableOpacity
-              style={[
-                styles.offerCard,
-                styles.offerCardColorOnly,
-                { backgroundColor: cmsOffersBanner!.color_value! },
-              ]}
-              activeOpacity={cmsOffersBanner?.redirect_link ? 0.85 : 1}
-              onPress={cmsOffersBanner?.redirect_link ? handleCmsOffersPress : undefined}
-              disabled={!cmsOffersBanner?.redirect_link}
-            >
-              {(cmsOffersBanner?.title || cmsOffersBanner?.cta_text) ? (
-                <View style={styles.cmsOfferTextBlock}>
-                  {!!cmsOffersBanner?.title && (
-                    <Text style={styles.cmsOfferTitle} numberOfLines={2}>
-                      {cmsOffersBanner.title}
-                    </Text>
-                  )}
-                  {!!cmsOffersBanner?.cta_text && (
-                    <View style={styles.cmsOfferCta}>
-                      <Text style={styles.cmsOfferCtaText} numberOfLines={1}>
-                        {cmsOffersBanner.cta_text}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              ) : null}
-            </TouchableOpacity>
-          )}
+          {cmsOffers.map((offer) => {
+            const onPress = getCmsPromotionPress(navigation, module, cmsOffersBanner, offer.image);
+            return (
+              <TouchableOpacity
+                key={offer.id}
+                style={[styles.offerCard, { backgroundColor: theme.card }]}
+                activeOpacity={0.85}
+                onPress={onPress}
+                disabled={!onPress}
+                accessibilityRole={onPress ? 'button' : undefined}
+                accessibilityLabel={cmsOffersBanner.title}
+              >
+                {offer.url ? <OfferSlideImage uri={offer.url} /> : null}
+                <CmsBannerCopy banner={cmsOffersBanner} clickable={Boolean(onPress)} />
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
-      ) : banner.length > 0 ? (
+      ) : null}
+      {isCampaignLoading || isProductsLoading ? (
+        <HomeSectionSkeleton height={390} backgroundColor={theme.background} />
+      ) : null}
+      {campaignPosters.length > 0 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.offersScroll}
         >
-          {banner.map((offer) => (
+          {campaignPosters.map((poster) => (
             <TouchableOpacity
-              key={offer.id}
+              key={poster.campaign_id}
               style={[styles.offerCard, { backgroundColor: theme.card }]}
               activeOpacity={0.85}
-              onPress={() => handleBannerPress(offer)}
+              onPress={() => openCampaignPoster(navigation, poster)}
             >
-              <OfferSlideImage uri={offer.image} />
+              <OfferSlideImage uri={poster.banner_image} />
             </TouchableOpacity>
           ))}
         </ScrollView>
       ) : null}
 
       {/* Flash Sales Section */}
-      <View style={styles.flashSectionContainer}>
+      {flashCampaignId != null && products.length > 0 && <View style={styles.flashSectionContainer}>
         <BgSales style={StyleSheet.absoluteFillObject} preserveAspectRatio="xMidYMid slice" />
         <View style={styles.flashContentRow}>
           <View style={styles.flashLeft}>
@@ -619,7 +534,7 @@ export default function OfferHome() {
           >
             {products.map((item: any, index: number) => (
               <View
-                key={String(item?.id ?? item?.product_id ?? index)}
+                key={`${item.sale_campaign_id}:${item.product_id}:${item.variant_id}`}
                 style={index < products.length - 1 ? styles.flashProductItem : undefined}
               >
                 <FlashOfferProductCard item={item} shouldLoadImage />
@@ -627,20 +542,23 @@ export default function OfferHome() {
             ))}
           </ScrollView>
         </View>
-      </View>
+      </View>}
     </View>
   );
 }
 
-export const prefetchOfferHomeSection = async () => {
-  const campaignHome = await queryClient.fetchQuery({
-    queryKey: CAMPAIGN_HOME_QUERY_KEY,
-    queryFn: getCampaignHome,
-    staleTime: 10 * 60 * 1000,
-  });
+export const prefetchOfferHomeSection = async (module: CmsModuleKey = "product") => {
+  const [, campaignHome] = await Promise.all([
+    queryClient.prefetchQuery(moduleContentQueryOptions(module)),
+    queryClient.fetchQuery({
+      queryKey: CAMPAIGN_HOME_QUERY_KEY,
+      queryFn: () => getCampaignHome(),
+      staleTime: 30 * 1000,
+    }),
+  ]);
 
   const flashCampaignId = campaignHome?.data?.flash_sales?.[0]?.campaign_id;
-  if (flashCampaignId == null) return;
+  if (campaignHome?.data?.show_flash_sale === false || flashCampaignId == null) return;
 
   await queryClient.prefetchQuery({
     queryKey: FLASH_PRODUCTS_QUERY_KEY(flashCampaignId),
@@ -669,51 +587,14 @@ const styles = StyleSheet.create({
   },
   offerCard: {
     width: OFFER_WIDTH,
+    height: OFFER_HEIGHT,
     borderRadius: 12,
     overflow: "hidden",
     marginRight: 12,
   },
-  // Color-only CMS fallback keeps the same frame as image-backed slides.
-  offerCardColorOnly: {
-    aspectRatio: OFFER_BANNER_ASPECT_RATIO,
-  },
-  offerImageRoot: {
+  offerImage: {
     width: "100%",
-    aspectRatio: OFFER_BANNER_ASPECT_RATIO,
-    overflow: "hidden",
-  },
-  offerImageBaseLight: {
-    backgroundColor: "#FFF8E7",
-  },
-  offerImageBaseDark: {
-    backgroundColor: "#111827",
-  },
-  cmsOfferTextBlock: {
-    position: "absolute",
-    left: 10,
-    right: 10,
-    bottom: 10,
-  },
-  cmsOfferTitle: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "800",
-    textShadowColor: "rgba(0,0,0,0.35)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
-  cmsOfferCta: {
-    alignSelf: "flex-start",
-    marginTop: 8,
-    borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.92)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  cmsOfferCtaText: {
-    color: "#111827",
-    fontSize: 11,
-    fontWeight: "800",
+    height: "100%",
   },
   flashSectionContainer: {
     width: "100%",

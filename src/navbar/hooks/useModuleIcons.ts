@@ -1,39 +1,80 @@
-import { useQuery } from "@tanstack/react-query";
+import React from "react";
+import { useCmsAppShell } from "../../modules/common/cms/CmsAppShellContext";
+import { ApiModuleIcon } from "../api/ModuleIconsApi";
+import { TAB_MODULE_MAP } from "../navbarConstants";
 
-import { normalizeLocalCmsImageUrl } from "../../config/apiConfig";
-import { getModules, ApiModuleIcon } from "../api/ModuleIconsApi";
+export const DEFAULT_MODULE_NORMAL_COLOR = "#28282B";
 
-export const moduleIconsQueryKey = ["content", "resolved", "modules"] as const;
-
-const MODULE_ICONS_STALE_TIME = 5 * 60 * 1000;
-
-const isActiveModule = (module: ApiModuleIcon) =>
-  module.is_active === true || Number(module.is_active) === 1;
-
-const normalizeModuleIcon = (module: ApiModuleIcon): ApiModuleIcon => ({
-  ...module,
-  icon_url: normalizeLocalCmsImageUrl(module.icon_url),
-  active_icon_url: normalizeLocalCmsImageUrl(module.active_icon_url),
-});
+const fallbackModules: ApiModuleIcon[] = [
+  {
+    module_key: TAB_MODULE_MAP.Product,
+    label: "Product",
+    icon_url: null,
+    active_icon_url: null,
+    dashboard_icon_url: null,
+    normal_color: DEFAULT_MODULE_NORMAL_COLOR,
+    active_color: null,
+    gradient_start_color: null,
+    gradient_end_color: null,
+    route_key: "ProductModule",
+    sort_order: 0,
+    is_active: 1,
+  },
+  {
+    module_key: TAB_MODULE_MAP.Services,
+    label: "Services",
+    icon_url: null,
+    active_icon_url: null,
+    dashboard_icon_url: null,
+    normal_color: DEFAULT_MODULE_NORMAL_COLOR,
+    active_color: null,
+    gradient_start_color: null,
+    gradient_end_color: null,
+    route_key: "ServicesModule",
+    sort_order: 1,
+    is_active: 1,
+  },
+  {
+    module_key: TAB_MODULE_MAP.Payments,
+    label: "Payments",
+    icon_url: null,
+    active_icon_url: null,
+    dashboard_icon_url: null,
+    normal_color: DEFAULT_MODULE_NORMAL_COLOR,
+    active_color: null,
+    gradient_start_color: null,
+    gradient_end_color: null,
+    route_key: "PaymentsModule",
+    sort_order: 2,
+    is_active: 1,
+  },
+  {
+    module_key: TAB_MODULE_MAP.DineOut,
+    label: "Bus Booking",
+    icon_url: null,
+    active_icon_url: null,
+    dashboard_icon_url: null,
+    normal_color: DEFAULT_MODULE_NORMAL_COLOR,
+    active_color: null,
+    gradient_start_color: null,
+    gradient_end_color: null,
+    route_key: "DineOutModule",
+    sort_order: 3,
+    is_active: 1,
+  },
+];
 
 export const useModuleIcons = () => {
-  const { data, isLoading, isError } = useQuery({
-    queryKey: moduleIconsQueryKey,
-    queryFn: getModules,
-    staleTime: MODULE_ICONS_STALE_TIME,
-    select: (modules) =>
-      modules
-        .filter(isActiveModule)
-        .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
-        .map(normalizeModuleIcon),
-  });
+  const { modules: rawModules } = useCmsAppShell();
 
-  return {
-    // API failure or an empty CMS response both resolve to an empty list —
-    // the navbar simply renders no module tabs rather than falling back to
-    // any hardcoded module set.
-    modules: data ?? [],
-    isLoading,
-    isError,
-  };
+  const modules = React.useMemo(() => {
+    const nextModules = rawModules
+      .filter((module) => Number(module.is_active) === 1)
+      .slice()
+      .sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
+
+    return nextModules.length > 0 ? nextModules : fallbackModules;
+  }, [rawModules]);
+
+  return { modules };
 };

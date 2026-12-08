@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -83,6 +84,7 @@ const normalizeName = (value?: string | null) =>
     .replace(/[^a-z0-9]+/g, ' ');
 
 export default function ServiceCancellationDetails() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const servicesTheme = useServicesTheme();
   const route = useRoute<RouteT>();
@@ -171,7 +173,7 @@ export default function ServiceCancellationDetails() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
         <Header
-          title="Order Details"
+          title={translateUi('common:orderDetails')}
           onBack={() => navigation.goBack()}
           onHelp={() => navigation.navigate('HelpForm')}
         />
@@ -187,7 +189,7 @@ export default function ServiceCancellationDetails() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
         <Header
-          title="Order Details"
+          title={translateUi('common:orderDetails')}
           onBack={() => navigation.goBack()}
           onHelp={() => navigation.navigate('HelpForm')}
         />
@@ -195,7 +197,7 @@ export default function ServiceCancellationDetails() {
           <MaterialCommunityIcons name="alert-circle-outline" size={46} color="#DC2626" />
           <Text style={[styles.errorText, { color: servicesTheme.colors.muted }]}>{error || 'Cancellation details not found.'}</Text>
           <TouchableOpacity style={[styles.retryBtn, { backgroundColor: servicesTheme.colors.primary }]} onPress={() => fetchDetails()}>
-            <Text style={styles.retryText}>Try Again</Text>
+            <Text style={styles.retryText}>{translateUi('common:tryAgain')}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -245,7 +247,7 @@ export default function ServiceCancellationDetails() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
       <Header
-        title="Order Details"
+        title={translateUi('common:orderDetails')}
         onBack={() => navigation.goBack()}
         onHelp={() => navigation.navigate('HelpForm')}
       />
@@ -348,7 +350,7 @@ export default function ServiceCancellationDetails() {
               <RefundStatusRow
                 icon="star-four-points-outline"
                 amount={details.refund.coin_refund.toLocaleString('en-IN')}
-                label="Reward Coins Reversed"
+                label="RP Points Reversed"
                 status={details.refund.coin_refund > 0 ? 'Completed' : 'Pending'}
               />
             </>
@@ -367,12 +369,13 @@ export default function ServiceCancellationDetails() {
         <PriceDetailsCard
           itemTotal={details.summary.service_total}
           deliveryFee={0}
-          bagDiscount={0}
-          rewardDiscount={details.rewards.used}
+          // rewards.used is a coin count; this payload has no rupee value for it.
+          rewardDiscount={0}
           orderTotal={details.summary.order_total}
           rewardEarned={0}
           rewardRedeemed={details.rewards.used}
           paymentMethod="Online"
+          variant="service"
         />
 
         <InvoiceDownloadRow
@@ -407,6 +410,7 @@ function Header({
   onBack: () => void;
   onHelp: () => void;
 }) {
+  const { t: translateUi } = useTranslation('common');
   const servicesTheme = useServicesTheme();
 
   return (
@@ -426,7 +430,7 @@ function Header({
           color="#EC4899"
           style={styles.helpIcon}
         />
-        <Text style={styles.helpText}>Help</Text>
+        <Text style={styles.helpText}>{translateUi('common:help')}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -473,11 +477,12 @@ function InvoiceDownloadRow({
   downloading: boolean;
   onDownload: () => void;
 }) {
+  const { t: translateUi } = useTranslation('common');
   const servicesTheme = useServicesTheme();
 
   return (
     <View style={[styles.invoiceRow, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
-      <Text style={[styles.invoiceText, { color: servicesTheme.colors.text }]}>Save a copy of your order</Text>
+      <Text style={[styles.invoiceText, { color: servicesTheme.colors.text }]}>{translateUi('common:saveOrderCopy')}</Text>
       <TouchableOpacity
         style={styles.invoiceAction}
         activeOpacity={0.75}
@@ -487,7 +492,7 @@ function InvoiceDownloadRow({
         {downloading ? (
           <ActivityIndicator size="small" color={servicesTheme.colors.primary} />
         ) : (
-          <Text style={[styles.invoiceActionText, { color: servicesTheme.colors.primary }]}>Download Invoice</Text>
+          <Text style={[styles.invoiceActionText, { color: servicesTheme.colors.primary }]}>{translateUi('common:downloadInvoice')}</Text>
         )}
       </TouchableOpacity>
     </View>

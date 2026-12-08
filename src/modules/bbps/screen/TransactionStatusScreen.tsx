@@ -1,10 +1,13 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, BackHandler, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import LinearGradient from 'react-native-linear-gradient';
 import BBPSHead from '../constatnt/BBPSHead';
 import { pollTransactionStatus, TERMINAL_TRANSACTION_STATUSES, TransactionStatus } from '../api/BillsAPI';
 import { useBbpsTheme } from '../utils/useBbpsTheme';
+import BBPSSafeAreaView from '../constatnt/BBPSSafeAreaView';
 
 const BRAND_SECONDARY = '#5B47A3';
 
@@ -37,6 +40,7 @@ const STATUS_PRESENTATION: Record<
 };
 
 const TransactionStatusScreenComponent = ({ navigation, route }: any) => {
+  const { t: translateUi } = useTranslation('common');
   const bbpsTheme = useBbpsTheme();
   const transactionId = route?.params?.transactionId;
   const [status, setStatus] = useState<TransactionStatus>('PENDING');
@@ -65,14 +69,20 @@ const TransactionStatusScreenComponent = ({ navigation, route }: any) => {
   const presentation = STATUS_PRESENTATION[status] ?? STATUS_PRESENTATION.PENDING;
 
   const handleGoHome = useCallback(() => {
-    navigation.navigate('Home');
+    navigation.popToTop();
   }, [navigation]);
 
-  const handleGoBack = useCallback(() => navigation.goBack(), [navigation]);
+  useFocusEffect(useCallback(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleGoHome();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [handleGoHome]));
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: bbpsTheme.colors.background }]}>
-      <BBPSHead title="Payment Status" onBackPress={handleGoBack} />
+    <BBPSSafeAreaView style={[styles.safeArea, { backgroundColor: bbpsTheme.colors.background }]}>
+      <BBPSHead title={translateUi('payments:paymentStatus')} onBackPress={handleGoHome} />
 
       <View style={styles.container}>
         <View
@@ -102,7 +112,7 @@ const TransactionStatusScreenComponent = ({ navigation, route }: any) => {
           ) : null}
         </View>
 
-        {isTerminal && (
+        {(
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={handleGoHome}
@@ -122,7 +132,7 @@ const TransactionStatusScreenComponent = ({ navigation, route }: any) => {
           </TouchableOpacity>
         )}
       </View>
-    </SafeAreaView>
+    </BBPSSafeAreaView>
   );
 };
 

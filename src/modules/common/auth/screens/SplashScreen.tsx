@@ -1,67 +1,58 @@
-import React from "react";
-import { View, Text, Image, StyleSheet, Dimensions } from "react-native";
-
+import React, { useEffect } from "react";
+import { View, Image, StatusBar, StyleSheet, useWindowDimensions } from "react-native";
 import logo from "../../../../assets/menu/logo.png";
+import logoword from "../../../../assets/menu/logo word.png";
+import { fetchAllCategories } from "../../../ecommerce/api/ProductApi";
+import {
+  fetchBestSellers,
+  fetchMostViewedProducts,
+  fetchTopRatedProducts,
+} from "../../../ecommerce/api/PromotionalApi";
+import { useLaunchPresentationContext } from "../../cms/splash/launchPresentation";
+import PromotionalSplashScreen from "../../cms/splash/PromotionalSplashScreen";
 
-const { width } = Dimensions.get("window");
 
-const SplashScreen = () => {
+function SplashScreen() {
+  const { width, height } = useWindowDimensions();
+  const logoSize = Math.min(width * 0.52, height * 0.32, 240);
+  const wordWidth = Math.min(width * 0.76, 340);
+  const launch = useLaunchPresentationContext();
+  const promo =
+    launch?.campaign && (launch.phase === "campaign_ready" || launch.phase === "campaign_visible") ? launch : null;
+
+  // Warm existing product caches; RootNavigator owns startup readiness.
+  useEffect(() => {
+    Promise.allSettled([
+      fetchBestSellers(), fetchTopRatedProducts(),
+      fetchMostViewedProducts(), fetchAllCategories(),
+    ]);
+  }, []);
+
   return (
-    
     <View style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F4F1F9" />
       <View style={styles.content}>
-        <Image source={logo} style={styles.logo} resizeMode="contain" />
-        <Text style={styles.title}>
-          <Text style={styles.reward}>Reward</Text>
-          <Text style={styles.space}> </Text>
-          <Text style={styles.planners}>Planners</Text>
-        </Text>
+        <View style={[styles.logo, { width: logoSize, height: logoSize }]}>
+          <Image source={logo} style={{ width: logoSize, height: logoSize }} resizeMode="contain" accessible={false} />
+        </View>
+        <Image source={logoword} style={{ width: wordWidth, height: wordWidth * 718 / 2191 }} resizeMode="contain" accessible accessibilityLabel="Reward Planners" />
       </View>
+      {/* The CMS launch artwork fades in over the logo, replacing it. */}
+      {promo?.campaign ? (
+        <PromotionalSplashScreen
+          key={promo.campaign.content_id}
+          campaign={promo.campaign}
+          actionable={promo.actionable}
+          onShown={promo.onShown}
+          onFinish={promo.onFinish}
+        />
+      ) : null}
     </View>
   );
-};
-
-export default SplashScreen;
-
+}
+export default React.memo(SplashScreen);
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F4F1F9", // light lavender bg from design
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  content: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logo: {
-    width: width * 0.32,
-    height: width * 0.32,
-    marginBottom: 16,
-  },
-  title: {
-    fontFamily: "Montserrat-SemiBold",
-    fontWeight: "600",
-    fontSize: 24,
-    lineHeight: 29,
-    letterSpacing: 0,
-    textAlign: "center",
-  },
-  reward: {
-    fontFamily: "Montserrat-SemiBold",
-    fontWeight: "600",
-    fontSize: 24,
-    lineHeight: 29,
-    color: "#852BAF",
-  },
-  space: {
-    fontSize: 24,
-  },
-  planners: {
-    fontFamily: "Montserrat-SemiBold",
-    fontWeight: "600",
-    fontSize: 24,
-    lineHeight: 29,
-    color: "#FC3F78",
-  },
+  container: { flex: 1, backgroundColor: "#F4F1F9", alignItems: "center", justifyContent: "center" },
+  content: { alignItems: "center", justifyContent: "center" },
+  logo: { marginBottom: 24, alignItems: "center", justifyContent: "center" },
 });

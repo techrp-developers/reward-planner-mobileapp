@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { formatMoney } from '../../utils/formatMoney';
 import React from 'react'
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native'
 import LinearGradient from 'react-native-linear-gradient'
@@ -14,6 +16,10 @@ type Props = {
   wrapperPaddingBottom?: number;
   bottomOffset?: number;
   onLayout?: ReturnType<typeof useStickyBottomCTA>['onCtaLayout'];
+  /** Button text; defaults to "Place Order" (ecommerce). Services use "Continue to Pay". */
+  label?: string;
+  /** Line under the total; defaults to "N items selected". */
+  countLabel?: string;
 };
 
 export default function OrderProcedbutton({
@@ -25,7 +31,10 @@ export default function OrderProcedbutton({
   wrapperPaddingBottom = 16,
   bottomOffset,
   onLayout,
+  label,
+  countLabel,
 }: Props) {
+  const { t: translateUi } = useTranslation('common');
   const { isDark, theme } = useAppTheme()
   const safeTotal = Number.isFinite(Number(total)) ? Number(total) : 0;
   const autoSticky = useStickyBottomCTA();
@@ -44,8 +53,8 @@ export default function OrderProcedbutton({
     ]}> 
       <View style={styles.bottomBar}>
         <View>
-          <Text style={[styles.price, { color: theme.text }]}>₹{safeTotal}</Text>
-          <Text style={[styles.items, { color: theme.secondaryText }]}>{count} items selected</Text>
+          <Text style={[styles.price, { color: theme.text }]}>{formatMoney(safeTotal)}</Text>
+          <Text style={[styles.items, { color: theme.secondaryText }]}>{countLabel ?? `${count} items selected`}</Text>
         </View>
 
         <TouchableOpacity activeOpacity={0.85} onPress={onPlaceOrder} disabled={loading || disabled}>
@@ -53,7 +62,7 @@ export default function OrderProcedbutton({
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.buttonText}>Place Order</Text>
+              <Text style={styles.buttonText}>{label ?? translateUi('common:placeOrder')}</Text>
             )}
           </LinearGradient>
         </TouchableOpacity>

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from 'react-i18next';
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     Alert,
     Animated,
@@ -20,7 +21,7 @@ import SkeletonBox from "../../services/component/constant/SkeletonBox";
 import { useAppTheme } from "../../../theme/ThemeContext";
 
 type SearchSuggestion = {
-    id: number;
+    id: number | string;
     title: string;
     image?: string;
     type?: "product" | "category" | "subcategory" | string;
@@ -29,7 +30,8 @@ type SearchSuggestion = {
     subcategory_id?: number;
     subcategory_name?: string;
     navigation?: {
-        destination: "category_products" | "subcategory_products" | "product_details";
+        destination: "category_products" | "subcategory_products" | "product_details" | "brand_products";
+        brand_name?: string;
         category_id?: number;
         subcategory_id?: number;
         product_id?: number;
@@ -38,10 +40,10 @@ type SearchSuggestion = {
 
 type SearchHistoryItem = string | { keyword?: string; title?: string; q?: string };
 
-const BRAND_PURPLE = "#852BAF";
 const BRAND_PURPLE_LIGHT = "#A654CD";
 
 function SearchScreen() {
+  const { t: translateUi } = useTranslation('common');
     const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
     const { isDark, theme } = useAppTheme();
     const [search, setSearch] = useState("");
@@ -94,7 +96,11 @@ function SearchScreen() {
         setSearch(item.title);
         const destination = item?.navigation?.destination;
 
-        if (destination === "category_products") {
+        if (destination === "brand_products" || item.type === "brand") {
+            navigation.navigate("BrandProducts", {
+                brandName: item.navigation?.brand_name || item.title,
+            });
+        } else if (destination === "category_products") {
             navigation.navigate("Category", {
                 categoryId: Number(item.navigation?.category_id ?? item.id),
                 title: item.title,
@@ -142,6 +148,7 @@ function SearchScreen() {
                     const flattened: SearchSuggestion[] = Array.isArray(grouped)
                         ? grouped
                         : [
+                              ...(grouped.brands || []),
                               ...(grouped.categories || []),
                               ...(grouped.subcategories || []),
                               ...(grouped.products || []),
@@ -196,38 +203,28 @@ function SearchScreen() {
                                     <MaterialCommunityIcons name="text-search" size={26} color={BRAND_PURPLE_LIGHT} />
                                 </View>
                                 <Text style={[styles.noResultText, { color: theme.text }]}>No product found</Text>
-                                <Text style={[styles.emptySubText, { color: theme.secondaryText }]}>Try a different keyword</Text>
+                                <Text style={[styles.emptySubText, { color: theme.secondaryText }]}>{translateUi('common:differentKeyword')}</Text>
                             </View>
                         ) : (
                             suggestions.map((item) => {
                                 const normalizedType = String(item?.type || "product").trim().toLowerCase();
-                                const isCategory = normalizedType === "category";
-                                const isSubcategory = normalizedType === "subcategory";
-                                const isCategoryLike = isCategory || isSubcategory;
-                                const tagLabel = isCategory ? "Category" : isSubcategory ? "Subcategory" : "Product";
+                                const isBrand = normalizedType === "brand";
                                 return (
                                     <TouchableOpacity
                                         key={`${normalizedType}-${item.id}`}
                                         activeOpacity={0.75}
-                                        style={[styles.item, { backgroundColor: theme.card, shadowColor: isDark ? "#000000" : "#5B1E7A" }]}
+                                        style={[styles.item, { borderBottomColor: theme.border }]}
                                         onPress={() => handleSelectSuggestion(item)}
                                     >
-                                        <View style={[styles.imageContainer, { backgroundColor: isDark ? "#111827" : "#F8F7FB" }]}>
-                                            <Image
+                                        <View style={styles.imageContainer}>
+                                            {isBrand || !item.image ? <MaterialCommunityIcons name="magnify" size={22} color={theme.secondaryText} /> : <Image
                                                 source={{ uri: getProductImageUrl(item.image) }}
                                                 style={styles.img}
-                                            />
+                                                resizeMode="contain"
+                                            />}
                                         </View>
                                         <View style={styles.textContainer}>
-                                            <Text numberOfLines={1} style={[styles.title, { color: theme.text }]}>{item.title}</Text>
-                                            <View style={[styles.tagPill, isCategoryLike ? styles.tagPillCategory : styles.tagPillProduct]}>
-                                                <Text style={[styles.categoryTag, isCategoryLike && styles.categoryTagCategory]}>
-                                                    {tagLabel}
-                                                </Text>
-                                            </View>
-                                        </View>
-                                        <View style={styles.arrowCircle}>
-                                            <MaterialCommunityIcons name="arrow-top-left" size={16} color={BRAND_PURPLE_LIGHT} />
+                                            <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>{item.title}</Text>
                                         </View>
                                     </TouchableOpacity>
                                 );
@@ -249,12 +246,12 @@ function SearchScreen() {
                                 const res = await clearSearchHistory();
                                 if (res?.success) {
                                   await loadHistory();
-                                  Alert.alert("Success", "Search history cleared.");
+                                  Alert.alert(translateUi('common:success'), "Search history cleared.");
                                 } else {
                                   throw new Error("Failed to clear history");
                                 }
                               } catch {
-                                Alert.alert("Error", "Unable to clear search history. Please try again.");
+                                Alert.alert(translateUi('common:error'), "Unable to clear search history. Please try again.");
                               }
                             }}
                             style={[styles.actionButton, styles.actionButtonDanger]}
@@ -321,28 +318,19 @@ const styles = StyleSheet.create({
         paddingTop: 10,
     },
     suggestionScrollContent: {
-        paddingHorizontal: 14,
         paddingBottom: 24,
     },
     item: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#FFFFFF",
+        minHeight: 56,
         paddingVertical: 12,
-        paddingHorizontal: 14,
-        borderRadius: 16,
-        marginBottom: 10,
-        shadowColor: "#5B1E7A",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.06,
-        shadowRadius: 10,
-        elevation: 2,
+        paddingHorizontal: 20,
+        borderBottomWidth: StyleSheet.hairlineWidth,
     },
     imageContainer: {
-        width: 46,
-        height: 46,
-        borderRadius: 14,
-        backgroundColor: "#F8F7FB",
+        width: 32,
+        height: 32,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 14,
@@ -356,41 +344,10 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     title: {
-        fontSize: 15,
+        fontSize: 16,
+        lineHeight: 22,
         color: "#1F1B24",
-        fontWeight: "600",
-    },
-    tagPill: {
-        alignSelf: "flex-start",
-        marginTop: 5,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 8,
-    },
-    tagPillProduct: {
-        backgroundColor: "#F1F0F5",
-    },
-    tagPillCategory: {
-        backgroundColor: "#F3E9FB",
-    },
-    categoryTag: {
-        fontSize: 10.5,
-        fontWeight: "700",
-        color: "#8A8694",
-        textTransform: "uppercase",
-        letterSpacing: 0.3,
-    },
-    categoryTagCategory: {
-        color: BRAND_PURPLE,
-    },
-    arrowCircle: {
-        width: 30,
-        height: 30,
-        borderRadius: 15,
-        backgroundColor: "#F3E9FB",
-        alignItems: "center",
-        justifyContent: "center",
-        marginLeft: 8,
+        fontWeight: "400",
     },
     historyHeader: {
         flexDirection: "row",

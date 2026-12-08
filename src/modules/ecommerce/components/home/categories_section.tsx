@@ -1,5 +1,8 @@
+import { useTranslation } from 'react-i18next';
+import ModuleSkeleton from '../../../common/components/ModuleSkeleton';
 import React from "react";
 import {
+  Animated,
   View,
   Text,
   StyleSheet,
@@ -8,7 +11,6 @@ import {
   Image,
   FlatList,
   InteractionManager,
-  Animated,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
@@ -18,14 +20,15 @@ import { HomeStackParamList } from "../../navigation/types";
 import { fetchAllCategories, getProductImageUrl } from "../../api/ProductApi";
 import { queryClient } from "../../../../query/queryClient";
 import { useAppTheme } from "../../../../theme/ThemeContext";
+import { fs, rs } from "../../../../utils/responsive";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 const CATEGORIES_QUERY_KEY = ["ecommerce", "home", "categories-section"] as const;
 const CATEGORIES_STALE_TIME = 10 * 60 * 1000;
 
-const HORIZONTAL_PADDING = 16;
-const CARD_GAP = 14;
-const SKELETON_CARD_COUNT = 5;
+const HORIZONTAL_PADDING = rs(16);
+const CARD_GAP = rs(10);
+const VISIBLE_CATEGORY_COUNT = 5;
 
 type Category = {
   id: number;
@@ -148,46 +151,10 @@ const CategoryTile = React.memo(function CategoryTile({
   );
 });
 
-function CategoryCarouselSkeleton({ cardWidth }: { cardWidth: number }) {
-  const { isDark } = useAppTheme();
-  const opacity = React.useRef(new Animated.Value(0.55)).current;
-  const skeletonColor = isDark ? "#27272A" : "#EEF1F5";
 
-  React.useEffect(() => {
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 1, duration: 650, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.55, duration: 650, useNativeDriver: true }),
-      ])
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [opacity]);
-
-  return (
-    <Animated.View
-      style={[styles.skeletonRow, { opacity, paddingHorizontal: HORIZONTAL_PADDING }]}
-    >
-      {Array.from({ length: SKELETON_CARD_COUNT }, (_, index) => (
-        <View key={index} style={{ width: cardWidth, marginRight: CARD_GAP }}>
-          <View
-            style={[
-              styles.skeletonImage,
-              {
-                width: cardWidth,
-                height: cardWidth * 1.05,
-                backgroundColor: skeletonColor,
-              },
-            ]}
-          />
-          <View style={[styles.skeletonLabel, { backgroundColor: skeletonColor }]} />
-        </View>
-      ))}
-    </Animated.View>
-  );
-}
 
 export default function CategoriesSection() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const { width } = useWindowDimensions();
   const { isDark, theme } = useAppTheme();
@@ -201,13 +168,15 @@ export default function CategoriesSection() {
   });
 
   const layout = React.useMemo(() => {
-    const visibleColumns = width < 380 ? 3.5 : width < 430 ? 4 : 4.5;
+    // Keep exactly five category tiles visible so the row feels balanced
+    // across small and large phones.
     const cardWidth =
-      (width - HORIZONTAL_PADDING * 2 - CARD_GAP * (visibleColumns - 1)) / visibleColumns;
+      (width - HORIZONTAL_PADDING * 2 - CARD_GAP * (VISIBLE_CATEGORY_COUNT - 1)) /
+      VISIBLE_CATEGORY_COUNT;
 
     return {
       cardWidth,
-      imageHeight: cardWidth * 1.05,
+      imageHeight: cardWidth,
       snapInterval: cardWidth + CARD_GAP,
     };
   }, [width]);
@@ -257,9 +226,9 @@ export default function CategoriesSection() {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <View style={styles.headerRow}>
-          <Text style={[styles.heading, { color: theme.text }]}>Categories</Text>
+          <Text style={[styles.heading, { color: theme.text }]}>{translateUi('common:categories')}</Text>
         </View>
-        <CategoryCarouselSkeleton cardWidth={layout.cardWidth} />
+        <ModuleSkeleton variant="categories" height={layout.imageHeight + 64} />
       </View>
     );
   }
@@ -269,14 +238,14 @@ export default function CategoriesSection() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.headerRow}>
-        <Text style={[styles.heading, { color: theme.text }]}>Categories</Text>
+        <Text style={[styles.heading, { color: theme.text }]}>{translateUi('common:categories')}</Text>
 
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={() => navigation.navigate("CategoriesScreen")}
           style={styles.exploreBtn}
         >
-          <Text style={[styles.exploreText, { color: theme.text }]}>View All</Text>
+          <Text style={[styles.exploreText, { color: theme.text }]}>{translateUi('common:viewAll')}</Text>
           <MaterialIcons name="chevron-right" size={18} color={theme.text} />
         </TouchableOpacity>
       </View>
@@ -303,18 +272,18 @@ export default function CategoriesSection() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingTop: rs(12),
+    paddingBottom: rs(14),
   },
   headerRow: {
     paddingHorizontal: HORIZONTAL_PADDING,
-    marginBottom: 12,
+    marginBottom: rs(10),
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
   heading: {
-    fontSize: 18,
+    fontSize: fs(16.5),
     fontWeight: "700",
   },
   exploreBtn: {
@@ -323,7 +292,7 @@ const styles = StyleSheet.create({
     minHeight: 32,
   },
   exploreText: {
-    fontSize: 13,
+    fontSize: fs(12),
     fontWeight: "600",
   },
   listContent: {
@@ -339,36 +308,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    borderRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+    borderRadius: rs(15),
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
     elevation: 1,
   },
   image: {
-    width: "88%",
-    height: "88%",
+    width: "84%",
+    height: "84%",
   },
   label: {
-    marginTop: 8,
+    marginTop: rs(6),
     width: "100%",
-    fontSize: 12,
+    fontSize: fs(10),
     fontWeight: "600",
     textAlign: "center",
-    lineHeight: 16,
-    minHeight: 32,
-  },
-  skeletonRow: {
-    flexDirection: "row",
-  },
-  skeletonImage: {
-    borderRadius: 16,
-  },
-  skeletonLabel: {
-    marginTop: 8,
-    alignSelf: "center",
-    width: "60%",
-    height: 12,
-    borderRadius: 6,
+    lineHeight: fs(13),
+    minHeight: rs(26),
   },
 });

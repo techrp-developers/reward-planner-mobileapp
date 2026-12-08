@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import OfferDetails from '../../../common/order/OfferDetails';
 import {
   View,
   Text,
@@ -17,10 +18,10 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 const STATUS_META: Record<string, { color: string; bg: string; label: string }> = {
   pending:              { color: '#D97706', bg: '#FFFBEB', label: 'Pending' },
   pending_payment:      { color: '#D97706', bg: '#FFFBEB', label: 'Payment Pending' },
-  payment_done:         { color: '#16A34A', bg: '#F0FDF4', label: 'Payment Done' },
-  pending_documents:    { color: '#D97706', bg: '#FFFBEB', label: 'Docs Pending' },
-  documents_pending:    { color: '#D97706', bg: '#FFFBEB', label: 'Docs Pending' },
-  documents_uploaded:   { color: '#7C3AED', bg: '#EDE9FE', label: 'Docs Uploaded' },
+  payment_done:         { color: '#16A34A', bg: '#F0FDF4', label: 'Booking Confirmed' },
+  pending_documents:    { color: '#D97706', bg: '#FFFBEB', label: 'Documents Pending' },
+  documents_pending:    { color: '#D97706', bg: '#FFFBEB', label: 'Documents Pending' },
+  documents_uploaded:   { color: '#7C3AED', bg: '#EDE9FE', label: 'Documents Uploaded' },
   in_progress:          { color: '#2563EB', bg: '#EFF6FF', label: 'In Progress' },
   completed:            { color: '#16A34A', bg: '#F0FDF4', label: 'Completed' },
   cancelled:            { color: '#DC2626', bg: '#FEF2F2', label: 'Cancelled' },
@@ -86,6 +87,7 @@ export default function ServiceOrderItemCard({
           </View>
 
           <Text style={styles.ref}>{item.order_ref}</Text>
+          <OfferDetails item={item} />
         </View>
 
         <MaterialCommunityIcons

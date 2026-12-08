@@ -1,3 +1,7 @@
+import { useTranslation } from 'react-i18next';
+import { formatMoney } from '../../utils/formatMoney';
+import OfferDetails from '../../../common/order/OfferDetails';
+import type { OfferLine } from '../../../common/order/appliedOffer';
 import React from 'react'
 import {
   View,
@@ -10,6 +14,7 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
 import { useAppTheme } from '../../../../theme/ThemeContext'
 
 type Props = {
+  offerLine?: OfferLine
   title: string
   image: string
   deliveryText: string
@@ -27,6 +32,7 @@ type Props = {
 }
 
 export default function CartItemCard({
+  offerLine,
   title,
   image,
   deliveryText,
@@ -42,6 +48,7 @@ export default function CartItemCard({
   onBuyNow,
   onPress,
 }: Props) {
+  const { t: translateUi } = useTranslation('common');
   const { isDark, theme } = useAppTheme()
 
   return (
@@ -79,10 +86,11 @@ export default function CartItemCard({
             <Text style={styles.returnText}>{returnText}</Text>
 
             <View style={styles.priceRow}>
-              <Text style={[styles.mrp, { color: theme.secondaryText }]}>₹{mrp}</Text>
-              <Text style={[styles.price, { color: theme.text }]}> ₹{price}</Text>
+              <Text style={[styles.mrp, { color: theme.secondaryText }]}>{formatMoney(mrp)}</Text>
+              <Text style={[styles.price, { color: theme.text }]}> {formatMoney(price)}</Text>
               <Text style={styles.discount}> {discountText}</Text>
             </View>
+            {offerLine && <OfferDetails item={offerLine} />}
           </View>
         </TouchableOpacity>
 
@@ -104,7 +112,7 @@ export default function CartItemCard({
       <View style={styles.actions}>
         <TouchableOpacity style={styles.actionBtn} onPress={onRemove}>
           <MaterialIcons name="delete-outline" size={18} color={theme.secondaryText} />
-          <Text style={[styles.actionText, { color: theme.text }]}>Remove Item</Text>
+          <Text style={[styles.actionText, { color: theme.text }]}>{translateUi('common:removeItem')}</Text>
         </TouchableOpacity>
 
         <View style={[styles.verticalDivider, { backgroundColor: theme.border }]} />

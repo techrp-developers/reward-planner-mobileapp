@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -22,6 +23,7 @@ import {
   type SupportTicket,
 } from "../../api/SupportApi";
 import { useAppTheme } from "../../../../theme/ThemeContext";
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 
 type TicketFilter = "all" | "open" | "in_progress" | "closed";
 
@@ -264,6 +266,8 @@ const FilterCard = ({
 );
 
 export default function MyTickets({ navigation }: any) {
+  const { t: translateUi } = useTranslation('common');
+  const tabBarInset = useBottomTabsInset();
   const { isDark } = useAppTheme();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -360,7 +364,7 @@ export default function MyTickets({ navigation }: any) {
             onPreviewImage={setPreviewImageUrl}
           />
         )}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 28 + tabBarInset }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -393,7 +397,7 @@ export default function MyTickets({ navigation }: any) {
                 onPress={() => setActiveFilter("open")}
               />
               <FilterCard
-                label="In Progress"
+                label={translateUi('common:inProgress')}
                 count={ticketCounts.in_progress}
                 active={activeFilter === "in_progress"}
                 isDark={isDark}

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { formatMoney } from '../../utils/formatMoney';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
@@ -81,13 +83,14 @@ const CartRow = React.memo(function CartRow({
 
   return (
     <CartItemCard
+      offerLine={item}
       title={item.product_name}
       image={getProductImageUrl(item.image)}
       deliveryText="Delivery in 3–5 days"
       returnText="7 Days Returnable"
       mrp={mrp}
       price={price}
-      discountText={`₹${discount} off`}
+      discountText={`${formatMoney(discount)} off`}
       quantity={item.quantity}
       attributes={item.attributes || item.variant_attributes}
       onPress={() =>
@@ -114,8 +117,9 @@ const CartRow = React.memo(function CartRow({
 })
 
 export default function WithAddress() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>()
-  const stickyCTA = useStickyBottomCTA({ tabBarAware: false, extraSpacing: 0 })
+  const stickyCTA = useStickyBottomCTA()
   const { isAuthenticated } = useAuth()
   const queryClient = useQueryClient()
   const pulse = useRef(new Animated.Value(0)).current
@@ -415,7 +419,7 @@ export default function WithAddress() {
   if (!loading && items.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title="Cart" onBackPress={() => navigation.goBack()} />
+        <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
         <EmptyCart onBrowse={() => navigation.navigate('Home')} />
       </View>
     )
@@ -424,7 +428,7 @@ export default function WithAddress() {
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title="Cart" onBackPress={() => navigation.goBack()} />
+        <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
         <ScrollView contentContainerStyle={[styles.skeletonScrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom, backgroundColor: theme.background }]}>
           <SkeletonBox pulse={pulse} width="100%" height={98} borderRadius={14} />
           <SkeletonBox pulse={pulse} width="100%" height={118} borderRadius={14} style={styles.skeletonGap} />
@@ -438,7 +442,7 @@ export default function WithAddress() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ProductHeadColor title="Cart" onBackPress={() => navigation.goBack()} />
+      <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
 
       <FlatList
         data={items}

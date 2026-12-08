@@ -1,9 +1,12 @@
+import appI18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
   Share,
@@ -19,6 +22,7 @@ import { useNavigation } from "@react-navigation/native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import LinearGradient from "react-native-linear-gradient";
 import { useAppTheme } from "../../../theme/ThemeContext";
+import BottomTabs, { TAB_BAR_HEIGHT, type TabKey } from "../../../bottombar/BottomTabs";
 
 import {
   addTodo,
@@ -30,6 +34,15 @@ import {
   deleteTodoApi,
   deleteMultipleTodosApi,
 } from "../api/ProfileApi";
+import {
+  canUseDeviceAlarms,
+  openTodoAlarmSettings,
+  syncTodoAlarmsSafely,
+} from "../../common/notifications/todoAlarms";
+import ReminderTimePicker, {
+  formatReminderParts,
+  parseReminderParts,
+} from "./ReminderTimePicker";
 
 type Todo = {
   id: string;
@@ -92,30 +105,12 @@ const getDayName = (date: Date) => {
   return date.toLocaleDateString("en-US", { weekday: "short" });
 };
 
-const buildTimeOptions = () => {
-  const options: string[] = [];
-
-  for (let hour = 6; hour <= 23; hour++) {
-    ["00", "30"].forEach(min => {
-      const date = new Date();
-      date.setHours(hour);
-      date.setMinutes(Number(min));
-
-      options.push(
-        date.toLocaleTimeString("en-US", {
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true,
-        })
-      );
-    });
-  }
-
-  return options;
-};
-
 const TodoListScreen = () => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
+  const handleFooterPress = useCallback((tab: TabKey) => {
+    if (tab === "Chat") navigation.navigate("Chat");
+  }, [navigation]);
   const { isDark, theme } = useAppTheme();
   const { width: windowWidth } = useWindowDimensions();
   const dateListRef = useRef<FlatList<DateItem>>(null);
@@ -145,6 +140,7 @@ const TodoListScreen = () => {
   const [alarmModalVisible, setAlarmModalVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [timeTarget, setTimeTarget] = useState<TimeTarget>("start");
+  const [draftTime, setDraftTime] = useState("");
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [startTime, setStartTime] = useState("");
@@ -157,7 +153,6 @@ const TodoListScreen = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const timeOptions = useMemo(() => buildTimeOptions(), []);
   const themed = useMemo(
     () =>
       StyleSheet.create({
@@ -219,7 +214,7 @@ const TodoListScreen = () => {
       setTodos(normalizeTodos(res?.data || []));
     } catch (error: any) {
       Alert.alert(
-        "Todo",
+        appI18n.t('common:todo'),
         error?.response?.data?.message ||
           error?.message ||
           "Failed to load todos"
@@ -367,20 +362,36 @@ const TodoListScreen = () => {
     setModalVisible(true);
   };
 
+  // Device alarms can't ring without notification + exact-alarm access, so
+  // offer the settings screen instead of silently falling back to push only.
+  const warnIfAlarmsBlocked = (deviceAlarm: boolean, hasReminder: boolean) => {
+    if (Platform.OS !== "android" || deviceAlarm || !hasReminder) return;
+
+    Alert.alert(
+      "Allow alarms",
+      "Allow notifications and \"Alarms & reminders\" so this reminder rings on your phone. You'll still get a push notification until then.",
+      [
+        { text: "Not now", style: "cancel" },
+        { text: "Open settings", onPress: () => { openTodoAlarmSettings().catch(() => {}); } },
+      ]
+    );
+  };
+
   const saveTodo = async () => {
     try {
       if (!title.trim()) {
-        Alert.alert("Todo", "Please enter task title");
+        Alert.alert(translateUi('common:todo'), "Please enter task title");
         return;
       }
 
       if (!startTime || !endTime) {
-        Alert.alert("Todo", "Please select start and end time");
+        Alert.alert(translateUi('common:todo'), "Please select start and end time");
         return;
       }
 
       setSaving(true);
 
+      const deviceAlarm = reminderTime ? await canUseDeviceAlarms() : false;
       const payload = {
         created_by: createdBy,
         task_date: selectedDate,
@@ -389,6 +400,7 @@ const TodoListScreen = () => {
         title: title.trim(),
         subtitle: subtitle.trim(),
         reminder_time: reminderTime || null,
+        device_alarm: deviceAlarm,
       };
 
       if (editingId) {
@@ -400,9 +412,11 @@ const TodoListScreen = () => {
       setModalVisible(false);
       resetSelection();
       await fetchTodos();
+      syncTodoAlarmsSafely();
+      warnIfAlarmsBlocked(deviceAlarm, Boolean(reminderTime));
     } catch (error: any) {
       Alert.alert(
-        "Todo",
+        translateUi('common:todo'),
         error?.response?.data?.message ||
           error?.message ||
           "Failed to save todo"
@@ -416,18 +430,19 @@ const TodoListScreen = () => {
     if (!selectedTodo) return;
 
     Alert.alert("Delete Task", "Are you sure you want to delete this task?", [
-      { text: "Cancel" },
+      { text: translateUi('common:cancel') },
       {
-        text: "Delete",
+        text: translateUi('common:delete'),
         style: "destructive",
         onPress: async () => {
           try {
             await deleteTodoApi(selectedTodo.id, createdBy);
             resetSelection();
             await fetchTodos();
+            syncTodoAlarmsSafely();
           } catch (error: any) {
             Alert.alert(
-              "Todo",
+              translateUi('common:todo'),
               error?.response?.data?.message ||
                 error?.message ||
                 "Failed to delete todo"
@@ -442,18 +457,19 @@ const TodoListScreen = () => {
     if (selectedTodoIds.length === 0) return;
 
     Alert.alert("Delete Tasks", "Delete all selected tasks?", [
-      { text: "Cancel" },
+      { text: translateUi('common:cancel') },
       {
-        text: "Delete",
+        text: translateUi('common:delete'),
         style: "destructive",
         onPress: async () => {
           try {
             await deleteMultipleTodosApi(selectedTodoIds, createdBy);
             resetSelection();
             await fetchTodos();
+            syncTodoAlarmsSafely();
           } catch (error: any) {
             Alert.alert(
-              "Todo",
+              translateUi('common:todo'),
               error?.response?.data?.message ||
                 error?.message ||
                 "Failed to delete selected todos"
@@ -489,9 +505,10 @@ const TodoListScreen = () => {
       await completeTodoApi(selectedTodo.id, createdBy);
       resetSelection();
       await fetchTodos();
+      syncTodoAlarmsSafely();
     } catch (error: any) {
       Alert.alert(
-        "Todo",
+        translateUi('common:todo'),
         error?.response?.data?.message ||
           error?.message ||
           "Failed to complete todo"
@@ -506,9 +523,10 @@ const TodoListScreen = () => {
       await completeMultipleTodosApi(selectedTodoIds, createdBy);
       resetSelection();
       await fetchTodos();
+      syncTodoAlarmsSafely();
     } catch (error: any) {
       Alert.alert(
-        "Todo",
+        translateUi('common:todo'),
         error?.response?.data?.message ||
           error?.message ||
           "Failed to complete selected todos"
@@ -541,7 +559,9 @@ const TodoListScreen = () => {
       return;
     }
 
-    setReminderTime(selectedTodo.reminder || "");
+    // Start from the saved reminder, or a few minutes from now, so the
+    // dropdowns always hold a complete time.
+    setReminderTime(formatReminderParts(parseReminderParts(selectedTodo.reminder)));
     setAlarmModalVisible(true);
   };
 
@@ -549,14 +569,19 @@ const TodoListScreen = () => {
     if (!selectedTodo) return;
 
     try {
+      const deviceAlarm = reminderTime ? await canUseDeviceAlarms() : false;
+
       await updateTodoReminder(
         selectedTodo.id,
         createdBy,
-        reminderTime || "No reminder time"
+        reminderTime || "No reminder time",
+        deviceAlarm
       );
 
       setAlarmModalVisible(false);
       await fetchTodos();
+      syncTodoAlarmsSafely();
+      warnIfAlarmsBlocked(deviceAlarm, Boolean(reminderTime));
     } catch (error: any) {
       Alert.alert(
         "Reminder",
@@ -569,6 +594,7 @@ const TodoListScreen = () => {
 
   const openTimePicker = (target: TimeTarget) => {
     setTimeTarget(target);
+    setDraftTime(formatReminderParts(parseReminderParts(target === "start" ? startTime : endTime), true));
     setTimePickerVisible(true);
   };
 
@@ -661,18 +687,20 @@ const TodoListScreen = () => {
         style={styles.header}
       >
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => setMenuVisible(true)}>
-            <MaterialCommunityIcons name="view-grid" size={20} color="#fff" />
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={translateUi('common:back')}
+            style={styles.headerActionBtn}
+            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Dashboard"))}
+          >
+            <MaterialCommunityIcons name="arrow-left" size={21} color="#fff" />
           </TouchableOpacity>
 
           <Text style={styles.headerDate}>{formatHeaderDate(selectedDate)}</Text>
 
           <View style={styles.headerActions}>
-            <TouchableOpacity
-              style={styles.headerActionBtn}
-              onPress={() => navigation.navigate("Dashboard")}
-            >
-              <MaterialCommunityIcons name="home" size={21} color="#fff" />
+            <TouchableOpacity style={styles.headerActionBtn} onPress={() => setMenuVisible(true)}>
+              <MaterialCommunityIcons name="view-grid" size={20} color="#fff" />
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.headerActionBtn} onPress={openAlarmModal}>
@@ -728,19 +756,19 @@ const TodoListScreen = () => {
         {selectedTodo && !showCheckbox && !selectedTodo.completed && (
           <View style={[styles.actionBar, themed.surface]}>
             <TouchableOpacity onPress={openEditModal}>
-              <Text style={[styles.actionText, themed.accentText]}>Edit</Text>
+              <Text style={[styles.actionText, themed.accentText]}>{translateUi('common:edit')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={shareTodo}>
-              <Text style={[styles.actionText, themed.accentText]}>Share</Text>
+              <Text style={[styles.actionText, themed.accentText]}>{translateUi('common:share')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleDeleteTodo}>
-              <Text style={styles.deleteText}>Delete</Text>
+              <Text style={styles.deleteText}>{translateUi('common:delete')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleCompleteTodo}>
-              <Text style={styles.completeText}>Done</Text>
+              <Text style={styles.completeText}>{translateUi('common:done')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -748,15 +776,15 @@ const TodoListScreen = () => {
         {showCheckbox && selectedTodoIds.length > 0 && (
           <View style={[styles.actionBar, themed.surface]}>
             <TouchableOpacity onPress={shareSelectedTodos}>
-              <Text style={[styles.actionText, themed.accentText]}>Share</Text>
+              <Text style={[styles.actionText, themed.accentText]}>{translateUi('common:share')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleDeleteSelectedTodos}>
-              <Text style={styles.deleteText}>Delete</Text>
+              <Text style={styles.deleteText}>{translateUi('common:delete')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleCompleteSelectedTodos}>
-              <Text style={styles.completeText}>Done</Text>
+              <Text style={styles.completeText}>{translateUi('common:done')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -800,7 +828,7 @@ const TodoListScreen = () => {
           </View>
         )}
 
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: TAB_BAR_HEIGHT }}>
           {filteredTodos.map(todo => {
             const active = selectedTodoId === todo.id;
             const isChecked = selectedTodoIds.includes(todo.id);
@@ -1102,31 +1130,33 @@ const TodoListScreen = () => {
         </View>
       </Modal>
 
-      <Modal visible={timePickerVisible} transparent animationType="fade">
+      <Modal visible={timePickerVisible} transparent animationType="fade" onRequestClose={() => setTimePickerVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.timePickerModal, themed.surface]}>
             <Text style={[styles.modalTitle, themed.text]}>
               Select {timeTarget === "start" ? "Start" : "End"} Time
             </Text>
 
-            <ScrollView style={styles.timeList}>
-              {timeOptions.map(item => (
-                <TouchableOpacity
-                  key={item}
-                  style={[styles.timeOption, themed.divider]}
-                  onPress={() => selectTime(item)}
-                >
-                  <Text style={[styles.timeOptionText, themed.text]}>{item}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <ReminderTimePicker
+              value={draftTime}
+              onChange={setDraftTime}
+              isDark={isDark}
+              textColor={theme.text}
+              showSeconds
+              previewLabel={timeTarget === "start" ? "Starts at" : "Ends at"}
+            />
 
-            <TouchableOpacity
-              style={[styles.cancelFullButton, themed.softButton]}
-              onPress={() => setTimePickerVisible(false)}
-            >
-              <Text style={[styles.cancelText, themed.text]}>Cancel</Text>
-            </TouchableOpacity>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setTimePickerVisible(false)}
+              >
+                <Text style={[styles.cancelText, themed.text]}>{translateUi('common:cancel')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.saveBtn} onPress={() => selectTime(draftTime)}>
+                <Text style={styles.saveText}>Set Time</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1136,12 +1166,11 @@ const TodoListScreen = () => {
           <View style={[styles.modalCard, themed.surface]}>
             <Text style={[styles.modalTitle, themed.text]}>Set Alarm Reminder</Text>
 
-            <TextInput
-              placeholder="Reminder time e.g. 10:30 AM"
-              placeholderTextColor={placeholderColor}
+            <ReminderTimePicker
               value={reminderTime}
-              onChangeText={setReminderTime}
-              style={[styles.input, themed.surface, themed.text]}
+              onChange={setReminderTime}
+              isDark={isDark}
+              textColor={theme.text}
             />
 
             <View style={styles.modalActions}>
@@ -1149,7 +1178,7 @@ const TodoListScreen = () => {
                 style={styles.cancelBtn}
                 onPress={() => setAlarmModalVisible(false)}
               >
-                <Text style={[styles.cancelText, themed.text]}>Cancel</Text>
+                <Text style={[styles.cancelText, themed.text]}>{translateUi('common:cancel')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.saveBtn} onPress={saveReminder}>
@@ -1159,6 +1188,13 @@ const TodoListScreen = () => {
           </View>
         </View>
       </Modal>
+
+      <BottomTabs
+        isDashboard
+        activeTabKey="Notes"
+        onTabPress={handleFooterPress}
+        onCenterPress={() => navigation.navigate("Dashboard")}
+      />
     </SafeAreaView>
   );
 };

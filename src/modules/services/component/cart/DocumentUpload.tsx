@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -10,15 +11,18 @@ import {
   Animated,
   Image,
   Modal,
+  TextInput,
 } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { launchImageLibrary, type Asset as PickerAsset } from 'react-native-image-picker';
 import type { HomeStackParamList } from '../../navigation/type';
+import ReturnHomeButton from '../../../common/order/ReturnHomeButton';
 import {
   fetchParentOrderDocuments,
   submitParentOrderDocuments,
@@ -26,6 +30,19 @@ import {
   type SubmitDocumentPayload,
 } from '../../api/DocumentAPI';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useCategoryTheme } from '../../theme/serviceTheme';
+import BookingProgress from '../booking/BookingProgress';
+import { formatDateInput } from '../booking/DynamicBookingForm';
+import { isValidIsoDate, todayIst } from '../../utils/bookingForm';
+import { DOCUMENT_ALLOWED_HINT, DOCUMENT_MAX_BYTES } from '../../api/DocumentAPI';
+import {
+  documentId,
+  groupDocumentsByApplicant,
+  isMandatoryDocument,
+  isSlotMode,
+  servicesLine,
+  uploadField,
+} from '../../utils/documentSlots';
 
 // ─── Navigation ───────────────────────────────────────────────────────────────
 type NavProps = NativeStackNavigationProp<HomeStackParamList>;
@@ -38,9 +55,37 @@ type LocalDoc = ServiceDocument & {
   localType?: string;
   // runtime state
   uploadState: 'idle' | 'picking' | 'ready' | 'uploading' | 'done' | 'error';
+  /** Typed in this session for the file being uploaded (sent as document_number_<key> / expiry_date_<key>). */
+  numberInput?: string;
+  expiryInput?: string;
+  /** Message for this document from the client check or the server. */
+  message?: string;
 };
 
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+const MAX_FILE_SIZE_BYTES = DOCUMENT_MAX_BYTES;
+
+/** Mandatory when the order's (frozen) requirement says so; older servers only send is_mandatory. */
+const isMandatory = (doc: ServiceDocument) => isMandatoryDocument(doc);
+
+/** Same requirement? slot_ref on multi-applicant orders, document_key on legacy ones. */
+const sameDoc = (a: ServiceDocument, id: string) => documentId(a) === id;
+
+const isRejected = (doc: ServiceDocument) => doc.verification_status === 'rejected';
+
+/** Client check of a picked file's metadata, mirroring the server's submit rules. */
+const metadataError = (doc: LocalDoc): string | null => {
+  if (!doc.localUri) return null;
+  if (doc.requires_document_number && !String(doc.numberInput ?? '').trim()) {
+    return `Enter the ${doc.number_label || 'document number'}.`;
+  }
+  if (doc.is_expirable) {
+    const expiry = String(doc.expiryInput ?? '').trim();
+    if (!expiry) return 'Enter the expiry date (YYYY-MM-DD).';
+    if (!isValidIsoDate(expiry)) return 'Enter a valid expiry date (YYYY-MM-DD).';
+    if (expiry < todayIst()) return 'This document has expired. Upload a valid one.';
+  }
+  return null;
+};
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const getReadableError = (err: any, fallback: string) =>
@@ -48,11 +93,11 @@ const getReadableError = (err: any, fallback: string) =>
 
 // True only when already submitted to server — used for card visuals (green bg, X button)
 const isDocReady = (doc: LocalDoc) =>
-  doc.uploadState === 'done' || (doc.uploaded && !!doc.file_url);
+  doc.uploadState === 'done' || (doc.uploaded && !!doc.file_url && !isRejected(doc));
 
 // True when a file is picked locally OR already uploaded — used for the submit gate
 const isDocFulfilled = (doc: LocalDoc) =>
-  isDocReady(doc) || doc.uploadState === 'ready';
+  isDocReady(doc) || (doc.uploadState === 'ready' && !metadataError(doc));
 
 // ─── Sub-component: DocCard ───────────────────────────────────────────────────
 type DocCardProps = {
@@ -60,11 +105,22 @@ type DocCardProps = {
   index: number;
   onPick: (doc: LocalDoc) => void;
   onRemove: (key: string) => void;
+  onMetaChange: (key: string, patch: Partial<Pick<LocalDoc, 'numberInput' | 'expiryInput'>>) => void;
   disabled: boolean;
 };
 
-const DocCard = ({ doc, index, onPick, onRemove, disabled }: DocCardProps) => {
+const VERIFICATION = {
+  pending: { label: 'Pending review', color: '#B45309', bg: '#FFFBEB' },
+  verified: { label: 'Verified', color: '#15803D', bg: '#F0FDF4' },
+  rejected: { label: 'Rejected', color: '#B91C1C', bg: '#FEF2F2' },
+} as const;
+
+const DocCard = ({ doc, index, onPick, onRemove, onMetaChange, disabled }: DocCardProps) => {
+  const { t: translateUi } = useTranslation('common');
   const servicesTheme = useServicesTheme();
+  // Category accent (falls back to the brand purple outside a category journey).
+  const accent = servicesTheme.colors.primaryDark;
+  const accentSoft = servicesTheme.colors.iconBg;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
 
@@ -90,18 +146,21 @@ const DocCard = ({ doc, index, onPick, onRemove, disabled }: DocCardProps) => {
   const isPicking = doc.uploadState === 'picking';
   const hasError = doc.uploadState === 'error';
 
+  const rejected = isRejected(doc) && !doc.localUri;
   const statusColor = ready
     ? '#16A34A'
-    : hasError
+    : hasError || rejected
     ? '#DC2626'
-    : doc.is_mandatory
-    ? '#7C3AED'
+    : isMandatory(doc)
+    ? accent
     : '#6B7280';
+  const verification = doc.uploaded && !doc.localUri && doc.verification_status ? VERIFICATION[doc.verification_status] : null;
+  const needsMeta = Boolean(doc.localUri) && (doc.requires_document_number || doc.is_expirable);
 
-  const cardBorderColor = ready ? '#BBF7D0' : hasError ? '#FECACA' : servicesTheme.colors.border;
+  const cardBorderColor = ready ? '#BBF7D0' : hasError || rejected ? '#FECACA' : servicesTheme.colors.border;
   const cardBg = ready
     ? (servicesTheme.isDark ? '#102016' : '#F0FDF4')
-    : hasError
+    : hasError || rejected
       ? (servicesTheme.isDark ? '#261314' : '#FEF2F2')
       : servicesTheme.colors.surface;
 
@@ -125,7 +184,7 @@ const DocCard = ({ doc, index, onPick, onRemove, disabled }: DocCardProps) => {
       ]}
     >
       {/* Left icon / thumb */}
-      <View style={[styles.iconBox, ready && styles.iconBoxDone, hasError && styles.iconBoxError]}>
+      <View style={[styles.iconBox, { backgroundColor: accentSoft }, ready && styles.iconBoxDone, hasError && styles.iconBoxError]}>
         {showThumb ? (
           <Image source={{ uri: doc.localUri }} style={styles.thumbImg} />
         ) : (
@@ -149,15 +208,36 @@ const DocCard = ({ doc, index, onPick, onRemove, disabled }: DocCardProps) => {
           <Text style={[styles.docName, { color: servicesTheme.colors.textStrong }]} numberOfLines={1}>
             {doc.document_name}
           </Text>
-          {doc.is_mandatory && (
-            <View style={styles.mandatoryBadge}>
-              <Text style={styles.mandatoryText}>Required</Text>
+          {isMandatory(doc) && (
+            <View style={[styles.mandatoryBadge, { backgroundColor: accentSoft }]}>
+              <Text style={[styles.mandatoryText, { color: accent }]}>{translateUi('common:required')}</Text>
             </View>
           )}
         </View>
 
+        {/* Applicant slots always say which services need this upload; legacy only when shared. */}
+        {(doc.slot_ref || (doc.for_services?.length ?? 0) > 1) && servicesLine(doc) ? (
+          <Text style={[styles.forServices, { color: servicesTheme.colors.muted }]} numberOfLines={2}>
+            {servicesLine(doc)}
+          </Text>
+        ) : null}
+        {doc.instructions ? (
+          <Text style={[styles.instructions, { color: servicesTheme.colors.muted }]}>{doc.instructions}</Text>
+        ) : null}
+        {doc.condition_note ? (
+          <Text style={[styles.instructions, { color: servicesTheme.colors.subtle }]}>{doc.condition_note}</Text>
+        ) : null}
+        {verification ? (
+          <View style={[styles.verifyChip, { backgroundColor: verification.bg }]}>
+            <Text style={[styles.verifyText, { color: verification.color }]}>{verification.label}</Text>
+          </View>
+        ) : null}
+        {rejected && doc.rejection_reason ? (
+          <Text style={styles.rejectReason}>Reason: {doc.rejection_reason}</Text>
+        ) : null}
+
         {/* Expiry info */}
-        {doc.is_expirable && (
+        {doc.is_expirable && !needsMeta && (
           <Text style={styles.expiryHint}>
             {doc.expiry_date
               ? `Expires: ${new Date(doc.expiry_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
@@ -175,21 +255,57 @@ const DocCard = ({ doc, index, onPick, onRemove, disabled }: DocCardProps) => {
           <Text style={styles.uploadedLabel} numberOfLines={1}>
             {displayName || 'Uploaded'}
           </Text>
+        ) : rejected ? (
+          <Text style={styles.errorLabel}>Please upload a new copy</Text>
         ) : hasError ? (
-          <Text style={styles.errorLabel}>Upload failed — tap to retry</Text>
+          <Text style={styles.errorLabel}>{doc.message || 'Upload failed — tap to retry'}</Text>
         ) : doc.localName ? (
-          <Text style={styles.selectedLabel} numberOfLines={1}>
+          <Text style={[styles.selectedLabel, { color: accent }]} numberOfLines={1}>
             {doc.localName}
           </Text>
         ) : (
-          <Text style={[styles.hintText, { color: servicesTheme.colors.subtle }]}>Image · Video · PDF · Office · max 10 MB</Text>
+          <Text style={[styles.hintText, { color: servicesTheme.colors.subtle }]}>{DOCUMENT_ALLOWED_HINT}</Text>
         )}
+
+        {needsMeta ? (
+          <View style={styles.metaBox}>
+            {doc.requires_document_number ? (
+              <TextInput
+                editable={!disabled}
+                value={doc.numberInput ?? ''}
+                onChangeText={text => onMetaChange(documentId(doc), { numberInput: text })}
+                placeholder={doc.number_label || 'Document number'}
+                placeholderTextColor={servicesTheme.colors.subtle}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                style={[styles.metaInput, { color: servicesTheme.colors.text, borderColor: servicesTheme.colors.border }]}
+                accessibilityLabel={doc.number_label || 'Document number'}
+              />
+            ) : null}
+            {doc.is_expirable ? (
+              <TextInput
+                editable={!disabled}
+                value={doc.expiryInput ?? ''}
+                onChangeText={text => onMetaChange(documentId(doc), { expiryInput: formatDateInput(text) })}
+                placeholder="Expiry date (YYYY-MM-DD)"
+                placeholderTextColor={servicesTheme.colors.subtle}
+                keyboardType="number-pad"
+                maxLength={10}
+                style={[styles.metaInput, { color: servicesTheme.colors.text, borderColor: servicesTheme.colors.border }]}
+                accessibilityLabel="Expiry date"
+              />
+            ) : null}
+            {doc.uploadState === 'ready' && metadataError(doc) ? (
+              <Text style={styles.metaError}>{metadataError(doc)}</Text>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
       {/* Right action */}
       <View style={styles.cardRight}>
         {isUploading || isPicking ? (
-          <ActivityIndicator size="small" color="#7C3AED" />
+          <ActivityIndicator size="small" color={accent} />
         ) : ready ? (
           isPersistedUpload ? (
             <View style={styles.persistedUpload}>
@@ -198,7 +314,7 @@ const DocCard = ({ doc, index, onPick, onRemove, disabled }: DocCardProps) => {
           ) : (
             <TouchableOpacity
               style={styles.removeBtn}
-              onPress={() => onRemove(doc.document_key)}
+              onPress={() => onRemove(documentId(doc))}
               disabled={disabled}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
@@ -207,14 +323,14 @@ const DocCard = ({ doc, index, onPick, onRemove, disabled }: DocCardProps) => {
           )
         ) : (
           <TouchableOpacity
-            style={[styles.uploadBtn, { backgroundColor: servicesTheme.isDark ? '#18112A' : '#EDE9FE' }]}
+            style={[styles.uploadBtn, { backgroundColor: accentSoft }]}
             onPress={() => onPick(doc)}
             disabled={disabled}
             activeOpacity={0.75}
           >
-            <Ionicons name="cloud-upload-outline" size={18} color="#7C3AED" />
-            <Text style={styles.uploadBtnText}>
-              {doc.localName ? 'Change' : 'Upload'}
+            <Ionicons name="cloud-upload-outline" size={18} color={accent} />
+            <Text style={[styles.uploadBtnText, { color: accent }]}>
+              {doc.localName ? 'Change' : rejected ? 'Replace' : 'Upload'}
             </Text>
           </TouchableOpacity>
         )}
@@ -228,15 +344,18 @@ const ProgressBar = ({
   done,
   total,
   isUploading,
+  uploadFraction,
 }: {
   done: number;
   total: number;
   isUploading: boolean;
+  /** 0–1 while a submission is uploading. */
+  uploadFraction: number;
 }) => {
   const servicesTheme = useServicesTheme();
-  // While actively submitting, show the bar racing to 100% as a live
-  // "uploading" indicator instead of the static selected-file count.
-  const pct = isUploading ? 100 : total === 0 ? 0 : Math.round((done / total) * 100);
+  const pct = isUploading
+    ? Math.round(uploadFraction * 100)
+    : total === 0 ? 100 : Math.round((done / total) * 100);
   const animWidth = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -249,13 +368,17 @@ const ProgressBar = ({
 
   const fillColors: [string, string] = pct === 100 && !isUploading
     ? ['#22C55E', '#16A34A']
-    : ['#A78BFA', '#7C3AED'];
+    : [servicesTheme.colors.primary, servicesTheme.colors.primaryDark];
 
   return (
     <View style={[styles.progressWrap, { backgroundColor: servicesTheme.colors.surface, shadowColor: servicesTheme.colors.shadow }]}>
       <View style={styles.progressRow}>
         <Text style={[styles.progressLabel, { color: servicesTheme.colors.text }]}>
-          {isUploading ? 'Uploading documents…' : `${done} of ${total} selected`}
+          {isUploading
+            ? 'Uploading documents…'
+            : total === 0
+              ? 'No required documents'
+              : `${done} of ${total} required documents ready`}
         </Text>
         <Text style={[styles.progressPct, { color: servicesTheme.colors.primary }]}>{pct}%</Text>
       </View>
@@ -284,18 +407,30 @@ const ProgressBar = ({
 };
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
-const DocumentUpload = () => {
+type DocumentUploadProps = {
+  embedded?: boolean;
+  routeParams?: HomeStackParamList['DocumentUpload'];
+};
+
+const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps = {}) => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NavProps>();
+  const categoryTheme = useCategoryTheme();
   const servicesTheme = useServicesTheme();
+  const insets = useSafeAreaInsets();
   const route = useRoute<RouteT>();
-  const parentOrderId = String(route.params?.parent_order_id ?? '');
+  const params = routeParams ?? route.params;
+  const parentOrderId = String(params?.parent_order_id ?? '');
 
   const [docs, setDocs] = useState<LocalDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [canSubmit, setCanSubmit] = useState(false);
+  const [slotMode, setSlotMode] = useState(false);
   const [error, setError] = useState('');
   const [filePickerDoc, setFilePickerDoc] = useState<LocalDoc | null>(null);
+  const [uploadFraction, setUploadFraction] = useState(0);
+  const submitLock = useRef(false);
 
   // ── Load docs ──
   const loadDocs = useCallback(async () => {
@@ -309,11 +444,13 @@ const DocumentUpload = () => {
       setError('');
       const res = await fetchParentOrderDocuments(parentOrderId);
       setCanSubmit(res.data.can_submit);
+      setSlotMode(isSlotMode(res.data));
       setDocs(
         res.data.documents.map(doc => ({
           ...doc,
-          is_mandatory: Boolean(doc.is_mandatory),
-          uploadState: doc.uploaded ? 'done' : 'idle',
+          is_mandatory: isMandatory(doc),
+          // A rejected document must be uploaded again.
+          uploadState: doc.uploaded && !isRejected(doc) ? 'done' : 'idle',
         }))
       );
     } catch (err: any) {
@@ -328,13 +465,16 @@ const DocumentUpload = () => {
   }, [loadDocs]);
 
   // ── Derived counts ──
-  const { totalDocs, uploadedDocs, pendingMandatory } = useMemo(() => {
-    const total = docs.length;
-    // Count as "selected" once a file is picked locally, not only once it's
-    // actually been submitted — so the bar fills as you go, not just at the end.
-    const uploaded = docs.filter(isDocFulfilled).length;
-    const pending = docs.filter(d => d.is_mandatory && !isDocFulfilled(d)).length;
-    return { totalDocs: total, uploadedDocs: uploaded, pendingMandatory: pending };
+  // Progress follows the required documents only (a rejected one counts as missing).
+  const { totalDocs, uploadedDocs, pendingMandatory, pickedCount } = useMemo(() => {
+    const mandatory = docs.filter(isMandatory);
+    const ready = mandatory.filter(isDocFulfilled).length;
+    return {
+      totalDocs: mandatory.length,
+      uploadedDocs: ready,
+      pendingMandatory: mandatory.length - ready,
+      pickedCount: docs.filter(d => d.localUri).length,
+    };
   }, [docs]);
 
   const anyUploading = docs.some(d => d.uploadState === 'uploading');
@@ -350,7 +490,7 @@ const DocumentUpload = () => {
 
     setDocs(prev =>
       prev.map(d =>
-        d.document_key === doc.document_key ? { ...d, uploadState: 'picking' } : d
+        sameDoc(d, documentId(doc)) ? { ...d, uploadState: 'picking' } : d
       )
     );
 
@@ -363,7 +503,7 @@ const DocumentUpload = () => {
     if (result.didCancel || !result.assets?.[0]) {
       setDocs(prev =>
         prev.map(d =>
-          d.document_key === doc.document_key ? { ...d, uploadState: 'idle' } : d
+          sameDoc(d, documentId(doc)) ? { ...d, uploadState: 'idle' } : d
         )
       );
       return;
@@ -373,7 +513,7 @@ const DocumentUpload = () => {
       Alert.alert('Picker Error', result.errorMessage);
       setDocs(prev =>
         prev.map(d =>
-          d.document_key === doc.document_key ? { ...d, uploadState: 'idle' } : d
+          sameDoc(d, documentId(doc)) ? { ...d, uploadState: 'idle' } : d
         )
       );
       return;
@@ -385,7 +525,7 @@ const DocumentUpload = () => {
       Alert.alert('Selection Failed', 'Could not read the selected file. Please try again.');
       setDocs(prev =>
         prev.map(d =>
-          d.document_key === doc.document_key ? { ...d, uploadState: 'idle' } : d
+          sameDoc(d, documentId(doc)) ? { ...d, uploadState: 'idle' } : d
         )
       );
       return;
@@ -395,7 +535,7 @@ const DocumentUpload = () => {
       Alert.alert('File Too Large', 'Maximum allowed size is 10 MB. Please choose a smaller file.');
       setDocs(prev =>
         prev.map(d =>
-          d.document_key === doc.document_key ? { ...d, uploadState: 'idle' } : d
+          sameDoc(d, documentId(doc)) ? { ...d, uploadState: 'idle' } : d
         )
       );
       return;
@@ -404,7 +544,7 @@ const DocumentUpload = () => {
     // Store locally — actual upload happens on Submit
     setDocs(prev =>
       prev.map(d =>
-        d.document_key === doc.document_key
+        sameDoc(d, documentId(doc))
           ? {
               ...d,
               localUri: file.uri,
@@ -422,11 +562,11 @@ const DocumentUpload = () => {
     if (doc.uploadState === 'picking' || doc.uploadState === 'uploading') return;
 
     setDocs(prev => prev.map(d =>
-      d.document_key === doc.document_key ? { ...d, uploadState: 'picking' } : d
+      sameDoc(d, documentId(doc)) ? { ...d, uploadState: 'picking' } : d
     ));
 
     const resetPicking = () => setDocs(prev => prev.map(d =>
-      d.document_key === doc.document_key ? { ...d, uploadState: 'idle' } : d
+      sameDoc(d, documentId(doc)) ? { ...d, uploadState: 'idle' } : d
     ));
 
     try {
@@ -451,7 +591,7 @@ const DocumentUpload = () => {
         return;
       }
       setDocs(prev => prev.map(d =>
-        d.document_key === doc.document_key
+        sameDoc(d, documentId(doc))
           ? {
               ...d,
               localUri: file.uri,
@@ -485,11 +625,15 @@ const DocumentUpload = () => {
     }, 180);
   }, [filePickerDoc, handlePickDocument, handlePickMedia]);
 
+  const handleMetaChange = useCallback((key: string, patch: Partial<Pick<LocalDoc, 'numberInput' | 'expiryInput'>>) => {
+    setDocs(prev => prev.map(d => (sameDoc(d, key) ? { ...d, ...patch, message: undefined } : d)));
+  }, []);
+
   // ── Remove / re-pick ──
   const handleRemove = useCallback((key: string) => {
     setDocs(prev =>
       prev.map(d =>
-        d.document_key === key
+        sameDoc(d, key)
           ? {
               ...d,
               localUri: undefined,
@@ -498,93 +642,136 @@ const DocumentUpload = () => {
               uploadState: 'idle',
               uploaded: false,
               file_url: null,
+              numberInput: undefined,
+              expiryInput: undefined,
+              message: undefined,
             }
           : d
       )
     );
   }, []);
 
-  // ── Submit all ──
-  const handleSubmit = useCallback(async () => {
-    if (pendingMandatory > 0) {
-      Alert.alert(
-        'Documents Missing',
-        `Please select all required documents (${pendingMandatory} remaining).`
-      );
+  // ── Submit (final) or Save & Upload Later (partial=true) ──
+  const submit = useCallback(async (partial: boolean) => {
+    if (submitLock.current) return;
+
+    const picked = docs.filter(d => d.localUri && d.localName && d.localType);
+    const invalid = picked.filter(d => metadataError(d));
+    if (invalid.length) {
+      setDocs(prev => prev.map(d => (metadataError(d) ? { ...d, uploadState: 'ready', message: metadataError(d) ?? undefined } : d)));
+      Alert.alert('Check document details', metadataError(invalid[0]) ?? 'Some details are missing.');
       return;
     }
-
-    // Collect docs that need uploading (have a local file selected)
-    const toUpload: SubmitDocumentPayload[] = docs
-      .filter(d => d.localUri && d.localName && d.localType)
-      .map(d => ({
-        document_key: d.document_key,
-        document_number: d.document_number ?? undefined,
-        expiry_date: d.expiry_date ?? undefined,
-        file: {
-          uri: d.localUri!,
-          name: d.localName!,
-          type: d.localType!,
-        },
-      }));
-
-    if (toUpload.length === 0 && !canSubmit) {
+    if (!partial && pendingMandatory > 0) {
+      Alert.alert('Documents Missing', `Please add all required documents (${pendingMandatory} remaining).`);
+      return;
+    }
+    if (partial && picked.length === 0) {
+      // Nothing new to save: just continue later from the order.
+      navigation.navigate('ServiceOrderDetail', { parent_order_id: parentOrderId });
+      return;
+    }
+    if (!partial && picked.length === 0 && !canSubmit) {
       Alert.alert('Nothing to Submit', 'Please select at least one document to upload.');
       return;
     }
 
+    // Only new files are sent; documents already accepted stay on the server.
+    const toUpload: SubmitDocumentPayload[] = picked.map(d => ({
+      field: uploadField(d),
+      document_number: d.requires_document_number ? String(d.numberInput ?? '').trim() : undefined,
+      expiry_date: d.is_expirable ? String(d.expiryInput ?? '').trim() : undefined,
+      file: { uri: d.localUri!, name: d.localName!, type: d.localType! },
+    }));
+
+    submitLock.current = true;
     try {
       setSubmitting(true);
+      setUploadFraction(0);
+      setDocs(prev => prev.map(d => (d.localUri ? { ...d, uploadState: 'uploading', message: undefined } : d)));
 
-      // Mark uploading state visually
-      setDocs(prev =>
-        prev.map(d =>
-          d.localUri ? { ...d, uploadState: 'uploading' } : d
-        )
-      );
+      const res = toUpload.length
+        ? await submitParentOrderDocuments(parentOrderId, toUpload, { partial, onProgress: setUploadFraction })
+        : { success: true, data: { status: 'documents_uploaded' } };
+      const status = String(res?.data?.status ?? '');
 
-      if (toUpload.length > 0) {
-        await submitParentOrderDocuments(parentOrderId, toUpload);
+      setDocs(prev => prev.map(d => (d.uploadState === 'uploading'
+        ? { ...d, uploadState: 'done', uploaded: true, verification_status: 'pending', localUri: undefined }
+        : d)));
+
+      if (!partial && status === 'documents_uploaded') {
+        // Submitted for review, not verified: the copy says exactly that.
+        navigation.reset({
+          index: 1,
+          routes: [
+            { name: 'Home' },
+            {
+              name: 'SubmittedSuccessful',
+              params: {
+                statusText: 'Documents Submitted',
+                title: 'Documents Submitted Successfully',
+                description: 'Our team will review your documents and update your booking. We\u2019ll let you know if anything else is needed.',
+                enquiryId: parentOrderId,
+                referenceLabel: 'Booking ID',
+                redirectToHome: false,
+              },
+            },
+          ],
+        });
+        return;
       }
 
-      // Mark all done
-      setDocs(prev =>
-        prev.map(d =>
-          d.uploadState === 'uploading' ? { ...d, uploadState: 'done', uploaded: true } : d
-        )
+      // Partial save (or the server still needs something): continue from the order.
+      Alert.alert(
+        'Documents saved',
+        res?.message || 'Upload the remaining required documents to start your service.',
       );
-
-      navigation.navigate('SubmittedSuccessful', {
-        statusText: 'Documents Submitted',
-        title: 'Documents Uploaded Successfully',
-        description: 'Our team will verify your documents and process your service order shortly.',
-        enquiryId: parentOrderId,
-        redirectToHome: true,
-        redirectDelayMs: 3000,
-      });
+      navigation.navigate('ServiceOrderDetail', { parent_order_id: parentOrderId });
     } catch (err: any) {
-      // Mark errored docs
-      setDocs(prev =>
-        prev.map(d =>
-          d.uploadState === 'uploading' ? { ...d, uploadState: 'error' } : d
-        )
-      );
-      Alert.alert('Submission Failed', getReadableError(err, 'Could not submit documents. Please try again.'));
+      const body = err?.response?.data ?? {};
+      const failedSlot = body.slot_ref as string | undefined;
+      const failedKey = body.document_key as string | undefined;
+      const code = String(body.code ?? '');
+      const message = getReadableError(err, 'Could not submit documents. Please try again.');
+      const isFailed = (d: LocalDoc) =>
+        failedSlot ? d.slot_ref === failedSlot : failedKey ? d.document_key === failedKey : true;
+      // Nothing from this request was saved; keep every picked file for a retry.
+      setDocs(prev => prev.map(d => (d.uploadState === 'uploading'
+        ? { ...d, uploadState: 'error', message: isFailed(d) ? message : undefined }
+        : d)));
+      if (code === 'DOCUMENT_SLOT_AMBIGUOUS' || code === 'DOCUMENT_SLOT_CLOSED') {
+        // The order's requirements changed under us (or this list is stale): reload them.
+        // Picked files are dropped so nothing is sent against the wrong applicant.
+        Alert.alert('Documents updated', message, [{ text: 'OK', onPress: () => { loadDocs(); } }]);
+        return;
+      }
+      Alert.alert('Submission Failed', message);
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
+      setUploadFraction(0);
     }
-  }, [docs, pendingMandatory, parentOrderId, canSubmit, navigation]);
+  }, [docs, pendingMandatory, parentOrderId, canSubmit, navigation, loadDocs]);
 
-  // ── Mandatory / optional split ──
-  const mandatoryDocs = useMemo(() => docs.filter(d => d.is_mandatory), [docs]);
-  const optionalDocs  = useMemo(() => docs.filter(d => !d.is_mandatory), [docs]);
+  const handleSubmit = useCallback(() => submit(false), [submit]);
+  const handleSaveLater = useCallback(() => submit(true), [submit]);
+
+  // ── Groups: one per applicant on multi-applicant orders, one untitled group otherwise ──
+  const groups = useMemo(() => groupDocumentsByApplicant(docs, slotMode), [docs, slotMode]);
+  const showApplicantHeaders = slotMode && groups.length > 0 && groups.some(g => g.title);
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Render
   // ─────────────────────────────────────────────────────────────────────────────
   return (
     <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-      <ScreenHeader title="Documents Required" onBackPress={() => navigation.goBack()} />
+      {!embedded ? (
+        <ScreenHeader
+          title="Upload Documents"
+          onBackPress={() => navigation.goBack()}
+          rightAction={<ReturnHomeButton />}
+        />
+      ) : null}
 
       {loading ? (
         <View style={styles.centeredWrap}>
@@ -595,15 +782,16 @@ const DocumentUpload = () => {
         <View style={styles.centeredWrap}>
           <MaterialCommunityIcons name="alert-circle-outline" size={48} color="#DC2626" />
           <Text style={[styles.errorText, { color: '#F87171' }]}>{error}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={loadDocs}>
-            <Text style={styles.retryBtnText}>Try Again</Text>
+          <TouchableOpacity style={[styles.retryBtn, { backgroundColor: categoryTheme.button }]} onPress={loadDocs}>
+            <Text style={styles.retryBtnText}>{translateUi('common:tryAgain')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <>
+          {!embedded ? <BookingProgress step={3} /> : null}
           {/* Sticky progress — stays visible while scrolling the document list */}
           <View style={[styles.stickyProgress, { backgroundColor: servicesTheme.colors.background }]}>
-            <ProgressBar done={uploadedDocs} total={totalDocs} isUploading={submitting || anyUploading} />
+            <ProgressBar done={uploadedDocs} total={totalDocs} isUploading={submitting || anyUploading} uploadFraction={uploadFraction} />
           </View>
 
           <ScrollView
@@ -612,55 +800,93 @@ const DocumentUpload = () => {
           >
             {/* Helper */}
             <Text style={[styles.helperText, { color: servicesTheme.colors.muted }]}>
-              Select files for each document below. All required documents must be uploaded before
-              submitting.
+              {showApplicantHeaders
+                ? 'Each person on this booking uploads their own documents. Add a file for each required one, then submit, or save what you have and finish later.'
+                : 'Add a file for each required document, then submit. You can also save what you have and upload the rest later.'}
             </Text>
 
-            {/* Mandatory section */}
-            {mandatoryDocs.length > 0 && (
-              <>
-                <View style={styles.sectionHeader}>
-                  <View style={styles.sectionDot} />
-                  <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>Required Documents</Text>
-                </View>
-                {mandatoryDocs.map((doc, i) => (
-                  <DocCard
-                    key={`${doc.document_key}-${i}`}
-                    doc={doc}
-                    index={i}
-                    onPick={handlePick}
-                    onRemove={handleRemove}
-                    disabled={submitting || anyUploading}
-                  />
-                ))}
-              </>
-            )}
+            {groups.map((group, groupIndex) => {
+              const required = group.documents.filter(isMandatory);
+              const optional = group.documents.filter(d => !isMandatory(d));
+              const disabled = submitting || anyUploading;
+              const baseIndex = groups.slice(0, groupIndex).reduce((n, g) => n + g.documents.length, 0);
+              return (
+                <View key={group.key} style={groupIndex > 0 ? styles.groupGap : undefined}>
+                  {showApplicantHeaders ? (
+                    <View
+                      style={[styles.applicantHeader, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}
+                      accessibilityRole="header"
+                    >
+                      <View style={[styles.applicantAvatar, { backgroundColor: servicesTheme.colors.iconBg }]}>
+                        <Ionicons name={group.isSelf ? 'person' : 'people'} size={18} color={servicesTheme.colors.primary} />
+                      </View>
+                      <View style={styles.applicantBody}>
+                        <Text style={[styles.applicantName, { color: servicesTheme.colors.textStrong }]} numberOfLines={1}>
+                          {group.title}
+                          {group.subtitle ? <Text style={[styles.applicantSub, { color: servicesTheme.colors.muted }]}>{'  ·  '}{group.subtitle}</Text> : null}
+                        </Text>
+                        {group.services.length ? (
+                          <Text style={[styles.applicantServices, { color: servicesTheme.colors.muted }]} numberOfLines={2}>
+                            {group.services.join(', ')}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <View style={[styles.applicantBadge, { backgroundColor: group.outstanding ? '#FFFBEB' : '#F0FDF4' }]}>
+                        <Text style={[styles.applicantBadgeText, { color: group.outstanding ? '#B45309' : '#15803D' }]}>
+                          {group.outstanding ? `${group.outstanding} needed` : 'Done'}
+                        </Text>
+                      </View>
+                    </View>
+                  ) : null}
 
-            {/* Optional section */}
-            {optionalDocs.length > 0 && (
-              <>
-                <View style={[styles.sectionHeader, { marginTop: 20 }]}>
-                  <View style={[styles.sectionDot, { backgroundColor: '#9CA3AF' }]} />
-                  <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>Optional Documents</Text>
+                  {required.length > 0 && (
+                    <>
+                      <View style={styles.sectionHeader}>
+                        <View style={[styles.sectionDot, { backgroundColor: servicesTheme.colors.primary }]} />
+                        <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>{translateUi('common:requiredDocuments')}</Text>
+                      </View>
+                      {required.map((doc, i) => (
+                        <DocCard
+                          key={documentId(doc)}
+                          doc={doc}
+                          index={baseIndex + i}
+                          onPick={handlePick}
+                          onRemove={handleRemove}
+                          onMetaChange={handleMetaChange}
+                          disabled={disabled}
+                        />
+                      ))}
+                    </>
+                  )}
+
+                  {optional.length > 0 && (
+                    <>
+                      <View style={[styles.sectionHeader, required.length > 0 && styles.sectionGap]}>
+                        <View style={[styles.sectionDot, styles.sectionDotOptional]} />
+                        <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>Optional Documents</Text>
+                      </View>
+                      {optional.map((doc, i) => (
+                        <DocCard
+                          key={documentId(doc)}
+                          doc={doc}
+                          index={baseIndex + required.length + i}
+                          onPick={handlePick}
+                          onRemove={handleRemove}
+                          onMetaChange={handleMetaChange}
+                          disabled={disabled}
+                        />
+                      ))}
+                    </>
+                  )}
                 </View>
-                {optionalDocs.map((doc, i) => (
-                  <DocCard
-                    key={`${doc.document_key}-opt-${i}`}
-                    doc={doc}
-                    index={mandatoryDocs.length + i}
-                    onPick={handlePick}
-                    onRemove={handleRemove}
-                    disabled={submitting || anyUploading}
-                  />
-                ))}
-              </>
-            )}
+              );
+            })}
 
             <View style={{ height: 100 }} />
           </ScrollView>
 
           {/* Sticky footer */}
-          <View style={[styles.footer, { backgroundColor: servicesTheme.colors.background, borderTopColor: servicesTheme.colors.divider }]}>
+          <View style={[styles.footer, { backgroundColor: servicesTheme.colors.background, borderTopColor: servicesTheme.colors.divider, paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
             {pendingMandatory > 0 && (
               <Text style={styles.footerHint}>
                 {pendingMandatory} required document{pendingMandatory > 1 ? 's' : ''} still needed
@@ -669,6 +895,7 @@ const DocumentUpload = () => {
             <TouchableOpacity
               style={[
                 styles.submitBtn,
+                { backgroundColor: categoryTheme.button, shadowColor: categoryTheme.button },
                 (submitting || anyUploading || pendingMandatory > 0) && styles.submitBtnDisabled,
               ]}
               onPress={handleSubmit}
@@ -688,6 +915,18 @@ const DocumentUpload = () => {
                 </>
               )}
             </TouchableOpacity>
+            {totalDocs > 0 || pickedCount > 0 ? (
+              <TouchableOpacity
+                style={styles.laterBtn}
+                onPress={handleSaveLater}
+                disabled={submitting || anyUploading}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.laterBtnText, { color: servicesTheme.colors.primary }]}>
+                  {pickedCount > 0 ? 'Save & Upload Later' : "I'll Upload Later"}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </>
       )}
@@ -709,8 +948,8 @@ const DocumentUpload = () => {
           <View style={[styles.pickerSheet, { backgroundColor: servicesTheme.colors.surface }]}>
             <View style={styles.pickerHandle} />
             <View style={styles.pickerHeader}>
-              <View style={styles.pickerHeaderIcon}>
-                <MaterialCommunityIcons name="cloud-upload-outline" size={25} color="#7C3AED" />
+              <View style={[styles.pickerHeaderIcon, { backgroundColor: servicesTheme.colors.iconBg }]}>
+                <MaterialCommunityIcons name="cloud-upload-outline" size={25} color={servicesTheme.colors.primaryDark} />
               </View>
               <View style={styles.pickerHeaderCopy}>
                 <Text style={[styles.pickerTitle, { color: servicesTheme.colors.textStrong }]}>Upload document</Text>
@@ -728,14 +967,14 @@ const DocumentUpload = () => {
               activeOpacity={0.82}
               onPress={() => choosePickerType('media')}
             >
-              <View style={[styles.pickerOptionIcon, { backgroundColor: '#F3E8FF' }]}>
-                <Ionicons name="images-outline" size={24} color="#7C3AED" />
+              <View style={[styles.pickerOptionIcon, { backgroundColor: servicesTheme.colors.iconBg }]}>
+                <Ionicons name="images-outline" size={24} color={servicesTheme.colors.primaryDark} />
               </View>
               <View style={styles.pickerOptionCopy}>
                 <Text style={[styles.pickerOptionTitle, { color: servicesTheme.colors.textStrong }]}>Photo or video</Text>
                 <Text style={[styles.pickerOptionText, { color: servicesTheme.colors.muted }]}>JPG, PNG, WebP, HEIC, MP4, MOV or WebM</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#A78BFA" />
+              <Ionicons name="chevron-forward" size={20} color={servicesTheme.colors.primary} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -753,8 +992,8 @@ const DocumentUpload = () => {
               <Ionicons name="chevron-forward" size={20} color="#38BDF8" />
             </TouchableOpacity>
 
-            <View style={[styles.pickerSecurity, { backgroundColor: servicesTheme.isDark ? '#18112A' : '#F8F7FF' }]}>
-              <MaterialCommunityIcons name="shield-check-outline" size={17} color="#7C3AED" />
+            <View style={[styles.pickerSecurity, { backgroundColor: servicesTheme.colors.primarySoft }]}>
+              <MaterialCommunityIcons name="shield-check-outline" size={17} color={servicesTheme.colors.primaryDark} />
               <Text style={[styles.pickerSecurityText, { color: servicesTheme.colors.muted }]}>Secure upload · Maximum file size 10 MB</Text>
             </View>
           </View>
@@ -766,6 +1005,30 @@ const DocumentUpload = () => {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
+  groupGap: { marginTop: 24 },
+  sectionGap: { marginTop: 20 },
+  sectionDotOptional: { backgroundColor: '#9CA3AF' },
+  applicantHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 14,
+    paddingHorizontal: 14, paddingVertical: 12, marginBottom: 12,
+  },
+  applicantAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  applicantBody: { flex: 1 },
+  applicantName: { fontSize: 15, fontWeight: '700' },
+  applicantSub: { fontSize: 13, fontWeight: '500' },
+  applicantServices: { fontSize: 12.5, marginTop: 2 },
+  applicantBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  applicantBadgeText: { fontSize: 12, fontWeight: '700' },
+  laterBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  laterBtnText: { fontSize: 14.5, fontWeight: '700' },
+  forServices: { fontSize: 11.5, marginTop: 2 },
+  instructions: { fontSize: 12, lineHeight: 16, marginTop: 4 },
+  verifyChip: { alignSelf: 'flex-start', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, marginTop: 6 },
+  verifyText: { fontSize: 11, fontWeight: '700' },
+  rejectReason: { fontSize: 12, color: '#B91C1C', marginTop: 4, lineHeight: 16 },
+  metaBox: { marginTop: 8, gap: 6 },
+  metaInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
+  metaError: { fontSize: 11.5, color: '#B91C1C', fontWeight: '500' },
   container: { flex: 1, backgroundColor: '#F9FAFB' },
   scroll: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
 
@@ -900,7 +1163,6 @@ const styles = StyleSheet.create({
   // Footer
   footer: {
     paddingHorizontal: 16,
-    paddingBottom: 28,
     paddingTop: 12,
     backgroundColor: '#F9FAFB',
     borderTopWidth: 1,
@@ -920,7 +1182,7 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     elevation: 5,
   },
-  submitBtnDisabled: { backgroundColor: '#C4B5FD', shadowOpacity: 0, elevation: 0 },
+  submitBtnDisabled: { opacity: 0.5, shadowOpacity: 0, elevation: 0 },
   submitBtnText: { color: '#FFF', fontSize: 15, fontWeight: '700' },
 
   // States

@@ -1,165 +1,164 @@
-import React, { useCallback, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useTranslation } from 'react-i18next';
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { BackHandler, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-
-import Logo from "../../../../assets/homepage/login_logo.svg";
-import AuthButton from "../../components/AuthButton";
-import AuthTextInput from "../../components/AuthTextInput";
-import { useAppTheme } from "../../../../theme/ThemeContext";
-import { useAlert } from "../../../ecommerce/components/alerts";
-import { sendOtp } from "../api/AuthAPI";
-import { parseIdentifier } from "../utils/validators";
+import { useAuth } from "../context/AuthContext";
 import type { AuthStackParamList } from "../navigation/types";
+import { normalizeIndianMobile, parseLoginIdentifier } from "../utils/loginIdentifier";
+import { authErrorMessage, isUserInactiveError, rateLimitDelay } from "../utils/otpInput";
+import { useAlert } from "../../../ecommerce/components/alerts";
+import { useAppTheme } from "../../../../theme/ThemeContext";
+import { AuthButton, AuthLayout, authStyles } from "../../components/AuthLayout";
+import { AuthPressable } from "../../components/AuthMotion";
+import { requestPhoneNumberHint as getPhoneNumberHint } from "../services/phoneNumberHint";
+import { useOtpTimer } from "../hooks/useOtpTimer";
+import { OTP_RESEND_COOLDOWN_SECONDS } from "../constants/otp";
 
-type Nav = NativeStackNavigationProp<AuthStackParamList, "Login">;
+type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
+type Method = "phone" | "email";
 
-function LoginScreen() {
-  const navigation = useNavigation<Nav>();
-  const { isDark } = useAppTheme();
+export default function LoginScreen({ navigation }: Props) {
+  const { t: authText } = useTranslation(['auth', 'common']);
+  const { requestLoginOtp } = useAuth();
+  const { theme, isDark } = useAppTheme();
   const alert = useAlert();
+  const [method, setMethod] = useState<Method | null>(null);
+  const [mobile, setMobile] = useState("");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [hintLoading, setHintLoading] = useState(false);
+  const input = useRef<TextInput>(null);
+  const sendingRef = useRef(false);
+  const hintGeneration = useRef(0);
+  const lastSent = useRef<{ identifier: string; deadline: number } | null>(null);
+  const limiter = useOtpTimer(0);
 
-  const [identifier, setIdentifier] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  useEffect(() => () => { hintGeneration.current += 1; }, []);
 
-  const handleLogin = useCallback(async () => {
-    const parsed = parseIdentifier(identifier);
+  const backToMethods = useCallback(() => {
+    if (sendingRef.current) return;
+    hintGeneration.current += 1;
+    setHintLoading(false);
+    setMethod(null);
+    setError("");
+  }, []);
 
-    if (parsed.kind === "unknown") {
-      setError("Enter a valid email address or 10-digit mobile number.");
+  useFocusEffect(useCallback(() => {
+    if (!method) return;
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      backToMethods();
+      return true;
+    });
+    return () => listener.remove();
+  }, [method, backToMethods]));
+
+  useEffect(() => {
+    if (!method || hintLoading) return;
+    const timeout = setTimeout(() => input.current?.focus(), 180);
+    return () => clearTimeout(timeout);
+  }, [method, hintLoading]);
+
+  const chooseMethod = async (nextMethod: Method) => {
+    setMethod(nextMethod);
+    setError("");
+    if (nextMethod !== "phone" || Platform.OS !== "android") return;
+    const generation = ++hintGeneration.current;
+    setHintLoading(true);
+    const hint = await getPhoneNumberHint().catch(() => null);
+    if (generation !== hintGeneration.current) return;
+    const normalized = hint ? normalizeIndianMobile(hint) : null;
+    if (normalized) setMobile(normalized);
+    setHintLoading(false);
+  };
+
+  const onContinue = async () => {
+    if (sendingRef.current || !limiter.canResend || hintLoading) return;
+    const parsed = parseLoginIdentifier(method === "phone" ? mobile : email);
+    if (parsed.kind !== method || (parsed.kind !== "phone" && parsed.kind !== "email")) {
+      setError(method === "phone" ? authText('auth:invalidMobile') : authText('auth:invalidEmail'));
       return;
     }
-
-    setError(null);
-    setSubmitting(true);
-
-    try {
-      await sendOtp(parsed.normalized);
-
-      navigation.navigate("OTPScreen", {
-        method: parsed.kind,
-        destination: parsed.normalized,
-      });
-    } catch (err: any) {
-      if (__DEV__) console.log("[LoginScreen] login failed", { identifier: parsed.normalized, err });
-
-      if (!err?.response) {
-        alert.error("Network Error", "Please check your connection and try again.");
-      } else {
-        alert.error(
-          "Couldn't Send Code",
-          err?.response?.data?.message || "Something went wrong. Please try again.",
-        );
-      }
-    } finally {
-      setSubmitting(false);
+    setError("");
+    // Returning to edit the destination must not resend the same code early.
+    if (lastSent.current?.identifier === parsed.normalized && lastSent.current.deadline > Date.now()) {
+      navigation.navigate("LoginOTP", { identifier: parsed.normalized, resendAvailableAt: lastSent.current.deadline });
+      return;
     }
-  }, [identifier, alert, navigation]);
+    sendingRef.current = true;
+    setSending(true);
+    try {
+      await requestLoginOtp(parsed.normalized);
+      const deadline = Date.now() + OTP_RESEND_COOLDOWN_SECONDS * 1000;
+      lastSent.current = { identifier: parsed.normalized, deadline };
+      navigation.navigate("LoginOTP", { identifier: parsed.normalized, resendAvailableAt: deadline });
+    } catch (failure) {
+      if (isUserInactiveError(failure)) {
+        alert.error(authText('auth:inactiveTitle'), authErrorMessage(failure, authText('auth:inactive')));
+        return;
+      }
+      const retryAfter = rateLimitDelay(failure);
+      if (retryAfter) limiter.reset(retryAfter);
+      setError(authErrorMessage(failure, authText('auth:sendFailed')));
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  };
 
   return (
-    <View style={[styles.screen, { backgroundColor: isDark ? "#09090B" : "#F5F0FF" }]}>
-      <View style={styles.logoHeader}>
-        <Logo width={130} height={130} />
-      </View>
-
-      <TouchableOpacity
-        style={[styles.backButton, { backgroundColor: isDark ? "#18181B" : "#FFFFFF" }]}
-        onPress={() => navigation.goBack()}
-      >
-        <MaterialCommunityIcons name="chevron-left" size={22} color={isDark ? "#FFFFFF" : "#1F2937"} />
-      </TouchableOpacity>
-
-      <View style={[styles.card, { backgroundColor: isDark ? "#09090B" : "#FFFFFF" }]}>
-        <Text style={styles.title}>
-          <Text style={styles.titlePurple}>Reward </Text>
-          <Text style={styles.titlePink}>Planners</Text>
+    <AuthLayout welcome={!method} onBack={method && !sending ? backToMethods : undefined}>
+      {!method ? <>
+        <Text style={[authStyles.title, { color: theme.text }]}>{authText('auth:welcome')}</Text>
+        <Text style={[authStyles.description, { color: theme.secondaryText }]}>{authText('auth:benefits')}</Text>
+        <AuthButton animatePress title={authText('auth:continueMobile')} onPress={() => { void chooseMethod("phone"); }} />
+        <AuthPressable onPress={() => { void chooseMethod("email"); }} accessibilityRole="button" accessibilityLabel={authText('common:continueEmail')} style={[styles.emailButton, { borderColor: theme.border }]}>
+          <MaterialCommunityIcons name="email-outline" size={21} color={theme.text} />
+          <Text style={[styles.emailButtonText, { color: theme.text }]}>{authText('common:continueEmail')}</Text>
+        </AuthPressable>
+        <Text style={[styles.hint, { color: theme.secondaryText }]}>{authText('auth:signInSecurely')}</Text>
+      </> : <>
+        <Text style={[authStyles.title, { color: theme.text }]}>{method === "phone" ? authText('common:mobileNumber') : authText('auth:emailTitle')}</Text>
+        <Text style={[authStyles.description, { color: theme.secondaryText }]}>
+          {method === "phone" ? authText('auth:registeredMobile') : authText('auth:registeredEmail')}
         </Text>
-        <Text style={[styles.subtitle, { color: isDark ? "#A1A1AA" : "#6B7280" }]}>
-          Login to your account
-        </Text>
-
-        <View style={styles.inputSpacing}>
-          <AuthTextInput
-            icon="account-outline"
-            placeholder="Email Address/Phone Number"
-            value={identifier}
-            onChangeText={(value) => {
-              setIdentifier(value);
-              if (error) setError(null);
+        <Text style={[authStyles.label, { color: theme.text }]}>{method === "phone" ? authText('auth:mobileLabel') : authText('auth:emailLabel')}</Text>
+        <View style={[styles.inputWrap, { backgroundColor: theme.card, borderColor: error ? "#C62842" : theme.border }]}>
+          {method === "phone" && <Text style={[styles.prefix, { color: theme.text }]}>+91</Text>}
+          <TextInput key={method} ref={input} value={method === "phone" ? mobile : email}
+            onChangeText={value => {
+              setError("");
+              if (method === "phone") setMobile(normalizeIndianMobile(value) || value);
+              else setEmail(value);
             }}
-            keyboardType="email-address"
-            error={error ?? undefined}
-            autoFocus
-          />
+            accessibilityLabel={method === "phone" ? authText('auth:mobileLabel') : authText('auth:emailLabel')}
+            placeholder={method === "phone" ? "98765 43210" : "you@company.com"}
+            placeholderTextColor={theme.secondaryText} keyboardType={method === "phone" ? "phone-pad" : "email-address"}
+            textContentType={method === "phone" ? "telephoneNumber" : "emailAddress"}
+            autoComplete={method === "phone" ? "tel-national" : "email"}
+            importantForAutofill="yes"
+            autoCorrect={false} autoCapitalize="none" editable={!sending && !hintLoading}
+            returnKeyType="done" onSubmitEditing={() => { void onContinue(); }}
+            style={[styles.input, { color: theme.text }]} />
         </View>
-
-        <AuthButton
-          label="Log in"
-          onPress={handleLogin}
-          loading={submitting}
-          disabled={!identifier.trim()}
-        />
-      </View>
-    </View>
+        {hintLoading && <Text style={[styles.hint, { color: theme.secondaryText }]}>{authText('auth:chooseNumber')}</Text>}
+        {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[authStyles.error, isDark && styles.darkError]}>{error}</Text>}
+        <AuthButton title={sending ? authText('auth:sending') : limiter.secondsLeft > 0 ? authText('auth:retryIn', { count: limiter.secondsLeft }) : authText('common:continue')}
+          onPress={() => { void onContinue(); }} busy={sending} disabled={hintLoading || !limiter.canResend} />
+        <Text style={[styles.hint, { color: theme.secondaryText }]}>{authText('auth:employerContact')}</Text>
+      </>}
+    </AuthLayout>
   );
 }
 
-export default React.memo(LoginScreen);
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  logoHeader: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: "42%",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backButton: {
-    position: "absolute",
-    top: 56,
-    left: 20,
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 2,
-    elevation: 2,
-  },
-  card: {
-    flex: 1,
-    marginTop: "38%",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 24,
-    paddingTop: 32,
-    alignItems: "center",
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "700",
-    textAlign: "center",
-    marginBottom: 6,
-  },
-  titlePurple: {
-    color: "#7B2CBF",
-  },
-  titlePink: {
-    color: "#EC4899",
-  },
-  subtitle: {
-    fontSize: 14,
-    marginBottom: 24,
-  },
-  inputSpacing: {
-    width: "100%",
-    marginBottom: 20,
-  },
+  emailButton: { flexDirection: "row", gap: 10, minHeight: 54, borderWidth: 1, borderRadius: 15, alignItems: "center", justifyContent: "center", marginTop: 14, padding: 12 },
+  emailButtonText: { flexShrink: 1, textAlign: "center", fontSize: 16, fontWeight: "600" },
+  hint: { fontSize: 13, lineHeight: 20, textAlign: "center", marginTop: 18, marginBottom: 8 },
+  inputWrap: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, minHeight: 56, marginBottom: 20 },
+  prefix: { fontSize: 17, fontWeight: "600", marginRight: 12 },
+  input: { flex: 1, minWidth: 0, fontSize: 17, paddingVertical: 15 },
+  darkError: { color: "#FDA4AF" },
 });

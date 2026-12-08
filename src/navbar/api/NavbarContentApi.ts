@@ -1,52 +1,38 @@
-import { cmsApi } from "../../config/cmsApiClient";
+import type { CmsNavbarBackgroundMap, CmsZoneEntry } from "../../modules/common/cms/cmsContentApi";
+import { parseCmsBackground } from "../../modules/common/cms/cmsColors";
+import { TAB_MODULE_MAP, TopTab } from "../navbarConstants";
 
-export type NavbarModule = "product" | "service" | "payment" | "dineout";
-
-export interface NavbarContentEntry {
-  content_id: number;
-  module: NavbarModule;
-  zone: "navbar_background" | "promotional_banner" | "offers_banner";
-
-  content_type: "color" | "image";
-
-  color_value: string | null;
-  image_url: string | null;
-
-  title: string;
-  cta_text: string | null;
-  redirect_link: string | null;
-
-  start_at: string | null;
-  end_at: string | null;
-
-  priority: number;
-  is_default: number;
-  is_published: number;
-
-  created_by_name: string | null;
-  created_at: string;
-  updated_at: string;
-
-  status: "default" | "draft" | "scheduled" | "active" | "expired";
+export interface NavbarBanner {
+  imageUrl: string | null;
+  bgColor: string | null;
+  gradient?: NonNullable<ReturnType<typeof parseCmsBackground>>['gradient'];
+  textColor?: string | null;
 }
 
-export interface NavbarContentData {
-  product: NavbarContentEntry | null;
-  service: NavbarContentEntry | null;
-  payment: NavbarContentEntry | null;
-  dineout: NavbarContentEntry | null;
-}
+export type NavbarBannerMap = Record<TopTab, NavbarBanner>;
 
-interface NavbarContentResponse {
-  success: boolean;
-  message: string;
-  data: NavbarContentData;
-}
+const toNavbarBanner = (entry: CmsZoneEntry | null | undefined): NavbarBanner => {
+  const background = entry?.content_type === "color" ? parseCmsBackground(entry.color_value) : null;
+  return {
+    imageUrl: entry?.content_type === "image" ? entry.image_url : null,
+    bgColor: background?.color ?? null,
+    gradient: background?.gradient,
+    textColor: entry?.text_color,
+  };
+};
 
-// Public CMS-resolved navbar background per module (product/service/payment/
-// dineout). The backend has already applied scheduling/priority/default
-// resolution — this call just fetches whatever it decided is active.
-export const fetchNavbarContent = async (): Promise<NavbarContentData> => {
-  const { data } = await cmsApi.get<NavbarContentResponse>("/content/resolved/navbar");
-  return data.data;
+// Navbar background data is fetched once via CmsAppShellContext (GET
+// /content/resolved/navbar, already normalized); this only reshapes that
+// map (keyed by CMS module) into the map the navbar components expect
+// (keyed by TopTab).
+export const toNavbarBannerMap = (raw: CmsNavbarBackgroundMap): NavbarBannerMap => {
+  const map = {} as NavbarBannerMap;
+
+  (Object.entries(TAB_MODULE_MAP) as [TopTab, keyof CmsNavbarBackgroundMap][]).forEach(
+    ([tab, module]) => {
+      map[tab] = toNavbarBanner(raw[module]);
+    },
+  );
+
+  return map;
 };

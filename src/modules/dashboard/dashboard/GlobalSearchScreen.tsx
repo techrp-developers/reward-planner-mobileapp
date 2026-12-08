@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useRef, useEffect, useState } from "react";
 import {
   Animated,
@@ -21,7 +22,7 @@ import { getAuthHeaders } from "../../common/auth/api/AuthAPI";
 import SkeletonBox from "../../services/component/constant/SkeletonBox";
 import { useGlobalSearch } from "../header/useGlobalSearch";
 import HeaderComponent from "../header/HeaderComponent";
-import { API_V1_URL } from '../../../config/apiConfig';
+import { API_V1_URL, normalizeLocalCmsImageUrl } from '../../../config/apiConfig';
 
 const HEADER_CACHE_TTL_MS = 10 * 60 * 1000;
 let globalSearchHeaderCache: {
@@ -32,6 +33,7 @@ let globalSearchHeaderCache: {
 } | null = null;
 
 function GlobalSearchScreen() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NativeStackNavigationProp<any>>();
   const { isDark } = useAppTheme();
   const { isAuthenticated, user } = useAuth();
@@ -74,8 +76,8 @@ function GlobalSearchScreen() {
       if (userRes.data?.success) {
         const d = userRes.data.data;
         const nextUserName = d.name || headerUserName;
-        const nextUserImage = d.userImage ?? headerUserImage;
-        const nextCompanyLogo = d.company?.logo ?? headerCompanyLogo;
+        const nextUserImage = normalizeLocalCmsImageUrl(d.userImage) ?? headerUserImage;
+        const nextCompanyLogo = normalizeLocalCmsImageUrl(d.company?.logo) ?? headerCompanyLogo;
 
         setHeaderUserName((prev) => (prev === nextUserName ? prev : nextUserName));
         setHeaderUserImage((prev) => (prev === nextUserImage ? prev : nextUserImage));
@@ -234,8 +236,8 @@ function GlobalSearchScreen() {
               <View style={[styles.emptyIconCircle, { backgroundColor: tk.iconAccentBg }]}>
                 <MaterialCommunityIcons name="text-search" size={26} color={tk.iconAccent} />
               </View>
-              <Text style={[styles.noResultText, { color: tk.titleColor }]}>No results found</Text>
-              <Text style={[styles.emptySubText, { color: tk.subTextColor }]}>Try a different keyword</Text>
+              <Text style={[styles.noResultText, { color: tk.titleColor }]}>{translateUi('common:noResults')}</Text>
+              <Text style={[styles.emptySubText, { color: tk.subTextColor }]}>{translateUi('common:differentKeyword')}</Text>
             </View>
           ) : sections.length === 0 ? (
             <View style={styles.emptyStateWrap}>
@@ -243,7 +245,7 @@ function GlobalSearchScreen() {
                 <MaterialCommunityIcons name="magnify" size={26} color={tk.iconAccent} />
               </View>
               <Text style={[styles.emptySubText, { color: tk.subTextColor }]}>
-                Type at least 2 characters
+                {translateUi('common:atLeastTwo')}
               </Text>
             </View>
           ) : (
@@ -297,7 +299,7 @@ function GlobalSearchScreen() {
             <MaterialCommunityIcons name="magnify" size={26} color={tk.iconAccent} />
           </View>
           <Text style={[styles.emptySubText, { color: tk.subTextColor }]}>
-            Search products or services
+            {translateUi('dashboard:searchProductsServices')}
           </Text>
         </View>
       )}
