@@ -11,8 +11,10 @@ export type HomeStackParamList = {
   ServiceSearch: undefined;
   /** See All for a dynamic home section, or a manager-picked list of services. */
   ServiceHomeSection:
-    | { sectionKey: string; serviceIds?: never; title?: string }
-    | { sectionKey?: never; serviceIds: number[]; title?: string };
+    | { sectionKey: string; serviceIds?: never; legacySectionKey?: never; title?: string }
+    | { sectionKey?: never; serviceIds: number[]; legacySectionKey?: never; title?: string }
+    /** No published layout: every item of a section from the legacy `/service/home` payload. */
+    | { sectionKey?: never; serviceIds?: never; legacySectionKey: string; title?: string };
   MutualFundCalculators: undefined;
   CommonQuestions: undefined;
   FAQListing: { categoryId: string; categoryTitle: string };
@@ -105,7 +107,7 @@ export type HomeStackParamList = {
   AddAddressMap: { fromCart?: boolean; manageOnly?: boolean } | undefined;
   PrivacyPolicy: undefined;
   TermsAndConditions: undefined;
-  HelpForm: { context?: 'dashboard' | 'ecommerce' | 'services' | 'bbps' | 'step_counter' } | undefined;
+  HelpForm: { context?: 'dashboard' | 'ecommerce' | 'services' | 'bbps' | 'step_counter'; subject?: import('../../ecommerce/api/SupportApi').SupportSubject } | undefined;
   MyTickets: undefined;
   OrderConfirmedScreen: { order_id?: number } | undefined;
   CommonQuestionsScreen: undefined;

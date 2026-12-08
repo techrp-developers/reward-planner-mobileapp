@@ -1,11 +1,13 @@
-import React, { memo } from 'react';
+import React, { memo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, Text, View } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import { formatInr } from '../../utils/formatInr';
 import RewardCoin from '../../../../assets/product/rewards.svg';
 import { RpPriceTag } from './ServicePriceDisplay';
+import ServiceCardPressable from './ServiceCardPressable';
 import type { TaxBreakdown } from '../../types/ServiceBookingTypes';
 
 type Row = { label: string; amount: number | null; negative?: boolean; accent?: boolean };
@@ -55,6 +57,8 @@ type Props = {
 
 const money = (n: number) => formatInr(String(Number.isInteger(n) ? n : n.toFixed(2))) ?? `₹${n}`;
 const isPositive = (v: string | null | undefined) => typeof v === 'string' && Number(v) > 0;
+const billLayout = LinearTransition.duration(180).reduceMotion(ReduceMotion.System);
+const billReveal = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 
 /** Bill summary for the service journey. Every amount comes from the server preview. */
 function ServiceBillCard({
@@ -62,6 +66,7 @@ function ServiceBillCard({
   rewardsNote, rpOffer, refreshing = false, taxBreakdown, gstRate, feeNotices = [], footnote,
 }: Props) {
   const { colors, isDark } = useServicesTheme();
+  const [taxExpanded, setTaxExpanded] = useState(false);
   const rewardInk = isDark ? '#FDB875' : '#9A430B';
   const updating = refreshing || rewards?.refreshing;
   const rows: Row[] = [{ label: 'Regular price', amount: itemTotal }];
@@ -93,7 +98,7 @@ function ServiceBillCard({
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
       </View>
 
-      {rewards && rewards.maxEligible > 0 ? (
+      {rewards && (rewards.maxEligible > 0 || rewards.enabled) ? (
         <View style={[styles.rewards, { backgroundColor: rewards.enabled ? colors.iconBg : colors.surfaceAlt, borderColor: rewards.enabled ? colors.primary : colors.border }]} accessibilityLiveRegion="polite">
           <View style={styles.rewardsTop}>
             <View style={styles.rewardsHead}>
@@ -143,26 +148,43 @@ function ServiceBillCard({
       ))}
 
       {taxRows.length ? (
-        <View style={[styles.taxBox, { borderColor: colors.divider }]}>
-          <Text style={[styles.taxHead, { color: colors.subtle }]}>Included in the final payable</Text>
-          {taxRows.map(([label, value]) => (
-            <View key={label} style={styles.taxRow}>
-              <Text style={[styles.taxLabel, { color: colors.muted }]}>{label}</Text>
-              <Text style={[styles.taxValue, { color: colors.text }]}>{formatInr(value)}</Text>
-            </View>
-          ))}
-        </View>
+        <Animated.View layout={billLayout} style={[styles.taxBox, { borderColor: colors.divider }]}>
+          <ServiceCardPressable
+            style={styles.taxToggle}
+            onPress={() => setTaxExpanded(expanded => !expanded)}
+            accessibilityLabel="Included taxes and fees"
+            accessibilityState={{ expanded: taxExpanded }}
+          >
+            <Text style={[styles.taxHead, { color: colors.muted }]}>Included taxes & fees</Text>
+            <MaterialIcons name={taxExpanded ? 'expand-less' : 'expand-more'} size={18} color={colors.muted} />
+          </ServiceCardPressable>
+          {taxExpanded ? (
+            <Animated.View entering={billReveal} style={styles.taxDetails}>
+              <Text style={[styles.taxHead, { color: colors.muted }]}>Included in the final payable</Text>
+              {taxRows.map(([label, value]) => (
+                <View key={label} style={styles.taxRow}>
+                  <Text style={[styles.taxLabel, { color: colors.muted }]}>{label}</Text>
+                  <Text style={[styles.taxValue, { color: colors.text }]}>{formatInr(value)}</Text>
+                </View>
+              ))}
+            </Animated.View>
+          ) : null}
+        </Animated.View>
       ) : null}
 
-      <View style={[styles.totalRow, { backgroundColor: colors.surfaceAlt }]} accessibilityLiveRegion="polite">
+      <Animated.View layout={billLayout} style={[styles.totalRow, { backgroundColor: colors.primarySoft, borderColor: colors.border }]} accessibilityLiveRegion="polite">
         <Text style={[styles.totalLabel, { color: colors.text }]}>Final payable</Text>
         {updating ? (
           <View style={styles.updating}>
             <ActivityIndicator size="small" color={colors.primary} />
             <Text style={[styles.label, { color: colors.muted }]}>Updating</Text>
           </View>
-        ) : <Text style={[styles.totalValue, { color: colors.text }]}>{money(total)}</Text>}
-      </View>
+        ) : (
+          <Animated.View entering={billReveal} key={total} style={styles.totalAmount}>
+            <Text style={[styles.totalValue, { color: colors.text }]}>{money(total)}</Text>
+          </Animated.View>
+        )}
+      </Animated.View>
 
       {feeNotices.map(notice => (
         <View key={notice} style={styles.noticeRow}>
@@ -175,7 +197,7 @@ function ServiceBillCard({
         <View style={[styles.earnBox, { backgroundColor: isDark ? '#17352B' : '#EFFAF4' }]}>
           <RewardCoin width={16} height={16} />
           <View style={styles.earnBody}>
-            <Text style={[styles.earnText, { color: colors.text }]}>Earn {earnCoins} RP Coins</Text>
+            <Text style={[styles.earnText, { color: isDark ? '#86EFAC' : '#16794A' }]}>Earn {earnCoins} RP Coins</Text>
             <Text style={[styles.earnSub, { color: colors.muted }]}>Credited to your wallet after the service is completed</Text>
           </View>
         </View>
@@ -199,37 +221,40 @@ function Stat({ label, value }: { label: string; value: string }) {
 export default memo(ServiceBillCard);
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 16, marginTop: 16, borderRadius: 20, borderWidth: 1, padding: 16 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  headerIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 18, fontWeight: '800', flex: 1 },
-  rewards: { borderRadius: 14, borderWidth: 1, padding: 12, marginVertical: 8 },
+  card: { marginHorizontal: 14, marginTop: 9, borderRadius: 14, borderWidth: 1, padding: 11 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 4 },
+  headerIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 16, fontWeight: '800', flex: 1 },
+  rewards: { borderRadius: 10, borderWidth: 1, padding: 8, marginVertical: 5 },
   rewardsTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rewardsHead: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   rewardsTitle: { fontSize: 14, fontWeight: '700' },
-  rewardsGrid: { flexDirection: 'row', marginTop: 10, gap: 8 },
+  rewardsGrid: { flexDirection: 'row', marginTop: 3, gap: 6 },
   stat: { flex: 1 },
   statLabel: { fontSize: 11.5 },
   statValue: { fontSize: 13, fontWeight: '700', marginTop: 1 },
-  rewardsSub: { fontSize: 12.5, marginTop: 8 },
-  rewardsBenefit: { fontSize: 12.5, fontWeight: '800', marginTop: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 10 },
-  label: { fontSize: 14, flexShrink: 1 },
-  value: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  taxBox: { marginTop: 10, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
-  taxHead: { fontSize: 11.5, fontWeight: '600' },
-  taxRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 5, paddingLeft: 8 },
-  taxLabel: { fontSize: 12.5 },
+  rewardsSub: { fontSize: 12.5, marginTop: 5 },
+  rewardsBenefit: { fontSize: 12.5, fontWeight: '800', marginTop: 5 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 6 },
+  label: { fontSize: 13, flexShrink: 1 },
+  value: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  taxBox: { marginTop: 6, borderTopWidth: StyleSheet.hairlineWidth },
+  taxToggle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, minHeight: 38, borderRadius: 6 },
+  taxDetails: { paddingBottom: 6 },
+  taxHead: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
+  taxRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, gap: 8 },
+  taxLabel: { fontSize: 12.5, flexShrink: 1 },
   taxValue: { fontSize: 12.5, fontWeight: '600' },
-  totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, padding: 12, borderRadius: 12 },
-  totalLabel: { fontSize: 15, fontWeight: '700', flexShrink: 1 },
+  totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 11, borderWidth: 1 },
+  totalLabel: { fontSize: 14.5, fontWeight: '700', flexShrink: 1 },
+  totalAmount: { flexShrink: 1 },
   totalValue: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
   updating: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  noticeRow: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  noticeRow: { flexDirection: 'row', gap: 6, marginTop: 6 },
   noticeText: { flex: 1, color: '#B45309', fontSize: 12.5, lineHeight: 17 },
-  earnBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, padding: 12, borderRadius: 12 },
+  earnBox: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7, padding: 8, borderRadius: 9 },
   earnBody: { flex: 1 },
   earnText: { fontSize: 13, fontWeight: '700' },
   earnSub: { fontSize: 11.5, marginTop: 1 },
-  footnote: { fontSize: 12, marginTop: 10, lineHeight: 16 },
+  footnote: { fontSize: 12, marginTop: 6, lineHeight: 16 },
 });

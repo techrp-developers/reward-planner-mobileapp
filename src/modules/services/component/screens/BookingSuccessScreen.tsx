@@ -10,19 +10,13 @@ import type { HomeStackParamList } from '../../navigation/type';
 import type { PaymentNextAction } from '../../types/ServiceBookingTypes';
 import { fetchParentOrderDocuments } from '../../api/DocumentAPI';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { nextActionFromDocuments } from '../../utils/nextActionFromDocuments';
+
+// Kept exported from here too: existing callers and tests import it from this screen.
+export { nextActionFromDocuments };
 
 type RouteT = RouteProp<HomeStackParamList, 'BookingSuccess'>;
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
-
-/** Derives the next step from the order's own document list (used when verify-payment was skipped). */
-export function nextActionFromDocuments(docs: { outstanding_mandatory?: string[]; outstanding_slots?: string[]; documents: Array<{ requirement?: string; is_mandatory?: boolean }> }): PaymentNextAction {
-  if ((docs.outstanding_mandatory ?? []).length || (docs.outstanding_slots ?? []).length) return 'upload_documents';
-  if (docs.documents.some(doc => (doc.requirement ?? (doc.is_mandatory ? 'mandatory' : 'optional')) === 'mandatory')) {
-    // Mandatory docs exist but none outstanding: already provided.
-    return 'track_service';
-  }
-  return docs.documents.length ? 'upload_optional_documents_or_track' : 'track_service';
-}
 
 /** Shown only after server-verified payment. Actions follow the backend's next_action. */
 export default function BookingSuccessScreen() {

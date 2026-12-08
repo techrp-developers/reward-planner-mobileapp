@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
 import ServiceDetailSkeleton from '../constant/ServiceDetailSkeleton';
 import DynamicEnquiryForm from '../constant/DynamicEnquiryForm';
+import KeyboardAwareForm, { type KeyboardAwareFormHandle } from '../common/KeyboardAwareForm';
 import YouMayNeedServicesCarousel from '../constant/YouMayNeedServicesCarousel';
 import {
   BookingBar,
@@ -21,7 +21,6 @@ import {
   PriceCard,
   SupportCard,
   VariantSelector,
-  DETAILS_MARGIN,
   type VariantOption,
 } from '../details/ServiceDetailsParts';
 import { createServiceEnquiry } from '../../api/ServiceAPI';
@@ -44,6 +43,7 @@ import {
 } from '../../utils/serviceDetailsContent';
 import type { NormalizedVariant } from '../../types/ServiceTypes';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
+import { ServiceThemeProvider, useCategoryDescriptor, type CategoryDescriptor } from '../../theme/serviceTheme';
 
 type DetailsRoute = RouteProp<HomeStackParamList, 'ServiceDescription'>;
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
@@ -76,11 +76,12 @@ function ServiceDescription() {
   const route = useRoute<DetailsRoute>();
   const navigation = useNavigation<Nav>();
   const { colors } = useServicesTheme();
-  const stickyCTA = useStickyBottomCTA();
+  // The booking bar hides while typing (enquiry form), so it never rides the keyboard.
+  const stickyCTA = useStickyBottomCTA({ keyboardAware: false });
   const queryClient = useQueryClient();
   const { isAuthenticated, user } = useAuth();
   const serviceId = Number(route?.params?.serviceId ?? 0);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<KeyboardAwareFormHandle>(null);
   const enquiryFormY = useRef(0);
   const lastTap = useRef(0);
   const { data: serviceData, loading, error } = useServiceDetails(serviceId, route?.params?.serviceData);
@@ -135,7 +136,10 @@ function ServiceDescription() {
     [serviceData],
   );
   const price = useMemo(() => (activeVariant ? variantPrice(activeVariant) : { price: null, regular: null }), [activeVariant]);
-  const selectedLabel = activeVariant ? variantLabel(activeVariant).label : null;
+  // The service's category colours this whole page (and the header while it loads).
+  const categoryName = serviceData?.service?.category_name ?? null;
+  const knownCategory = useMemo<CategoryDescriptor>(() => (categoryName ? { name: categoryName } : null), [categoryName]);
+  const themeCategory = useCategoryDescriptor(serviceData?.service?.category_id ?? route.params.categoryId, knownCategory);
 
   // Enquiry form is only for enquiry-only services: prefill it from the profile.
   useEffect(() => {
@@ -171,7 +175,7 @@ function ServiceDescription() {
       navigation.navigate(insurance);
       return;
     }
-    scrollRef.current?.scrollTo({ y: Math.max(enquiryFormY.current - 12, 0), animated: true });
+    scrollRef.current?.scrollTo(enquiryFormY.current - 12);
   }, [insurance, navigation]);
 
   const handleBook = useCallback(() => {
@@ -268,16 +272,18 @@ function ServiceDescription() {
     />
   );
 
-  if (loading) return <ServiceDetailSkeleton />;
+  if (loading) return <ServiceThemeProvider category={themeCategory}><ServiceDetailSkeleton /></ServiceThemeProvider>;
 
   if (error || !serviceData || !content) {
     return (
-      <View style={[styles.root, { backgroundColor: colors.background }]}>
-        {header}
-        <View style={styles.center}>
-          <Text style={[styles.centerText, { color: colors.muted }]}>{error ?? 'This service is unavailable right now.'}</Text>
+      <ServiceThemeProvider category={themeCategory}>
+        <View style={[styles.root, { backgroundColor: colors.background }]}>
+          {header}
+          <View style={styles.center}>
+            <Text style={[styles.centerText, { color: colors.muted }]}>{error ?? 'This service is unavailable right now.'}</Text>
+          </View>
         </View>
-      </View>
+      </ServiceThemeProvider>
     );
   }
 
@@ -285,70 +291,60 @@ function ServiceDescription() {
   const showVariants = variantOptions.length > 1;
 
   return (
+    <ServiceThemeProvider category={themeCategory}>
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {header}
-      <ScrollView
+      <KeyboardAwareForm
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: stickyCTA.scrollContentPaddingBottom + 96 }}
+        footerInset={stickyCTA.ctaHeight + 12}
       >
-        <DetailsHero uri={heroUri} />
-
-        {/* Title and one overview, shown once. */}
-        <View style={styles.titleBlock}>
-          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">{content.title}</Text>
-          {content.overview ? <Text style={[styles.overview, { color: colors.muted }]}>{content.overview}</Text> : null}
-          {content.rating ? (
-            <View style={styles.ratingRow}>
-              <MaterialIcons name="star" size={16} color="#F5A524" />
-              <Text style={[styles.ratingText, { color: colors.text }]}>{content.rating.value.toFixed(1)}</Text>
-              <Text style={[styles.ratingCount, { color: colors.muted }]}>
-                ({content.rating.count} review{content.rating.count === 1 ? '' : 's'})
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        {/* Title, one overview and the processing time, shown once. */}
+        <DetailsHero
+          uri={heroUri}
+          title={content.title}
+          overview={content.overview}
+          processingTime={content.processingTime}
+          rating={content.rating}
+        />
 
         {showVariants ? (
           <VariantSelector options={variantOptions} selectedId={activeVariant?.id ?? null} onSelect={setSelectedId} showPrices={!isEnquiryOnly} />
         ) : null}
 
         <PriceCard
-          variantName={showVariants ? selectedLabel : null}
           description={content.variantDescription}
           price={price}
           pricing={activeVariant?.pricing ?? null}
-          processingTime={content.processingTime}
           isEnquiryOnly={isEnquiryOnly}
         />
 
         {content.included.length ? (
-          <DetailsSection title="What's Included" collapsible={false}>
+          <DetailsSection title="What's Included" icon="verified" collapsible={false}>
             <IncludedList items={content.included} />
           </DetailsSection>
         ) : null}
 
         {documents.length ? (
-          <DetailsSection title="Required Documents" badge={String(documents.length)} initiallyOpen={false}>
+          <DetailsSection title="Required Documents" icon="description" badge={String(documents.length)} initiallyOpen={false}>
             <DocumentsList documents={documents} conditional={hasConditionalDocs} />
           </DetailsSection>
         ) : null}
 
         {content.howItWorks ? (
-          <DetailsSection title="How It Works" initiallyOpen={false}>
+          <DetailsSection title="How It Works" icon="timeline" initiallyOpen={false}>
             <HowItWorksTimeline data={content.howItWorks} />
           </DetailsSection>
         ) : null}
 
         {content.important.length ? (
-          <DetailsSection title="Important Information" initiallyOpen={false}>
+          <DetailsSection title="Important Information" icon="info-outline" tone="amber" initiallyOpen={false}>
             <InfoBlocks blocks={content.important} />
           </DetailsSection>
         ) : null}
 
         {content.faqs.length ? (
-          <DetailsSection title="FAQs" collapsible={false}>
+          <DetailsSection title="FAQs" icon="help-outline" badge={String(content.faqs.length)} collapsible={false}>
             <FaqAccordion faqs={content.faqs} />
           </DetailsSection>
         ) : null}
@@ -368,10 +364,26 @@ function ServiceDescription() {
           </View>
         ) : null}
 
-        <SupportCard serviceId={currentServiceId} onHelp={() => navigation.navigate('HelpForm', { context: 'services' })} />
+        <SupportCard
+          serviceId={currentServiceId}
+          onHelp={() => navigation.navigate('HelpForm', {
+            context: 'services',
+            // The ticket form shows (and the ticket carries) the service being viewed.
+            subject: {
+              kind: 'service',
+              id: currentServiceId,
+              name: content.title,
+              option: showVariants ? variantOptions.find(option => option.id === activeVariant?.id)?.label ?? null : null,
+              category: categoryName,
+              price: isEnquiryOnly ? null : price.price,
+              enquiryOnly: isEnquiryOnly,
+              image: heroUri ?? null,
+            },
+          })}
+        />
 
         <YouMayNeedServicesCarousel excludeServiceId={currentServiceId} />
-      </ScrollView>
+      </KeyboardAwareForm>
 
       <BookingBar
         price={price.price}
@@ -387,6 +399,7 @@ function ServiceDescription() {
         onLayout={stickyCTA.onCtaLayout}
       />
     </View>
+    </ServiceThemeProvider>
   );
 }
 
@@ -396,11 +409,5 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   centerText: { fontSize: 14, textAlign: 'center' },
-  titleBlock: { marginHorizontal: DETAILS_MARGIN, marginTop: 16 },
-  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.2 },
-  overview: { fontSize: 14, lineHeight: 20, marginTop: 6 },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
-  ratingText: { fontSize: 13.5, fontWeight: '700' },
-  ratingCount: { fontSize: 13 },
   enquiry: { marginTop: 8 },
 });

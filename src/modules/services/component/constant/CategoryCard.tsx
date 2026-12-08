@@ -1,16 +1,16 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { prefetchService } from '../../utils/serviceCache';
-import LinearGradient from 'react-native-linear-gradient';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { HomeStackParamList } from '../../navigation/type';
 import { getServiceImageUrl } from '../../utils/serviceImage';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
-import ServicePriceDisplay from '../common/ServicePriceDisplay';
+import ServicePriceDisplay, { rpPriceText } from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
+import { useCategoryTheme } from '../../theme/serviceTheme';
 
 type VerticalServiceCardProps = {
   serviceId: number;
@@ -33,8 +33,8 @@ type VerticalServiceCardProps = {
 };
 
 const STAR_COLOR = '#F5A524';
-const IMAGE_WIDTH = 112;
-const IMAGE_HEIGHT = 108;
+const IMAGE_WIDTH = 72;
+const IMAGE_HEIGHT = 72;
 
 /** 1234 → "1.2K", 18900 → "18.9K", 1500000 → "1.5M". */
 export const formatReviewCount = (count: number) => {
@@ -74,6 +74,7 @@ function CategoryCard({
 }: VerticalServiceCardProps) {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
   const servicesTheme = useServicesTheme();
+  const theme = useCategoryTheme();
   const isUrlImage = typeof image === 'string';
   const [imageLoading, setImageLoading] = useState(isUrlImage);
 
@@ -97,7 +98,7 @@ function CategoryCard({
 
   const display = pricing ? getServicePriceDisplay(pricing) : null;
   const isEnquiry = enquiryOnly || display?.kind === 'enquiry';
-  const ctaText = isEnquiry ? 'Enquire Now' : 'Get Started';
+  const ctaText = isEnquiry ? 'Enquire' : 'Get Started';
   // Older servers without customer_pricing keep the plain formatted price.
   const fallbackPrice = !pricing && !enquiryOnly && priceText ? priceText : null;
   const a11yPrice = display?.kind === 'price' ? `${fromPrice ? 'from ' : ''}${display.payable}` : fallbackPrice;
@@ -110,20 +111,22 @@ function CategoryCard({
     <ServiceCardPressable
       style={[
         styles.card,
-        { backgroundColor: servicesTheme.colors.surface },
-        servicesTheme.isDark && styles.cardDark,
+        {
+          backgroundColor: servicesTheme.colors.surface,
+          borderColor: servicesTheme.isDark ? servicesTheme.colors.border : theme.border,
+        },
       ]}
       onPress={handlePress}
-      accessibilityLabel={`${title}${a11yPrice ? `, ${a11yPrice}` : ''}${!isEnquiry && display?.kind === 'price' && display.rp ? `, RP Price ${display.rp.amount} with eligible RP coins` : ''}`}
+      accessibilityLabel={`${title}${isEnquiry ? ', price on enquiry' : a11yPrice ? `, ${a11yPrice}` : ''}${!isEnquiry && display?.kind === 'price' && display.rp ? `, RP Price ${rpPriceText(display.rp)}` : ''}`}
     >
-      <View style={[styles.imageBox, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
+      <View style={[styles.imageBox, { backgroundColor: theme.iconBg }]}>
         {isUrlImage ? (
           <>
             {imageLoading && <View style={[styles.imageSkeleton, { backgroundColor: servicesTheme.colors.skeleton }]} />}
             <Image
               source={{ uri: imageUri }}
               style={[styles.image, imageLoading && styles.imageHidden]}
-              resizeMode="cover"
+              resizeMode="contain"
               onLoadStart={handleLoadStart}
               onLoadEnd={handleLoadEnd}
               onError={handleLoadEnd}
@@ -162,23 +165,30 @@ function CategoryCard({
           </View>
         ) : null}
 
-        {!enquiryOnly && display?.kind === 'price' ? (
-          <ServicePriceDisplay pricing={pricing} mode="card" fromPrefix={fromPrice} />
-        ) : fallbackPrice ? (
-          <Text style={[styles.fallbackPrice, { color: servicesTheme.colors.text }]}>{fallbackPrice}</Text>
-        ) : null}
+        {/* Pricing on the left, the action on the right; wraps on narrow screens. */}
+        <View style={styles.priceActionRow}>
+          <View style={styles.priceBlock}>
+            {isEnquiry ? (
+              <>
+                <Text style={[styles.enquiryText, { color: servicesTheme.colors.text }]}>Price on enquiry</Text>
+                {display?.feeNotice ? (
+                  <Text style={[styles.feeText, { color: servicesTheme.colors.muted }]} numberOfLines={2}>{display.feeNotice}</Text>
+                ) : null}
+              </>
+            ) : display?.kind === 'price' ? (
+              <ServicePriceDisplay pricing={pricing} mode="card" fromPrefix={fromPrice} />
+            ) : fallbackPrice ? (
+              <Text style={[styles.fallbackPrice, { color: servicesTheme.colors.text }]}>{fallbackPrice}</Text>
+            ) : null}
+          </View>
 
-        <LinearGradient
-          colors={servicesTheme.gradients.primary}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.ctaButton}
-        >
-          <MaterialIcons name="arrow-forward" size={15} color="#FFFFFF" />
-          <Text style={styles.ctaText} numberOfLines={1}>
-            {ctaText}
-          </Text>
-        </LinearGradient>
+          <View style={[styles.ctaButton, { backgroundColor: theme.badgeBg }]}>
+            <Text style={[styles.ctaText, { color: theme.badgeText }]} numberOfLines={1}>
+              {ctaText}
+            </Text>
+            <MaterialIcons name="arrow-forward" size={14} color={theme.badgeText} />
+          </View>
+        </View>
       </View>
     </ServiceCardPressable>
   );
@@ -187,47 +197,56 @@ function CategoryCard({
 export default memo(CategoryCard);
 
 const styles = StyleSheet.create({
+  // White card with a thin category-tinted border; no drop shadow.
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 18,
-    padding: 12,
-    marginBottom: 14,
-    shadowColor: '#6A2FD4',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    elevation: 3,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 9,
+    marginBottom: 10,
   },
-  cardDark: { shadowOpacity: 0, elevation: 0 },
   imageBox: {
     width: IMAGE_WIDTH,
     height: IMAGE_HEIGHT,
-    borderRadius: 14,
+    borderRadius: 12,
     overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  image: { width: '100%', height: '100%' },
+  image: { width: '86%', height: '86%' },
   imageHidden: { position: 'absolute', opacity: 0 },
   imageSkeleton: { width: '100%', height: '100%' },
-  content: { flex: 1, marginLeft: 14 },
-  title: { fontSize: 15.5, lineHeight: 20, fontWeight: '700', letterSpacing: -0.2 },
-  desc: { fontSize: 12.5, lineHeight: 17, marginTop: 4 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, flexWrap: 'wrap' },
+  content: { flex: 1, marginLeft: 10 },
+  title: { fontSize: 14.5, lineHeight: 19, fontWeight: '700' },
+  desc: { fontSize: 12, lineHeight: 16, marginTop: 2 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4, flexWrap: 'wrap' },
   stars: { flexDirection: 'row', marginRight: 4 },
   metaText: { fontSize: 12, fontWeight: '500' },
   metaDot: { width: 3, height: 3, borderRadius: 1.5, marginHorizontal: 8 },
   days: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  priceActionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    columnGap: 8,
+    rowGap: 6,
+    marginTop: 2,
+  },
+  priceBlock: { flexGrow: 1, flexShrink: 1, minWidth: 120 },
   ctaButton: {
-    marginTop: 10,
-    borderRadius: 10,
-    minHeight: 36,
-    flexDirection: 'row-reverse',
-    gap: 7,
+    flexDirection: 'row',
+    gap: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
-    alignSelf: 'flex-start',
+    minHeight: 32,
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    marginLeft: 'auto',
   },
-  ctaText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '600' },
-  fallbackPrice: { fontSize: 16, fontWeight: '800', marginTop: 8 },
+  ctaText: { fontSize: 12.5, fontWeight: '700' },
+  enquiryText: { fontSize: 15, fontWeight: '700', marginTop: 4 },
+  feeText: { fontSize: 11.5, lineHeight: 15, marginTop: 2 },
+  fallbackPrice: { fontSize: 18, fontWeight: '700', marginTop: 4, color: '#171B27' },
 });

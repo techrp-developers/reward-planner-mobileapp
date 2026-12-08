@@ -88,6 +88,8 @@ export interface BundlePricing {
   price_basis: 'all_services_selected' | 'fixed_bundle' | null;
   discount_percent: number | null;
   is_offer: boolean;
+  /** Sum of the services bought separately, when the backend sends it (never computed here). */
+  individual_total?: string | null;
 }
 
 export interface GradientBackground {
@@ -147,6 +149,10 @@ export interface HomeBundleItem {
   image_url: string | null;
   background_color: string | null;
   cta_label: string | null;
+  /** Number of services in the pack, when sent. */
+  service_count?: number | null;
+  /** Names of included services, when sent (shown as chips). */
+  services?: string[];
   pricing: BundlePricing;
   navigation: HomeDestination | null;
 }

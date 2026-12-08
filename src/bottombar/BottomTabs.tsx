@@ -15,10 +15,11 @@ import { useAppTheme } from "../theme/ThemeContext";
 import RewardIcon from "../assets/menu/logo.png";
 import type { resources } from '../i18n/resources';
 
-const FLOATING_BOTTOM_GAP = 10;
-const FLOATING_BAR_HEIGHT = 64;
-const CENTER_BUTTON_SIZE = 58;
-export const TAB_BAR_HEIGHT = FLOATING_BAR_HEIGHT + FLOATING_BOTTOM_GAP + 24;
+const FLOATING_BOTTOM_GAP = 8;
+const FLOATING_BAR_HEIGHT = 56;
+const CENTER_BUTTON_SIZE = 50;
+// Bar + gap + room for the centre button rising above the bar.
+export const TAB_BAR_HEIGHT = FLOATING_BAR_HEIGHT + FLOATING_BOTTOM_GAP + 20;
 
 const fitnessLabelRoom = (fontScale: number) => Math.ceil(24 * Math.max(0, fontScale - 1));
 export const fitnessTabBarHeight = (fontScale: number) => TAB_BAR_HEIGHT + fitnessLabelRoom(fontScale);
@@ -144,7 +145,7 @@ const CENTER_BUTTON_THEME: Record<AppMode, { background: string; border: string;
 
 // Icon "pop" when a tab becomes active — spring overshoots past ACTIVE_ICON_SCALE
 // then settles, giving a bouncy feel without a background pill.
-const ACTIVE_ICON_SCALE = 1.22;
+const ACTIVE_ICON_SCALE = 1.12;
 const ICON_SPRING_CONFIG = { useNativeDriver: true, tension: 220, friction: 5 };
 
 const TabItem = React.memo(({
@@ -181,7 +182,7 @@ const TabItem = React.memo(({
     >
       <View>
         <Animated.View style={{ transform: [{ scale: iconScale }] }}>
-          <Icon width={24} height={24} color={iconColor} />
+          <Icon width={22} height={22} color={iconColor} />
         </Animated.View>
         {(badgeCount ?? 0) > 0 && (
           <View style={[styles.badge, { borderColor: badgeBorderColor }]}>
@@ -462,11 +463,11 @@ function BottomTabs({
 export default React.memo(BottomTabs);
 
 const styles = StyleSheet.create({
-  referenceBar: { width: "88%", height: 64, borderRadius: 34, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", shadowColor: "#111827", shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 10 },
-  referenceSide: { flex: 1, height: 60, alignItems: "center", justifyContent: "center" },
-  referenceLabel: { fontSize: 11, fontWeight: "600", marginTop: 3, textAlign: 'center' },
-  referenceLogoRing: { width: 68, height: 68, borderRadius: 34, borderWidth: 4, borderColor: "#A1A1AA", marginTop: -24, alignItems: "center", justifyContent: "center", shadowColor: "#52525B", shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.2, shadowRadius: 6, elevation: 6 },
-  referenceLogo: { width: 38, height: 38 },
+  referenceBar: { width: "88%", height: 56, borderRadius: 28, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", shadowColor: "#111827", shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 10 },
+  referenceSide: { flex: 1, height: 52, alignItems: "center", justifyContent: "center" },
+  referenceLabel: { fontSize: 10.5, fontWeight: "600", marginTop: 2, textAlign: 'center' },
+  referenceLogoRing: { width: 58, height: 58, borderRadius: 29, borderWidth: 3, borderColor: "#A1A1AA", marginTop: -20, alignItems: "center", justifyContent: "center", shadowColor: "#52525B", shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.2, shadowRadius: 6, elevation: 6 },
+  referenceLogo: { width: 32, height: 32 },
   dashboardWrap: {
     position: "absolute",
     left: 0,
@@ -495,13 +496,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-around",
     paddingHorizontal: 14,
-    borderRadius: 32,
+    borderRadius: 28,
     borderWidth: 1,
-    elevation: 16,
+    elevation: 10,
     shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
   },
   fitnessBar: {
     left: 16,
@@ -512,10 +513,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     flex: 1,
-    minHeight: 56,
+    minHeight: 48,
   },
   label: {
-    marginTop: 3,
+    marginTop: 2,
     fontSize: 10.5,
     color: INACTIVE_COLOR,
     fontWeight: "600",
@@ -529,12 +530,12 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
   },
   centerSpacer: {
-    width: 64,
+    width: 58,
   },
   fabWrap: {
     position: "absolute",
     alignSelf: "center",
-    top: -23,
+    top: -18,
     width: CENTER_BUTTON_SIZE + 8,
     height: CENTER_BUTTON_SIZE + 8,
     alignItems: "center",
@@ -544,14 +545,14 @@ const styles = StyleSheet.create({
   },
   centerGlow: {
     position: "absolute",
-    width: CENTER_BUTTON_SIZE + 10,
-    height: CENTER_BUTTON_SIZE + 10,
-    borderRadius: (CENTER_BUTTON_SIZE + 10) / 2,
+    width: CENTER_BUTTON_SIZE + 8,
+    height: CENTER_BUTTON_SIZE + 8,
+    borderRadius: (CENTER_BUTTON_SIZE + 8) / 2,
     opacity: 0.18,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.55,
-    shadowRadius: 18,
-    elevation: 8,
+    shadowRadius: 12,
+    elevation: 6,
   },
   centerDiamondButton: {
     width: CENTER_BUTTON_SIZE,
@@ -560,15 +561,15 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.32,
-    shadowRadius: 15,
-    elevation: 16,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    elevation: 12,
   },
   centerLogoPlate: {
-    width: CENTER_BUTTON_SIZE - 12,
-    height: CENTER_BUTTON_SIZE - 12,
-    borderRadius: (CENTER_BUTTON_SIZE - 12) / 2,
+    width: CENTER_BUTTON_SIZE - 10,
+    height: CENTER_BUTTON_SIZE - 10,
+    borderRadius: (CENTER_BUTTON_SIZE - 10) / 2,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
@@ -577,8 +578,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   centerLogo: {
-    width: CENTER_BUTTON_SIZE - 22,
-    height: CENTER_BUTTON_SIZE - 22,
+    width: CENTER_BUTTON_SIZE - 18,
+    height: CENTER_BUTTON_SIZE - 18,
   },
   badge: {
     position: "absolute",

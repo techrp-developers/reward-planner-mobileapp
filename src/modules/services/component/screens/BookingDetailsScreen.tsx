@@ -1,20 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   ActivityIndicator,
   BackHandler,
+  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
 import BookingProgress from '../booking/BookingProgress';
+import ServiceBottomBar from '../common/ServiceBottomBar';
+import KeyboardAwareForm, { type KeyboardAwareFormHandle } from '../common/KeyboardAwareForm';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 import DynamicBookingForm from '../booking/DynamicBookingForm';
 import ApplicantSection, { type SelfFallback } from '../booking/ApplicantSection';
 import { useStickyBottomCTA } from '../../../../bottombar/hooks/useStickyBottomCTA';
@@ -51,6 +55,15 @@ import {
   type BookingLineKey,
 } from '../../utils/bookingSession';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useReducedMotion } from 'react-native-reanimated';
+import ServiceCheckoutScreen, { type CheckoutPaymentCompletion } from './ServiceCheckoutScreen';
+import DocumentUpload from '../cart/DocumentUpload';
+import { fetchParentOrderDocuments } from '../../api/DocumentAPI';
+import { nextActionFromDocuments } from '../../utils/nextActionFromDocuments';
+import { getCachedService } from '../../utils/serviceCache';
+import { ServiceThemeProvider, useCategoryDescriptor, useCategoryTheme, type CategoryDescriptor } from '../../theme/serviceTheme';
+import { getServiceImageUrl } from '../../utils/serviceImage';
+import { normalizeText } from '../../utils/serviceDetailsContent';
 
 type RouteT = RouteProp<HomeStackParamList, 'BookingDetails'>;
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
@@ -70,6 +83,8 @@ export type BookingLine = {
 
 const EMPTY_SOMEONE: SomeoneElseInput = { name: '', mobile: '', email: '', relationship: '' };
 const EMPTY_SELF: SelfFallback = { name: '', mobile: '', email: '' };
+/** Applicant errors in the order the fields appear on screen. */
+const APPLICANT_ERROR_ORDER = ['applicant_type', 'applicant.name', 'applicant.mobile', 'applicant.email', 'applicant.relationship'];
 
 export const bookingQueryKeys = {
   all: ['service-booking'] as const,
@@ -164,7 +179,30 @@ async function loadLines(params: HomeStackParamList['BookingDetails'], userId: n
   return lines;
 }
 
+/**
+ * The booking journey on one screen: a fixed header and stepper, with only the
+ * step content (Details → Review & Pay → Documents) changing underneath. Every
+ * step uses the category's colours, so the journey looks like the service it
+ * started from.
+ */
 export default function BookingDetailsScreen() {
+  const route = useRoute<RouteT>();
+  const params = route.params;
+  const serviceId = params.mode === 'buy_now' ? params.serviceId : 0;
+  const cached = serviceId ? getCachedService(serviceId)?.service : undefined;
+  const known = useMemo<CategoryDescriptor>(() => {
+    if (params.mode === 'bundle') return { key: 'bundles' };
+    return cached?.category_name ? { name: cached.category_name } : undefined;
+  }, [cached?.category_name, params.mode]);
+  const category = useCategoryDescriptor(params.mode === 'buy_now' ? cached?.category_id : null, known);
+  return (
+    <ServiceThemeProvider category={category}>
+      <BookingFlow />
+    </ServiceThemeProvider>
+  );
+}
+
+function BookingFlow() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteT>();
   const params = route.params;
@@ -172,7 +210,16 @@ export default function BookingDetailsScreen() {
   const { user } = useAuth();
   const userId = user?.user_id;
   const queryClient = useQueryClient();
-  const stickyCTA = useStickyBottomCTA();
+  // One keyboard strategy: the form makes room for the keyboard and the sticky
+  // button hides while it's open, so the button never adds the keyboard height too.
+  const stickyCTA = useStickyBottomCTA({ keyboardAware: false });
+  const reducedMotion = useReducedMotion();
+  const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
+  const [paidOrder, setPaidOrder] = useState<CheckoutPaymentCompletion | null>(null);
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const contentOpacity = useRef(new Animated.Value(1)).current;
+  const contentTranslateX = useRef(new Animated.Value(0)).current;
+  const stepTransitionInProgress = useRef(false);
 
   const linesQuery = useQuery({
     queryKey: bookingQueryKeys.lines(userId, params),
@@ -197,26 +244,118 @@ export default function BookingDetailsScreen() {
   const completed = lines.filter(line => line.status === 'complete').length;
   const allComplete = lines.length > 0 && completed === lines.length;
 
-  const goToReview = useCallback((current: BookingLine[]) => {
-    const refs = current.map(line => line.bookingRef).filter((ref): ref is string => Boolean(ref));
+  // Whether this booking will ask for documents after payment, so the stepper shows
+  // a Documents step only when one is coming. Read from forms already in the cache
+  // (enabled: false: no extra requests) and, once Review & Pay has loaded, from the
+  // checkout's own items, which win.
+  const cachedForms = useQueries({
+    queries: lines.map(line => ({
+      queryKey: bookingQueryKeys.form(userId, line.serviceId, line.variantId),
+      queryFn: () => getBookingForm(line.serviceId, line.variantId),
+      enabled: false,
+      staleTime: 60 * 1000,
+    })),
+  });
+  const formsExpectDocuments = cachedForms.some(result => (result.data?.documents_preview?.length ?? 0) > 0);
+  const [checkoutExpectsDocuments, setCheckoutExpectsDocuments] = useState<boolean | null>(null);
+  const showDocumentsStep = activeStep === 3 || (checkoutExpectsDocuments ?? formsExpectDocuments);
+
+  const changeStep = useCallback((nextStep: 1 | 2 | 3) => {
+    if (nextStep === activeStep || stepTransitionInProgress.current) return;
+    if (reducedMotion) {
+      contentOpacity.setValue(1);
+      contentTranslateX.setValue(0);
+      setActiveStep(nextStep);
+      return;
+    }
+
+    stepTransitionInProgress.current = true;
+    const direction = nextStep > activeStep ? 1 : -1;
+    Animated.parallel([
+      Animated.timing(contentOpacity, { toValue: 0, duration: 100, useNativeDriver: true }),
+      Animated.timing(contentTranslateX, { toValue: direction > 0 ? -16 : 16, duration: 100, useNativeDriver: true }),
+    ]).start(({ finished }) => {
+      if (!finished) {
+        stepTransitionInProgress.current = false;
+        return;
+      }
+
+      setActiveStep(nextStep);
+      contentOpacity.setValue(0);
+      contentTranslateX.setValue(direction > 0 ? 16 : -16);
+      Animated.parallel([
+        Animated.timing(contentOpacity, { toValue: 1, duration: 120, useNativeDriver: true }),
+        Animated.timing(contentTranslateX, { toValue: 0, duration: 120, useNativeDriver: true }),
+      ]).start(() => {
+        stepTransitionInProgress.current = false;
+      });
+    });
+  }, [activeStep, contentOpacity, contentTranslateX, reducedMotion]);
+
+  const goToReview = useCallback(() => {
+    changeStep(2);
+  }, [changeStep]);
+
+  const checkoutParams = useMemo<HomeStackParamList['ServiceCheckoutScreen']>(() => {
+    const refs = lines.map(line => line.bookingRef).filter((ref): ref is string => Boolean(ref));
     if (params.mode === 'buy_now') {
-      navigation.navigate('ServiceCheckoutScreen', {
+      return {
         mode: 'buy_now',
         service_id: params.serviceId,
         variant_id: params.variantId,
         booking_ref: refs[0],
-      });
-    } else if (params.mode === 'cart') {
-      navigation.navigate('ServiceCheckoutScreen', { mode: 'cart' });
-    } else {
-      navigation.navigate('ServiceCheckoutScreen', {
-        mode: 'buy_now',
-        bundle_id: params.bundleId,
-        selected_items: params.selectedItems,
-        booking_refs: refs,
-      });
+      };
     }
-  }, [navigation, params]);
+    if (params.mode === 'cart') return { mode: 'cart' };
+    return {
+      mode: 'buy_now',
+      bundle_id: params.bundleId,
+      selected_items: params.selectedItems,
+      booking_refs: refs,
+    };
+  }, [lines, params]);
+
+  const returnToPaidOrder = useCallback(() => {
+    if (!paidOrder?.parent_order_id) {
+      navigation.goBack();
+      return;
+    }
+    navigation.reset({
+      index: 1,
+      routes: [
+        { name: 'Home' },
+        { name: 'ServiceOrderDetail', params: { parent_order_id: paidOrder.parent_order_id } },
+      ],
+    });
+  }, [navigation, paidOrder?.parent_order_id]);
+
+  const onPaymentComplete = useCallback(async (result: CheckoutPaymentCompletion) => {
+    let requiresDocuments = result.next_action === 'upload_documents'
+      || Number(result.documents_required ?? 0) > 0;
+    let successResult = result;
+
+    if (!requiresDocuments && !result.next_action) {
+      try {
+        const response = await fetchParentOrderDocuments(result.parent_order_id);
+        const nextAction = nextActionFromDocuments(response.data);
+        requiresDocuments = nextAction === 'upload_documents';
+        successResult = { ...result, next_action: nextAction };
+      } catch (error) {
+        console.error('Unable to check required documents after payment:', error);
+      }
+    }
+
+    if (requiresDocuments) {
+      setPaidOrder(result);
+      changeStep(3);
+      return;
+    }
+
+    navigation.reset({
+      index: 1,
+      routes: [{ name: 'Home' }, { name: 'BookingSuccess', params: successResult }],
+    });
+  }, [changeStep, navigation]);
 
   const linesRef = useRef(lines);
   linesRef.current = lines;
@@ -233,13 +372,20 @@ export default function BookingDetailsScreen() {
       if (next.length > 1) setEditingId(nextOpen.id);
       return;
     }
-    if (next.length > 1) setEditingId(null);
-    goToReview(next);
+    goToReview();
   }, [goToReview, queryClient]);
 
   // Android back from a line's form returns to the list instead of leaving the journey.
   useFocusEffect(useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (activeStep === 2) {
+        if (!paymentBusy) changeStep(1);
+        return true;
+      }
+      if (activeStep === 3) {
+        returnToPaidOrder();
+        return true;
+      }
       if (!single && editingId) {
         setEditingId(null);
         return true;
@@ -247,9 +393,17 @@ export default function BookingDetailsScreen() {
       return false;
     });
     return () => sub.remove();
-  }, [editingId, single]));
+  }, [activeStep, changeStep, editingId, paymentBusy, returnToPaidOrder, single]));
 
   const onBack = () => {
+    if (activeStep === 2) {
+      if (!paymentBusy) changeStep(1);
+      return;
+    }
+    if (activeStep === 3) {
+      returnToPaidOrder();
+      return;
+    }
     if (!single && editingId) setEditingId(null);
     else navigation.goBack();
   };
@@ -257,7 +411,17 @@ export default function BookingDetailsScreen() {
   const header = (
     <>
       <ScreenHeader title="Booking Details" onBackPress={onBack} compact />
-      <BookingProgress step={1} />
+      <BookingProgress
+        step={activeStep}
+        showDocuments={showDocumentsStep}
+        canNavigateToStep={target => target === 1
+          ? activeStep === 2 && !paymentBusy
+          : target === 2 && activeStep === 1 && allComplete && !editingLine}
+        onStepPress={target => {
+          if (target === 1 && activeStep === 2 && !paymentBusy) changeStep(1);
+          if (target === 2 && activeStep === 1 && allComplete && !editingLine) goToReview();
+        }}
+      />
     </>
   );
 
@@ -291,47 +455,39 @@ export default function BookingDetailsScreen() {
     );
   }
 
-  if (editingLine) {
-    return (
-      <View style={[styles.root, { backgroundColor: colors.background }]}>
-        {header}
-        {!single ? (
-          <Text style={[styles.counter, { color: colors.muted }]}>
-            Service {lines.findIndex(line => line.id === editingLine.id) + 1} of {lines.length}
-          </Text>
-        ) : null}
-        <BookingLineEditor
-          key={editingLine.id}
-          line={editingLine}
-          params={params}
-          userId={userId}
-          stickyCTA={stickyCTA}
-          onSaved={draft => onLineSaved(editingLine.id, draft)}
-          onEnquiryOnly={() => navigation.navigate('ServiceDescription', { serviceId: editingLine.serviceId })}
-        />
-      </View>
-    );
-  }
-
-  // Multi-service overview.
-  return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      {header}
-      <KeyboardAwareScrollView contentContainerStyle={[styles.content, { paddingBottom: stickyCTA.scrollContentPaddingBottom + 24 }]}>
+  const detailsContent = editingLine ? (
+    <>
+      {!single ? (
+        <Text style={[styles.counter, { color: colors.muted }]}>
+          Service {lines.findIndex(line => line.id === editingLine.id) + 1} of {lines.length}
+        </Text>
+      ) : null}
+      <BookingLineEditor
+        key={editingLine.id}
+        line={editingLine}
+        params={params}
+        userId={userId}
+        stickyCTA={stickyCTA}
+        onSaved={draft => onLineSaved(editingLine.id, draft)}
+        onEnquiryOnly={() => navigation.navigate('ServiceDescription', { serviceId: editingLine.serviceId })}
+      />
+    </>
+  ) : (
+    <>
+      <KeyboardAwareForm contentContainerStyle={styles.content} footerInset={stickyCTA.ctaHeight + 12}>
         <Text style={[styles.overviewTitle, { color: colors.text }]}>
-          Booking Details — {completed} of {lines.length} services
+          {completed} of {lines.length} services ready
         </Text>
         <Text style={[styles.overviewSub, { color: colors.muted }]}>
-          Add who each service is for and answer a few questions. Each service can be for a different person.
+          Add applicant and service details for each booking.
         </Text>
         {lines.map(line => {
           const tone = line.status === 'complete' ? colors.success : line.status === 'invalid' ? '#D97706' : colors.subtle;
           return (
-            <TouchableOpacity
+            <ServiceCardPressable
               key={line.id}
               onPress={() => setEditingId(line.id)}
               style={[styles.lineCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              accessibilityRole="button"
               accessibilityLabel={`${line.serviceName}, ${statusLabel[line.status]}`}
             >
               <View style={styles.lineBody}>
@@ -349,25 +505,88 @@ export default function BookingDetailsScreen() {
                   <Text style={[styles.statusText, { color: tone }]}>{statusLabel[line.status]}</Text>
                 </View>
               </View>
-              <Text style={[styles.lineAction, { color: colors.primary }]}>
-                {line.status === 'missing' ? 'Add Details' : 'Edit Details'}
-              </Text>
-            </TouchableOpacity>
+              <View style={styles.lineTrailing}>
+                <Text style={[styles.lineAction, { color: colors.primaryDark }]}>
+                  {line.status === 'missing' ? 'Add Details' : 'Edit Details'}
+                </Text>
+                <MaterialIcons name="chevron-right" size={18} color={colors.primaryDark} />
+              </View>
+            </ServiceCardPressable>
           );
         })}
-      </KeyboardAwareScrollView>
-      <View style={[styles.footer, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 16 + stickyCTA.bottomOffset }]} onLayout={stickyCTA.onCtaLayout}>
-        <TouchableOpacity
-          disabled={!allComplete}
-          onPress={() => goToReview(lines)}
-          style={[styles.cta, { backgroundColor: colors.primary }, !allComplete && styles.ctaDisabled]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !allComplete }}
+      </KeyboardAwareForm>
+      <ServiceBottomBar
+        price={null}
+        label={allComplete ? 'Continue to Review & Pay' : `Complete ${lines.length - completed} more`}
+        disabled={!allComplete}
+        onPress={goToReview}
+        bottomOffset={stickyCTA.bottomOffset}
+        onLayout={stickyCTA.onCtaLayout}
+      />
+    </>
+  );
+
+  const goToDetails = (lineId?: string) => {
+    if (lineId) setEditingId(lineId);
+    changeStep(1);
+  };
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      {header}
+      <View style={styles.stepContent}>
+        <Animated.View
+          pointerEvents={activeStep === 1 ? 'auto' : 'none'}
+          accessibilityElementsHidden={activeStep !== 1}
+          importantForAccessibility={activeStep === 1 ? 'auto' : 'no-hide-descendants'}
+          style={[
+            styles.stepPanel,
+            activeStep !== 1 && styles.hiddenStepPanel,
+            activeStep === 1 && { opacity: contentOpacity, transform: [{ translateX: contentTranslateX }] },
+          ]}
         >
-          <Text style={styles.ctaText}>
-            {allComplete ? 'Continue to Review & Pay' : `Complete ${lines.length - completed} more`}
-          </Text>
-        </TouchableOpacity>
+          {detailsContent}
+        </Animated.View>
+        <Animated.View
+          pointerEvents={activeStep === 2 ? 'auto' : 'none'}
+          accessibilityElementsHidden={activeStep !== 2}
+          importantForAccessibility={activeStep === 2 ? 'auto' : 'no-hide-descendants'}
+          style={[
+            styles.stepPanel,
+            activeStep !== 2 && styles.hiddenStepPanel,
+            activeStep === 2 && { opacity: contentOpacity, transform: [{ translateX: contentTranslateX }] },
+          ]}
+        >
+          <ServiceCheckoutScreen
+            embedded
+            active={activeStep === 2}
+            routeParams={checkoutParams}
+            onEditDetails={goToDetails}
+            onPaymentComplete={onPaymentComplete}
+            onPaymentBusyChange={setPaymentBusy}
+            onDocumentsExpectedChange={setCheckoutExpectsDocuments}
+          />
+        </Animated.View>
+        {paidOrder ? (
+          <Animated.View
+            pointerEvents={activeStep === 3 ? 'auto' : 'none'}
+            accessibilityElementsHidden={activeStep !== 3}
+            importantForAccessibility={activeStep === 3 ? 'auto' : 'no-hide-descendants'}
+            style={[
+              styles.stepPanel,
+              activeStep !== 3 && styles.hiddenStepPanel,
+              activeStep === 3 && { opacity: contentOpacity, transform: [{ translateX: contentTranslateX }] },
+            ]}
+          >
+            <DocumentUpload
+              embedded
+              routeParams={{
+                order_id: paidOrder.order_id ?? 0,
+                parent_order_id: paidOrder.parent_order_id,
+              }}
+            />
+          </Animated.View>
+        ) : null}
       </View>
     </View>
   );
@@ -384,14 +603,20 @@ type EditorProps = {
 
 /** Form for one line: applicant + the published fields for its variant. */
 function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiryOnly }: EditorProps) {
-  const { colors } = useServicesTheme();
-  const scrollRef = useRef<KeyboardAwareScrollView>(null);
+  const { colors, isDark } = useServicesTheme();
+  const theme = useCategoryTheme();
+  // Same service image as Review & Pay (from the details cache when it's there).
+  const cachedImage = getCachedService(line.serviceId)?.service?.service_image;
+  const serviceImage = cachedImage ? getServiceImageUrl(cachedImage, 'small') : null;
+  const [imageFailed, setImageFailed] = useState(false);
+  const scrollRef = useRef<KeyboardAwareFormHandle>(null);
   const fieldY = useRef<Record<string, number>>({});
   const formY = useRef(0);
   const applicantY = useRef(0);
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [initialBookingRef] = useState(line.bookingRef);
 
   const formQuery = useQuery({
     queryKey: bookingQueryKeys.form(userId, line.serviceId, line.variantId),
@@ -400,9 +625,9 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
     retry: (count, error) => !(error instanceof ServiceApiError && error.status >= 400 && error.status < 500) && count < 1,
   });
   const draftQuery = useQuery({
-    queryKey: bookingQueryKeys.draft(userId, line.bookingRef),
-    queryFn: () => getBookingDetails(line.bookingRef as string),
-    enabled: Boolean(line.bookingRef),
+    queryKey: bookingQueryKeys.draft(userId, initialBookingRef),
+    queryFn: () => getBookingDetails(initialBookingRef as string),
+    enabled: Boolean(initialBookingRef),
     staleTime: 0,
     retry: false,
   });
@@ -473,17 +698,21 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
     });
   }, []);
 
+  // The first field with a problem is focused (keyboard fields) or scrolled to (choices).
   const scrollToFirstError = (nextErrors: Record<string, string>, f: BookingFormResponse) => {
     const keys = Object.keys(nextErrors);
     if (!keys.length) return;
-    if (keys.some(key => key.startsWith('applicant'))) {
-      scrollRef.current?.scrollToPosition(0, Math.max(applicantY.current - 12, 0), true);
+    const formView = scrollRef.current;
+    const applicantKey = APPLICANT_ERROR_ORDER.find(key => keys.includes(key)) ?? keys.find(key => key.startsWith('applicant'));
+    if (applicantKey) {
+      if (formView?.focusField(applicantKey)) return;
+      formView?.scrollTo(applicantY.current - 12);
       return;
     }
     const first = f.fields.find(field => keys.includes(field.key));
-    if (first && fieldY.current[first.key] !== undefined) {
-      scrollRef.current?.scrollToPosition(0, Math.max(formY.current + fieldY.current[first.key] - 12, 0), true);
-    }
+    if (!first) return;
+    if (formView?.focusField(first.key)) return;
+    if (fieldY.current[first.key] !== undefined) formView?.scrollTo(formY.current + fieldY.current[first.key] - 12);
   };
 
   const buildBody = (f: BookingFormResponse): SaveBookingDetailsBody => {
@@ -609,19 +838,39 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
   }
 
   const docs = form.documents_preview || [];
+  const serviceName = form.service_name || line.serviceName;
+  // "Property Tax Name Change" twice reads as a mistake: show the option only when it differs.
+  const showVariant = Boolean(form.variant_title) && normalizeText(form.variant_title) !== normalizeText(serviceName);
+  const docTag = (requirement: string) => requirement === 'mandatory'
+    ? { label: 'Required', bg: theme.badgeBg, fg: theme.badgeText }
+    : requirement === 'optional'
+      ? { label: 'Optional', bg: isDark ? '#303038' : '#F3F4F6', fg: colors.muted }
+      : { label: 'If applicable', bg: isDark ? '#3C2919' : '#FFF7E6', fg: isDark ? '#FDB875' : '#B45309' };
   const isLast = params.mode === 'buy_now';
 
   return (
     <>
-      <KeyboardAwareScrollView
+      <KeyboardAwareForm
         ref={scrollRef}
-        keyboardShouldPersistTaps="handled"
-        extraScrollHeight={24}
-        contentContainerStyle={[styles.content, { paddingBottom: stickyCTA.scrollContentPaddingBottom + 24 }]}
+        contentContainerStyle={styles.content}
+        footerInset={stickyCTA.ctaHeight + 12}
       >
         <View style={[styles.serviceCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.serviceName, { color: colors.text }]}>{form.service_name || line.serviceName}</Text>
-          {form.variant_title ? <Text style={[styles.variant, { color: colors.primary }]}>{form.variant_title}</Text> : null}
+          <View style={[styles.serviceIcon, { backgroundColor: theme.iconBackground }]}>
+            {serviceImage && !imageFailed ? (
+              <Image source={{ uri: serviceImage }} style={styles.serviceImage} resizeMode="contain" onError={() => setImageFailed(true)} />
+            ) : (
+              <MaterialIcons name="description" size={20} color={theme.iconColor} />
+            )}
+          </View>
+          <View style={styles.lineBody}>
+            <Text style={[styles.serviceName, { color: colors.text }]}>{serviceName}</Text>
+            {showVariant ? (
+              <View style={[styles.variantBadge, { backgroundColor: theme.badgeBg }]}>
+                <Text style={[styles.variant, { color: theme.badgeText }]} numberOfLines={1}>{form.variant_title}</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
 
         {notice ? (
@@ -665,52 +914,56 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
 
         {docs.length ? (
           <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Documents after payment</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Documents after payment ({docs.length})</Text>
             <Text style={[styles.docsNote, { color: colors.muted }]}>
-              You'll upload these after booking. Nothing is needed now.
+              Upload these after payment.
             </Text>
-            {docs.map(doc => (
-              <View key={doc.document_key} style={styles.docRow}>
-                <MaterialIcons name="description" size={16} color={colors.muted} />
-                <Text style={[styles.docText, { color: colors.text }]}>{doc.document_name}</Text>
-                <Text style={[styles.docTag, { color: doc.requirement === 'mandatory' ? colors.primary : colors.muted }]}>
-                  {doc.requirement === 'mandatory' ? 'Required' : doc.requirement === 'optional' ? 'Optional' : 'If applicable'}
-                </Text>
-              </View>
-            ))}
+            {docs.map(doc => {
+              const tag = docTag(doc.requirement);
+              return (
+                <View key={doc.document_key} style={styles.docRow}>
+                  <MaterialIcons name="description" size={17} color={theme.iconColor} />
+                  <Text style={[styles.docText, { color: colors.text }]}>{doc.document_name}</Text>
+                  <View style={[styles.docTagPill, { backgroundColor: tag.bg }]}>
+                    <Text style={[styles.docTag, { color: tag.fg }]}>{tag.label}</Text>
+                  </View>
+                </View>
+              );
+            })}
           </View>
         ) : null}
-      </KeyboardAwareScrollView>
+      </KeyboardAwareForm>
 
-      <View style={[styles.footer, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 16 + stickyCTA.bottomOffset }]} onLayout={stickyCTA.onCtaLayout}>
-        <TouchableOpacity
-          disabled={busy}
-          onPress={onSave}
-          style={[styles.cta, { backgroundColor: colors.primary }, busy && styles.ctaDisabled]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: busy, busy }}
-        >
-          {busy ? <ActivityIndicator color="#FFFFFF" /> : (
-            <Text style={styles.ctaText}>{isLast ? 'Save & Continue' : 'Save Details'}</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      <ServiceBottomBar
+        price={null}
+        label={isLast ? 'Save & Continue' : 'Save Details'}
+        loading={busy}
+        onPress={onSave}
+        bottomOffset={stickyCTA.bottomOffset}
+        onLayout={stickyCTA.onCtaLayout}
+      />
     </>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  stepContent: { flex: 1, minHeight: 0 },
+  stepPanel: { flex: 1, minHeight: 0 },
+  hiddenStepPanel: { display: 'none' },
   loader: { marginTop: 48 },
-  content: { padding: 16, gap: 14 },
+  content: { paddingHorizontal: 14, paddingTop: 10, gap: 8 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   centerText: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
   retry: { marginTop: 16, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12 },
   retryText: { color: '#FFFFFF', fontWeight: '700' },
   counter: { fontSize: 12.5, fontWeight: '600', paddingHorizontal: 16, paddingTop: 10 },
-  serviceCard: { borderRadius: 16, borderWidth: 1, padding: 16 },
-  serviceName: { fontSize: 17, fontWeight: '700' },
-  variant: { marginTop: 4, fontSize: 13.5, fontWeight: '600' },
+  serviceCard: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, padding: 9 },
+  serviceIcon: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  serviceImage: { width: '86%', height: '86%' },
+  serviceName: { fontSize: 15, fontWeight: '700' },
+  variantBadge: { alignSelf: 'flex-start', marginTop: 4, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, maxWidth: '100%' },
+  variant: { fontSize: 12, fontWeight: '700' },
   notice: {
     flexDirection: 'row',
     gap: 8,
@@ -720,23 +973,21 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   noticeText: { flex: 1, fontSize: 13, color: '#92400E', lineHeight: 18 },
-  formCard: { borderRadius: 16, borderWidth: 1, padding: 16 },
-  sectionTitle: { fontSize: 16, fontWeight: '700' },
+  formCard: { borderRadius: 12, borderWidth: 1, padding: 11 },
+  sectionTitle: { fontSize: 14, fontWeight: '700' },
   docsNote: { marginTop: 4, fontSize: 12.5 },
-  docRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
-  docText: { flex: 1, fontSize: 13.5 },
-  docTag: { fontSize: 12, fontWeight: '600' },
-  overviewTitle: { fontSize: 17, fontWeight: '700' },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  docText: { flex: 1, fontSize: 13.5, lineHeight: 18 },
+  docTagPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  docTag: { fontSize: 11.5, fontWeight: '700' },
+  overviewTitle: { fontSize: 15, fontWeight: '700' },
   overviewSub: { fontSize: 13, lineHeight: 18 },
-  lineCard: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
+  lineCard: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, padding: 10, gap: 8 },
   lineBody: { flex: 1 },
   lineTitle: { fontSize: 15, fontWeight: '700' },
   lineSub: { marginTop: 3, fontSize: 12.5 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   statusText: { fontSize: 12.5, fontWeight: '600' },
-  lineAction: { fontSize: 13.5, fontWeight: '700' },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  cta: { minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  ctaDisabled: { opacity: 0.5 },
-  ctaText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  lineTrailing: { flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '42%' },
+  lineAction: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
 });

@@ -134,6 +134,8 @@ export type ListingPrice =
       /** Whole-percent badge text without the "OFF" ("13%"). */
       discount: string | null;
       rpPrice: string | null;
+      /** Coins the RP Price uses (0 when the backend doesn't say). */
+      rpCoins: number;
       earnCoins: number | null;
     };
 
@@ -154,6 +156,7 @@ export function listingPriceFromCustomerPricing(raw: unknown): ListingPrice | nu
     oldPrice: display.regular,
     discount: display.discountLabel ? display.discountLabel.replace(/ OFF$/, '') : null,
     rpPrice: display.rp?.amount ?? null,
+    rpCoins: display.rp?.coins ?? 0,
     earnCoins: display.earnCoins,
   };
 }

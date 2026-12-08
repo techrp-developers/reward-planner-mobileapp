@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -39,6 +40,7 @@ import { getAppliedOffer } from '../../../common/order/appliedOffer';
 import { parseCustomerPricing, parseCustomerRp } from '../../utils/customerPricing';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import { getServiceBillEarnCoins } from '../../utils/serviceBillRewards';
+import ServiceCardPressable from '../common/ServiceCardPressable';
 
 type ServiceCartItem = {
   offer?: import('../../../common/order/appliedOffer').AppliedOffer | null;
@@ -156,12 +158,13 @@ function CartScreen() {
   const navigation = useNavigation<NavProps>();
   const servicesTheme = useServicesTheme();
   // The sticky CTA uses the safe area after MainLayout hides tabs on cart.
-  const stickyCTA = useStickyBottomCTA();
+  const stickyCTA = useStickyBottomCTA({ keyboardAware: false }); // ServiceBottomBar hides while typing
   const { isAuthenticated, user } = useAuth();
   const userId = Number(user?.user_id ?? 0);
   const cartKey = useMemo(() => serviceCartItemsQueryKey(userId), [userId]);
   const queryClient = useQueryClient();
   const pulse = useRef(new Animated.Value(0)).current;
+  const headerEntrance = useRef(new Animated.Value(0)).current;
   const cachedCartItems = useMemo(() => {
     const cached = queryClient.getQueryData(cartKey);
     return cached ? normalizeCartItems(cached) : [];
@@ -216,6 +219,16 @@ function CartScreen() {
     animation.start();
     return () => animation.stop();
   }, [pulse]);
+
+  useEffect(() => {
+    if (loading) return;
+    headerEntrance.setValue(0);
+    Animated.timing(headerEntrance, {
+      toValue: 1,
+      duration: 280,
+      useNativeDriver: true,
+    }).start();
+  }, [headerEntrance, loading]);
 
   const onRemove = useCallback(async (item: ServiceCartItem) => {
     try {
@@ -313,11 +326,50 @@ function CartScreen() {
   const keyExtractor = useCallback((item: ServiceCartItem, index: number) =>
     String(item.id ?? index), []);
 
+  const listHeader = useMemo(() => (
+    <Animated.View
+      style={[
+        styles.listHeader,
+        {
+          opacity: headerEntrance,
+          transform: [{
+            translateY: headerEntrance.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }),
+          }],
+        },
+      ]}
+    >
+      <View style={styles.listHeaderTitleRow}>
+        <Text accessibilityRole="header" style={[styles.listHeaderTitle, { color: servicesTheme.colors.text }]}>
+          Your services
+        </Text>
+        <View style={[styles.itemCount, { backgroundColor: servicesTheme.colors.iconBg }]}>
+          <Text style={[styles.itemCountText, { color: servicesTheme.colors.primaryDark }]}>
+            {items.length}
+          </Text>
+        </View>
+      </View>
+      <Text style={[styles.listHeaderNote, { color: servicesTheme.colors.muted }]}>
+        RP Prices and rewards are shown when available.
+      </Text>
+    </Animated.View>
+  ), [headerEntrance, items.length, servicesTheme.colors.iconBg, servicesTheme.colors.muted, servicesTheme.colors.primaryDark, servicesTheme.colors.text]);
+
   const footer = useMemo(() => (
     <>
-      <TouchableOpacity style={styles.addMore} onPress={() => navigation.navigate('Home')} accessibilityRole="button">
-        <Text style={[styles.addMoreText, { color: servicesTheme.colors.primary }]}>+ Add More Services</Text>
-      </TouchableOpacity>
+      <ServiceCardPressable
+        style={[styles.addMore, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}
+        onPress={() => navigation.navigate('Home')}
+        accessibilityLabel="Add another service"
+      >
+        <View style={[styles.addMoreIcon, { backgroundColor: servicesTheme.colors.iconBg }]}>
+          <MaterialIcons name="add" size={20} color={servicesTheme.colors.primaryDark} />
+        </View>
+        <View style={styles.addMoreCopy}>
+          <Text style={[styles.addMoreTitle, { color: servicesTheme.colors.text }]}>Add another service</Text>
+          <Text style={[styles.addMoreNote, { color: servicesTheme.colors.muted }]}>Browse available services</Text>
+        </View>
+        <MaterialIcons name="chevron-right" size={22} color={servicesTheme.colors.muted} />
+      </ServiceCardPressable>
       {serverSummary ? (
         <ServiceBillCard
           itemTotal={totals.subtotal}
@@ -325,7 +377,7 @@ function CartScreen() {
           total={totals.grandTotal}
           earnCoins={totals.earnCoins}
           rpOffer={billRp && rpPrice ? { amount: rpPrice, coins: billRp.rpRedeemCoins, limitedByWallet: billRp.limitedByWallet } : null}
-          footnote="Add booking details next, then choose your address on Review & Pay."
+          footnote="Add booking details next. Apply RP coins to this bill on Review & Pay."
         />
       ) : null}
       {!serverSummary && totalsQuery.isError ? (
@@ -333,7 +385,7 @@ function CartScreen() {
       ) : null}
       <View style={styles.listBottomSpace} />
     </>
-  ), [billRp, rpPrice, navigation, serverSummary, servicesTheme.colors.muted, servicesTheme.colors.primary, totals.discount, totals.earnCoins, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
+  ), [billRp, rpPrice, navigation, serverSummary, servicesTheme.colors.border, servicesTheme.colors.iconBg, servicesTheme.colors.muted, servicesTheme.colors.primaryDark, servicesTheme.colors.surface, servicesTheme.colors.text, totals.discount, totals.earnCoins, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
 
   if (!loading && !error && !refreshing && items.length === 0) {
     return (
@@ -379,14 +431,15 @@ function CartScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-      <ScreenHeader title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
+      <ScreenHeader title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} compact />
 
       <FlatList
         data={items}
+        ListHeaderComponent={listHeader}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         ListFooterComponent={footer}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom }]}
+        contentContainerStyle={{ paddingBottom: stickyCTA.ctaHeight + 10 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => loadCart(true)} />
         }
@@ -414,7 +467,6 @@ export default CartScreen;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F9FAFB' },
-  scrollContent: { paddingBottom: 24 },
   skeletonScrollContent: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 24 },
   skeletonGap: { marginTop: 14 },
   skeletonGapLg: { marginTop: 20 },
@@ -423,8 +475,17 @@ const styles = StyleSheet.create({
   headerText: { fontSize: 15, fontWeight: '600', color: '#111' },
   viewAllText: { fontSize: 14, fontWeight: '600', color: '#7C3AED' },
   listBottomSpace: { height: 12 },
-  addMore: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 16 },
-  addMoreText: { fontSize: 14, fontWeight: '700' },
+  listHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
+  listHeaderTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  listHeaderTitle: { fontSize: 18, fontWeight: '800' },
+  itemCount: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
+  itemCountText: { fontSize: 12, fontWeight: '800' },
+  listHeaderNote: { fontSize: 12.5, marginTop: 3 },
+  addMore: { marginHorizontal: 14, marginTop: 10, borderWidth: 1, borderRadius: 14, minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 },
+  addMoreIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  addMoreCopy: { flex: 1 },
+  addMoreTitle: { fontSize: 14, fontWeight: '700' },
+  addMoreNote: { fontSize: 12, marginTop: 2 },
   totalsNote: { fontSize: 12.5, textAlign: 'center', marginHorizontal: 16, marginTop: 8, color: '#6B7280' },
   centeredWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
   errorText: { fontSize: 14, color: '#B91C1C', textAlign: 'center', marginBottom: 14 },

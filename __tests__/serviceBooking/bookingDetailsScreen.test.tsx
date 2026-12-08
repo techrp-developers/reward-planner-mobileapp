@@ -1,4 +1,5 @@
 import React from 'react';
+import ServiceCardPressable from '../../src/modules/services/component/common/ServiceCardPressable';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { Text, TextInput, TouchableOpacity } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,9 +7,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 jest.setTimeout(30000);
 
 const mockNavigate = jest.fn();
+const mockReset = jest.fn();
+const mockGoBack = jest.fn();
 let mockParams: Record<string, unknown> = {};
+let mockCheckoutProps: Record<string, any> = {};
+let mockDocumentProps: Record<string, any> = {};
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack, reset: mockReset }),
   useRoute: () => ({ params: mockParams }),
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
@@ -20,8 +25,55 @@ jest.mock('../../src/bottombar/hooks/useStickyBottomCTA', () => ({
   useStickyBottomCTA: () => ({ bottomOffset: 0, scrollContentPaddingBottom: 0, onCtaLayout: jest.fn() }),
 }));
 jest.mock('../../src/modules/services/component/constant/navbar/ScreenHeaderColor', () => {
-  const { Text: HeaderText } = require('react-native');
-  return ({ title }: { title: string }) => <HeaderText>{title}</HeaderText>;
+  const { Text: HeaderText, TouchableOpacity: HeaderButton, View: HeaderView } = require('react-native');
+  return ({ title, onBackPress }: { title: string; onBackPress?: () => void }) => (
+    <HeaderView>
+      <HeaderButton accessibilityLabel="Header back" onPress={onBackPress}><HeaderText>Back</HeaderText></HeaderButton>
+      <HeaderText>{title}</HeaderText>
+    </HeaderView>
+  );
+});
+jest.mock('../../src/modules/services/component/screens/ServiceCheckoutScreen', () => {
+  const { Text: CheckoutText, TouchableOpacity: CheckoutButton, View: CheckoutView } = require('react-native');
+  return {
+    __esModule: true,
+    default: (props: Record<string, any>) => {
+      mockCheckoutProps = props;
+      return props.active ? (
+        <CheckoutView>
+          <CheckoutText>Embedded Review & Pay</CheckoutText>
+          <CheckoutButton onPress={() => props.onEditDetails?.()}>
+            <CheckoutText>Return to details</CheckoutText>
+          </CheckoutButton>
+          <CheckoutButton onPress={() => props.onPaymentComplete?.({
+            parent_order_id: 'paid-order-1',
+            order_id: 17,
+            next_action: 'upload_documents',
+            documents_required: 1,
+          })}>
+            <CheckoutText>Simulate verified payment</CheckoutText>
+          </CheckoutButton>
+          <CheckoutButton onPress={() => props.onPaymentComplete?.({
+            parent_order_id: 'paid-order-2',
+            order_id: 18,
+            booking_references: ['r-11', 'r-12'],
+          })}>
+            <CheckoutText>Simulate paid order without requirements</CheckoutText>
+          </CheckoutButton>
+        </CheckoutView>
+      ) : null;
+    },
+  };
+});
+jest.mock('../../src/modules/services/component/cart/DocumentUpload', () => {
+  const { Text: DocumentText } = require('react-native');
+  return {
+    __esModule: true,
+    default: (props: Record<string, any>) => {
+      mockDocumentProps = props;
+      return <DocumentText>Embedded document upload</DocumentText>;
+    },
+  };
 });
 jest.mock('react-native-keyboard-aware-scroll-view', () => {
   const ReactLib = require('react');
@@ -35,6 +87,7 @@ jest.mock('react-native-keyboard-aware-scroll-view', () => {
 });
 jest.mock('react-native-vector-icons/MaterialIcons', () => 'Icon');
 jest.mock('../../src/modules/services/api/BundleAPI', () => ({ getBundleDetail: jest.fn() }));
+jest.mock('../../src/modules/services/api/DocumentAPI', () => ({ fetchParentOrderDocuments: jest.fn() }));
 jest.mock('../../src/modules/services/api/ServiceBookingAPI', () => {
   class ServiceApiError extends Error {
     status: number; code: string | null; data: unknown;
@@ -53,6 +106,7 @@ jest.mock('../../src/modules/services/api/ServiceBookingAPI', () => {
 });
 
 const api = require('../../src/modules/services/api/ServiceBookingAPI');
+const documentApi = require('../../src/modules/services/api/DocumentAPI');
 const { clearBookingSession } = require('../../src/modules/services/utils/bookingSession');
 const BookingDetailsScreen = require('../../src/modules/services/component/screens/BookingDetailsScreen').default;
 
@@ -96,7 +150,7 @@ const texts = (r: ReactTestRenderer) => r.root.findAllByType(Text).map(n => {
   return Array.isArray(c) ? c.filter(plain).join('') : plain(c) ? String(c) : '';
 }).filter(Boolean);
 const press = async (r: ReactTestRenderer, label: string) => {
-  const button = r.root.findAll(n => n.type === TouchableOpacity && (
+  const button = r.root.findAll(n => (n.type === TouchableOpacity || n.type === ServiceCardPressable) && (
     n.props.accessibilityLabel === label ||
     n.findAllByType(Text).some(t => t.props.children === label)
   ))[0];
@@ -106,9 +160,14 @@ const press = async (r: ReactTestRenderer, label: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockCheckoutProps = {};
+  mockDocumentProps = {};
   clearBookingSession();
   mockParams = { mode: 'buy_now', serviceId: 1, variantId: 14, title: 'PAN Card Services' };
   api.getBookingForm.mockResolvedValue(form);
+  documentApi.fetchParentOrderDocuments.mockResolvedValue({
+    data: { parent_order_id: 'paid-order-2', documents: [] },
+  });
 });
 afterEach(() => { mounted.splice(0).forEach(r => act(() => r.unmount())); });
 
@@ -118,7 +177,7 @@ describe('Booking Details (single service)', () => {
     const all = texts(r);
     expect(all).toEqual(expect.arrayContaining([
       'Booking Details', 'Who is this service for?', 'Myself', 'Someone else',
-      'Booking Test Customer', '9999912345', 'Main income source', 'Documents after payment', 'Aadhaar Card',
+      'Booking Test Customer', '9999912345', 'Main income source', 'Documents after payment (1)', 'Aadhaar Card', 'Required',
     ]));
     // Employer name is hidden until "Salary" is chosen.
     expect(all).not.toContain('Employer name');
@@ -132,20 +191,29 @@ describe('Booking Details (single service)', () => {
   });
 
   it('saves visible answers only and continues to Review & Pay with the booking reference', async () => {
-    api.createBookingDetails.mockResolvedValue(draft('complete'));
+    api.createBookingDetails.mockResolvedValue(draft('complete', {
+      answers: { income_source: 'salary', employer_name: 'Acme Ltd' },
+    }));
     const r = await render();
     await press(r, 'Salary');
     const employer = r.root.findAll(n => n.type === TextInput && n.props.accessibilityLabel === 'Employer name')[0];
     await act(async () => { employer.props.onChangeText('Acme Ltd'); });
     await press(r, 'Save & Continue');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 260)); });
 
     expect(api.createBookingDetails).toHaveBeenCalledWith({
       source: 'buy_now', service_id: 1, variant_id: 14, applicant_type: 'self',
       answers: { income_source: 'salary', employer_name: 'Acme Ltd' },
     });
-    expect(mockNavigate).toHaveBeenCalledWith('ServiceCheckoutScreen', {
+    expect(texts(r)).toContain('Embedded Review & Pay');
+    expect(mockCheckoutProps.routeParams).toEqual({
       mode: 'buy_now', service_id: 1, variant_id: 14, booking_ref: 'ref-1',
     });
+    expect(mockNavigate).not.toHaveBeenCalledWith('ServiceCheckoutScreen', expect.anything());
+    await press(r, 'Return to details');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 260)); });
+    const restoredEmployer = r.root.findAll(n => n.type === TextInput && n.props.accessibilityLabel === 'Employer name')[0];
+    expect(restoredEmployer.props.value).toBe('Acme Ltd');
   });
 
   it('stays on the form and shows server errors when the draft is invalid', async () => {
@@ -175,6 +243,63 @@ describe('Booking Details (single service)', () => {
     ]));
   });
 
+  it('keeps one header and stepper across steps, and Back on Review & Pay returns to Details in place', async () => {
+    api.createBookingDetails.mockResolvedValue(draft('complete', {
+      answers: { income_source: 'salary', employer_name: 'Acme Ltd' },
+    }));
+    const r = await render();
+    const progressBefore = r.root.findAll(n => n.props.accessibilityRole === 'progressbar' && typeof n.type !== 'string')[0];
+    await press(r, 'Salary');
+    const employer = r.root.findAll(n => n.type === TextInput && n.props.accessibilityLabel === 'Employer name')[0];
+    await act(async () => { employer.props.onChangeText('Acme Ltd'); });
+    await press(r, 'Save & Continue');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 260)); });
+
+    expect(texts(r)).toContain('Embedded Review & Pay');
+    expect(texts(r).filter(t => t === 'Booking Details')).toHaveLength(1);
+    // Same stepper instance: it was never unmounted while the content changed.
+    const progressAfter = r.root.findAll(n => n.props.accessibilityRole === 'progressbar' && typeof n.type !== 'string')[0];
+    expect(progressAfter).toBe(progressBefore);
+    expect(progressAfter.props.accessibilityLabel).toBe('Step 2 of 3: Review & Pay');
+
+    await press(r, 'Header back');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 260)); });
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(texts(r)).toContain('Save & Continue');
+    const restored = r.root.findAll(n => n.type === TextInput && n.props.accessibilityLabel === 'Employer name')[0];
+    expect(restored.props.value).toBe('Acme Ltd');
+    // Saved references survive the round trip.
+    expect(mockCheckoutProps.routeParams).toEqual(expect.objectContaining({ booking_ref: 'ref-1' }));
+  });
+
+  it('shows a Documents step only when the booking asks for documents', async () => {
+    const progressLabel = (r: ReactTestRenderer) =>
+      r.root.findAll(n => n.props.accessibilityRole === 'progressbar')[0]?.props.accessibilityLabel;
+
+    const withDocs = await render();
+    expect(progressLabel(withDocs)).toBe('Step 1 of 3: Details');
+
+    api.getBookingForm.mockResolvedValue({ ...form, documents_preview: [] });
+    const withoutDocs = await render();
+    expect(progressLabel(withoutDocs)).toBe('Step 1 of 2: Details');
+    expect(texts(withoutDocs)).not.toContain('Documents');
+  });
+
+  it('lets the bill decide the Documents step once Review & Pay has loaded', async () => {
+    api.createBookingDetails.mockResolvedValue(draft('complete', {
+      answers: { income_source: 'business' },
+    }));
+    const r = await render();
+    await press(r, 'Business');
+    await press(r, 'Save & Continue');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 260)); });
+    expect(r.root.findAll(n => n.props.accessibilityLabel === 'Step 2 of 3: Review & Pay').length).toBeGreaterThan(0);
+
+    await act(async () => { mockCheckoutProps.onDocumentsExpectedChange?.(false); });
+    expect(r.root.findAll(n => n.props.accessibilityLabel === 'Step 2 of 2: Review & Pay').length).toBeGreaterThan(0);
+  });
+
   it('explains an enquiry-only service instead of a form', async () => {
     api.getBookingForm.mockRejectedValue(new api.ServiceApiError(409, 'SERVICE_ENQUIRY_ONLY', 'Enquiry only'));
     const r = await render();
@@ -186,6 +311,62 @@ describe('Booking Details (single service)', () => {
 });
 
 describe('Booking Details (cart)', () => {
+  it('uses the fetched document requirements without repeating the success lookup', async () => {
+    mockParams = { mode: 'cart' };
+    api.getBookingSummary.mockResolvedValue({
+      enforced: true, ready: true, required_address_type: 'billing',
+      items: [
+        { key: 'c1', service_id: 1, variant_id: 14, cart_item_id: 11, bundle_item_id: null, service_name: 'PAN Card Services', form_version: 1, has_form_fields: true, status: 'complete', booking_ref: 'r-11', applicant: { applicant_type: 'self', name: 'Customer', mobile: '••••••2345', email: null, relationship: null }, errors: {}, code: null },
+        { key: 'c2', service_id: 2, variant_id: 11, cart_item_id: 12, bundle_item_id: null, service_name: 'Aadhaar Update', form_version: null, has_form_fields: false, status: 'complete', booking_ref: 'r-12', applicant: { applicant_type: 'self', name: 'Customer', mobile: '••••••2345', email: null, relationship: null }, errors: {}, code: null },
+      ],
+    });
+
+    const r = await render();
+    const reviewStep = r.root.findAll(button => button.props.accessibilityLabel === 'Go to step 2: Review & Pay')[0];
+    await act(async () => { reviewStep?.props.onPress(); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 260)); });
+    await press(r, 'Simulate paid order without requirements');
+
+    expect(documentApi.fetchParentOrderDocuments).toHaveBeenCalledTimes(1);
+    expect(mockReset).toHaveBeenCalledWith(expect.objectContaining({
+      routes: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'BookingSuccess',
+          params: expect.objectContaining({ next_action: 'track_service' }),
+        }),
+      ]),
+    }));
+    expect(texts(r)).not.toContain('Embedded document upload');
+  });
+
+  it('allows opening Review & Pay from the progress steps only when every service is complete', async () => {
+    mockParams = { mode: 'cart' };
+    api.getBookingSummary.mockResolvedValue({
+      enforced: true, ready: true, required_address_type: 'billing',
+      items: [
+        { key: 'c1', service_id: 1, variant_id: 14, cart_item_id: 11, bundle_item_id: null, service_name: 'PAN Card Services', form_version: 1, has_form_fields: true, status: 'complete', booking_ref: 'r-11', applicant: { applicant_type: 'self', name: 'Customer', mobile: '••••••2345', email: null, relationship: null }, errors: {}, code: null },
+        { key: 'c2', service_id: 2, variant_id: 11, cart_item_id: 12, bundle_item_id: null, service_name: 'Aadhaar Update', form_version: null, has_form_fields: false, status: 'complete', booking_ref: 'r-12', applicant: { applicant_type: 'self', name: 'Customer', mobile: '••••••2345', email: null, relationship: null }, errors: {}, code: null },
+      ],
+    });
+
+    const r = await render();
+    expect(texts(r)).toContain('2 of 2 services ready');
+    const reviewStep = r.root.findAll(button => button.props.accessibilityLabel === 'Go to step 2: Review & Pay')[0];
+
+    expect(reviewStep).toBeTruthy();
+    expect(reviewStep?.props.disabled).toBe(false);
+    await act(async () => { reviewStep?.props.onPress(); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 260)); });
+    expect(texts(r)).toContain('Embedded Review & Pay');
+    expect(mockNavigate).not.toHaveBeenCalledWith('ServiceCheckoutScreen', expect.anything());
+
+    await press(r, 'Simulate verified payment');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 260)); });
+    expect(texts(r)).toContain('Embedded document upload');
+    expect(mockDocumentProps.routeParams).toEqual({ order_id: 17, parent_order_id: 'paid-order-1' });
+    expect(r.root.findAll(node => node.props.accessibilityLabel === 'Step 3 of 3: Documents').length).toBeGreaterThan(0);
+  });
+
   it('lists every cart line with its status and blocks continuing until all are complete', async () => {
     mockParams = { mode: 'cart' };
     api.getBookingSummary.mockResolvedValue({
@@ -199,9 +380,11 @@ describe('Booking Details (cart)', () => {
     const all = texts(r);
     expect(api.getBookingSummary).toHaveBeenCalledWith({ source: 'cart' });
     expect(all).toEqual(expect.arrayContaining([
-      'Booking Details — 1 of 2 services', 'PAN Card Services', 'Completed', 'Aadhaar Update', 'Not started', 'Complete 1 more',
+      '1 of 2 services ready', 'PAN Card Services', 'Completed', 'Aadhaar Update', 'Not started', 'Complete 1 more',
     ]));
-    const cta = r.root.findAll(n => n.type === TouchableOpacity && n.props.accessibilityState?.disabled === true)[0];
+    const cta = r.root.findAll(n => n.type === ServiceCardPressable && n.props.accessibilityState?.disabled === true)[0];
     expect(cta).toBeTruthy();
+    const reviewStep = r.root.findAll(button => button.props.accessibilityLabel === 'Step 2: Review & Pay')[0];
+    expect(reviewStep?.props.disabled).toBe(true);
   });
 });

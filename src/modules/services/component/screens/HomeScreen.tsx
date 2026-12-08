@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   FlatList,
@@ -27,6 +27,9 @@ import { useNavbarScroll } from '../../../../navbar/NavbarScrollContext';
 import { useModuleContent } from '../../../common/cms/useModuleContent';
 import ModuleSkeleton from '../../../common/components/ModuleSkeleton';
 import DynamicServiceHome from '../home/DynamicServiceHome';
+import { HOME_COLORS, HOME_SECTION_GAP } from '../home/HomeSectionHeader';
+import { TAB_BAR_HEIGHT } from '../../../../bottombar/BottomTabs';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import { SERVICE_HOME_QUERY_KEY, useServiceHomeLayout } from '../../hooks/useServiceHome';
 
 type ServiceSectionKey =
@@ -41,14 +44,17 @@ type ServiceSectionKey =
   | 'bundles';
 
 // Keep offers near the top; the promotional banner is the list header.
+// Figma order: main banner, Explore, offers, Quick Picks, Most Booked, then the rest.
 const SERVICE_SECTIONS: Array<{ key: ServiceSectionKey }> = [
+  { key: 'slider' },
   { key: 'services' },
   { key: 'offersBanner' },
   { key: 'campaigns' },
   { key: 'banner' },
-  { key: 'slider' },
-  { key: 'mostBooked' },
+
+  // Figma order: Quick Picks before Most Booked.
   { key: 'quickServices' },
+  { key: 'mostBooked' },
   { key: 'exclusiveOffers' },
   { key: 'bundles' },
 ];
@@ -72,7 +78,7 @@ const ServiceSection = React.memo(({
   if (!isReady) return <View style={styles.sectionPlaceholder} />;
 
   switch (sectionKey) {
-    case 'offersBanner': return <OffersBanner module="service" />;
+    case 'offersBanner': return <View style={styles.cmsGap}><OffersBanner module="service" /></View>;
     case 'campaigns': return <ServiceCampaigns />;
     case 'banner': return <Banner />;
     case 'services': return <ServicesHome />;
@@ -95,9 +101,18 @@ const ServicePromotionalBanner = React.memo(() => (
 ));
 ServicePromotionalBanner.displayName = 'ServicePromotionalBanner';
 
+/** Figma: one white canvas; colour lives inside tiles, cards and illustrations. */
+const useHomeCanvas = () => {
+  const { colors, isDark } = useServicesTheme();
+  return isDark ? colors.surface : HOME_COLORS.canvas;
+};
+
 /** The original hard-coded screen, used whenever no valid layout is available. */
 function LegacyServiceHome() {
-  const { colors } = useServicesTheme();
+  const canvas = useHomeCanvas();
+  // Last bundle price and CTA scroll fully clear of the floating tab bar and its RP button.
+  const tabsInset = useBottomTabsInset();
+  const listContent = useMemo(() => ({ paddingBottom: Math.max(tabsInset, TAB_BAR_HEIGHT) + 24 }), [tabsInset]);
   const { onScroll } = useNavbarScroll();
   const { refetch: refetchModuleContent } = useModuleContent('service');
   useFocusEffect(useCallback(() => {
@@ -145,13 +160,13 @@ function LegacyServiceHome() {
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <View style={[styles.root, { backgroundColor: canvas }]}>
       <FlatList
         data={SERVICE_SECTIONS}
         renderItem={renderItem}
         keyExtractor={(item) => item.key}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={listContent}
         ListHeaderComponent={ServicePromotionalBanner}
         initialNumToRender={3}
         maxToRenderPerBatch={2}
@@ -229,7 +244,7 @@ function HomeRetry({ onRetry }: { onRetry: () => void }) {
  * background refreshes and after a failed refresh.
  */
 function HomeScreen() {
-  const { colors } = useServicesTheme();
+  const canvas = useHomeCanvas();
   const { onScroll } = useNavbarScroll();
   const { data, layout, isLoading, isError, refetch } = useServiceHomeLayout();
   const [pulling, setPulling] = useState(false);
@@ -242,7 +257,7 @@ function HomeScreen() {
 
   if (layout) {
     return (
-      <View style={[styles.root, { backgroundColor: colors.surface }]}>
+      <View style={[styles.root, { backgroundColor: canvas }]}>
         <DynamicServiceHome layout={layout} refreshing={pulling} onRefresh={onRefresh} onScroll={onScroll} />
       </View>
     );
@@ -257,13 +272,13 @@ export default React.memo(HomeScreen);
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#FAFAFC',
+    backgroundColor: '#FFFFFF',
   },
-  listContent: {
-    paddingBottom: 32,
+  cmsGap: {
+    marginTop: HOME_SECTION_GAP,
   },
   sectionPlaceholder: {
-    minHeight: 180,
+    minHeight: 140,
   },
   skeleton: {
     paddingTop: 16,

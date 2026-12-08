@@ -4,8 +4,9 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { HomeStackParamList } from '../../navigation/type';
 import { useServicesTheme } from '../../utils/useServicesTheme';
-import { RpPriceTag } from '../common/ServicePriceDisplay';
+import { EarnCoinsRow, RpPriceTag } from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
+import { useCategoryTheme } from '../../theme/serviceTheme';
 const fallbackImage = require('../../assete/gov_documet/aadhar card.png');
 
 const DEFAULT_CARD_WIDTH = 172;
@@ -28,6 +29,10 @@ type Props = {
   discount?: string;
   /** RP Price ("₹250"), only while the backend allows redemption for this service. */
   rpPrice?: string | null;
+  /** Coins that RP Price uses, from customer_pricing (shown as "with N RP Coins"). */
+  rpCoins?: number;
+  /** RP Coins earned on completion, only while the backend enables earning. */
+  earnCoins?: number;
   cardWidth?: number;
   onPress?: () => void;
 };
@@ -43,11 +48,14 @@ function Card({
   coins,
   discount,
   rpPrice,
+  rpCoins,
+  earnCoins,
   cardWidth = DEFAULT_CARD_WIDTH,
   onPress,
 }: Props) {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
   const servicesTheme = useServicesTheme();
+  const theme = useCategoryTheme();
   const [imgError, setImgError] = useState(false);
   const parsedRating = Number(rating);
   const hasRating = rating !== undefined && rating !== null && Number.isFinite(parsedRating);
@@ -59,12 +67,12 @@ function Card({
   // Same proportional formulas as ServiceGridCard so both card designs stay
   // visually consistent across the app instead of drifting on fixed pixels.
   const calculations = useMemo(() => ({
-    imageDynamicSize: Math.round(Math.min(Math.max(cardWidth * 0.88, 56), 104)),
-    borderRadius: Math.round(cardWidth * 0.06),
-    imageWrapHeight: Math.round(Math.min(Math.max(cardWidth * 1.02, 104), 132)),
+    imageDynamicSize: Math.round(Math.min(cardWidth * 0.48, 60)),
+    borderRadius: 12,
+    imageWrapHeight: Math.round(Math.min(Math.max(cardWidth * 0.52, 50), 78)),
     fontSizeLabel: Math.max(11, Math.round(cardWidth * 0.07)),
     fontSizeReview: Math.max(9, Math.round(cardWidth * 0.066)),
-    fontSizePrice: Math.max(10, Math.round(cardWidth * 0.075)),
+    fontSizePrice: Math.max(15, Math.round(cardWidth * 0.1)),
     fontSizeOriginal: Math.max(9, Math.round(cardWidth * 0.065)),
     fontSizeDiscount: Math.max(9, Math.round(cardWidth * 0.07)),
   }), [cardWidth]);
@@ -91,7 +99,7 @@ function Card({
           width: cardWidth,
           borderRadius: 16,
           backgroundColor: servicesTheme.isDark ? servicesTheme.appTheme.card : '#FFFFFF',
-          borderColor: servicesTheme.isDark ? servicesTheme.appTheme.border : '#EEF0F4',
+          borderColor: servicesTheme.isDark ? servicesTheme.appTheme.border : theme.border,
         },
       ]}
     >
@@ -102,7 +110,7 @@ function Card({
           {
             height: calculations.imageWrapHeight,
             borderRadius: calculations.borderRadius,
-            backgroundColor: servicesTheme.isDark ? '#303038' : '#F9FAFB',
+            backgroundColor: theme.iconBg,
           },
         ]}
       >
@@ -164,7 +172,7 @@ function Card({
           <Text
             style={[
               styles.price,
-              { fontSize: calculations.fontSizePrice, color: servicesTheme.appTheme.text },
+              { fontSize: calculations.fontSizePrice, color: servicesTheme.isDark ? servicesTheme.appTheme.text : '#171B27' },
             ]}
             numberOfLines={1}
             adjustsFontSizeToFit
@@ -185,7 +193,8 @@ function Card({
             </Text>
           )}
         </View>
-        {rpPrice && !isQuote ? <RpPriceTag rp={{ amount: rpPrice }} /> : null}
+        {rpPrice && !isQuote ? <RpPriceTag rp={{ amount: rpPrice, coins: rpCoins }} /> : null}
+        {earnCoins && earnCoins > 0 && !isQuote ? <EarnCoinsRow coins={earnCoins} /> : null}
       </View>
     </ServiceCardPressable>
   );
@@ -196,15 +205,10 @@ export default memo(Card);
 
 const styles = StyleSheet.create({
   card: {
-    padding: 7,
+    padding: 6,
     borderWidth: 1,
-    marginRight: 14,
+    marginRight: 10,
     justifyContent: 'space-between',
-    elevation: 2,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
   },
   imageWrap: {
     width: '100%',
@@ -212,8 +216,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#F1F2F5',
   },
   cardImage: {
     alignSelf: 'center',
@@ -227,29 +229,29 @@ const styles = StyleSheet.create({
   discountBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EAF8EF',
+    backgroundColor: '#E7F7EE',
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 4,
   },
   discountArrow: {
-    color: '#16A34A',
+    color: '#16794A',
     fontWeight: '900',
     marginRight: 1,
   },
   discountText: {
-    color: '#16A34A',
+    color: '#16794A',
     fontWeight: '700',
   },
   details: {
     flex: 1,
-    marginTop: 9,
+    marginTop: 5,
   },
   title: {
     flexShrink: 1,
-    minHeight: 34,
-    fontWeight: '800',
-    lineHeight: 17,
+    minHeight: 32,
+    fontWeight: '700',
+    lineHeight: 16,
   },
   ratingRow: {
     flexDirection: 'row',

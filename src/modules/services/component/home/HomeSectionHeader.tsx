@@ -1,20 +1,29 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import type { HomeDestination, SeeAll } from '../../types/ServiceHomeTypes';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { SERVICE_SPACE, useCategoryTheme } from '../../theme/serviceTheme';
 
-/** Shared sizes for the dynamic Service Home. */
-export const HOME_PAGE_MARGIN = 16;
-export const HOME_SECTION_GAP = 28;
-export const HOME_GRID_GAP = 12;
+/** Shared sizes for the Service Home (compact tokens from the service theme). */
+export const HOME_PAGE_MARGIN = SERVICE_SPACE.page;
+/** Space between Home sections (Figma: 22-26 dp on a white canvas). */
+export const HOME_SECTION_GAP = 24;
+export const HOME_GRID_GAP = SERVICE_SPACE.card;
 
-/** Solid brand purple for See All and the Book Now buttons. */
-export const useHomeAccent = () => {
-  const { isDark } = useServicesTheme();
-  return isDark ? '#A78BFA' : '#6A2FD4';
-};
+/** Service Home palette (Figma): white canvas, near-black headings, brand purple links. */
+export const HOME_COLORS = {
+  canvas: '#FFFFFF',
+  text: '#171923',
+  muted: '#667085',
+  seeAll: '#8053D7',
+  border: '#ECECF2',
+  discount: '#E71946',
+  success: '#16834C',
+} as const;
+
+/** Accent for See All and the Book Now buttons (the current category theme's button colour). */
+export const useHomeAccent = () => useCategoryTheme().button;
 
 type Props = {
   title: string;
@@ -24,10 +33,9 @@ type Props = {
   onSeeAll?: (destination: HomeDestination, title: string) => void;
 };
 
-/** Title with an optional subtitle on the left; "See All ›" on the right when enabled. */
+/** Title with an optional subtitle on the left; small purple "See All" text on the right when enabled. */
 function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
-  const { colors } = useServicesTheme();
-  const accent = useHomeAccent();
+  const { colors, isDark } = useServicesTheme();
   const destination = seeAll?.enabled ? seeAll.destination : null;
   if (!title && !destination) return null;
 
@@ -35,12 +43,12 @@ function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
     <View style={styles.row}>
       <View style={styles.copy}>
         {title ? (
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2} accessibilityRole="header">
+          <Text style={[styles.title, { color: isDark ? colors.text : HOME_COLORS.text }]} numberOfLines={2} accessibilityRole="header">
             {title}
           </Text>
         ) : null}
         {subtitle ? (
-          <Text style={[styles.subtitle, { color: colors.muted }]} numberOfLines={2}>
+          <Text style={[styles.subtitle, { color: isDark ? colors.muted : HOME_COLORS.muted }]} numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}
@@ -54,8 +62,7 @@ function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
           accessibilityLabel={`See all ${title}`}
           style={styles.seeAllButton}
         >
-          <Text style={[styles.seeAll, { color: accent }]}>See All</Text>
-          <MaterialIcons name="chevron-right" size={20} color={accent} />
+          <Text style={[styles.seeAll, { color: isDark ? colors.primary : HOME_COLORS.seeAll }]}>See All</Text>
         </TouchableOpacity>
       ) : null}
     </View>
@@ -67,31 +74,16 @@ export default memo(HomeSectionHeader);
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: HOME_PAGE_MARGIN,
-    marginBottom: 16,
-    gap: 12,
+    marginBottom: 12,
+    gap: 10,
   },
   copy: { flex: 1 },
-  title: {
-    fontSize: 20,
-    lineHeight: 26,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 4,
-  },
-  seeAllButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingBottom: 2,
-  },
-  seeAll: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
+  title: { fontSize: 17.5, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
+  subtitle: { fontSize: 12.5, lineHeight: 17, marginTop: 2 },
+  // Plain text link (no pill); the touch area comes from padding + hitSlop.
+  seeAllButton: { minHeight: 32, justifyContent: 'center', paddingLeft: 8 },
+  seeAll: { fontSize: 13, fontWeight: '600' },
 });
