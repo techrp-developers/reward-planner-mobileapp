@@ -7,7 +7,6 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { HomeStackParamList } from '../../navigation/type';
-import type { PaymentNextAction } from '../../types/ServiceBookingTypes';
 import { fetchParentOrderDocuments } from '../../api/DocumentAPI';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import { nextActionFromDocuments } from '../../utils/nextActionFromDocuments';

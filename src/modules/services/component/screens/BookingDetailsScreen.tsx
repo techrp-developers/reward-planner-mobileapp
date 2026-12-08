@@ -562,6 +562,7 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [initialBookingRef] = useState(line.bookingRef);
 
   const formQuery = useQuery({
     queryKey: bookingQueryKeys.form(userId, line.serviceId, line.variantId),
@@ -584,7 +585,6 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
   const [answers, setAnswers] = useState<BookingAnswers>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [ref, setRef] = useState<string | null>(line.bookingRef);
-  const [initialBookingRef] = useState(line.bookingRef);
   const [hydrated, setHydrated] = useState(false);
 
   // Expired or foreign draft: start a fresh one with the current published form.
