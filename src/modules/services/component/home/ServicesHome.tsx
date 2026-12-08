@@ -53,7 +53,7 @@ export function CategoryTile({ title, subtitle, image, category, tileColor, widt
   const theme = useThemeFor(category);
   const tileHeight = Math.round(Math.min(Math.max(width * 0.68, 70), 80));
   const art = Math.round(Math.min(Math.max(tileHeight * 0.64, 44), 52));
-  const fill = isDark ? theme.iconBg : homeTilePastel(title, theme.primary, tileColor);
+  const fill = isDark ? theme.iconBg : homeTilePastel(theme, tileColor);
   return (
     <ServiceCardPressable
       onPress={onPress}
@@ -77,6 +77,17 @@ function DynamicExploreServices({ section }: ExploreProps) {
 
   const onPress = (item: HomeCategoryItem) => openDestination(item.navigation, item.title);
   const onSeeAll = (destination: HomeDestination, title: string) => openDestination(destination, title);
+  // The same category record the category page themes itself from, so the tile matches it.
+  const { data: categories } = useQuery({
+    queryKey: SERVICE_CATEGORIES_QUERY_KEY,
+    queryFn: fetchServiceCategories,
+    staleTime: SERVICE_CATEGORIES_STALE_TIME,
+    gcTime: 30 * 60 * 1000,
+  });
+  const descriptorFor = (item: HomeCategoryItem): CategoryDescriptor => {
+    const match = item.category_id ? (categories ?? []).find((c: any) => Number(c?.id) === item.category_id) : null;
+    return match ? categoryDescriptorFrom(match) : { name: item.title };
+  };
 
   return (
     <View style={dynamicStyles.section}>
@@ -88,7 +99,7 @@ function DynamicExploreServices({ section }: ExploreProps) {
             title={item.title}
             subtitle={item.subtitle}
             image={item.icon_url}
-            category={{ name: item.title }}
+            category={descriptorFor(item)}
             tileColor={item.background_color}
             width={tileWidth}
             onPress={() => onPress(item)}

@@ -14,9 +14,11 @@ import { useQuery } from '@tanstack/react-query';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import CachedImage from '../../../common/components/CachedImage';
-import { getServiceHomeSection } from '../../api/ServiceAPI';
+import { getAllServicesCatalog, getServiceHomeSection } from '../../api/ServiceAPI';
+import { useServiceHome } from '../../hooks/useServiceHome';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
-import type { HomeStackParamList } from '../../navigation/type';
+import type { HomeStackParamList, ServiceItem } from '../../navigation/type';
+import { legacyServiceToCardItem } from '../../utils/legacyHomeItems';
 import type { HomeSection } from '../../types/ServiceHomeTypes';
 import { prefetchServiceDetails } from '../../utils/serviceCache';
 import { parseHomeSection } from '../../utils/serviceHomeLayout';
@@ -191,14 +193,81 @@ function ServiceIdList({ serviceIds, title, onBack }: { serviceIds: number[]; ti
   return <SeeAllFrame state={state} onBack={onBack} />;
 }
 
-export default function ServiceHomeSectionScreen({ navigation, route }: Props) {
-  const { sectionKey, serviceIds, title } = route.params;
-  const onBack = useCallback(() => navigation.goBack(), [navigation]);
-  return sectionKey ? (
-    <SectionSeeAll key={sectionKey} sectionKey={sectionKey} title={title} onBack={onBack} />
-  ) : (
-    <ServiceIdList serviceIds={serviceIds ?? []} title={title} onBack={onBack} />
+/**
+ * See All when no layout is published: the legacy home has no per-section
+ * endpoint, so the full list comes from the (already cached) home payload.
+ */
+function LegacySectionSeeAll({ sectionKey, title, onBack }: { sectionKey: string; title?: string; onBack: () => void }) {
+  const query = useServiceHome();
+  // Quick Picks See All lists the whole catalogue: the home payload carries only the picked few.
+  const withCatalog = sectionKey === 'quick_services';
+  const catalog = useQuery({
+    queryKey: ['services', 'catalog', 'all'],
+    queryFn: getAllServicesCatalog,
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+    enabled: withCatalog,
+  });
+  const section = useMemo(
+    () => (Array.isArray(query.data?.data) ? query.data.data.find(s => s.section_key === sectionKey) ?? null : null),
+    [query.data, sectionKey],
   );
+  const items = useMemo(() => {
+    const picked = ((section?.items as ServiceItem[] | undefined) ?? []).map(legacyServiceToCardItem);
+    if (!withCatalog) return picked;
+    // The section's own order first, then every other service once.
+    const seen = new Set(picked.map(item => item.service_id));
+    const rest = (catalog.data ?? [])
+      .map(catalogRowToServiceItem)
+      .filter((row): row is ServiceItem => row !== null && !seen.has(row.service_id) && (seen.add(row.service_id), true))
+      .map(legacyServiceToCardItem);
+    return [...picked, ...rest];
+  }, [section, withCatalog, catalog.data]);
+  const refetch = useCallback(
+    () => Promise.all([query.refetch(), withCatalog ? catalog.refetch() : null]),
+    [query, catalog, withCatalog],
+  );
+  const state: SeeAllState = {
+    title: title || section?.title || '',
+    isLoading: query.isLoading || (withCatalog && catalog.isLoading),
+    // A failed catalogue still leaves the section's own items on screen.
+    isError: query.isError && !query.data && !items.length,
+    refetch,
+    body: items.length ? (
+      withCatalog
+        ? <QuickPicksGrid items={items} columns={3} />
+        : <ServiceOfferCardList items={items} />
+    ) : null,
+  };
+  return <SeeAllFrame state={state} onBack={onBack} />;
+}
+
+/** `/service/all-services` row → the legacy home row shape (`id` is the service id). */
+function catalogRowToServiceItem(row: any): ServiceItem | null {
+  const serviceId = Number(row?.id ?? row?.service_id);
+  if (!(serviceId > 0) || !row?.name) return null;
+  return {
+    service_id: serviceId,
+    variant_id: null,
+    name: row.name,
+    title: row.name,
+    description: row.description ?? undefined,
+    service_image: row.service_image ?? null,
+    customer_pricing: row.customer_pricing ?? null,
+    enquiry: Boolean(row.enquiry_only),
+  } as unknown as ServiceItem;
+}
+
+export default function ServiceHomeSectionScreen({ navigation, route }: Props) {
+  const { sectionKey, serviceIds, legacySectionKey, title } = route.params;
+  const onBack = useCallback(() => navigation.goBack(), [navigation]);
+  if (sectionKey) {
+    return <SectionSeeAll key={sectionKey} sectionKey={sectionKey} title={title} onBack={onBack} />;
+  }
+  if (legacySectionKey) {
+    return <LegacySectionSeeAll key={legacySectionKey} sectionKey={legacySectionKey} title={title} onBack={onBack} />;
+  }
+  return <ServiceIdList serviceIds={serviceIds ?? []} title={title} onBack={onBack} />;
 }
 
 const styles = StyleSheet.create({

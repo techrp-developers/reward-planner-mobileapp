@@ -22,6 +22,8 @@ import HomeSectionHeader, { HOME_COLORS, HOME_SECTION_GAP } from './HomeSectionH
 const HORIZONTAL_PADDING = 16;
 const GRID_COLUMNS = 3;
 const GRID_GAP = 10;
+/** Legacy home shows two rows; See All shows the rest. */
+const LEGACY_HOME_QUICK_LIMIT = GRID_COLUMNS * 2;
 
 const fallbackImg = require('../../assete/gov_documet/domacile_certificate.png');
 
@@ -164,10 +166,10 @@ function LegacyQuickServices() {
       <HomeSectionHeader
         title={title}
         seeAll={{ enabled: true, total_items: items.length, destination: { type: 'section', section_key: 'quick_services' } }}
-        // The legacy screen has no section endpoint: See All opens search, as before.
-        onSeeAll={() => navigation.navigate('ServiceSearch')}
+        // No section endpoint without a layout: See All lists every quick service from the home payload.
+        onSeeAll={() => navigation.navigate('ServiceHomeSection', { legacySectionKey: 'quick_services', title })}
       />
-      <QuickPicksGrid items={items} columns={GRID_COLUMNS} />
+      <QuickPicksGrid items={items.slice(0, LEGACY_HOME_QUICK_LIMIT)} columns={GRID_COLUMNS} />
     </View>
   );
 }

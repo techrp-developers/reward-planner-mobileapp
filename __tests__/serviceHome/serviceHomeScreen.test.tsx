@@ -26,6 +26,7 @@ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) =>
 jest.mock('../../src/modules/services/api/ServiceAPI', () => ({
   getServiceHome: jest.fn(),
   getServiceHomeSection: jest.fn(),
+  getAllServicesCatalog: jest.fn(async () => []),
   getServiceByCategory: jest.fn(),
   getAllServiceCategories: jest.fn(async () => []),
 }));
@@ -44,7 +45,8 @@ jest.mock('../../src/modules/services/component/constant/navbar/ScreenHeaderColo
 });
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('react-native').View }));
 
-const { getServiceHome, getServiceHomeSection } = require('../../src/modules/services/api/ServiceAPI');
+const { getServiceHome, getServiceHomeSection, getAllServicesCatalog } = require('../../src/modules/services/api/ServiceAPI');
+const QuickServices = require('../../src/modules/services/component/home/QuickServices').default;
 const { fetchResolvedZones } = require('../../src/modules/common/cms/cmsContentApi');
 const HomeScreen = require('../../src/modules/services/component/screens/HomeScreen').default;
 const ServiceCardPressable = require('../../src/modules/services/component/common/ServiceCardPressable').default;
@@ -133,6 +135,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   getServiceHome.mockReset();
   getServiceHomeSection.mockReset();
+  getAllServicesCatalog.mockReset().mockResolvedValue([]);
   fetchResolvedZones.mockReset().mockResolvedValue({});
 });
 
@@ -337,5 +340,59 @@ describe('See All screen', () => {
     );
     await settle(1500); // one retry before the error state
     expect(texts(renderer)).toEqual(expect.arrayContaining(["Couldn't load these services.", 'Retry']));
+  });
+});
+
+describe('Legacy Quick Picks See All (no published layout)', () => {
+  const legacyQuick = Array.from({ length: 8 }, (_, i) => ({
+    service_id: 100 + i, variant_id: null, name: `Quick ${i + 1}`, title: `Quick ${i + 1}`,
+    description: null, service_image: null, customer_pricing: null,
+  }));
+  const legacyHome = { success: true, data: [{ section_key: 'quick_services', title: 'Quick Picks', items: legacyQuick }] };
+
+  it('shows two rows on home and opens the full list from See All', async () => {
+    getServiceHome.mockResolvedValue(legacyHome);
+    const { renderer } = await render(<QuickServices />);
+    const all = texts(renderer);
+    expect(all).toEqual(expect.arrayContaining(['Quick 1', 'Quick 6']));
+    expect(all).not.toContain('Quick 7');
+
+    const seeAll = renderer.root.findAll(n => n.props.accessibilityLabel === 'See all Quick Picks' && typeof n.props.onPress === 'function')[0];
+    act(() => seeAll.props.onPress());
+    expect(mockNavigate).toHaveBeenCalledWith('ServiceHomeSection', { legacySectionKey: 'quick_services', title: 'Quick Picks' });
+  });
+
+  it('See All lists the quick services first, then every other service once', async () => {
+    getServiceHome.mockResolvedValue(legacyHome);
+    getAllServicesCatalog.mockResolvedValueOnce([
+      { id: 100, name: 'Quick 1' }, // already a quick pick: not repeated
+      { id: 200, name: 'Health Insurance', customer_pricing: null },
+      { id: 201, name: 'Car Insurance', customer_pricing: null },
+    ]);
+    const { renderer } = await render(
+      <ServiceHomeSectionScreen
+        navigation={{ goBack: jest.fn() }}
+        route={{ key: 'k', name: 'ServiceHomeSection', params: { legacySectionKey: 'quick_services', title: 'Quick Picks' } }}
+      />,
+    );
+    await settle();
+    expect(getServiceHomeSection).not.toHaveBeenCalled();
+    const all = texts(renderer);
+    expect(all).toEqual(expect.arrayContaining([...legacyQuick.map(q => q.name), 'Health Insurance', 'Car Insurance']));
+    expect(all.filter(t => t === 'Quick 1')).toHaveLength(1);
+    expect(indexOfText(all, 'Quick 8')).toBeLessThan(indexOfText(all, 'Health Insurance'));
+  });
+
+  it('still shows the quick services when the catalogue fails', async () => {
+    getServiceHome.mockResolvedValue(legacyHome);
+    getAllServicesCatalog.mockRejectedValue(new Error('offline'));
+    const { renderer } = await render(
+      <ServiceHomeSectionScreen
+        navigation={{ goBack: jest.fn() }}
+        route={{ key: 'k', name: 'ServiceHomeSection', params: { legacySectionKey: 'quick_services' } }}
+      />,
+    );
+    await settle(1500);
+    expect(texts(renderer)).toEqual(expect.arrayContaining(['Quick 1', 'Quick 8']));
   });
 });

@@ -11,8 +11,10 @@ export type HomeStackParamList = {
   ServiceSearch: undefined;
   /** See All for a dynamic home section, or a manager-picked list of services. */
   ServiceHomeSection:
-    | { sectionKey: string; serviceIds?: never; title?: string }
-    | { sectionKey?: never; serviceIds: number[]; title?: string };
+    | { sectionKey: string; serviceIds?: never; legacySectionKey?: never; title?: string }
+    | { sectionKey?: never; serviceIds: number[]; legacySectionKey?: never; title?: string }
+    /** No published layout: every item of a section from the legacy `/service/home` payload. */
+    | { sectionKey?: never; serviceIds?: never; legacySectionKey: string; title?: string };
   MutualFundCalculators: undefined;
   CommonQuestions: undefined;
   FAQListing: { categoryId: string; categoryTitle: string };

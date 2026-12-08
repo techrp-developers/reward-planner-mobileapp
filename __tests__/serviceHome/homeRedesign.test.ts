@@ -1,24 +1,28 @@
 import { homeTilePastel } from '../../src/modules/services/theme/homePastels';
+import { getServiceCategoryTheme } from '../../src/modules/services/theme/serviceTheme';
 import { parseHomeSection } from '../../src/modules/services/utils/serviceHomeLayout';
 
-describe('Explore tile pastels', () => {
+describe('Explore tile colours', () => {
+  const themeOf = (name: string, color?: string) => getServiceCategoryTheme({ name, color }, false);
+
   it('the manager colour always wins', () => {
-    expect(homeTilePastel('Government Documents', '#6932BC', '#ABCDEF')).toBe('#ABCDEF');
+    expect(homeTilePastel(themeOf('Government Documents'), '#ABCDEF')).toBe('#ABCDEF');
   });
 
-  it('known kinds of category get the Figma pastel', () => {
-    expect(homeTilePastel('Mutual Fund', '#6932BC')).toBe('#FFE1EB');
-    expect(homeTilePastel('MSEB Name Change', '#6932BC')).toBe('#D2F0FF');
-    expect(homeTilePastel('Government Documents', '#6932BC')).toBe('#E4D5FF');
-    expect(homeTilePastel('Insurance', '#6932BC')).toBe('#FFE8CD');
-    expect(homeTilePastel('Tax Filing', '#6932BC')).toBe('#EDD7FF');
+  it('a tile matches the header of the category page it opens', () => {
+    for (const name of ['Mutual Fund', 'MSEB Name Change', 'Government Documents', 'Insurance', 'Tax Filing']) {
+      const theme = themeOf(name);
+      expect(homeTilePastel(theme)).toBe(theme.headerGradient[0]);
+    }
+    // e.g. Insurance pages are purple, so the tile is too (not a separate Home colour).
+    expect(homeTilePastel(themeOf('Insurance'))).toBe('#E4D9FF');
+    expect(homeTilePastel(themeOf('Government Documents'))).toBe('#FFE4C9');
   });
 
-  it('a new category gets a stable soft tint of its theme colour', () => {
-    const first = homeTilePastel('Pet Care', '#0F766E');
-    expect(first).toMatch(/^#[0-9A-F]{6}$/);
-    expect(homeTilePastel('Pet Care', '#0F766E')).toBe(first);
-    expect(first).not.toBe('#0F766E');
+  it('a backend category colour flows to both the page and the tile', () => {
+    const theme = themeOf('Pet Care', '#0F766E');
+    expect(homeTilePastel(theme)).toBe(theme.headerGradient[0]);
+    expect(homeTilePastel(themeOf('Pet Care', '#0F766E'))).toBe(homeTilePastel(theme));
   });
 });
 
