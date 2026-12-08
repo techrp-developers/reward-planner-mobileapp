@@ -8,11 +8,14 @@ Source mapping:
 | navratri | navratri.png (Navratri Logo) |
 | dasera | dasera.png (Dasera Logo) |
 | diwali | diwali.jpg (Diwali Logo) |
+| christmas | christmas.png (Christmas Logo) |
 
 To update artwork, replace the corresponding source file here and run from the project root:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/export-android-app-icons.ps1
+# or only one icon:
+powershell -ExecutionPolicy Bypass -File scripts/export-android-app-icons.ps1 -Keys christmas
 ```
 
 The exporter produces 48/72/96/144/192px launcher PNGs and 108/162/216/324/432px
@@ -22,5 +25,5 @@ Default round-icon resources are also regenerated. These are Android resources o
 
 Rebuild and reinstall the Android app after changing bundled artwork; Metro refresh alone
 cannot update launcher resources. CMS campaigns select the bundled keys, not image URLs.
-Use `navratri`, `dasera`, or `diwali` for scheduled artwork and `default` to restore Main RP Logo.
-Eid, Christmas, Holi, and Independence Day still use the earlier placeholder resources.
+Use `navratri`, `dasera`, `diwali`, or `christmas` for scheduled artwork and `default` to restore Main RP Logo.
+Eid, Holi, and Independence Day still use the earlier placeholder resources.

@@ -1,4 +1,7 @@
-param()
+param(
+    # Export only these keys (e.g. -Keys christmas); all icons when omitted.
+    [string[]]$Keys = @()
+)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -9,8 +12,11 @@ $icons = @(
     @{ Key = 'default'; Source = 'default.png' },
     @{ Key = 'navratri'; Source = 'navratri.png' },
     @{ Key = 'dasera'; Source = 'dasera.png' },
-    @{ Key = 'diwali'; Source = 'diwali.jpg' }
+    @{ Key = 'diwali'; Source = 'diwali.jpg' },
+    # Full-bleed artwork fills the launcher's visible 72dp (slightly over, so no edge shows).
+    @{ Key = 'christmas'; Source = 'christmas.png'; ArtworkDp = 76 }
 )
+if ($Keys.Count) { $icons = @($icons | Where-Object { $Keys -contains $_.Key }) }
 $densities = @(
     @{ Name = 'mdpi'; Scale = 1 },
     @{ Name = 'hdpi'; Scale = 1.5 },
@@ -55,8 +61,9 @@ foreach ($icon in $icons) {
             $null = New-Item -ItemType Directory -Path $directory -Force
             $legacySize = [int](48 * $density.Scale)
             Export-IconBitmap $image $legacySize $legacySize (Join-Path $directory ($resourceName + '.png'))
-            # The complete supplied artwork fits inside the adaptive icon's 66dp safe area.
-            Export-IconBitmap $image ([int](108 * $density.Scale)) ([int](66 * $density.Scale)) (Join-Path $directory ($resourceName + '_foreground.png'))
+            # By default the complete artwork fits inside the adaptive icon's 66dp safe area.
+            $artworkDp = if ($icon.ArtworkDp) { $icon.ArtworkDp } else { 66 }
+            Export-IconBitmap $image ([int](108 * $density.Scale)) ([int]($artworkDp * $density.Scale)) (Join-Path $directory ($resourceName + '_foreground.png'))
             if ($icon.Key -eq 'default') {
                 Export-IconBitmap $image $legacySize $legacySize (Join-Path $directory 'ic_launcher_round.png')
             }
