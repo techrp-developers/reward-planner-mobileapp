@@ -1,4 +1,4 @@
-import React, { memo, useCallback } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import {
   FlatList,
   RefreshControl,
@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { TAB_BAR_HEIGHT } from '../../../../bottombar/BottomTabs';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import PromotionalBanner from '../../../ecommerce/components/home/PromotionalBanner';
 import OffersBanner from '../../../ecommerce/components/home/OffersBanner';
 import type { HomeRenderer, HomeSection, SectionOf, ServiceHomeLayout } from '../../types/ServiceHomeTypes';
@@ -107,6 +108,9 @@ type Props = {
 /** Renders the published sections in exactly the order the server returned. */
 function DynamicServiceHome({ layout, refreshing, onRefresh, onScroll }: Props) {
   const { colors } = useServicesTheme();
+  // The floating tab bar (with its RP button) plus the device's bottom inset, measured once.
+  const tabsInset = useBottomTabsInset();
+  const contentStyle = useMemo(() => ({ paddingBottom: Math.max(tabsInset, TAB_BAR_HEIGHT) + 24 }), [tabsInset]);
   const renderItem = useCallback(({ item }: { item: HomeSection }) => <HomeSectionView section={item} />, []);
 
   return (
@@ -117,7 +121,7 @@ function DynamicServiceHome({ layout, refreshing, onRefresh, onScroll }: Props) 
       renderItem={renderItem}
       keyExtractor={(section) => section.section_key}
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={contentStyle}
       initialNumToRender={3}
       maxToRenderPerBatch={2}
       windowSize={7}
@@ -137,10 +141,8 @@ function DynamicServiceHome({ layout, refreshing, onRefresh, onScroll }: Props) 
 export default memo(DynamicServiceHome);
 
 const styles = StyleSheet.create({
-  // Clear the floating bottom tab bar so the last section is fully visible.
-  // Transparent so the screen's soft gradient shows behind the first sections.
+  // Transparent: the screen supplies the white canvas.
   list: { backgroundColor: 'transparent' },
-  content: { paddingBottom: TAB_BAR_HEIGHT + 24 },
   cmsPlacement: { marginTop: HOME_SECTION_GAP },
   empty: { textAlign: 'center', marginTop: 64, paddingHorizontal: 32, fontSize: 14 },
 });

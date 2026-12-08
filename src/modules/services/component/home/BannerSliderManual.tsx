@@ -135,28 +135,30 @@ export default function BannerSliderManual({ section }: Partial<DynamicProps> = 
 }
 
 const dynamicStyles = StyleSheet.create({
-  container: { marginTop: 8 },
+  container: { marginTop: 12 },
   page: { paddingHorizontal: HOME_PAGE_MARGIN },
-  banner: { width: '100%', borderRadius: 16, overflow: 'hidden', backgroundColor: '#EFEAFE' },
+  // No tinted wrapper behind the artwork (Figma): the image itself fills the rounded frame.
+  banner: { width: '100%', borderRadius: 18, overflow: 'hidden', backgroundColor: 'transparent' },
   copy: { position: 'absolute', left: 16, top: 14, bottom: 14, width: '58%', justifyContent: 'center' },
   copyTitle: { fontSize: 19, fontWeight: '800', color: '#1E1B4B' },
   copySubtitle: { fontSize: 12.5, color: '#374151', marginTop: 4 },
   copyCta: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
   copyCtaText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 8, gap: 4 },
-  dot: { height: 5, borderRadius: 3 },
-  dotIdle: { width: 5, backgroundColor: '#D9D9DE' },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 10, gap: 5 },
+  dot: { height: 6, borderRadius: 3 },
+  dotIdle: { width: 6, backgroundColor: '#D0D5DD' },
   dotActive: { width: 18 },
 });
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-// Card width ensures the next card peeks in
-const CARD_WIDTH = SCREEN_WIDTH * 0.82;
-const SPACING = 10;
+// Figma: one full-width banner per page (16 dp margins), dots below.
+const CARD_WIDTH = SCREEN_WIDTH - HOME_PAGE_MARGIN * 2;
+const SPACING = HOME_PAGE_MARGIN;
 const SNAP_OFFSET = CARD_WIDTH + SPACING;
 const LEGACY_BANNER_MIN = 120;
-const LEGACY_BANNER_MAX = 155;
+// Full-width slides follow the artwork's own proportions (no letterbox, no crop) up to this height.
+const LEGACY_BANNER_MAX = 230;
 
 function LegacyBannerSliderManual() {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
@@ -175,8 +177,8 @@ function LegacyBannerSliderManual() {
     return (bannerSection?.items || []) as BannerItem[];
   }, [homeData]);
 
-  // Compact landscape slides: height follows the artwork's own proportions,
-  // kept within 120-155 dp. When the clamp changes the shape, the artwork is
+  // Full-width slides: height follows the artwork's own proportions,
+  // kept within 120-230 dp. When the clamp changes the shape, the artwork is
   // letterboxed instead of cropped so text baked into it stays readable.
   const firstUrl = banners[0]?.image_url;
   const [naturalRatio, setNaturalRatio] = useState<number | null>(null);
@@ -293,7 +295,7 @@ function LegacyBannerSliderManual() {
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 14,
+    marginTop: 12,
   },
   loadingContainer: {
     marginTop: 14,
@@ -307,9 +309,8 @@ const styles = StyleSheet.create({
   slide: {
     width: CARD_WIDTH,
     marginRight: SPACING,
-    borderRadius: 16,
+    borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: '#EFEAFE',
   },
   bannerImage: {
     width: '100%',
@@ -319,16 +320,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 8,
-    gap: 4,
+    marginTop: 10,
+    gap: 5,
   },
   dot: {
-    height: 5,
+    height: 6,
     borderRadius: 3,
   },
   inactiveDot: {
-    width: 5,
-    backgroundColor: '#D9D9DE',
+    width: 6,
+    backgroundColor: '#D0D5DD',
   },
   activeDot: {
     width: 18,

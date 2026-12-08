@@ -10,7 +10,8 @@ import {
 import CachedImage from '../../../common/components/CachedImage';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeCategoryItem, HomeDestination, SectionOf } from '../../types/ServiceHomeTypes';
-import HomeSectionHeader, { HOME_GRID_GAP, HOME_PAGE_MARGIN, HOME_SECTION_GAP } from './HomeSectionHeader';
+import HomeSectionHeader, { HOME_COLORS, HOME_PAGE_MARGIN, HOME_SECTION_GAP } from './HomeSectionHeader';
+import { homeTilePastel } from '../../theme/homePastels';
 import ServiceCardPressable from '../common/ServiceCardPressable';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -26,7 +27,6 @@ import {
   fetchServiceCategories,
   SERVICE_CATEGORIES_QUERY_KEY,
   SERVICE_CATEGORIES_STALE_TIME,
-  SERVICE_RADIUS,
   useThemeFor,
   type CategoryDescriptor,
 } from '../../theme/serviceTheme';
@@ -34,39 +34,37 @@ import {
 type ExploreProps = { section: SectionOf<'category_grid'> };
 
 /**
- * Compact category tile on the category's own pastel colour: illustration in a
- * soft circle, name (two lines) and an optional short line underneath.
+ * Figma Explore tile: a compact pastel rectangle holding the category's
+ * illustration, with the name underneath on the white page (never inside the
+ * colour). Tiles in a row share the same height whatever the name length.
  */
 export function CategoryTile({ title, subtitle, image, category, tileColor, width, onPress }: {
   title: string;
   subtitle?: string | null;
   image: string | null;
-  /** Which category theme colours the tile. */
+  /** Which category theme the fallback tint comes from. */
   category: CategoryDescriptor;
-  /** Manager-configured tile colour (light mode only); overrides the theme tint. */
+  /** Manager-configured tile colour (light mode only); always wins. */
   tileColor?: string | null;
   width: number;
   onPress: () => void;
 }) {
   const { colors, isDark } = useServicesTheme();
   const theme = useThemeFor(category);
-  const art = Math.round(Math.min(width * 0.46, 52));
+  const tileHeight = Math.round(Math.min(Math.max(width * 0.68, 70), 80));
+  const art = Math.round(Math.min(Math.max(tileHeight * 0.64, 44), 52));
+  const fill = isDark ? theme.iconBg : homeTilePastel(title, theme.primary, tileColor);
   return (
     <ServiceCardPressable
       onPress={onPress}
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
-      style={[dynamicStyles.tile, { width, backgroundColor: (!isDark && tileColor) || theme.background }]}
+      style={[dynamicStyles.tileWrap, { width }]}
     >
-      <View
-        style={[
-          dynamicStyles.icon,
-          { width: art + 8, height: art + 8, borderRadius: (art + 8) / 2, backgroundColor: isDark ? theme.iconBg : 'rgba(255,255,255,0.72)' },
-        ]}
-      >
+      <View style={[dynamicStyles.tile, { height: tileHeight, backgroundColor: fill }]}>
         <CachedImage uri={image} style={{ width: art, height: art }} resizeMode="contain" />
       </View>
-      <Text style={[dynamicStyles.label, { color: colors.text }]} numberOfLines={2}>{title}</Text>
-      {subtitle ? <Text style={[dynamicStyles.sublabel, { color: colors.muted }]} numberOfLines={1}>{subtitle}</Text> : null}
+      <Text style={[dynamicStyles.label, { color: isDark ? colors.text : HOME_COLORS.text }]} numberOfLines={2}>{title}</Text>
+      {subtitle ? <Text style={[dynamicStyles.sublabel, { color: isDark ? colors.muted : HOME_COLORS.muted }]} numberOfLines={1}>{subtitle}</Text> : null}
     </ServiceCardPressable>
   );
 }
@@ -75,7 +73,7 @@ function DynamicExploreServices({ section }: ExploreProps) {
   const { width } = useWindowDimensions();
   const openDestination = useServiceHomeNavigation();
   const columns = section.columns ?? 3;
-  const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - HOME_GRID_GAP * (columns - 1)) / columns);
+  const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - EXPLORE_GAP * (columns - 1)) / columns);
 
   const onPress = (item: HomeCategoryItem) => openDestination(item.navigation, item.title);
   const onSeeAll = (destination: HomeDestination, title: string) => openDestination(destination, title);
@@ -105,29 +103,24 @@ export default function ServicesHome({ section }: Partial<ExploreProps> = {}) {
   return section ? <DynamicExploreServices section={section} /> : <LegacyServicesHome />;
 }
 
+/** Figma: 12 dp between tiles, 16 dp between rows. */
+const EXPLORE_GAP = 12;
+
 const dynamicStyles = StyleSheet.create({
   section: { marginTop: HOME_SECTION_GAP },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'flex-start',
     paddingHorizontal: HOME_PAGE_MARGIN,
-    columnGap: HOME_GRID_GAP,
-    rowGap: 8,
+    columnGap: EXPLORE_GAP,
+    rowGap: 16,
   },
-  // Equal-height pastel tiles; no white card or border around them.
-  tile: {
-    minHeight: 96,
-    paddingHorizontal: 6,
-    paddingTop: 10,
-    paddingBottom: 8,
-    gap: 6,
-    borderRadius: SERVICE_RADIUS.card,
-    alignItems: 'center',
-  },
-  icon: { alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 12.5, lineHeight: 16, fontWeight: '700', textAlign: 'center' },
-  sublabel: { fontSize: 11, lineHeight: 14, textAlign: 'center', marginTop: -3 },
-  legacyTitle: { paddingHorizontal: HOME_PAGE_MARGIN, marginBottom: 10, fontSize: 17, lineHeight: 22, fontWeight: '700', letterSpacing: -0.2 },
+  tileWrap: { alignItems: 'center', borderRadius: 14 },
+  tile: { width: '100%', borderRadius: 15, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  label: { marginTop: 7, fontSize: 13.5, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
+  sublabel: { fontSize: 11.5, lineHeight: 15, textAlign: 'center', marginTop: 1 },
+  legacyTitle: { paddingHorizontal: HOME_PAGE_MARGIN, marginBottom: 12, fontSize: 17.5, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
 });
 
 export const prefetchServiceCategories = () => queryClient.prefetchQuery({
@@ -140,7 +133,7 @@ function LegacyServicesHome() {
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const { width } = useWindowDimensions();
   const { colors } = useServicesTheme();
-  const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - HOME_GRID_GAP * 2) / 3);
+  const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - EXPLORE_GAP * 2) / 3);
   const { data: categories = [], isLoading: loading } = useQuery({
     queryKey: SERVICE_CATEGORIES_QUERY_KEY,
     queryFn: fetchServiceCategories,

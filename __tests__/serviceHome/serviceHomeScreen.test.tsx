@@ -203,7 +203,8 @@ describe('Service Home (dynamic layout)', () => {
     const tile = renderer.root.findByType(ServiceCardPressable);
     expect(tile.props.accessibilityLabel).toContain('Aadhaar Correction');
     expect(texts(renderer)).toContain('₹1,000');
-    expect(texts(renderer).some(t => /^₹850 with (\d+|eligible) RP Coins$/.test(t))).toBe(true);
+    // Quick Picks are shortcuts (Figma): one compact price line; RP pricing stays on Service Details.
+    expect(texts(renderer).some(t => /RP Coins/.test(t))).toBe(false);
     act(() => { tile.props.onPress(); tile.props.onPress(); });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('ServiceDescription', expect.objectContaining({ serviceId: 2 }));

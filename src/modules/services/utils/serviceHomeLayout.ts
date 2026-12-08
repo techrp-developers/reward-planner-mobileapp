@@ -143,6 +143,15 @@ export function parseServicePricing(value: unknown): ServicePricing | null {
   return parseCustomerPricing(value);
 }
 
+/** Names of the services in a bundle (strings or {name|title|service_name}); at most 6. */
+function bundleServiceNames(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map(entry => (typeof entry === 'string' ? str(entry) : isObject(entry) ? str(entry.name) ?? str(entry.title) ?? str(entry.service_name) : null))
+    .filter((name): name is string => Boolean(name))
+    .slice(0, 6);
+}
+
 function parseBundlePricing(value: unknown): BundlePricing | null {
   if (!isObject(value)) return null;
   if (bool(value.enquiry_only)) {
@@ -157,6 +166,7 @@ function parseBundlePricing(value: unknown): BundlePricing | null {
     price_basis: basis === 'fixed_bundle' || basis === 'all_services_selected' ? basis : null,
     discount_percent: percent(value.discount_percent),
     is_offer: bool(value.is_offer),
+    individual_total: amount(value.individual_total),
   };
 }
 
@@ -245,6 +255,8 @@ function parseBundleItem(raw: Json): HomeBundleItem | null {
     image_url: httpUrl(raw.image_url),
     background_color: color(raw.background_color),
     cta_label: str(raw.cta_label),
+    service_count: id(raw.service_count),
+    services: bundleServiceNames(raw.services),
     pricing,
     navigation,
   };
