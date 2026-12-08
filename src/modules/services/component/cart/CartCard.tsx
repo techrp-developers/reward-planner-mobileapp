@@ -15,7 +15,8 @@ import type { AppliedOffer } from '../../../common/order/appliedOffer';
 import { getServiceImageUrl } from '../../utils/serviceImage';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import { formatInr } from '../../utils/formatInr';
-import { variantLabel } from '../../utils/serviceDetailsContent';
+import { normalizeText, variantLabel } from '../../utils/serviceDetailsContent';
+import { useCategoryTheme } from '../../theme/serviceTheme';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import ServicePriceDisplay from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
@@ -73,11 +74,14 @@ const CartCard = ({
   pricing = null,
   priceMatchesCatalogue = null,
 }: CartCardProps) => {
-  const { colors, isDark } = useServicesTheme();
+  const { colors } = useServicesTheme();
+  const theme = useCategoryTheme();
   const [open, setOpen] = useState(false);
   const docs = Array.isArray(documents) ? documents : [];
   // "Default" variants are named by their title, so the name never repeats.
   const { label, planTitle } = variantLabel({ variant_name: variantName || '', title: description || '' });
+  // "Property Tax Name Change" twice reads as a mistake: show the option only when it adds something.
+  const showLabel = Boolean(label) && normalizeText(label) !== normalizeText(serviceName);
 
   const toggleDocs = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -87,18 +91,20 @@ const CartCard = ({
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.row}>
-        <View style={[styles.thumb, { backgroundColor: colors.surfaceAlt }]}>
+        <View style={[styles.thumb, { backgroundColor: theme.iconBackground }]}>
           {imageUrl ? (
-            <Image source={{ uri: getServiceImageUrl(imageUrl) }} style={styles.thumbImage} resizeMode="cover" />
+            <Image source={{ uri: getServiceImageUrl(imageUrl) }} style={styles.thumbImage} resizeMode="contain" />
           ) : (
-            <MaterialIcons name="description" size={21} color={colors.primary} />
+            <MaterialIcons name="description" size={21} color={theme.iconColor} />
           )}
         </View>
         <View style={styles.body}>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>{serviceName}</Text>
-          <View style={[styles.chip, { backgroundColor: isDark ? '#221A3A' : '#F2EDFF' }]}>
-            <Text style={[styles.chipText, { color: colors.primary }]} numberOfLines={1}>{label}</Text>
-          </View>
+          {showLabel ? (
+            <View style={[styles.chip, { backgroundColor: theme.badgeBg }]}>
+              <Text style={[styles.chipText, { color: theme.badgeText }]} numberOfLines={1}>{label}</Text>
+            </View>
+          ) : null}
           {planTitle ? <Text style={[styles.plan, { color: colors.muted }]} numberOfLines={2}>{planTitle}</Text> : null}
           {/* Catalogue MRP / price / RP only while it matches what this line is charged. */}
           {pricing && priceMatchesCatalogue !== false ? (
@@ -127,7 +133,7 @@ const CartCard = ({
           <ServiceCardPressable onPress={toggleDocs} style={styles.footerBtn} accessibilityState={{ expanded: open }}>
             <MaterialIcons name="description" size={16} color={colors.muted} />
             <Text style={[styles.footerText, { color: colors.text }]}>Documents ({docs.length})</Text>
-            <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={18} color={colors.muted} />
+            <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={18} color={theme.iconColor} />
           </ServiceCardPressable>
         ) : <View style={styles.footerSpacer} />}
         <View style={styles.footerActions}>
@@ -151,7 +157,7 @@ const CartCard = ({
         <View style={styles.docs}>
           {docs.map((doc, i) => (
             <View key={`${doc}-${i}`} style={styles.docRow}>
-              <View style={[styles.docDot, { backgroundColor: colors.primary }]} />
+              <MaterialIcons name="description" size={14} color={theme.iconColor} />
               <Text style={[styles.docText, { color: colors.text }]}>{doc}</Text>
             </View>
           ))}
@@ -167,11 +173,11 @@ export default React.memo(CartCard);
 const styles = StyleSheet.create({
   card: { marginHorizontal: 14, marginTop: 8, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
   row: { flexDirection: 'row', gap: 8, padding: 10 },
-  thumb: { width: 46, height: 46, borderRadius: 9, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  thumbImage: { width: '100%', height: '100%' },
+  thumb: { width: 52, height: 52, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumbImage: { width: '86%', height: '86%' },
   body: { flex: 1 },
   title: { fontSize: 14, fontWeight: '700', lineHeight: 18 },
-  chip: { alignSelf: 'flex-start', borderRadius: 5, paddingHorizontal: 5, paddingVertical: 1, marginTop: 3, maxWidth: '100%' },
+  chip: { alignSelf: 'flex-start', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, marginTop: 4, maxWidth: '100%' },
   chipText: { fontSize: 12, fontWeight: '600' },
   plan: { fontSize: 12, marginTop: 2 },
   price: { fontSize: 15, fontWeight: '800', marginTop: 4 },
@@ -186,7 +192,6 @@ const styles = StyleSheet.create({
   changed: { color: '#B45309' },
   docs: { paddingHorizontal: 10, paddingBottom: 8 },
   docRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
-  docDot: { width: 6, height: 6, borderRadius: 3 },
   docText: { flex: 1, fontSize: 13.5 },
   docNote: { fontSize: 12, marginTop: 6 },
 });

@@ -11,6 +11,7 @@ import {
   UIManager,
   View,
   useWindowDimensions,
+  Animated as RNAnimated,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
@@ -22,6 +23,7 @@ import type { FAQItem } from '../../types/ServiceTypes';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import ServicePriceDisplay, { RpPriceTag, RP_PRICE_COLOR } from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
+import { useKeyboardHiddenFooter } from '../../hooks/useKeyboardHiddenFooter';
 import { useServiceSupport } from '../../utils/serviceSupport';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
 import { SERVICE_RADIUS, SERVICE_SPACE, SERVICE_TYPE, useCategoryTheme } from '../../theme/serviceTheme';
@@ -600,10 +602,12 @@ export const BookingBar = memo(function BookingBar({
 }) {
   const { colors } = useServicesTheme();
   const theme = useCategoryTheme();
+  // Out of the way while the enquiry form is being typed into.
+  const footer = useKeyboardHiddenFooter();
   return (
-    <View
+    <RNAnimated.View
       onLayout={onLayout}
-      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 8 + bottomOffset }]}
+      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 8 + bottomOffset, opacity: footer.opacity }, footer.hidden && styles.barHidden]}
     >
       {isEnquiryOnly ? (
         <ServiceCardPressable containerStyle={styles.barFull} style={[styles.barPrimary, { backgroundColor: theme.button }]} onPress={onEnquire}>
@@ -647,11 +651,12 @@ export const BookingBar = memo(function BookingBar({
           </ServiceCardPressable>
         </>
       )}
-    </View>
+    </RNAnimated.View>
   );
 });
 
 const styles = StyleSheet.create({
+  barHidden: { display: 'none' },
   struck: { textDecorationLine: 'line-through' },
   // hero
   hero: {

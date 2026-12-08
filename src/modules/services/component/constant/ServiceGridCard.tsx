@@ -184,7 +184,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
             </Text>
           ) : null}
         </View>
-        {rpPrice ? <RpPriceTag rp={{ amount: rpPrice }} /> : null}
+        {rpPrice ? <RpPriceTag rp={{ amount: rpPrice, coins: listing?.kind === 'price' && !priceOverride ? listing.rpCoins : undefined }} /> : null}
       </View>
     </ServiceCardPressable>
   );

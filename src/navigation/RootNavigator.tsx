@@ -53,7 +53,7 @@ export type AppStackParamList = {
   NotificationSettings: undefined;
   ServiceSearch: undefined;
   WalletHistory: undefined;
-  HelpForm: { context?: 'dashboard' | 'ecommerce' | 'services' | 'bbps' | 'step_counter' } | undefined;
+  HelpForm: { context?: 'dashboard' | 'ecommerce' | 'services' | 'bbps' | 'step_counter'; subject?: import('../modules/ecommerce/api/SupportApi').SupportSubject } | undefined;
   MyTickets: undefined;
   StepCount: undefined;
   TermsAndConditions: undefined;

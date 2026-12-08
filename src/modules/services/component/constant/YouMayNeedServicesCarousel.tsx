@@ -83,6 +83,8 @@ const YouMayNeedServicesCarousel = ({ excludeServiceId }: Props = {}) => {
               oldPrice={listing?.kind === 'price' ? listing.oldPrice ?? undefined : undefined}
               discount={listing?.kind === 'price' ? listing.discount ?? undefined : undefined}
               rpPrice={listing?.kind === 'price' ? listing.rpPrice : null}
+              rpCoins={listing?.kind === 'price' ? listing.rpCoins : undefined}
+              earnCoins={listing?.kind === 'price' ? listing.earnCoins ?? undefined : undefined}
               rating={hasReviews ? item.rating : undefined}
               users={hasReviews ? String(item.review_count) : undefined}
               onPress={() =>

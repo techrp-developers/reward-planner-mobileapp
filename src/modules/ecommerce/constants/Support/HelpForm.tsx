@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+﻿import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -26,6 +26,7 @@ import {
   createSupportTicket,
   fetchSupportCategories,
   SupportCategory,
+  supportSubjectNote,
 } from '../../api/SupportApi';
 import { fetchHistory } from '../../api/OrderApi';
 import { getProductImageUrl } from '../../api/ProductApi';
@@ -58,6 +59,8 @@ type TicketAttachment = {
 };
 
 const MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024;
+/** Recent orders offered under "View more" (one is shown until expanded). */
+const RECENT_ORDER_LIMIT = 10;
 
 const formatFileSize = (size?: number) => {
   if (!size) return '';
@@ -112,9 +115,17 @@ export default function HelpForm({ navigation, route }: HelpFormProps) {
   const initialContext = route.params?.context;
   const supportContext: SupportContext =
     initialContext && initialContext !== 'dashboard' ? initialContext : 'general';
+  // The service the customer opened help from (Service Details), if any.
+  const subject = route.params?.subject ?? null;
+  const [subjectImageFailed, setSubjectImageFailed] = useState(false);
   const [recentOrders, setRecentOrders] = useState<SupportOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<SupportOrder | null>(null);
   const [ordersLoading, setOrdersLoading] = useState(false);
+  // One order by default so the ticket form stays in view; "View more" lists the rest.
+  const [ordersExpanded, setOrdersExpanded] = useState(false);
+  const collapsedOrder = selectedOrder ?? recentOrders[0];
+  const visibleOrders = ordersExpanded || !collapsedOrder ? recentOrders : [collapsedOrder];
+  const hiddenOrderCount = ordersExpanded ? 0 : recentOrders.length - visibleOrders.length;
 
   const [loading, setLoading] = useState(false);
   const [categoryLoading, setCategoryLoading] = useState(false);
@@ -164,7 +175,7 @@ export default function HelpForm({ navigation, route }: HelpFormProps) {
           const orders = Array.isArray(response?.orders) ? response.orders : [];
           if (mounted) {
             setRecentOrders(
-              orders.slice(0, 4).map((order: any) => ({
+              orders.slice(0, RECENT_ORDER_LIMIT).map((order: any) => ({
                 id: String(order.order_id),
                 reference: String(order.order_ref || order.order_id),
                 title: String(order.title || 'Shopping order'),
@@ -178,10 +189,10 @@ export default function HelpForm({ navigation, route }: HelpFormProps) {
           return;
         }
 
-        const response = await getMyServiceOrders({ page: 1, limit: 4 });
+        const response = await getMyServiceOrders({ page: 1, limit: RECENT_ORDER_LIMIT });
         if (mounted) {
           setRecentOrders(
-            (response?.orders || []).slice(0, 4).map((order: ServiceOrder) => ({
+            (response?.orders || []).slice(0, RECENT_ORDER_LIMIT).map((order: ServiceOrder) => ({
               id: String(order.parent_order_id),
               reference: String(order.parent_order_id),
               title: String(order.preview?.[0]?.name || 'Service order'),
@@ -331,7 +342,10 @@ export default function HelpForm({ navigation, route }: HelpFormProps) {
       setLoading(true);
 
       const res = await createSupportTicket({
-        description: description.trim(),
+        // The service asked about travels in the ticket text, so support sees it.
+        description: subject
+          ? `${description.trim()}\n\n${supportSubjectNote(subject)}`
+          : description.trim(),
         category_id: selectedCategory.category_id,
         support_module: supportContext,
         reference_type: selectedOrder ? 'order' : undefined,
@@ -365,7 +379,7 @@ export default function HelpForm({ navigation, route }: HelpFormProps) {
     } finally {
       setLoading(false);
     }
-  }, [selectedCategory, description, alert, showSuccessCard, supportContext, selectedOrder, attachment]);
+  }, [selectedCategory, description, alert, showSuccessCard, supportContext, selectedOrder, attachment, subject]);
 
   useEffect(() => {
     return () => {
@@ -428,21 +442,75 @@ export default function HelpForm({ navigation, route }: HelpFormProps) {
           {/* CARD */}
 
           <View style={[styles.card, isDark && darkStyles.card]}>
+            {subject ? (
+              <View
+                style={[styles.subjectCard, isDark && darkStyles.subjectCard]}
+                accessible
+                accessibilityLabel={`Your question is about ${subject.name}${subject.option ? `, ${subject.option}` : ''}`}
+              >
+                <Text style={[styles.subjectEyebrow, isDark && darkStyles.mutedText]}>Your question is about</Text>
+                <View style={styles.subjectRow}>
+                  <View style={[styles.subjectImageWrap, isDark && darkStyles.subjectImageWrap]}>
+                    {subject.image && !subjectImageFailed ? (
+                      <Image
+                        source={{ uri: subject.image }}
+                        style={styles.subjectImage}
+                        resizeMode="contain"
+                        onError={() => setSubjectImageFailed(true)}
+                      />
+                    ) : (
+                      <MaterialCommunityIcons name="briefcase-check-outline" size={24} color={theme.primary} />
+                    )}
+                  </View>
+                  <View style={styles.subjectCopy}>
+                    <Text numberOfLines={2} style={[styles.subjectTitle, isDark && darkStyles.inputText]}>
+                      {subject.name}
+                    </Text>
+                    {subject.option ? (
+                      <Text numberOfLines={1} style={[styles.subjectMeta, isDark && darkStyles.mutedText]}>
+                        {subject.option}
+                      </Text>
+                    ) : null}
+                    {subject.category ? (
+                      <Text numberOfLines={1} style={[styles.subjectMeta, isDark && darkStyles.mutedText]}>
+                        {subject.category}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {subject.enquiryOnly ? (
+                    <Text style={[styles.subjectPrice, styles.subjectEnquiry]}>Price on enquiry</Text>
+                  ) : subject.price ? (
+                    <Text style={[styles.subjectPrice, isDark && darkStyles.inputText]}>{subject.price}</Text>
+                  ) : null}
+                </View>
+                <View style={styles.subjectNote}>
+                  <MaterialCommunityIcons name="paperclip" size={14} color={theme.primary} />
+                  <Text style={[styles.subjectNoteText, isDark && darkStyles.mutedText]}>
+                    These service details are added to your ticket.
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+
             {supportContext === 'ecommerce' || supportContext === 'services' ? (
               <View style={styles.orderSection}>
                 <View style={styles.orderSectionHeader}>
                   <View>
                     <Text style={[styles.label, styles.orderSectionTitle, isDark && darkStyles.primaryText]}>
-                      Recent {supportContext === 'services' ? 'service' : 'shopping'} orders
+                      {subject
+                        ? <>Related order <Text style={styles.optionalLabel}>(optional)</Text></>
+                        : `Recent ${supportContext === 'services' ? 'service' : 'shopping'} orders`}
                     </Text>
                     <Text style={[styles.orderHint, isDark && darkStyles.mutedText]}>
-                      Select an order if your issue is related to one.
+                      {subject
+                        ? 'Already booked this service? Select the order.'
+                        : 'Select an order if your issue is related to one.'}
                     </Text>
                   </View>
                   {ordersLoading ? <ActivityIndicator size="small" color={theme.primary} /> : null}
                 </View>
 
-                {!ordersLoading && recentOrders.length === 0 ? (
+                {!ordersLoading && recentOrders.length === 0 && !subject ? (
                   <View style={[styles.contextNotice, isDark && darkStyles.contextNotice]}>
                     <MaterialCommunityIcons name="package-variant" size={20} color={theme.primary} />
                     <Text style={[styles.contextNoticeText, isDark && darkStyles.mutedText]}>
@@ -451,7 +519,7 @@ export default function HelpForm({ navigation, route }: HelpFormProps) {
                   </View>
                 ) : null}
 
-                {recentOrders.map(order => {
+                {visibleOrders.map(order => {
                   const active = selectedOrder?.id === order.id;
                   return (
                     <TouchableOpacity
@@ -462,7 +530,11 @@ export default function HelpForm({ navigation, route }: HelpFormProps) {
                         isDark && darkStyles.orderCard,
                         active && styles.orderCardActive,
                       ]}
-                      onPress={() => setSelectedOrder(active ? null : order)}
+                      onPress={() => {
+                        setSelectedOrder(active ? null : order);
+                        // Picked one: fold the list so the ticket form is back in view.
+                        if (!active) setOrdersExpanded(false);
+                      }}
                     >
                       <View style={[styles.orderIcon, active && styles.orderIconActive]}>
                         {order.image ? (
@@ -501,6 +573,26 @@ export default function HelpForm({ navigation, route }: HelpFormProps) {
                     </TouchableOpacity>
                   );
                 })}
+
+                {hiddenOrderCount > 0 || ordersExpanded ? (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={styles.viewMoreBtn}
+                    onPress={() => setOrdersExpanded(expanded => !expanded)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: ordersExpanded }}
+                    accessibilityLabel={ordersExpanded ? 'Show fewer orders' : `View ${hiddenOrderCount} more orders`}
+                  >
+                    <Text style={[styles.viewMoreText, { color: theme.primary }]}>
+                      {ordersExpanded ? 'Show less' : `View more (${hiddenOrderCount})`}
+                    </Text>
+                    <MaterialCommunityIcons
+                      name={ordersExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={18}
+                      color={theme.primary}
+                    />
+                  </TouchableOpacity>
+                ) : null}
               </View>
             ) : (
               <View style={[styles.contextNotice, styles.standaloneNotice, isDark && darkStyles.contextNotice]}>
@@ -803,7 +895,45 @@ const styles = StyleSheet.create({
     minHeight: '100%',
   },
 
+  subjectCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
+    backgroundColor: '#FAF7FF',
+    padding: 12,
+    marginBottom: 20,
+  },
+  subjectEyebrow: { color: '#64748B', fontSize: 11.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 },
+  subjectRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  subjectImageWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  subjectImage: { width: '86%', height: '86%' },
+  subjectCopy: { flex: 1, minWidth: 0 },
+  subjectTitle: { color: '#1E293B', fontSize: 15, fontWeight: '800' },
+  subjectMeta: { color: '#64748B', fontSize: 12, marginTop: 2 },
+  subjectPrice: { color: '#1E293B', fontSize: 14, fontWeight: '800', maxWidth: '32%', textAlign: 'right' },
+  subjectEnquiry: { color: '#7C3AED', fontSize: 12 },
+  subjectNote: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
+  subjectNoteText: { flex: 1, color: '#64748B', fontSize: 12 },
+
   orderSection: { marginBottom: 24 },
+  viewMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    gap: 2,
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
+  viewMoreText: { fontSize: 13, fontWeight: '700' },
 
   orderSectionHeader: {
     flexDirection: 'row',
@@ -1081,5 +1211,7 @@ const darkStyles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.12)',
   },
   attachmentButton: { backgroundColor: '#27272A', borderColor: 'rgba(255,255,255,0.14)' },
+  subjectCard: { backgroundColor: '#202023', borderColor: 'rgba(255,255,255,0.12)' },
+  subjectImageWrap: { backgroundColor: '#27272A' },
   selectedAttachment: { backgroundColor: '#202023', borderColor: 'rgba(255,255,255,0.12)' },
 });

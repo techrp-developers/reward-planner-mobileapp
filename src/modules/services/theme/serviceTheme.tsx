@@ -9,11 +9,12 @@
 //   2. the category slug
 //   3. keywords in the category name
 //   4. the Service Home theme (consistent fallback for any new category)
-import React, { createContext, useContext, useMemo } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { getAllServiceCategories } from '../api/ServiceAPI';
-import { useServicesTheme } from '../utils/useServicesTheme';
+import { useAppTheme } from '../../../theme/ThemeContext';
+import { ThemeDescriptorContext } from './categoryContext';
 
 /* ── Tokens ──────────────────────────────────────────────────────────── */
 
@@ -181,12 +182,51 @@ export interface ServiceCategoryTheme {
   badgeText: string;
   /** Section highlight (e.g. the selected variant summary). */
   highlight: string;
+  /* Named roles for booking / checkout components (derived from the above). */
+  /** Soft tint behind selected rows, info panels and the final payable row. */
+  primarySoft: string;
+  /** Stronger tinted border for selected controls. */
+  primaryBorder: string;
+  selectedBackground: string;
+  selectedText: string;
+  iconBackground: string;
+  iconColor: string;
+  sectionBackground: string;
+  actionBackground: string;
+  actionText: string;
+  progressActive: string;
+  progressCompleted: string;
+  progressPending: string;
+}
+
+type BaseTheme = Omit<ServiceCategoryTheme, 'primarySoft' | 'primaryBorder' | 'selectedBackground' | 'selectedText' | 'iconBackground' | 'iconColor' | 'sectionBackground' | 'actionBackground' | 'actionText' | 'progressActive' | 'progressCompleted' | 'progressPending'>;
+
+function withRoles(base: BaseTheme, seedPrimary: string): ServiceCategoryTheme {
+  return {
+    ...base,
+    primarySoft: base.isDark ? base.highlight : mixColor(seedPrimary, '#FFFFFF', 0.9),
+    primaryBorder: base.isDark ? base.border : mixColor(seedPrimary, '#FFFFFF', 0.55),
+    selectedBackground: base.selectedBg,
+    selectedText: base.accentText,
+    iconBackground: base.iconBg,
+    iconColor: base.accentText,
+    sectionBackground: base.backgroundAlt,
+    actionBackground: base.button,
+    actionText: base.buttonText,
+    progressActive: base.button,
+    progressCompleted: base.button,
+    progressPending: base.isDark ? '#5B5B66' : '#C9CDD6',
+  };
 }
 
 const DARK_PAGE = '#09090B';
 const DARK_SURFACE = '#26262B';
 
 function buildTheme(key: ServiceThemeKey, seed: Seed, isDark: boolean): ServiceCategoryTheme {
+  return withRoles(buildBaseTheme(key, seed, isDark), seed.primary);
+}
+
+function buildBaseTheme(key: ServiceThemeKey, seed: Seed, isDark: boolean): BaseTheme {
   if (!isDark) {
     const accentText = withContrast(seed.primary, seed.background, '#000000');
     const button = withContrast(seed.primary, '#FFFFFF', '#000000');
@@ -297,7 +337,7 @@ export function useCategoryDescriptor(categoryId?: number | null, known?: Catego
 
 /* ── Context ─────────────────────────────────────────────────────────── */
 
-const ThemeDescriptorContext = createContext<CategoryDescriptor>(null);
+// ThemeDescriptorContext lives in ./categoryContext (shared with useServicesTheme).
 
 /** Gives every service component below it this category's colours. */
 export function ServiceThemeProvider({ category, children }: { category: CategoryDescriptor; children: React.ReactNode }) {
@@ -306,13 +346,13 @@ export function ServiceThemeProvider({ category, children }: { category: Categor
 
 /** The current category theme (Service Home theme outside any provider). */
 export function useCategoryTheme(): ServiceCategoryTheme {
-  const descriptor = useContext(ThemeDescriptorContext);
-  const { isDark } = useServicesTheme();
+  const descriptor = useContext(ThemeDescriptorContext) as CategoryDescriptor;
+  const { isDark } = useAppTheme();
   return getServiceCategoryTheme(descriptor, isDark);
 }
 
 /** Theme for a specific category, e.g. one tile in a grid. */
 export function useThemeFor(category: CategoryDescriptor): ServiceCategoryTheme {
-  const { isDark } = useServicesTheme();
+  const { isDark } = useAppTheme();
   return getServiceCategoryTheme(category, isDark);
 }

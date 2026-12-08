@@ -4,7 +4,7 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { HomeStackParamList } from '../../navigation/type';
 import { useServicesTheme } from '../../utils/useServicesTheme';
-import { RpPriceTag } from '../common/ServicePriceDisplay';
+import { EarnCoinsRow, RpPriceTag } from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
 import { useCategoryTheme } from '../../theme/serviceTheme';
 const fallbackImage = require('../../assete/gov_documet/aadhar card.png');
@@ -29,6 +29,10 @@ type Props = {
   discount?: string;
   /** RP Price ("₹250"), only while the backend allows redemption for this service. */
   rpPrice?: string | null;
+  /** Coins that RP Price uses, from customer_pricing (shown as "with N RP Coins"). */
+  rpCoins?: number;
+  /** RP Coins earned on completion, only while the backend enables earning. */
+  earnCoins?: number;
   cardWidth?: number;
   onPress?: () => void;
 };
@@ -44,6 +48,8 @@ function Card({
   coins,
   discount,
   rpPrice,
+  rpCoins,
+  earnCoins,
   cardWidth = DEFAULT_CARD_WIDTH,
   onPress,
 }: Props) {
@@ -66,7 +72,7 @@ function Card({
     imageWrapHeight: Math.round(Math.min(Math.max(cardWidth * 0.52, 50), 78)),
     fontSizeLabel: Math.max(11, Math.round(cardWidth * 0.07)),
     fontSizeReview: Math.max(9, Math.round(cardWidth * 0.066)),
-    fontSizePrice: Math.max(10, Math.round(cardWidth * 0.075)),
+    fontSizePrice: Math.max(15, Math.round(cardWidth * 0.1)),
     fontSizeOriginal: Math.max(9, Math.round(cardWidth * 0.065)),
     fontSizeDiscount: Math.max(9, Math.round(cardWidth * 0.07)),
   }), [cardWidth]);
@@ -166,7 +172,7 @@ function Card({
           <Text
             style={[
               styles.price,
-              { fontSize: calculations.fontSizePrice, color: servicesTheme.appTheme.text },
+              { fontSize: calculations.fontSizePrice, color: servicesTheme.isDark ? servicesTheme.appTheme.text : '#171B27' },
             ]}
             numberOfLines={1}
             adjustsFontSizeToFit
@@ -187,7 +193,8 @@ function Card({
             </Text>
           )}
         </View>
-        {rpPrice && !isQuote ? <RpPriceTag rp={{ amount: rpPrice }} /> : null}
+        {rpPrice && !isQuote ? <RpPriceTag rp={{ amount: rpPrice, coins: rpCoins }} /> : null}
+        {earnCoins && earnCoins > 0 && !isQuote ? <EarnCoinsRow coins={earnCoins} /> : null}
       </View>
     </ServiceCardPressable>
   );
@@ -222,18 +229,18 @@ const styles = StyleSheet.create({
   discountBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EAF8EF',
+    backgroundColor: '#E7F7EE',
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 4,
   },
   discountArrow: {
-    color: '#16A34A',
+    color: '#16794A',
     fontWeight: '900',
     marginRight: 1,
   },
   discountText: {
-    color: '#16A34A',
+    color: '#16794A',
     fontWeight: '700',
   },
   details: {

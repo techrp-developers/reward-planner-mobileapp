@@ -5,7 +5,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
   type KeyboardTypeOptions,
@@ -16,6 +15,7 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import type { BookingAnswer, BookingAnswers, BookingField } from '../../types/ServiceBookingTypes';
 import { conditionValues, isFieldRequired, isFieldVisible, SUPPORTED_INPUT_TYPES } from '../../utils/bookingForm';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import ServiceFormInput, { FORM_INPUT_COLORS } from '../common/ServiceFormInput';
 
 type Props = {
   fields: BookingField[];
@@ -42,17 +42,21 @@ const KEYBOARDS: Partial<Record<BookingField['input_type'], KeyboardTypeOptions>
   date: 'number-pad',
 };
 
+/** Inputs typed on the keyboard (everything else is a tap control). */
+const isTyped = (type: BookingField['input_type']) => type !== 'radio' && type !== 'checkbox' && type !== 'dropdown';
+
 /** Renders a published booking form. Every rule comes from the API; nothing is service-specific. */
 function DynamicBookingForm({ fields, answers, errors, onChange, onFieldLayout, disabled }: Props) {
   const { colors, isDark } = useServicesTheme();
   const [picker, setPicker] = useState<BookingField | null>(null);
   const values = useMemo(() => conditionValues(fields, answers), [fields, answers]);
-  const inputSurface = isDark ? colors.surfaceAlt : '#FAF9FF';
+  const inputSurface = isDark ? colors.surfaceAlt : FORM_INPUT_COLORS.background;
+  const neutralBorder = isDark ? colors.divider : FORM_INPUT_COLORS.border;
 
   const renderInput = (field: BookingField) => {
     const value = answers[field.key];
     const error = errors[field.key];
-    const borderColor = error ? '#DC2626' : colors.border;
+    const borderColor = error ? FORM_INPUT_COLORS.error : neutralBorder;
 
     switch (field.input_type) {
       case 'radio':
@@ -138,45 +142,43 @@ function DynamicBookingForm({ fields, answers, errors, onChange, onFieldLayout, 
           </TouchableOpacity>
         );
       }
-      case 'textarea':
-        return (
-          <View style={[styles.inputWrap, styles.textAreaWrap, { backgroundColor: inputSurface, borderColor }]}>
-            <TextInput
-              editable={!disabled}
-              multiline
-              value={typeof value === 'string' ? value : ''}
-              onChangeText={text => onChange(field.key, text)}
-              placeholder={field.placeholder || undefined}
-              placeholderTextColor={colors.subtle}
-              maxLength={field.validation.max_length ?? 2000}
-              style={[styles.inputText, styles.textArea, { color: colors.text }]}
-              textAlignVertical="top"
-              accessibilityLabel={field.label}
-            />
-          </View>
-        );
-      default: {
-        const isDate = field.input_type === 'date';
-        const upperFormat = field.input_type === 'text' && Boolean(field.validation.format);
-        return (
-          <View style={[styles.inputWrap, { backgroundColor: inputSurface, borderColor }]}>
-            <TextInput
-              editable={!disabled}
-              value={value === null || value === undefined ? '' : String(value)}
-              onChangeText={text => onChange(field.key, isDate ? formatDateInput(text) : text)}
-              placeholder={field.placeholder || (isDate ? 'YYYY-MM-DD' : undefined)}
-              placeholderTextColor={colors.subtle}
-              keyboardType={KEYBOARDS[field.input_type] ?? 'default'}
-              autoCapitalize={upperFormat ? 'characters' : field.input_type === 'email' ? 'none' : 'sentences'}
-              autoCorrect={false}
-              maxLength={isDate ? 10 : field.input_type === 'mobile' ? 14 : field.validation.max_length ?? 255}
-              style={[styles.inputText, { color: colors.text }]}
-              accessibilityLabel={field.label}
-            />
-          </View>
-        );
-      }
+      default:
+        return null;
     }
+  };
+
+  /** Text, number, email, mobile, date and long answers: the shared form input. */
+  const renderTyped = (field: BookingField, required: boolean, error: string | undefined) => {
+    const value = answers[field.key];
+    const isDate = field.input_type === 'date';
+    const isTextarea = field.input_type === 'textarea';
+    const upperFormat = field.input_type === 'text' && Boolean(field.validation.format);
+    const looksLikeName = field.input_type === 'text' && /(^|_)(full_?)?name($|_)/i.test(field.key);
+    const autoCapitalize = upperFormat
+      ? 'characters'
+      : field.input_type === 'email'
+        ? 'none'
+        : looksLikeName ? 'words' : 'sentences';
+    return (
+      <ServiceFormInput
+        fieldId={field.key}
+        label={field.label}
+        required={required}
+        error={error}
+        help={field.help_text}
+        disabled={disabled}
+        containerStyle={styles.flush}
+        multiline={isTextarea}
+        value={value === null || value === undefined ? '' : String(value)}
+        onChangeText={text => onChange(field.key, isDate ? formatDateInput(text) : text)}
+        placeholder={field.placeholder || (isDate ? 'YYYY-MM-DD' : undefined)}
+        keyboardType={KEYBOARDS[field.input_type] ?? 'default'}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={isTextarea}
+        autoComplete={field.input_type === 'email' ? 'email' : field.input_type === 'mobile' ? 'tel' : undefined}
+        maxLength={isDate ? 10 : field.input_type === 'mobile' ? 14 : field.validation.max_length ?? (isTextarea ? 2000 : 255)}
+      />
+    );
   };
 
   return (
@@ -192,21 +194,25 @@ function DynamicBookingForm({ fields, answers, errors, onChange, onFieldLayout, 
             style={styles.field}
             onLayout={(event: LayoutChangeEvent) => onFieldLayout?.(field.key, event.nativeEvent.layout.y)}
           >
-            {field.input_type === 'checkbox' && !field.options?.length && !field.placeholder ? null : (
-              <Text style={[styles.label, { color: colors.text }]}>
-                {field.label}
-                {required ? <Text style={styles.star}> *</Text> : null}
-              </Text>
+            {supported && isTyped(field.input_type) ? renderTyped(field, required, error) : (
+              <>
+                {field.input_type === 'checkbox' && !field.options?.length && !field.placeholder ? null : (
+                  <Text style={[styles.label, { color: isDark ? colors.text : FORM_INPUT_COLORS.text }]}>
+                    {field.label}
+                    {required ? <Text style={styles.star}> *</Text> : null}
+                  </Text>
+                )}
+                {supported ? (
+                  renderInput(field)
+                ) : (
+                  <Text style={styles.errorText}>
+                    This question can't be answered in this version of the app. Please update the app to continue.
+                  </Text>
+                )}
+                {field.help_text ? <Text style={[styles.help, { color: colors.muted }]}>{field.help_text}</Text> : null}
+                {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
+              </>
             )}
-            {supported ? (
-              renderInput(field)
-            ) : (
-              <Text style={styles.errorText}>
-                This question can't be answered in this version of the app. Please update the app to continue.
-              </Text>
-            )}
-            {field.help_text ? <Text style={[styles.help, { color: colors.muted }]}>{field.help_text}</Text> : null}
-            {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
           </View>
         );
       })}
@@ -248,36 +254,34 @@ function DynamicBookingForm({ fields, answers, errors, onChange, onFieldLayout, 
 export default memo(DynamicBookingForm);
 
 const styles = StyleSheet.create({
-  field: { marginTop: 9 },
-  label: { fontSize: 13, fontWeight: '500' },
-  star: { color: '#E11D48', fontWeight: '600' },
+  field: { marginTop: 14 },
+  flush: { marginTop: 0 },
+  label: { fontSize: 13.5, fontWeight: '600', lineHeight: 18, marginBottom: 7 },
+  star: { color: FORM_INPUT_COLORS.required, fontWeight: '600' },
   inputWrap: {
-    marginTop: 4,
-    borderWidth: 1.2,
-    borderRadius: 10,
-    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 12,
+    minHeight: 50,
     justifyContent: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 14,
   },
   selectRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  inputText: { fontSize: 14, padding: 0, margin: 0, flex: 1 },
-  textAreaWrap: { minHeight: 76, paddingVertical: 8, justifyContent: 'flex-start' },
-  textArea: { minHeight: 60 },
-  choiceWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  inputText: { fontSize: 15.5, padding: 0, margin: 0, flex: 1 },
+  choiceWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderWidth: 1.2,
-    borderRadius: 10,
+    borderWidth: 1,
+    borderRadius: 12,
     paddingHorizontal: 12,
-    minHeight: 42,
+    minHeight: 44,
   },
-  choiceText: { fontSize: 13.5, fontWeight: '500' },
-  tickRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginTop: 4 },
-  tickText: { flex: 1, fontSize: 13.5 },
-  help: { marginTop: 5, fontSize: 12, lineHeight: 16 },
-  errorText: { marginTop: 5, fontSize: 12, color: '#DC2626', fontWeight: '500' },
+  choiceText: { fontSize: 14, fontWeight: '500' },
+  tickRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  tickText: { flex: 1, fontSize: 14 },
+  help: { marginTop: 6, fontSize: 12, lineHeight: 16 },
+  errorText: { marginTop: 6, fontSize: 12.5, lineHeight: 17, color: FORM_INPUT_COLORS.error, fontWeight: '500' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.38)', justifyContent: 'center', paddingHorizontal: 24 },
   modalCard: { borderRadius: 12, paddingVertical: 8, maxHeight: 420 },
   modalTitle: { fontSize: 14, fontWeight: '600', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },

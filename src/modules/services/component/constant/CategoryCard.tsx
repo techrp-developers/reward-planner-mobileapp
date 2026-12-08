@@ -7,7 +7,7 @@ import { HomeStackParamList } from '../../navigation/type';
 import { getServiceImageUrl } from '../../utils/serviceImage';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
-import ServicePriceDisplay from '../common/ServicePriceDisplay';
+import ServicePriceDisplay, { rpPriceText } from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
 import { useCategoryTheme } from '../../theme/serviceTheme';
@@ -98,7 +98,7 @@ function CategoryCard({
 
   const display = pricing ? getServicePriceDisplay(pricing) : null;
   const isEnquiry = enquiryOnly || display?.kind === 'enquiry';
-  const ctaText = isEnquiry ? 'Enquire Now' : 'Get Started';
+  const ctaText = isEnquiry ? 'Enquire' : 'Get Started';
   // Older servers without customer_pricing keep the plain formatted price.
   const fallbackPrice = !pricing && !enquiryOnly && priceText ? priceText : null;
   const a11yPrice = display?.kind === 'price' ? `${fromPrice ? 'from ' : ''}${display.payable}` : fallbackPrice;
@@ -117,7 +117,7 @@ function CategoryCard({
         },
       ]}
       onPress={handlePress}
-      accessibilityLabel={`${title}${a11yPrice ? `, ${a11yPrice}` : ''}${!isEnquiry && display?.kind === 'price' && display.rp ? `, RP Price ${display.rp.amount} with eligible RP coins` : ''}`}
+      accessibilityLabel={`${title}${isEnquiry ? ', price on enquiry' : a11yPrice ? `, ${a11yPrice}` : ''}${!isEnquiry && display?.kind === 'price' && display.rp ? `, RP Price ${rpPriceText(display.rp)}` : ''}`}
     >
       <View style={[styles.imageBox, { backgroundColor: theme.iconBg }]}>
         {isUrlImage ? (
@@ -165,17 +165,29 @@ function CategoryCard({
           </View>
         ) : null}
 
-        {!enquiryOnly && display?.kind === 'price' ? (
-          <ServicePriceDisplay pricing={pricing} mode="card" fromPrefix={fromPrice} />
-        ) : fallbackPrice ? (
-          <Text style={[styles.fallbackPrice, { color: servicesTheme.colors.text }]}>{fallbackPrice}</Text>
-        ) : null}
+        {/* Pricing on the left, the action on the right; wraps on narrow screens. */}
+        <View style={styles.priceActionRow}>
+          <View style={styles.priceBlock}>
+            {isEnquiry ? (
+              <>
+                <Text style={[styles.enquiryText, { color: servicesTheme.colors.text }]}>Price on enquiry</Text>
+                {display?.feeNotice ? (
+                  <Text style={[styles.feeText, { color: servicesTheme.colors.muted }]} numberOfLines={2}>{display.feeNotice}</Text>
+                ) : null}
+              </>
+            ) : display?.kind === 'price' ? (
+              <ServicePriceDisplay pricing={pricing} mode="card" fromPrefix={fromPrice} />
+            ) : fallbackPrice ? (
+              <Text style={[styles.fallbackPrice, { color: servicesTheme.colors.text }]}>{fallbackPrice}</Text>
+            ) : null}
+          </View>
 
-        <View style={styles.ctaButton}>
-          <Text style={[styles.ctaText, { color: theme.accentText }]}>
-            {ctaText}
-          </Text>
-          <MaterialIcons name="arrow-forward" size={14} color={theme.accentText} />
+          <View style={[styles.ctaButton, { backgroundColor: theme.badgeBg }]}>
+            <Text style={[styles.ctaText, { color: theme.badgeText }]} numberOfLines={1}>
+              {ctaText}
+            </Text>
+            <MaterialIcons name="arrow-forward" size={14} color={theme.badgeText} />
+          </View>
         </View>
       </View>
     </ServiceCardPressable>
@@ -213,14 +225,28 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 12, fontWeight: '500' },
   metaDot: { width: 3, height: 3, borderRadius: 1.5, marginHorizontal: 8 },
   days: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  ctaButton: {
-    marginTop: 4,
+  priceActionRow: {
     flexDirection: 'row',
-    gap: 4,
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    columnGap: 8,
+    rowGap: 6,
+    marginTop: 2,
+  },
+  priceBlock: { flexGrow: 1, flexShrink: 1, minWidth: 120 },
+  ctaButton: {
+    flexDirection: 'row',
+    gap: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'flex-start',
+    minHeight: 32,
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    marginLeft: 'auto',
   },
-  ctaText: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
-  fallbackPrice: { fontSize: 15, fontWeight: '800', marginTop: 4 },
+  ctaText: { fontSize: 12.5, fontWeight: '700' },
+  enquiryText: { fontSize: 15, fontWeight: '700', marginTop: 4 },
+  feeText: { fontSize: 11.5, lineHeight: 15, marginTop: 2 },
+  fallbackPrice: { fontSize: 18, fontWeight: '700', marginTop: 4, color: '#171B27' },
 });

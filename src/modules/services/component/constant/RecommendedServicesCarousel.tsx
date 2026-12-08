@@ -72,6 +72,8 @@ const RecommendedServicesCarousel = ({
               price={listing ? (listing.kind === 'price' ? listing.price : 'Enquire Now') : item.price > 0 ? (formatInr(String(item.price)) ?? `₹${item.price}`) : 'Enquire Now'}
               oldPrice={listing?.kind === 'price' ? listing.oldPrice ?? undefined : undefined}
               rpPrice={listing?.kind === 'price' ? listing.rpPrice : null}
+              rpCoins={listing?.kind === 'price' ? listing.rpCoins : undefined}
+              earnCoins={listing?.kind === 'price' ? listing.earnCoins ?? undefined : undefined}
               rating={item.rating}
               users={String(item.review_count ?? 0)}
               discount={listing?.kind === 'price' ? listing.discount ?? undefined : undefined}

@@ -99,6 +99,8 @@ export default function LimitedOffer() {
                   price={price}
                   oldPrice={listing ? priced?.oldPrice ?? undefined : Number(item.mrp) > Number(item.price) ? String(item.mrp) : undefined}
                   rpPrice={priced?.rpPrice}
+                  rpCoins={priced?.rpCoins}
+                  earnCoins={priced?.earnCoins ?? undefined}
                   rating={item.rating}
                   users={reviews}
                   coins={coinsText}

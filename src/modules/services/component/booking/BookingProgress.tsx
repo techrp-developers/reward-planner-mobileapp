@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useCategoryTheme } from '../../theme/serviceTheme';
 
 type Props = {
   /** 1 Details · 2 Review & Pay · 3 Documents */
@@ -18,11 +19,20 @@ type Props = {
 };
 
 const STEPS = ['Details', 'Review & Pay', 'Documents'] as const;
+const DOT = 22;
 
-/** Booking journey progress: Details → Review & Pay → Documents (when applicable). */
+/**
+ * Booking journey progress: Details → Review & Pay → Documents (when applicable).
+ * Sits fixed under the header, outside any scroll view, in the category's colour:
+ * active = filled circle with its number, done = filled circle with a check and a
+ * coloured connector, upcoming = grey outline.
+ */
 function BookingProgress({ step, showDocuments = true, onStepPress, canNavigateToStep }: Props) {
   const { colors } = useServicesTheme();
+  const theme = useCategoryTheme();
   const steps = showDocuments ? STEPS : STEPS.slice(0, 2);
+  const accent = theme.button;
+  const upcoming = theme.isDark ? '#5B5B66' : '#C9CDD6';
 
   return (
     <View
@@ -37,16 +47,16 @@ function BookingProgress({ step, showDocuments = true, onStepPress, canNavigateT
         const active = number === step;
         const canNavigate = !active && Boolean(onStepPress)
           && (canNavigateToStep?.(destinationStep) ?? destinationStep < step);
-        const tone = done || active ? colors.primary : colors.subtle;
         return (
           <React.Fragment key={label}>
             {index > 0 ? (
-              <View style={[styles.line, { backgroundColor: number <= step ? colors.primary : colors.divider }]} />
+              <View style={[styles.line, { backgroundColor: number <= step ? accent : upcoming }]} />
             ) : null}
             <Pressable
               style={({ pressed }) => [styles.step, pressed && canNavigate && styles.stepPressed]}
               disabled={!canNavigate}
               onPress={() => onStepPress?.(destinationStep)}
+              hitSlop={{ top: 2, bottom: 2 }}
               accessibilityRole="button"
               accessibilityLabel={canNavigate ? `Go to step ${number}: ${label}` : `Step ${number}: ${label}`}
               accessibilityState={{ disabled: !canNavigate, selected: active }}
@@ -54,17 +64,31 @@ function BookingProgress({ step, showDocuments = true, onStepPress, canNavigateT
               <View
                 style={[
                   styles.dot,
-                  { borderColor: tone },
-                  (done || active) && { backgroundColor: colors.primary },
+                  done || active
+                    ? { backgroundColor: accent, borderColor: accent }
+                    : { borderColor: upcoming, backgroundColor: colors.surface },
                 ]}
               >
                 {done ? (
-                  <MaterialIcons name="check" size={14} color="#FFFFFF" />
+                  <MaterialIcons name="check" size={15} color={theme.buttonText} />
                 ) : (
-                  <Text style={[styles.dotText, { color: active ? '#FFFFFF' : tone }]}>{number}</Text>
+                  <Text
+                    style={[styles.dotText, { color: active ? theme.buttonText : colors.muted }]}
+                    allowFontScaling={false}
+                  >
+                    {number}
+                  </Text>
                 )}
               </View>
-              <Text style={[styles.label, { color: active ? colors.text : colors.muted }, active && styles.labelActive]}>
+              <Text
+                style={[
+                  styles.label,
+                  { color: active ? colors.text : done ? theme.accentText : colors.muted },
+                  active && styles.labelActive,
+                ]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+              >
                 {label}
               </Text>
             </Pressable>
@@ -81,23 +105,23 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 16,
+    paddingVertical: 2,
     gap: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minHeight: 44, paddingHorizontal: 2 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minHeight: 44 },
   stepPressed: { opacity: 0.72 },
   dot: {
-    width: 19,
-    height: 19,
-    borderRadius: 10,
-    borderWidth: 1,
+    width: DOT,
+    height: DOT,
+    borderRadius: DOT / 2,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotText: { fontSize: 10, fontWeight: '700' },
-  label: { fontSize: 11.5, fontWeight: '500', flexShrink: 1 },
-  labelActive: { fontWeight: '700' },
-  line: { flex: 1, height: 1 },
+  dotText: { fontSize: 11.5, fontWeight: '800' },
+  label: { fontSize: 12.5, fontWeight: '500', flexShrink: 1 },
+  labelActive: { fontWeight: '800' },
+  line: { flex: 1, minWidth: 10, height: 2, borderRadius: 1 },
 });

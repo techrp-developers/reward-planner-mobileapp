@@ -1,9 +1,11 @@
 import React, { memo } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { ActivityIndicator, Animated, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useCategoryTheme } from '../../theme/serviceTheme';
 import ServiceCardPressable from './ServiceCardPressable';
+import { useKeyboardHiddenFooter } from '../../hooks/useKeyboardHiddenFooter';
 
 type Props = {
   /** Formatted amount (e.g. "₹1,150"); hidden when null. */
@@ -16,20 +18,25 @@ type Props = {
   loading?: boolean;
   bottomOffset: number;
   onLayout?: (event: LayoutChangeEvent) => void;
+  /** Steps aside while the keyboard is open so the form gets the typing space (default true). */
+  hideOnKeyboard?: boolean;
 };
 
 /**
  * The one sticky action bar for the service journey (Cart, Review & Pay),
  * matching Service Details: white surface, hairline top border, price on the
- * left, flat purple primary button on the right.
+ * left, flat primary button in the category's colour on the right.
  */
-function ServiceBottomBar({ price, caption, label, onPress, disabled, loading, bottomOffset, onLayout }: Props) {
+function ServiceBottomBar({ price, caption, label, onPress, disabled, loading, bottomOffset, onLayout, hideOnKeyboard = true }: Props) {
   const { colors } = useServicesTheme();
+  const theme = useCategoryTheme();
+  const footer = useKeyboardHiddenFooter(hideOnKeyboard);
   const inactive = Boolean(disabled || loading);
   return (
-    <View
+    <Animated.View
+      testID="service-bottom-bar"
       onLayout={onLayout}
-      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 8 + bottomOffset }]}
+      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 8 + bottomOffset, opacity: footer.opacity }, footer.hidden && styles.hidden]}
     >
       {price !== null ? (
         <View style={styles.priceBlock}>
@@ -41,17 +48,17 @@ function ServiceBottomBar({ price, caption, label, onPress, disabled, loading, b
         onPress={onPress}
         disabled={inactive}
         containerStyle={price === null ? styles.buttonFull : styles.buttonWithPrice}
-        style={[styles.button, { backgroundColor: colors.primaryDark }, inactive && styles.disabled]}
+        style={[styles.button, { backgroundColor: theme.button }, inactive && styles.disabled]}
         accessibilityState={{ disabled: inactive, busy: Boolean(loading) }}
       >
         {loading ? <ActivityIndicator size="small" color="#FFFFFF" /> : (
           <>
-            <Text style={styles.buttonText}>{label}</Text>
-            {!inactive ? <MaterialIcons name="arrow-forward" size={16} color="#FFFFFF" /> : null}
+            <Text style={[styles.buttonText, { color: theme.buttonText }]}>{label}</Text>
+            {!inactive ? <MaterialIcons name="arrow-forward" size={17} color={theme.buttonText} /> : null}
           </>
         )}
       </ServiceCardPressable>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -65,9 +72,11 @@ const styles = StyleSheet.create({
   priceBlock: { flex: 1 },
   caption: { fontSize: 12 },
   price: { fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  button: { minHeight: 44, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 48, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
   buttonWithPrice: { maxWidth: '66%', flexShrink: 1 },
   buttonFull: { flex: 1 },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
+  // Kept mounted (no layout, no touches, hidden from screen readers) so it can fade straight back.
+  hidden: { display: 'none' },
+  buttonText: { fontSize: 15, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
 });

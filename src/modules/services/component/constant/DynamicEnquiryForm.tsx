@@ -3,7 +3,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   Modal,
   Pressable,
@@ -22,6 +21,7 @@ export const placeholderFor = (label: string) => {
   return /^enter/i.test(text) ? text : `Enter ${text.toLowerCase()}`;
 };
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import ServiceFormInput, { FORM_INPUT_COLORS } from '../common/ServiceFormInput';
 
 interface Props {
   title: string;
@@ -38,12 +38,26 @@ interface SelectState {
   field: EnquiryField | null;
 }
 
-function getKeyboardType(fieldType: string): 'default' | 'email-address' | 'number-pad' | 'phone-pad' {
-  const t = fieldType.toLowerCase();
-  if (t === 'number') return 'number-pad';
-  if (t === 'phone') return 'phone-pad';
-  return 'default';
+type InputKind = 'name' | 'email' | 'phone' | 'number' | 'text';
+
+/** What kind of value a field holds, from its type and (for plain text) its name. */
+function inputKind(field: EnquiryField): InputKind {
+  const type = String(field.field_type ?? 'text').toLowerCase();
+  const name = String(field.field_name ?? '').toLowerCase();
+  if (type === 'email' || /(^|_)e?mail($|_)/.test(name)) return 'email';
+  if (type === 'phone' || type === 'mobile' || /(^|_)(phone|mobile|contact)(_?(no|number))?($|_)/.test(name)) return 'phone';
+  if (type === 'number') return 'number';
+  if (/(^|_)(full_?)?name($|_)/.test(name)) return 'name';
+  return 'text';
 }
+
+const KIND_PROPS: Record<InputKind, Partial<React.ComponentProps<typeof ServiceFormInput>>> = {
+  name: { autoCapitalize: 'words', autoCorrect: false, autoComplete: 'name', textContentType: 'name' },
+  email: { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'email', textContentType: 'emailAddress', spellCheck: false },
+  phone: { keyboardType: 'phone-pad', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'tel', textContentType: 'telephoneNumber', maxLength: 14 },
+  number: { keyboardType: 'number-pad', autoCapitalize: 'none', autoCorrect: false },
+  text: { autoCapitalize: 'sentences', autoCorrect: false },
+};
 
 const DynamicEnquiryForm: React.FC<Props> = ({
   title,
@@ -58,7 +72,8 @@ const DynamicEnquiryForm: React.FC<Props> = ({
   const [selectState, setSelectState] = useState<SelectState>({ open: false, field: null });
   const servicesTheme = useServicesTheme();
   const formSurface = servicesTheme.isDark ? '#000000' : '#FFFFFF';
-  const inputSurface = servicesTheme.isDark ? '#000000' : '#FAF9FF';
+  const inputSurface = servicesTheme.isDark ? servicesTheme.colors.surfaceAlt : FORM_INPUT_COLORS.background;
+  const inputBorder = servicesTheme.isDark ? servicesTheme.colors.divider : FORM_INPUT_COLORS.border;
 
   const canSubmit =
     !isSubmitting &&
@@ -70,18 +85,17 @@ const DynamicEnquiryForm: React.FC<Props> = ({
     const value = values[field.field_name] ?? '';
     const isRequired = field.is_required === 1;
     const fieldType = String(field.field_type ?? 'text').toLowerCase();
+    const key = `${field.field_name || 'field'}-${index}`;
 
-    return (
-      <View key={`${field.field_name || 'field'}-${index}`}>
-        <Text style={[styles.label, { color: servicesTheme.colors.text }]}>
-          {field.label}
-          {isRequired && <Text style={styles.star}> *</Text>}
-        </Text>
-
-        {fieldType === 'select' ? (
-          /* ── Dropdown ── */
+    if (fieldType === 'select') {
+      return (
+        <View key={key} style={styles.field}>
+          <Text style={[styles.label, { color: servicesTheme.isDark ? servicesTheme.colors.text : FORM_INPUT_COLORS.text }]}>
+            {field.label}
+            {isRequired && <Text style={styles.star}> *</Text>}
+          </Text>
           <Pressable
-            style={[styles.inputWrap, { backgroundColor: inputSurface, borderColor: servicesTheme.colors.border }]}
+            style={[styles.inputWrap, { backgroundColor: inputSurface, borderColor: inputBorder }]}
             onPress={() => {
               Keyboard.dismiss();
               setTimeout(() => setSelectState({ open: true, field }), 80);
@@ -96,38 +110,25 @@ const DynamicEnquiryForm: React.FC<Props> = ({
               <MaterialIcons name="keyboard-arrow-down" size={22} color={servicesTheme.colors.muted} />
             </View>
           </Pressable>
-        ) : fieldType === 'textarea' ? (
-          /* ── Textarea ── */
-          <View style={[styles.inputWrap, styles.textAreaWrap, { backgroundColor: inputSurface, borderColor: servicesTheme.colors.border }]}>
-            <TextInput
-              value={value}
-              onChangeText={(t) => onChange(field.field_name, t)}
-              placeholder={placeholderFor(field.label)}
-              placeholderTextColor={servicesTheme.colors.subtle}
-              style={[styles.inputText, styles.textArea, { color: servicesTheme.colors.text }]}
-              multiline
-              textAlignVertical="top"
-            />
-          </View>
-        ) : (
-          /* ── Text / Number ── */
-          <View style={[styles.inputWrap, { backgroundColor: inputSurface, borderColor: servicesTheme.colors.border }]}>
-            <TextInput
-              value={value}
-              onChangeText={(t) => {
-                const sanitized = fieldType === 'number' ? t.replace(/[^0-9]/g, '') : t;
-                onChange(field.field_name, sanitized);
-              }}
-              placeholder={placeholderFor(field.label)}
-              placeholderTextColor={servicesTheme.colors.subtle}
-              style={[styles.inputTextWithPadding, { color: servicesTheme.colors.text }]}
-              keyboardType={getKeyboardType(fieldType)}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-        )}
-      </View>
+        </View>
+      );
+    }
+
+    const isTextarea = fieldType === 'textarea';
+    const kind = inputKind(field);
+    return (
+      <ServiceFormInput
+        key={key}
+        fieldId={field.field_name || key}
+        label={field.label}
+        required={isRequired}
+        disabled={isSubmitting}
+        value={value}
+        onChangeText={(t) => onChange(field.field_name, kind === 'number' ? t.replace(/[^0-9]/g, '') : t)}
+        placeholder={placeholderFor(field.label)}
+        multiline={isTextarea}
+        {...(isTextarea ? { autoCapitalize: 'sentences' as const, autoCorrect: true } : KIND_PROPS[kind])}
+      />
     );
   };
 
@@ -259,41 +260,31 @@ const styles = StyleSheet.create({
     marginTop: 4,
     lineHeight: 16,
   },
-  label: {
+  field: {
     marginTop: 14,
-    fontSize: 13,
-    color: '#111111',
-    fontWeight: '500',
+  },
+  label: {
+    fontSize: 13.5,
+    lineHeight: 18,
+    fontWeight: '600',
+    marginBottom: 7,
   },
   star: {
-    color: '#E11D48',
+    color: FORM_INPUT_COLORS.required,
     fontWeight: '600',
   },
   inputWrap: {
-    marginTop: 6,
-    borderWidth: 1.2,
-    borderColor: '#ECE7FF',
-    borderRadius: 10,
-    backgroundColor: '#FAF9FF',
-    minHeight: 46,
+    borderWidth: 1,
+    borderRadius: 12,
+    minHeight: 50,
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
+    paddingRight: 44,
   },
   inputText: {
-    fontSize: 13,
-    color: '#222222',
+    fontSize: 15.5,
     padding: 0,
     margin: 0,
-  },
-  inputTextWithPadding: {
-    fontSize: 13,
-    color: '#222222',
-    padding: 0,
-    margin: 0,
-    paddingRight: 12,
-  },
-  placeholder: {
-    color: '#A3A3A3',
   },
   rightIcon: {
     position: 'absolute',
@@ -303,16 +294,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     width: 34,
-  },
-  textAreaWrap: {
-    minHeight: 92,
-    paddingTop: 10,
-    paddingBottom: 10,
-    alignItems: 'flex-start',
-  },
-  textArea: {
-    width: '100%',
-    minHeight: 72,
   },
   submitBtnShadow: {
     marginTop: 16,

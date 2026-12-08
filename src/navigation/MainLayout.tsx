@@ -6,6 +6,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import Navbar, { type TopTab } from "../navbar/Navbar";
 import BottomTabs, { TAB_BAR_HEIGHT } from "../bottombar/BottomTabs";
 import { BottomTabsInsetContext } from "../bottombar/BottomTabsInsetContext";
+import { useKeyboardVisibility } from "../bottombar/hooks/useKeyboardVisibility";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCart } from "../modules/ecommerce/context/CartContext";
 import { useServiceCartCount } from "../modules/services/hooks/useServiceCartCount";
@@ -224,9 +225,13 @@ function MainLayoutContent() {
     });
   }, [navigation]);
   const showNavbar = React.useMemo(() => shouldShowNavbar(routeChain), [routeChain]);
+  // While typing in a Services form the tab bar (and its floating RP button)
+  // gives its space to the form instead of riding on top of the keyboard.
+  const keyboard = useKeyboardVisibility();
+  const hideTabsForKeyboard = activeMode === "Services" && keyboard.visible;
   const showBottomTabs = React.useMemo(
-    () => shouldShowBottomTabs(activeMode, routeChain),
-    [activeMode, routeChain]
+    () => !hideTabsForKeyboard && shouldShowBottomTabs(activeMode, routeChain),
+    [activeMode, hideTabsForKeyboard, routeChain]
   );
   // Matches the overlay height BottomTabs renders, so module screens can keep
   // their content clear of it.

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
 import ServiceDetailSkeleton from '../constant/ServiceDetailSkeleton';
 import DynamicEnquiryForm from '../constant/DynamicEnquiryForm';
+import KeyboardAwareForm, { type KeyboardAwareFormHandle } from '../common/KeyboardAwareForm';
 import YouMayNeedServicesCarousel from '../constant/YouMayNeedServicesCarousel';
 import {
   BookingBar,
@@ -75,11 +76,12 @@ function ServiceDescription() {
   const route = useRoute<DetailsRoute>();
   const navigation = useNavigation<Nav>();
   const { colors } = useServicesTheme();
-  const stickyCTA = useStickyBottomCTA();
+  // The booking bar hides while typing (enquiry form), so it never rides the keyboard.
+  const stickyCTA = useStickyBottomCTA({ keyboardAware: false });
   const queryClient = useQueryClient();
   const { isAuthenticated, user } = useAuth();
   const serviceId = Number(route?.params?.serviceId ?? 0);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<KeyboardAwareFormHandle>(null);
   const enquiryFormY = useRef(0);
   const lastTap = useRef(0);
   const { data: serviceData, loading, error } = useServiceDetails(serviceId, route?.params?.serviceData);
@@ -173,7 +175,7 @@ function ServiceDescription() {
       navigation.navigate(insurance);
       return;
     }
-    scrollRef.current?.scrollTo({ y: Math.max(enquiryFormY.current - 12, 0), animated: true });
+    scrollRef.current?.scrollTo(enquiryFormY.current - 12);
   }, [insurance, navigation]);
 
   const handleBook = useCallback(() => {
@@ -292,11 +294,10 @@ function ServiceDescription() {
     <ServiceThemeProvider category={themeCategory}>
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {header}
-      <ScrollView
+      <KeyboardAwareForm
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: stickyCTA.ctaHeight + 12 }}
+        footerInset={stickyCTA.ctaHeight + 12}
       >
         {/* Title, one overview and the processing time, shown once. */}
         <DetailsHero
@@ -363,10 +364,26 @@ function ServiceDescription() {
           </View>
         ) : null}
 
-        <SupportCard serviceId={currentServiceId} onHelp={() => navigation.navigate('HelpForm', { context: 'services' })} />
+        <SupportCard
+          serviceId={currentServiceId}
+          onHelp={() => navigation.navigate('HelpForm', {
+            context: 'services',
+            // The ticket form shows (and the ticket carries) the service being viewed.
+            subject: {
+              kind: 'service',
+              id: currentServiceId,
+              name: content.title,
+              option: showVariants ? variantOptions.find(option => option.id === activeVariant?.id)?.label ?? null : null,
+              category: categoryName,
+              price: isEnquiryOnly ? null : price.price,
+              enquiryOnly: isEnquiryOnly,
+              image: heroUri ?? null,
+            },
+          })}
+        />
 
         <YouMayNeedServicesCarousel excludeServiceId={currentServiceId} />
-      </ScrollView>
+      </KeyboardAwareForm>
 
       <BookingBar
         price={price.price}

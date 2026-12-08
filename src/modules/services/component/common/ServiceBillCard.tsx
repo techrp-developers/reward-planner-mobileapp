@@ -172,7 +172,7 @@ function ServiceBillCard({
         </Animated.View>
       ) : null}
 
-      <Animated.View layout={billLayout} style={[styles.totalRow, { backgroundColor: colors.iconBg }]} accessibilityLiveRegion="polite">
+      <Animated.View layout={billLayout} style={[styles.totalRow, { backgroundColor: colors.primarySoft, borderColor: colors.border }]} accessibilityLiveRegion="polite">
         <Text style={[styles.totalLabel, { color: colors.text }]}>Final payable</Text>
         {updating ? (
           <View style={styles.updating}>
@@ -197,7 +197,7 @@ function ServiceBillCard({
         <View style={[styles.earnBox, { backgroundColor: isDark ? '#17352B' : '#EFFAF4' }]}>
           <RewardCoin width={16} height={16} />
           <View style={styles.earnBody}>
-            <Text style={[styles.earnText, { color: colors.text }]}>Earn {earnCoins} RP Coins</Text>
+            <Text style={[styles.earnText, { color: isDark ? '#86EFAC' : '#16794A' }]}>Earn {earnCoins} RP Coins</Text>
             <Text style={[styles.earnSub, { color: colors.muted }]}>Credited to your wallet after the service is completed</Text>
           </View>
         </View>
@@ -245,8 +245,8 @@ const styles = StyleSheet.create({
   taxRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, gap: 8 },
   taxLabel: { fontSize: 12.5, flexShrink: 1 },
   taxValue: { fontSize: 12.5, fontWeight: '600' },
-  totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 7, paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9 },
-  totalLabel: { fontSize: 14, fontWeight: '700', flexShrink: 1 },
+  totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 11, borderWidth: 1 },
+  totalLabel: { fontSize: 14.5, fontWeight: '700', flexShrink: 1 },
   totalAmount: { flexShrink: 1 },
   totalValue: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
   updating: { flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -30,6 +30,7 @@ import {
   type SubmitDocumentPayload,
 } from '../../api/DocumentAPI';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useCategoryTheme } from '../../theme/serviceTheme';
 import BookingProgress from '../booking/BookingProgress';
 import { formatDateInput } from '../booking/DynamicBookingForm';
 import { isValidIsoDate, todayIst } from '../../utils/bookingForm';
@@ -117,6 +118,9 @@ const VERIFICATION = {
 const DocCard = ({ doc, index, onPick, onRemove, onMetaChange, disabled }: DocCardProps) => {
   const { t: translateUi } = useTranslation('common');
   const servicesTheme = useServicesTheme();
+  // Category accent (falls back to the brand purple outside a category journey).
+  const accent = servicesTheme.colors.primaryDark;
+  const accentSoft = servicesTheme.colors.iconBg;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
 
@@ -148,7 +152,7 @@ const DocCard = ({ doc, index, onPick, onRemove, onMetaChange, disabled }: DocCa
     : hasError || rejected
     ? '#DC2626'
     : isMandatory(doc)
-    ? '#7C3AED'
+    ? accent
     : '#6B7280';
   const verification = doc.uploaded && !doc.localUri && doc.verification_status ? VERIFICATION[doc.verification_status] : null;
   const needsMeta = Boolean(doc.localUri) && (doc.requires_document_number || doc.is_expirable);
@@ -180,7 +184,7 @@ const DocCard = ({ doc, index, onPick, onRemove, onMetaChange, disabled }: DocCa
       ]}
     >
       {/* Left icon / thumb */}
-      <View style={[styles.iconBox, ready && styles.iconBoxDone, hasError && styles.iconBoxError]}>
+      <View style={[styles.iconBox, { backgroundColor: accentSoft }, ready && styles.iconBoxDone, hasError && styles.iconBoxError]}>
         {showThumb ? (
           <Image source={{ uri: doc.localUri }} style={styles.thumbImg} />
         ) : (
@@ -205,8 +209,8 @@ const DocCard = ({ doc, index, onPick, onRemove, onMetaChange, disabled }: DocCa
             {doc.document_name}
           </Text>
           {isMandatory(doc) && (
-            <View style={styles.mandatoryBadge}>
-              <Text style={styles.mandatoryText}>{translateUi('common:required')}</Text>
+            <View style={[styles.mandatoryBadge, { backgroundColor: accentSoft }]}>
+              <Text style={[styles.mandatoryText, { color: accent }]}>{translateUi('common:required')}</Text>
             </View>
           )}
         </View>
@@ -256,7 +260,7 @@ const DocCard = ({ doc, index, onPick, onRemove, onMetaChange, disabled }: DocCa
         ) : hasError ? (
           <Text style={styles.errorLabel}>{doc.message || 'Upload failed — tap to retry'}</Text>
         ) : doc.localName ? (
-          <Text style={styles.selectedLabel} numberOfLines={1}>
+          <Text style={[styles.selectedLabel, { color: accent }]} numberOfLines={1}>
             {doc.localName}
           </Text>
         ) : (
@@ -301,7 +305,7 @@ const DocCard = ({ doc, index, onPick, onRemove, onMetaChange, disabled }: DocCa
       {/* Right action */}
       <View style={styles.cardRight}>
         {isUploading || isPicking ? (
-          <ActivityIndicator size="small" color="#7C3AED" />
+          <ActivityIndicator size="small" color={accent} />
         ) : ready ? (
           isPersistedUpload ? (
             <View style={styles.persistedUpload}>
@@ -319,13 +323,13 @@ const DocCard = ({ doc, index, onPick, onRemove, onMetaChange, disabled }: DocCa
           )
         ) : (
           <TouchableOpacity
-            style={[styles.uploadBtn, { backgroundColor: servicesTheme.isDark ? '#18112A' : '#EDE9FE' }]}
+            style={[styles.uploadBtn, { backgroundColor: accentSoft }]}
             onPress={() => onPick(doc)}
             disabled={disabled}
             activeOpacity={0.75}
           >
-            <Ionicons name="cloud-upload-outline" size={18} color="#7C3AED" />
-            <Text style={styles.uploadBtnText}>
+            <Ionicons name="cloud-upload-outline" size={18} color={accent} />
+            <Text style={[styles.uploadBtnText, { color: accent }]}>
               {doc.localName ? 'Change' : rejected ? 'Replace' : 'Upload'}
             </Text>
           </TouchableOpacity>
@@ -364,7 +368,7 @@ const ProgressBar = ({
 
   const fillColors: [string, string] = pct === 100 && !isUploading
     ? ['#22C55E', '#16A34A']
-    : ['#A78BFA', '#7C3AED'];
+    : [servicesTheme.colors.primary, servicesTheme.colors.primaryDark];
 
   return (
     <View style={[styles.progressWrap, { backgroundColor: servicesTheme.colors.surface, shadowColor: servicesTheme.colors.shadow }]}>
@@ -411,6 +415,7 @@ type DocumentUploadProps = {
 const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps = {}) => {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NavProps>();
+  const categoryTheme = useCategoryTheme();
   const servicesTheme = useServicesTheme();
   const insets = useSafeAreaInsets();
   const route = useRoute<RouteT>();
@@ -777,7 +782,7 @@ const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps =
         <View style={styles.centeredWrap}>
           <MaterialCommunityIcons name="alert-circle-outline" size={48} color="#DC2626" />
           <Text style={[styles.errorText, { color: '#F87171' }]}>{error}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={loadDocs}>
+          <TouchableOpacity style={[styles.retryBtn, { backgroundColor: categoryTheme.button }]} onPress={loadDocs}>
             <Text style={styles.retryBtnText}>{translateUi('common:tryAgain')}</Text>
           </TouchableOpacity>
         </View>
@@ -812,7 +817,7 @@ const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps =
                       style={[styles.applicantHeader, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}
                       accessibilityRole="header"
                     >
-                      <View style={[styles.applicantAvatar, { backgroundColor: servicesTheme.isDark ? '#221A3A' : '#F2EDFF' }]}>
+                      <View style={[styles.applicantAvatar, { backgroundColor: servicesTheme.colors.iconBg }]}>
                         <Ionicons name={group.isSelf ? 'person' : 'people'} size={18} color={servicesTheme.colors.primary} />
                       </View>
                       <View style={styles.applicantBody}>
@@ -837,7 +842,7 @@ const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps =
                   {required.length > 0 && (
                     <>
                       <View style={styles.sectionHeader}>
-                        <View style={styles.sectionDot} />
+                        <View style={[styles.sectionDot, { backgroundColor: servicesTheme.colors.primary }]} />
                         <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>{translateUi('common:requiredDocuments')}</Text>
                       </View>
                       {required.map((doc, i) => (
@@ -890,6 +895,7 @@ const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps =
             <TouchableOpacity
               style={[
                 styles.submitBtn,
+                { backgroundColor: categoryTheme.button, shadowColor: categoryTheme.button },
                 (submitting || anyUploading || pendingMandatory > 0) && styles.submitBtnDisabled,
               ]}
               onPress={handleSubmit}
@@ -942,8 +948,8 @@ const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps =
           <View style={[styles.pickerSheet, { backgroundColor: servicesTheme.colors.surface }]}>
             <View style={styles.pickerHandle} />
             <View style={styles.pickerHeader}>
-              <View style={styles.pickerHeaderIcon}>
-                <MaterialCommunityIcons name="cloud-upload-outline" size={25} color="#7C3AED" />
+              <View style={[styles.pickerHeaderIcon, { backgroundColor: servicesTheme.colors.iconBg }]}>
+                <MaterialCommunityIcons name="cloud-upload-outline" size={25} color={servicesTheme.colors.primaryDark} />
               </View>
               <View style={styles.pickerHeaderCopy}>
                 <Text style={[styles.pickerTitle, { color: servicesTheme.colors.textStrong }]}>Upload document</Text>
@@ -961,14 +967,14 @@ const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps =
               activeOpacity={0.82}
               onPress={() => choosePickerType('media')}
             >
-              <View style={[styles.pickerOptionIcon, { backgroundColor: '#F3E8FF' }]}>
-                <Ionicons name="images-outline" size={24} color="#7C3AED" />
+              <View style={[styles.pickerOptionIcon, { backgroundColor: servicesTheme.colors.iconBg }]}>
+                <Ionicons name="images-outline" size={24} color={servicesTheme.colors.primaryDark} />
               </View>
               <View style={styles.pickerOptionCopy}>
                 <Text style={[styles.pickerOptionTitle, { color: servicesTheme.colors.textStrong }]}>Photo or video</Text>
                 <Text style={[styles.pickerOptionText, { color: servicesTheme.colors.muted }]}>JPG, PNG, WebP, HEIC, MP4, MOV or WebM</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#A78BFA" />
+              <Ionicons name="chevron-forward" size={20} color={servicesTheme.colors.primary} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -986,8 +992,8 @@ const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps =
               <Ionicons name="chevron-forward" size={20} color="#38BDF8" />
             </TouchableOpacity>
 
-            <View style={[styles.pickerSecurity, { backgroundColor: servicesTheme.isDark ? '#18112A' : '#F8F7FF' }]}>
-              <MaterialCommunityIcons name="shield-check-outline" size={17} color="#7C3AED" />
+            <View style={[styles.pickerSecurity, { backgroundColor: servicesTheme.colors.primarySoft }]}>
+              <MaterialCommunityIcons name="shield-check-outline" size={17} color={servicesTheme.colors.primaryDark} />
               <Text style={[styles.pickerSecurityText, { color: servicesTheme.colors.muted }]}>Secure upload · Maximum file size 10 MB</Text>
             </View>
           </View>
@@ -1176,7 +1182,7 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     elevation: 5,
   },
-  submitBtnDisabled: { backgroundColor: '#C4B5FD', shadowOpacity: 0, elevation: 0 },
+  submitBtnDisabled: { opacity: 0.5, shadowOpacity: 0, elevation: 0 },
   submitBtnText: { color: '#FFF', fontSize: 15, fontWeight: '700' },
 
   // States

@@ -163,8 +163,8 @@ describe('Service Home (dynamic layout)', () => {
     getServiceHome.mockResolvedValueOnce(response([mostBooked]));
     const all = texts((await render(<HomeScreen />)).renderer);
     expect(all).toEqual(expect.arrayContaining(['₹1,300', '₹1,500', '13% OFF', '₹250.60', 'Govt fees at actuals', 'Enquire Now']));
-    // Product-style RP Price, labelled conditional (wallet-dependent).
-    expect(all).toEqual(expect.arrayContaining(['RP ₹850', 'With eligible RP coins']));
+    // RP Price with the coins it needs (wallet-dependent), never on its own.
+    expect(all.some(t => /^₹850 with (\d+|eligible) RP Coins$/.test(t))).toBe(true);
     // Only one discount badge (the offer card); no ₹0 or Free anywhere.
     expect(all.filter(t => t.endsWith('% OFF'))).toEqual(['13% OFF']);
     expect(all.some(t => t === '₹0' || /free/i.test(t))).toBe(false);
@@ -202,7 +202,8 @@ describe('Service Home (dynamic layout)', () => {
     const { renderer } = await render(<HomeScreen />);
     const tile = renderer.root.findByType(ServiceCardPressable);
     expect(tile.props.accessibilityLabel).toContain('Aadhaar Correction');
-    expect(texts(renderer)).toEqual(expect.arrayContaining(['₹1,000', 'RP ₹850', 'With eligible RP coins']));
+    expect(texts(renderer)).toContain('₹1,000');
+    expect(texts(renderer).some(t => /^₹850 with (\d+|eligible) RP Coins$/.test(t))).toBe(true);
     act(() => { tile.props.onPress(); tile.props.onPress(); });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('ServiceDescription', expect.objectContaining({ serviceId: 2 }));

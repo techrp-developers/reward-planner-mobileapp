@@ -59,6 +59,8 @@ type Props = {
   onEditDetails?: (lineId?: string) => void;
   onPaymentComplete?: (result: CheckoutPaymentCompletion) => void;
   onPaymentBusyChange?: (busy: boolean) => void;
+  /** Embedded flow: whether these services ask for documents after payment (from the bill's items). */
+  onDocumentsExpectedChange?: (expected: boolean) => void;
 };
 
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -446,6 +448,16 @@ const serviceCheckoutQueryKey = (
 };
 
 /**
+ * The services a checkout key is for, without the coins and booking refs that only
+ * refresh the same bill. Two keys with the same target may share a placeholder bill;
+ * a different service or variant must never show the previous one's items or documents.
+ */
+const checkoutTarget = (key: readonly unknown[]) =>
+  key[SERVICE_CHECKOUT_QUERY_KEY.length] === 'buy-now'
+    ? key.slice(0, SERVICE_CHECKOUT_QUERY_KEY.length + 4).join('|')
+    : key.slice(0, SERVICE_CHECKOUT_QUERY_KEY.length + 1).join('|');
+
+/**
  * Unpaid orders placed in this app session, by checkout identity. Place Order has no
  * idempotency key, so Continue to Pay resumes the existing order (create-order is idempotent
  * per parent order) instead of placing a second one, even after the screen remounts.
@@ -472,12 +484,13 @@ export default function ServiceCheckoutScreen({
   onEditDetails,
   onPaymentComplete,
   onPaymentBusyChange,
+  onDocumentsExpectedChange,
 }: Props = {}) {
 
   const navigation = useNavigation<NavProps>();
   const servicesTheme = useServicesTheme();
   // The sticky CTA uses the safe area after MainLayout hides tabs on checkout.
-  const stickyCTA = useStickyBottomCTA();
+  const stickyCTA = useStickyBottomCTA({ keyboardAware: false }); // ServiceBottomBar hides while typing
   const queryClient = useQueryClient();
   const route = useRoute<RouteT>();
   const params = routeParams ?? route.params ?? {};
@@ -593,8 +606,12 @@ export default function ServiceCheckoutScreen({
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     // Keep the current service summary mounted during background refreshes
-    // (including the refresh triggered after selecting an address).
-    placeholderData: previousData => previousData,
+    // (coins toggled, draft re-saved, address selected), but never carry one
+    // service's bill and documents over to a different service or variant.
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery && checkoutTarget(previousQuery.queryKey) === checkoutTarget(checkoutQueryKey)
+        ? previousData
+        : undefined,
     select: (res: any) => normalizePreview(res, mode, service_id, variant_id),
     retry: 1,
     throwOnError: false,
@@ -611,6 +628,11 @@ export default function ServiceCheckoutScreen({
     () => checkoutData?.items ?? [],
     [checkoutData?.items]
   );
+
+  useEffect(() => {
+    if (!checkoutData || !items.length) return;
+    onDocumentsExpectedChange?.(items.some(item => item.documents.length > 0));
+  }, [checkoutData, items, onDocumentsExpectedChange]);
 
   const summary = useMemo<PreviewSummary>(
     () => checkoutData?.summary ?? {
@@ -1415,11 +1437,11 @@ export default function ServiceCheckoutScreen({
 
       </ScrollView>
 
-      {/* Continue to Pay */}
+      {/* Pay Now */}
       <ServiceBottomBar
         price={!isCheckoutFetching && !isPreviewPlaceholder && summary.finalPayable !== null ? formatInr(String(summary.finalPayable)) ?? null : null}
         caption={`Total · ${items.length === 1 ? '1 service' : `${items.length} services`}`}
-        label="Continue to Pay"
+        label="Pay Now"
         loading={placing}
         // No pay while pricing loads, details are incomplete or the address is missing.
         disabled={isCheckoutFetching || isPreviewPlaceholder || Boolean(bookingProblem) || Boolean(payBlockReason) || !address || summary.finalPayable === null}
