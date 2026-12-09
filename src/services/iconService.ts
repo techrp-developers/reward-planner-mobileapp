@@ -15,6 +15,7 @@ export const ICON_MAP = {
     diwali: 'diwali',
     eid: 'eid',
     christmas: 'christmas',
+    new_year: 'new_year',
     holi: 'holi',
     independence_day: 'independence_day',
     navratri: 'navratri',

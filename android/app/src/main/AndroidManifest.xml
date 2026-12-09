@@ -147,6 +147,19 @@
         </activity-alias>
 
         <activity-alias
+            android:name=".icons.NewYearIconAlias"
+            android:enabled="false"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_new_year"
+            android:label="@string/app_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
             android:name=".icons.HoliIconAlias"
             android:enabled="false"
             android:targetActivity=".MainActivity"

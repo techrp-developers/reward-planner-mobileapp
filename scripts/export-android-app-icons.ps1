@@ -13,8 +13,8 @@ $icons = @(
     @{ Key = 'navratri'; Source = 'navratri.png' },
     @{ Key = 'dasera'; Source = 'dasera.png' },
     @{ Key = 'diwali'; Source = 'diwali.jpg' },
-    # Full-bleed artwork fills the launcher's visible 72dp (slightly over, so no edge shows).
-    @{ Key = 'christmas'; Source = 'christmas.png'; ArtworkDp = 76 }
+    @{ Key = 'christmas'; Source = 'christmas.png' },
+    @{ Key = 'new_year'; Source = 'new_year.png' }
 )
 if ($Keys.Count) { $icons = @($icons | Where-Object { $Keys -contains $_.Key }) }
 $densities = @(
