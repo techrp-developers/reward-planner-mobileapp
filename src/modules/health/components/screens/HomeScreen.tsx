@@ -1,2081 +1,1491 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FlatList,
-  InteractionManager,
+  Alert,
+  Dimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import type { SvgProps } from 'react-native-svg';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import Svg, { Circle } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
-import Navbar from '../../../../navbar/Navbar';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
+import type { HealthStackParamList } from '../../navigation/types';
+import { useAuth } from '../../../common/auth/context/AuthContext';
+import { fetchUserInfo } from '../../../common/auth/api/AuthAPI';
+import { fetchWalletBalance } from '../../../ecommerce/api/WalleteAPI';
+import { getNotificationBadge } from '../../../dashboard/notification/NotificationAPI';
+import { fetchTodaySummary } from '../../../step_counter/api/DashboardAPI';
+import { useStepTracker } from '../../../step_counter/component/StepCode/useStepTracker';
 import HealthBottomTabs, {
   HEALTH_TAB_BAR_HEIGHT,
+  type HealthTabKey,
 } from '../HealthBottomTabs';
+import ServiceTwoToneIcon, {
+  type HealthServiceIconId,
+} from '../home/ServiceTwoToneIcon';
 
-import BloodCheckupIcon from '../../assets/icons/blood_checkup_icon.svg';
-import FullBodyIcon from '../../assets/icons/full_body_icon.svg';
-import XrayIcon from '../../assets/icons/xray_icon.svg';
-import SpecializedIcon from '../../assets/icons/specilized_icon.svg';
+// Header & Homescreen Specific SVGs
+import WalletSvg from '../../../../assets/homepage/navwallet.svg';
 
-import HemoglobinIcon from '../../assets/icons/Hemoglobin.svg';
-import ThyroidIcon from '../../assets/icons/Thyroid.svg';
-import BloodGroupIcon from '../../assets/icons/BloodG.svg';
-import BloodSugarIcon from '../../assets/icons/BloodS.svg';
-import CholesterolIcon from '../../assets/icons/Cholesterol.svg';
-import VitaminIcon from '../../assets/icons/VitaminLevels.svg';
-import CBCIcon from '../../assets/icons/CBC.svg';
-import LiverIcon from '../../assets/icons/LiverFunction.svg';
-import KidneyIcon from '../../assets/icons/KidneyFunction.svg';
-import RoutineIcon from '../../assets/icons/RoutineMarkers.svg';
-import CityLabIcon from '../../assets/icons/CityLab.svg';
-import HealthQuestIcon from '../../assets/icons/HealthQuest.svg';
-import DiagnosticProIcon from '../../assets/icons/DiagnosticPro.svg';
-import SafeTouchLabsIcon from '../../assets/icons/SafeTouchLabs.svg';
+type NavigationProp = NativeStackNavigationProp<HealthStackParamList>;
 
-import SarahJenkinsIcon from '../../assets/icons/sarah_jenkins.svg';
-import WorldBloodDonorBanner from '../../assets/banners/world-blood-donor-banner.svg';
+const DEFAULT_STEP_GOAL = 8000;
+const STEP_RING_SIZE = 100;
+const STEP_RING_STROKE = 10;
+const STEP_RING_RADIUS = (STEP_RING_SIZE - STEP_RING_STROKE) / 2;
+const STEP_RING_CIRCUMFERENCE = 2 * Math.PI * STEP_RING_RADIUS;
 
-import VenueHospitalOne from '../../assets/banners/venue-hospital-1.svg';
-import HealthcareAvatar from '../../assets/icons/healthcare-avatar.svg';
-import RpLogoOne from '../../../busbooking/assets/banners/rp_logo1.svg';
-
-const essentialMarkers = [
-  {
-    id: 1,
-    title: 'Hemoglobin',
-    subtitle: 'Checks oxygen levels and\npotential anemia markers.',
-    Icon: HemoglobinIcon,
-  },
-  {
-    id: 2,
-    title: 'Thyroid Profile',
-    subtitle: 'Monitors metabolism and\nhormonal balance (TSH).',
-    Icon: ThyroidIcon,
-  },
-  {
-    id: 3,
-    title: 'Blood Group',
-    subtitle: 'Verifies blood type and Rh\nfactor for records.',
-    Icon: BloodGroupIcon,
-  },
-  {
-    id: 4,
-    title: 'Blood Sugar',
-    subtitle: 'Screens for pre-diabetes\nand fasting glucose levels.',
-    Icon: BloodSugarIcon,
-  },
-  {
-    id: 5,
-    title: 'Cholesterol',
-    subtitle: 'Heart health check via LDL\nand HDL profiles.',
-    Icon: CholesterolIcon,
-  },
-  {
-    id: 6,
-    title: 'Vitamin Levels',
-    subtitle: 'Essential screening for D3\nand B12 deficiencies.',
-    Icon: VitaminIcon,
-  },
-  {
-    id: 7,
-    title: 'CBC',
-    subtitle: 'Complete Blood Count for\noverall immunity.',
-    Icon: CBCIcon,
-  },
-  {
-    id: 8,
-    title: 'Liver Function',
-    subtitle: 'Tests for enzymes\nindicating hepatic health.',
-    Icon: LiverIcon,
-  },
-  {
-    id: 9,
-    title: 'Kidney Function',
-    subtitle: 'Checks filtration efficiency\nvia Creatinine levels.',
-    Icon: KidneyIcon,
-  },
-  {
-    id: 10,
-    title: 'Routine Markers',
-    subtitle: 'Standard biomarkers for\nsystemic inflammation.',
-    Icon: RoutineIcon,
-  },
-];
-
-const markerSubtitleHighlights: Record<number, string[]> = {
-  1: ['oxygen levels', 'anemia markers'],
-  2: ['metabolism', 'TSH'],
-  3: ['blood type', 'Rh'],
-  4: ['pre-diabetes', 'fasting glucose'],
-  5: ['LDL', 'HDL'],
-  6: ['D3', 'B12'],
-  7: ['Complete Blood Count', 'immunity'],
-  8: ['enzymes', 'hepatic health'],
-  9: ['filtration efficiency', 'Creatinine'],
-  10: ['biomarkers', 'systemic inflammation'],
-};
-
-function renderMarkerSubtitle(
-  subtitle: string,
-  markerId: number,
-  strongStyle: object,
-): React.ReactNode {
-  const highlights = markerSubtitleHighlights[markerId] ?? [];
-  if (highlights.length === 0) {
-    return subtitle;
-  }
-
-  const orderedHighlights = [...highlights].sort((a, b) => b.length - a.length);
-  const escaped = orderedHighlights.map(item => item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const parts = subtitle.split(new RegExp(`(${escaped.join('|')})`, 'g'));
-
-  return parts.map((part, index) => {
-    const isHighlighted = orderedHighlights.some(item => item === part);
-    return isHighlighted ? (
-      <Text key={`${markerId}-${index}`} style={strongStyle}>
-        {part}
-      </Text>
-    ) : (
-      <React.Fragment key={`${markerId}-${index}`}>{part}</React.Fragment>
-    );
-  });
+interface ServiceTile {
+  id: HealthServiceIconId;
+  label: string;
+  onPress: () => void;
 }
 
-const howItWorksSteps = [
-  {
-    id: 1,
-    title: 'Choose Your Package',
-    subtitle:
-      'Select the annual checkup or a\nspecialized screen from the menu\nabove.',
-  },
-  {
-    id: 2,
-    title: 'Home Sample or Lab Visit',
-    subtitle:
-      'Book a certified phlebotomist to visit\nyour home or visit one of 500+ labs.',
-  },
-  {
-    id: 3,
-    title: 'Digital Reports in 24h',
-    subtitle:
-      'View results instantly on your dashboard\nwith AI driven doctor insights.',
-  },
-];
-
-const upcomingEvents = [
-  {
-    id: 1,
-    title: 'Annual Blood Donation Camp',
-    description:
-      'Support our community health initiative. Every donation can save up to three lives.',
-    dateTime: 'Nov 05 • 6:00 PM',
-    location: 'Staff Lounge B',
-    buttonText: 'Register Now',
-    Banner: WorldBloodDonorBanner,
-  },
-  {
-    id: 2,
-    title: 'Free Health Checkup Camp',
-    description:
-      'Get basic health screening and expert guidance from certified professionals.',
-    dateTime: 'Nov 12 • 5:00 PM',
-    location: 'Main Hall',
-    buttonText: 'Register Now',
-    Banner: WorldBloodDonorBanner,
-  },
-  {
-    id: 3,
-    title: 'Wellness Awareness Session',
-    description:
-      'Join our wellness talk to understand preventive care, healthy habits, and routine screening.',
-    dateTime: 'Nov 18 • 4:30 PM',
-    location: 'Auditorium',
-    buttonText: 'Join Event',
-    Banner: WorldBloodDonorBanner,
-  },
-  {
-    id: 4,
-    title: 'Doctor Consultation Drive',
-    description:
-      'Meet experienced doctors for quick consultation and personalized healthcare guidance.',
-    dateTime: 'Nov 25 • 11:00 AM',
-    location: 'Health Desk',
-    buttonText: 'Book Slot',
-    Banner: WorldBloodDonorBanner,
-  },
-];
-type UpcomingEvent = (typeof upcomingEvents)[number];
-
-const EVENT_CARD_WIDTH = 355;
-const ACTIVE_VENUE_CARD_WIDTH = EVENT_CARD_WIDTH;
-
-type ActiveVenue = {
-  id: number;
+interface AdOfferCardItem {
+  id: string;
+  badge: string;
   title: string;
-  distance: string;
+  subtitle: string;
+  ctaLabel: string;
+  colors: [string, string, string];
+  iconName: string;
+  onPress: () => void;
+}
+
+type ExpertCategory = 'All' | 'Nutrition' | 'Mind' | 'Physio' | 'Fitness';
+
+const EXPERT_CATEGORIES: ExpertCategory[] = [
+  'All',
+  'Nutrition',
+  'Mind',
+  'Physio',
+  'Fitness',
+];
+
+interface ExpertCardItem {
+  id: string;
+  initials: string;
+  name: string;
+  roleSubtitle: string;
+  specialty: string;
+  category: Exclude<ExpertCategory, 'All'>;
   rating: string;
-  buttonText: string;
-  Banner: React.FC<SvgProps>;
-};
+  timeSlot: string;
+}
 
-const activeVenues: ActiveVenue[] = [
-  {
-    id: 1,
-    title: 'St. Jude Medical',
-    distance: '3.5 miles away',
-    rating: '4.6',
-    buttonText: 'Book Checkup',
-    Banner: VenueHospitalOne,
-  },
-  {
-    id: 2,
-    title: 'Wellness Care',
-    distance: '2.1 miles away',
-    rating: '4.8',
-    buttonText: 'Book Checkup',
-    Banner: VenueHospitalOne,
-  },
-  {
-    id: 3,
-    title: 'City Health Lab',
-    distance: '4.2 miles away',
-    rating: '4.5',
-    buttonText: 'Book Checkup',
-    Banner: VenueHospitalOne,
-  },
-];
-
-const certifiedLabPartners = [
-  {
-    id: 1,
-    title: 'City Lab',
-    Icon: CityLabIcon,
-  },
-  {
-    id: 2,
-    title: 'HealthQuest',
-    Icon: HealthQuestIcon,
-  },
-  {
-    id: 3,
-    title: 'Diagnostic Pro',
-    Icon: DiagnosticProIcon,
-  },
-  {
-    id: 4,
-    title: 'SafeTouch Labs',
-    Icon: SafeTouchLabsIcon,
-  },
-] as const;
-
-type HealthcareFaq = {
-  id: number;
-  question: string;
-  answer: string;
-};
-
-const healthcareFaqs: HealthcareFaq[] = [
-  {
-    id: 1,
-    question: 'Is it really 100% free?',
-    answer:
-      'Yes! Your employer-sponsored health plan covers one comprehensive screening annually. There are zero out-of-pocket costs or co-pays for this specific package.',
-  },
-  {
-    id: 2,
-    question: 'When will I get my results?',
-    answer:
-      'Your results will be shared after your health screening is completed and reviewed by the healthcare team.',
-  },
-  {
-    id: 3,
-    question: 'Can I book checkup for family?',
-    answer:
-      'Family booking depends on your employer health plan and available benefits. Please check your plan details before booking.',
-  },
-];
-
+interface GlanceTile {
+  id: string;
+  title: string;
+  subtitle: string;
+  iconName: string;
+  iconColor: string;
+  bgColor: string;
+  onPress: () => void;
+}
 
 export default function HomeScreen() {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
+  const { isAuthenticated } = useAuth();
+  const { totalSteps } = useStepTracker();
   const scrollViewRef = useRef<ScrollView>(null);
-  const [selectedDiagnosticCategory, setSelectedDiagnosticCategory] =
-    useState<'blood' | 'fullBody' | 'xray' | 'specialized'>('blood');
-  const [selectedMarkerIds, setSelectedMarkerIds] = useState<number[]>([]);
 
-  const bottomInset = Math.max(insets.bottom, 8);
-  const selectedTestsCount = selectedMarkerIds.length;
-  const isAllSelected = selectedTestsCount === essentialMarkers.length;
-const [expandedFaqId, setExpandedFaqId] = useState<number | null>(1);
+  const [customerFirstName, setCustomerFirstName] = useState('Devashish');
+  const [walletBalance, setWalletBalance] = useState('₹6,549');
+  const [hasUnreadNotification, setHasUnreadNotification] = useState(true);
+  const [dailyStepGoal, setDailyStepGoal] = useState(DEFAULT_STEP_GOAL);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCarouselIndex, setActiveCarouselIndex] = useState(0);
+  const [selectedExpertCategory, setSelectedExpertCategory] =
+    useState<ExpertCategory>('All');
 
-  const handleOpenBookAppointment = useCallback(() => {
-    navigation.navigate('BookAppointment');
+  const timeGreeting = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good Morning';
+    if (hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadUserData() {
+      if (!isAuthenticated) return;
+      try {
+        const userInfo = await fetchUserInfo();
+        if (userInfo && isMounted) {
+          const rawFirst =
+            userInfo.first_name?.trim() ||
+            (userInfo.name || '').trim().split(/\s+/)[0] ||
+            '';
+          if (rawFirst) {
+            setCustomerFirstName(rawFirst);
+          }
+        }
+      } catch {
+        // Fallback to initial header state
+      }
+
+      try {
+        const balanceData = await fetchWalletBalance();
+        if (
+          balanceData?.data &&
+          typeof balanceData.data.balance === 'number' &&
+          isMounted
+        ) {
+          setWalletBalance(`₹${balanceData.data.balance.toLocaleString('en-IN')}`);
+        }
+      } catch {
+        // Fallback to initial balance
+      }
+
+      try {
+        const badge = await getNotificationBadge();
+        if (badge && typeof badge.count === 'number' && isMounted) {
+          setHasUnreadNotification(badge.count > 0);
+        }
+      } catch {
+        // Fallback to initial indicator
+      }
+
+      try {
+        const summaryRes = await fetchTodaySummary();
+        if (
+          summaryRes?.success &&
+          summaryRes.data &&
+          summaryRes.data.goal_steps > 0 &&
+          isMounted
+        ) {
+          setDailyStepGoal(summaryRes.data.goal_steps);
+        }
+      } catch {
+        // Fallback to default step goal
+      }
+    }
+    loadUserData();
+    return () => {
+      isMounted = false;
+    };
+  }, [isAuthenticated]);
+
+  const screenWidth = Dimensions.get('window').width;
+  const horizontalPadding = 16;
+  const availableWidth = screenWidth - horizontalPadding * 2;
+  const carouselCardGap = 12;
+  const serviceCardWidth = Math.floor((availableWidth - 20) / 3);
+  const glanceCardWidth = Math.floor((availableWidth - 12) / 2);
+
+  const dailySteps = Math.max(0, totalSteps || 0);
+  const stepGoalPercent =
+    dailyStepGoal > 0
+      ? Math.min(100, Math.round((dailySteps / dailyStepGoal) * 100))
+      : 0;
+  const stepProgressFraction =
+    dailyStepGoal > 0 ? Math.min(1, Math.max(0, dailySteps / dailyStepGoal)) : 0;
+  const caloriesBurned = Math.max(0, Math.round(dailySteps * 0.04));
+  const distanceKm = Math.max(0, dailySteps * 0.00074).toFixed(1);
+  const activeMinutes = Math.max(0, Math.round(dailySteps / 115));
+
+  const handleOpenStepTracker = useCallback(() => {
+    const parentNav = (navigation as any).getParent?.() ?? navigation;
+    parentNav.navigate('RewardStack', { screen: 'StepsTrackerScreen' });
   }, [navigation]);
 
+  const handleOpenWeeklyReport = useCallback(() => {
+    const parentNav = (navigation as any).getParent?.() ?? navigation;
+    parentNav.navigate('RewardStack', { screen: 'PlanProcess' });
+  }, [navigation]);
 
-  const toggleMarker = useCallback((id: number) => {
-    setSelectedMarkerIds(prev => {
-      if (prev.includes(id)) {
-        return prev.filter(itemId => itemId !== id);
-      }
-
-      return [...prev, id];
-    });
-  }, []);
-
-  const toggleSelectAll = useCallback(() => {
-    setSelectedMarkerIds(prev => {
-      if (prev.length === essentialMarkers.length) {
-        return [];
-      }
-
-      return essentialMarkers.map(item => item.id);
-    });
-  }, []);
-
-  const renderEventCard = useCallback(({ item }: { item: UpcomingEvent }) => {
-    const EventBanner = item.Banner;
-
-    return (
-      <View style={styles.eventCard}>
-        <View style={styles.eventBannerWrap}>
-          <EventBanner
-            width={EVENT_CARD_WIDTH}
-            height={130}
-            preserveAspectRatio="xMidYMid slice"
-          />
-        </View>
-
-        <View style={styles.eventContent}>
-          <Text style={styles.eventTitle}>{item.title}</Text>
-
-          <Text style={styles.eventDescription}>{item.description}</Text>
-
-          <View style={styles.eventMetaRow}>
-            <MaterialCommunityIcons
-              name="calendar-month-outline"
-              size={15}
-              color="#4B5563"
-            />
-            <Text style={styles.eventMetaText}>{item.dateTime}</Text>
-          </View>
-
-          <View style={styles.eventMetaRow}>
-            <MaterialCommunityIcons
-              name="map-marker-outline"
-              size={15}
-              color="#4B5563"
-            />
-            <Text style={styles.eventMetaText}>{item.location}</Text>
-          </View>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={styles.eventButton}
-            onPress={handleOpenBookAppointment}
-          >
-            <Text style={styles.eventButtonText}>{item.buttonText}</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }, [handleOpenBookAppointment]);
-
-const renderActiveVenueCard = useCallback(({ item }: { item: ActiveVenue }) => {
-  const VenueBanner = item.Banner;
-
-  return (
-    <View style={styles.activeVenueCard}>
-      <View style={styles.activeVenueBannerWrap}>
-<VenueBanner
-  width={ACTIVE_VENUE_CARD_WIDTH}
-  height={165}
-  preserveAspectRatio="xMidYMid slice"
-/>
-
-        <View style={styles.activeVenueRatingPill}>
-          <MaterialCommunityIcons name="star" size={13} color="#0B63CE" />
-          <Text style={styles.activeVenueRatingText}>{item.rating}</Text>
-        </View>
-      </View>
-
-      <View style={styles.activeVenueContent}>
-        <Text numberOfLines={1} style={styles.eventTitle}>
-          {item.title}
-        </Text>
-
-        <View style={styles.eventMetaRow}>
-          <MaterialCommunityIcons
-            name="map-marker-outline"
-            size={16}
-            color="#4B5563"
-          />
-          <Text style={styles.eventMetaText}>{item.distance}</Text>
-        </View>
-
-       <TouchableOpacity
-          activeOpacity={0.85}
-          style={styles.activeVenueButton}
-          onPress={handleOpenBookAppointment}
-        >
-          <Text style={styles.eventButtonText}>{item.buttonText}</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+  const adOfferCards: AdOfferCardItem[] = useMemo(
+    () => [
+      {
+        id: 'ad-fullbody',
+        badge: 'SPECIAL OFFER',
+        title: '50% OFF Full Body Checkup',
+        subtitle: '80+ vital tests • Free home pickup + earn 250 RP Coins',
+        ctaLabel: 'Book Checkup',
+        colors: ['#E0F7FA', '#B2EBF2', '#80DEEA'],
+        iconName: 'flask-outline',
+        onPress: () => navigation.navigate('FullBodyScreen'),
+      },
+      {
+        id: 'ad-consult',
+        badge: 'INSTANT CARE',
+        title: 'Free 1st Video Consultation',
+        subtitle: 'Talk to verified MD physicians & specialists in 15 mins',
+        ctaLabel: 'Consult Doctor',
+        colors: ['#CCFBF1', '#99F6E4', '#5EEAD4'],
+        iconName: 'stethoscope',
+        onPress: () => navigation.navigate('ProvidersScreen'),
+      },
+      {
+        id: 'ad-wellness',
+        badge: 'RP WELLNESS PASS',
+        title: '30% OFF Partner Gyms & Yoga',
+        subtitle: 'Access top fitness studios & guided wellness programs',
+        ctaLabel: 'Explore Plans',
+        colors: ['#E0F2FE', '#BAE6FD', '#7DD3FC'],
+        iconName: 'dumbbell',
+        onPress: () => navigation.navigate('LabSectionScreen'),
+      },
+    ],
+    [navigation],
   );
-}, [handleOpenBookAppointment]);
 
-const renderHealthcareFaqItem = useCallback(
-  (item: HealthcareFaq) => {
-    const isExpanded = expandedFaqId === item.id;
+  const services: ServiceTile[] = useMemo(() => {
+    const openComingSoon = () => navigation.navigate('ComingSoonScreen');
+    return [
+      {
+        id: 'labs',
+        label: 'Labs',
+        onPress: () => navigation.navigate('LabSectionScreen'),
+      },
+      {
+        id: 'gym',
+        label: 'Gym',
+        onPress: openComingSoon,
+      },
+      {
+        id: 'wellness',
+        label: 'Wellness',
+        onPress: openComingSoon,
+      },
+      {
+        id: 'consultancy',
+        label: 'Consultancy',
+        onPress: openComingSoon,
+      },
+      {
+        id: 'insurance',
+        label: 'Insurance',
+        onPress: openComingSoon,
+      },
+      {
+        id: 'more',
+        label: 'More',
+        onPress: openComingSoon,
+      },
+    ];
+  }, [navigation]);
 
-    return (
-      <View key={item.id} style={styles.healthcareFaqItem}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[
-            styles.healthcareFaqQuestionRow,
-            isExpanded && styles.healthcareFaqQuestionRowActive,
-          ]}
-          onPress={() =>
-            setExpandedFaqId(currentId =>
-              currentId === item.id ? null : item.id,
-            )
-          }
-        >
-          <MaterialCommunityIcons
-            name={isExpanded ? 'minus' : 'plus'}
-            size={20}
-            color="#374151"
-          />
+  const experts: ExpertCardItem[] = useMemo(
+    () => [
+      {
+        id: 'exp-priya',
+        initials: 'PS',
+        name: 'Priya Sharma',
+        roleSubtitle: 'Nutritionist · Diet plans',
+        specialty: 'Nutritionist',
+        category: 'Nutrition',
+        rating: '4.9',
+        timeSlot: '9:00 am - 6:00 pm',
+      },
+      {
+        id: 'exp-rohan',
+        initials: 'RK',
+        name: 'Rohan Kapoor',
+        roleSubtitle: 'Mental wellness coach',
+        specialty: 'Mental Wellness Coach',
+        category: 'Mind',
+        rating: '4.8',
+        timeSlot: '10:00 am - 7:00 pm',
+      },
+      {
+        id: 'exp-neha',
+        initials: 'NM',
+        name: 'Neha Menon',
+        roleSubtitle: 'Physiotherapist · Back & joints',
+        specialty: 'Physiotherapist',
+        category: 'Physio',
+        rating: '4.9',
+        timeSlot: '8:30 am - 5:30 pm',
+      },
+      {
+        id: 'exp-vikram',
+        initials: 'VJ',
+        name: 'Vikram Joshi',
+        roleSubtitle: 'Fitness trainer · Strength & HIIT',
+        specialty: 'Fitness Trainer',
+        category: 'Fitness',
+        rating: '4.8',
+        timeSlot: '6:00 am - 12:00 pm',
+      },
+    ],
+    [],
+  );
 
-          <Text style={styles.healthcareFaqQuestionText}>
-            {item.question}
-          </Text>
-        </TouchableOpacity>
+  const healthGlanceCards: GlanceTile[] = useMemo(
+    () => [
+      {
+        id: 'appointments',
+        title: 'My Appointments',
+        subtitle: 'Manage your booking',
+        iconName: 'calendar-check-outline',
+        iconColor: '#2563EB',
+        bgColor: '#DCE8FC',
+        onPress: () => navigation.navigate('AppointmentsScreen'),
+      },
+      {
+        id: 'reports',
+        title: 'Medical Reports',
+        subtitle: 'Access your test results',
+        iconName: 'file-document-outline',
+        iconColor: '#15803D',
+        bgColor: '#D6EEE4',
+        onPress: () => navigation.navigate('LabSectionScreen'),
+      },
+      {
+        id: 'prescription',
+        title: 'Prescription',
+        subtitle: 'View your prescription',
+        iconName: 'medical-bag',
+        iconColor: '#B45309',
+        bgColor: '#FCF0E1',
+        onPress: () => navigation.navigate('UploadPrescription'),
+      },
+      {
+        id: 'records',
+        title: 'Health Records',
+        subtitle: 'Manage your health history',
+        iconName: 'heart-pulse',
+        iconColor: '#1D4ED8',
+        bgColor: '#B6D5FA',
+        onPress: () => navigation.navigate('LabTestsPackagesScreen'),
+      },
+    ],
+    [navigation],
+  );
 
-        {isExpanded && (
-          <View style={styles.healthcareFaqAnswerBox}>
-            <Text style={styles.healthcareFaqAnswerText}>
-              {item.answer}
-            </Text>
-          </View>
-        )}
-      </View>
-    );
-  },
-  [expandedFaqId],
-);
+  const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const handleHealthTabPress = useCallback(
-    (tab: 'Home' | 'Providers' | 'Events' | 'Profile') => {
+  const filteredExperts = useMemo(() => {
+    let list =
+      selectedExpertCategory === 'All'
+        ? experts.slice(0, 3)
+        : experts.filter(exp => exp.category === selectedExpertCategory);
+    if (normalizedQuery) {
+      list = experts.filter(
+        exp =>
+          exp.name.toLowerCase().includes(normalizedQuery) ||
+          exp.roleSubtitle.toLowerCase().includes(normalizedQuery) ||
+          exp.category.toLowerCase().includes(normalizedQuery),
+      );
+    }
+    return list;
+  }, [experts, selectedExpertCategory, normalizedQuery]);
+
+  const handleCarouselScrollEnd = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const offsetX = e.nativeEvent.contentOffset.x;
+      const stepWidth = availableWidth + carouselCardGap;
+      const idx = Math.round(offsetX / stepWidth);
+      const maxIndex = adOfferCards.length; // 0 = step counter, 1..N = ads
+      setActiveCarouselIndex(Math.max(0, Math.min(idx, maxIndex)));
+    },
+    [availableWidth, carouselCardGap, adOfferCards.length],
+  );
+
+  const handleBottomTabPress = useCallback(
+    (tab: HealthTabKey) => {
       if (tab === 'Home') {
         scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-        return;
+      } else if (tab === 'Appointments') {
+        navigation.navigate('AppointmentsScreen');
+      } else if (tab === 'Reports') {
+        navigation.navigate('LabSectionScreen');
+      } else if (tab === 'Profile') {
+        const parentNav = (navigation as any).getParent?.() ?? navigation;
+        parentNav.navigate('Profile', { context: 'dashboard' });
       }
-
-      if (tab === 'Providers') {
-        navigation.navigate('ProvidersScreen');
-        return;
-      }
-
-      if (tab === 'Events') {
-        navigation.navigate('EventsScreen');
-        return;
-      }
-
-      navigation.navigate('Profile');
     },
     [navigation],
   );
 
-  const navigateToDiagnosticCategory = useCallback(
-    (
-      category: 'blood' | 'fullBody' | 'xray' | 'specialized',
-      screen:
-        | 'BloodTestScreen'
-        | 'FullBodyScreen'
-        | 'XRAYScreen'
-        | 'SpecializedGoalsScreen',
-    ) => {
-      navigation.navigate(screen);
-      InteractionManager.runAfterInteractions(() => {
-        setSelectedDiagnosticCategory(category);
-      });
-    },
-    [navigation],
-  );
-
-  const handleBloodCheckupPress = useCallback(() => {
-    navigateToDiagnosticCategory('blood', 'BloodTestScreen');
-  }, [navigateToDiagnosticCategory]);
-
-  const handleFullBodyPress = useCallback(() => {
-    navigateToDiagnosticCategory('fullBody', 'FullBodyScreen');
-  }, [navigateToDiagnosticCategory]);
-
-  const handleXrayPress = useCallback(() => {
-    navigateToDiagnosticCategory('xray', 'XRAYScreen');
-  }, [navigateToDiagnosticCategory]);
-
-  const handleSpecializedGoalsPress = useCallback(() => {
-    navigateToDiagnosticCategory('specialized', 'SpecializedGoalsScreen');
-  }, [navigateToDiagnosticCategory]);
+  const handleGoToAppHome = useCallback(() => {
+    const parentNav = (navigation as any).getParent?.() ?? navigation;
+    parentNav.navigate('Dashboard');
+  }, [navigation]);
 
   return (
-    <View style={styles.safeArea}>
-      <Navbar topTabsVariant="health" />
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
       <ScrollView
         ref={scrollViewRef}
-        style={styles.screen}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: HEALTH_TAB_BAR_HEIGHT + bottomInset + 16 },
-        ]}
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingBottom:
+              HEALTH_TAB_BAR_HEIGHT + Math.max(insets.bottom, 8) + 32,
+          },
+        ]}
       >
-        <LinearGradient
-          colors={['#0A63C9', '#0B4FA7', '#083C82']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.hero}
-        >
-          <View style={styles.heroLogoWrap}>
-            <RpLogoOne width={84} height={84} />
-          </View>
-
-          <View style={styles.heroBadge}>
-            <Text style={styles.heroBadgeText}>BENEFIT EXCLUSIVE</Text>
-          </View>
-
-          <Text style={styles.heroTitle}>
-            Your 1 Free Annual{'\n'}Health Checkup
-          </Text>
-
-          <Text style={styles.heroSubtitle}>
-            Premium screening valued at{'\n'}
-            <Text style={styles.heroSubtitleStrong}>₹500</Text>, fully covered
-            at{'\n'}
-            <Text style={styles.heroSubtitleStrong}>₹0.</Text>
-          </Text>
-
+        {/* TOP HEADER: TIME GREETING + FIRST NAME ONLY */}
+        <View style={styles.headerRow}>
           <TouchableOpacity
-            activeOpacity={0.9}
-            style={styles.heroCta}
-            onPress={handleOpenBookAppointment}
+            activeOpacity={0.8}
+            style={styles.backHomeBtn}
+            onPress={handleGoToAppHome}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={styles.heroCtaText}>Book your free checkup now</Text>
+            <MaterialCommunityIcons
+              name="chevron-left"
+              size={24}
+              color="#111827"
+            />
           </TouchableOpacity>
 
-          <View style={styles.heroFooterRow}>
-            <MaterialCommunityIcons
-              name="shield-check-outline"
-              size={18}
-              color="#DCEBFF"
-            />
-            <Text style={styles.heroFooterText}>
-              No hidden charges • 100% Covered
+          <View style={styles.headerLeft}>
+            <Text style={styles.greetingSub}>{timeGreeting},</Text>
+            <Text style={styles.greetingName} numberOfLines={1}>
+              {customerFirstName}
             </Text>
           </View>
-        </LinearGradient>
 
-        <View style={styles.appointmentSection}>
-          <View style={styles.appointmentHeader}>
-            <Text style={styles.appointmentTitle}>Upcoming Appointments</Text>
+          <View style={styles.headerRight}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.bellCircleBtn}
+              onPress={() => (navigation as any).navigate('Notification')}
+            >
+              <MaterialCommunityIcons
+                name="bell-outline"
+                size={22}
+                color="#111827"
+              />
+              {hasUnreadNotification && <View style={styles.notificationDot} />}
+            </TouchableOpacity>
 
             <TouchableOpacity
-              activeOpacity={0.85}
-              style={styles.appointmentHeaderAction}
-              onPress={() => navigation.navigate('UpcomingEvenetsScreen')}
+              activeOpacity={0.8}
+              style={styles.walletColBtn}
+              onPress={() => (navigation as any).navigate('WalletHistory')}
             >
-              <Text style={styles.appointmentAction}>See all</Text>
+              <WalletSvg width={24} height={24} />
+              <Text style={styles.walletAmountText} numberOfLines={1}>
+                {walletBalance}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* SEARCH DOCTORS BAR */}
+        <View style={[styles.searchPill, styles.searchPillSpacer]}>
+          <MaterialCommunityIcons
+            name="magnify"
+            size={21}
+            color="#374151"
+            style={styles.searchIcon}
+          />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search doctors"
+            placeholderTextColor="#9CA3AF"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => setSearchQuery('')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <MaterialCommunityIcons
-                name="arrow-right"
+                name="close-circle"
                 size={18}
-                color="#0B57BA"
+                color="#9CA3AF"
               />
             </TouchableOpacity>
-          </View>
+          )}
+        </View>
 
-          <View style={styles.appointmentCard}>
-            <View style={styles.appointmentCardRow}>
-              <View style={styles.appointmentInfo}>
-                <View style={styles.appointmentDateBox}>
-                  <Text style={styles.appointmentDateDay}>OCT</Text>
-                  <Text style={styles.appointmentDateNumber}>24</Text>
-                </View>
-
-                <View style={styles.appointmentMeta}>
-                  <Text style={styles.appointmentCardTitle}>Blood Test</Text>
-                  <Text style={styles.appointmentCardSubtitle}>
-                    City Lab Headquarters
-                  </Text>
-
-                  <View style={styles.appointmentTimeRow}>
-                    <MaterialCommunityIcons
-                      name="clock-outline"
-                      size={14}
-                      color="#94A3B8"
-                      style={styles.appointmentTimeIcon}
-                    />
-                    <Text style={styles.appointmentCardTime}>09:00 AM</Text>
-                  </View>
-                </View>
-              </View>
-
-              <View
-                style={[
-                  styles.appointmentStatusPill,
-                  styles.appointmentStatusConfirmed,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.appointmentStatusText,
-                    styles.appointmentStatusConfirmedText,
-                  ]}
-                >
-                  CONFIRMED
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.appointmentCard}>
-            <View style={styles.appointmentCardRow}>
-              <View style={styles.appointmentInfo}>
-                <View style={styles.appointmentDateBox}>
-                  <Text style={styles.appointmentDateDay}>NOV</Text>
-                  <Text style={styles.appointmentDateNumber}>02</Text>
-                </View>
-
-                <View style={styles.appointmentMeta}>
-                  <Text style={styles.appointmentCardTitle}>
-                    Dental Screening
-                  </Text>
-                  <Text style={styles.appointmentCardSubtitle}>
-                    HealthQuest Dental
-                  </Text>
-
-                  <View style={styles.appointmentTimeRow}>
-                    <MaterialCommunityIcons
-                      name="clock-outline"
-                      size={14}
-                      color="#94A3B8"
-                      style={styles.appointmentTimeIcon}
-                    />
-                    <Text style={styles.appointmentCardTime}>02:30 PM</Text>
-                  </View>
-                </View>
-              </View>
-
-              <View
-                style={[
-                  styles.appointmentStatusPill,
-                  styles.appointmentStatusPending,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.appointmentStatusText,
-                    styles.appointmentStatusPendingText,
-                  ]}
-                >
-                  PENDING
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.diagnosticSection}>
-            <View style={styles.diagnosticSectionHeader}>
-              <Text style={styles.diagnosticSectionTitle}>
-                Diagnostic Categories
-              </Text>
-              <Text style={styles.diagnosticSectionCaption}>
-                Select a specific area of focus for your checkup
-              </Text>
-            </View>
-
-            <View style={styles.diagnosticGrid}>
-              <TouchableOpacity
-                activeOpacity={0.88}
-                style={[
-                  styles.diagnosticCard,
-                  selectedDiagnosticCategory === 'blood' &&
-                    styles.diagnosticCardSelected,
-                ]}
-                onPress={handleBloodCheckupPress}
-              >
-                {selectedDiagnosticCategory === 'blood' && (
-                  <View style={styles.diagnosticBadge}>
-                    <Text style={styles.diagnosticBadgeText}>MOST POPULAR</Text>
-                  </View>
-                )}
-
-                <BloodCheckupIcon width={48} height={48} />
-
-                <Text
-                  style={
-                    selectedDiagnosticCategory === 'blood'
-                      ? styles.diagnosticCardTitleSelected
-                      : styles.diagnosticCardTitle
-                  }
-                >
-                  Blood Checkup
-                </Text>
-
-                <Text
-                  style={
-                    selectedDiagnosticCategory === 'blood'
-                      ? styles.diagnosticCardSubtitleSelected
-                      : styles.diagnosticCardSubtitle
-                  }
-                >
-                  Metabolic & vital{'\n'}monitoring
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.88}
-                style={[
-                  styles.diagnosticCard,
-                  selectedDiagnosticCategory === 'fullBody' &&
-                    styles.diagnosticCardSelected,
-                ]}
-                onPress={handleFullBodyPress}
-              >
-                <FullBodyIcon width={48} height={48} />
-
-                <Text
-                  style={
-                    selectedDiagnosticCategory === 'fullBody'
-                      ? styles.diagnosticCardTitleSelected
-                      : styles.diagnosticCardTitle
-                  }
-                >
-                  Full Body
-                </Text>
-
-                <Text
-                  style={
-                    selectedDiagnosticCategory === 'fullBody'
-                      ? styles.diagnosticCardSubtitleSelected
-                      : styles.diagnosticCardSubtitle
-                  }
-                >
-                  Complete systemic{'\n'}analysis
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.88}
-                style={[
-                  styles.diagnosticCard,
-                  selectedDiagnosticCategory === 'xray' &&
-                    styles.diagnosticCardSelected,
-                ]}
-                onPress={handleXrayPress}
-              >
-                <XrayIcon width={48} height={48} />
-
-                <Text
-                  style={
-                    selectedDiagnosticCategory === 'xray'
-                      ? styles.diagnosticCardTitleSelected
-                      : styles.diagnosticCardTitle
-                  }
-                >
-                  X-Ray
-                </Text>
-
-                <Text
-                  style={
-                    selectedDiagnosticCategory === 'xray'
-                      ? styles.diagnosticCardSubtitleSelected
-                      : styles.diagnosticCardSubtitle
-                  }
-                >
-                  Bone & chest{'\n'}screening
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.88}
-                style={[
-                  styles.diagnosticCard,
-                  selectedDiagnosticCategory === 'specialized' &&
-                    styles.diagnosticCardSelected,
-                ]}
-                onPress={handleSpecializedGoalsPress}
-              >
-                <SpecializedIcon width={48} height={48} />
-
-                <Text
-                  style={
-                    selectedDiagnosticCategory === 'specialized'
-                      ? styles.diagnosticCardTitleSelected
-                      : styles.diagnosticCardTitle
-                  }
-                >
-                  Specialized
-                </Text>
-
-                <Text
-                  style={
-                    selectedDiagnosticCategory === 'specialized'
-                      ? styles.diagnosticCardSubtitleSelected
-                      : styles.diagnosticCardSubtitle
-                  }
-                >
-                  Targeted health{'\n'}goals
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={styles.markersSection}>
-            <Text style={styles.markersHeading}>
-              10 Essential Health Markers{'\n'}Included
-            </Text>
-
-            <Text style={styles.markersSubheading}>
-              A deep dive into your metabolic and functional health
-            </Text>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={styles.selectAllCard}
-              onPress={toggleSelectAll}
-            >
-              <View style={styles.selectAllLeft}>
-                <View
-                  style={[
-                    styles.checkedBox,
-                    !isAllSelected && styles.uncheckedBox,
-                  ]}
-                >
-                  {isAllSelected && (
-                    <MaterialCommunityIcons
-                      name="check"
-                      size={18}
-                      color="#FFFFFF"
-                    />
-                  )}
-                </View>
-
-                <Text style={styles.selectAllText}>Select All</Text>
-              </View>
-
-              <View style={styles.selectAllDivider} />
-
-              <Text style={styles.testsSelectedText}>
-                {selectedTestsCount} tests selected
-              </Text>
-            </TouchableOpacity>
-
-            {essentialMarkers.map(item => {
-              const MarkerIcon = item.Icon;
-              const isSelected = selectedMarkerIds.includes(item.id);
-
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  activeOpacity={0.85}
-                  style={styles.markerCard}
-                  onPress={() => toggleMarker(item.id)}
-                >
-                  <View style={styles.markerIconOnly}>
-                    <MarkerIcon width={44} height={32} />
-                  </View>
-
-                  <View style={styles.markerContent}>
-                    <Text style={styles.markerTitle}>{item.title}</Text>
-                    <Text style={styles.markerSubtitle}>
-                      {renderMarkerSubtitle(
-                        item.subtitle,
-                        item.id,
-                        styles.markerSubtitleStrong,
+        {/* SCROLLABLE FULL-WIDTH STEP COUNTER + AD/OFFER CARDS CAROUSEL */}
+        <View style={styles.heroCarouselSection}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={availableWidth + carouselCardGap}
+            decelerationRate="fast"
+            disableIntervalMomentum
+            onMomentumScrollEnd={handleCarouselScrollEnd}
+            style={styles.heroCarouselScroll}
+            contentContainerStyle={styles.heroCarouselContent}
+          >
+            {/* CARD 1: STEP COUNTER CARD */}
+            <View style={[styles.stepHeroCard, { width: availableWidth }]}>
+              <View style={styles.stepTopRow}>
+                <View style={styles.stepLeftHalf}>
+                  <View style={styles.stepRingWrap}>
+                    <Svg width={STEP_RING_SIZE} height={STEP_RING_SIZE}>
+                      <Circle
+                        cx={STEP_RING_SIZE / 2}
+                        cy={STEP_RING_SIZE / 2}
+                        r={STEP_RING_RADIUS}
+                        fill="none"
+                        stroke="rgba(255, 255, 255, 0.65)"
+                        strokeWidth={STEP_RING_STROKE}
+                      />
+                      {stepProgressFraction > 0 && (
+                        <Circle
+                          cx={STEP_RING_SIZE / 2}
+                          cy={STEP_RING_SIZE / 2}
+                          r={STEP_RING_RADIUS}
+                          fill="none"
+                          stroke="#FFFFFF"
+                          strokeWidth={STEP_RING_STROKE}
+                          strokeDasharray={`${STEP_RING_CIRCUMFERENCE}`}
+                          strokeDashoffset={
+                            STEP_RING_CIRCUMFERENCE * (1 - stepProgressFraction)
+                          }
+                          strokeLinecap="round"
+                          rotation="-90"
+                          origin={`${STEP_RING_SIZE / 2}, ${STEP_RING_SIZE / 2}`}
+                        />
                       )}
+                    </Svg>
+                    <View style={styles.stepRingCenter}>
+                      <Text style={styles.stepRingPercentText}>
+                        {stepGoalPercent}%
+                      </Text>
+                      <Text style={styles.stepRingSubText}>of goal</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.stepRightHalf}>
+                  <Text style={styles.stepHeaderLabel} numberOfLines={1}>
+                    Step counter · Today
+                  </Text>
+                  <View style={styles.stepCountLine}>
+                    <Text
+                      style={styles.stepBigValue}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
+                      {dailySteps.toLocaleString('en-IN')}
                     </Text>
+                    <Text style={styles.stepUnitLabel}> steps</Text>
+                  </View>
+                  <Text style={styles.stepMetaLine} numberOfLines={1}>
+                    Goal {dailyStepGoal.toLocaleString('en-IN')}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.stepMetricsRow}>
+                <View style={styles.stepMetricItem}>
+                  <MaterialCommunityIcons
+                    name="fire"
+                    size={18}
+                    color="#EA580C"
+                  />
+                  <Text style={styles.stepMetricText} numberOfLines={1}>
+                    {caloriesBurned} kcal
+                  </Text>
+                </View>
+
+                <View style={styles.stepMetricItem}>
+                  <MaterialCommunityIcons
+                    name="map-marker-distance"
+                    size={18}
+                    color="#0F766E"
+                  />
+                  <Text style={styles.stepMetricText} numberOfLines={1}>
+                    {distanceKm} km
+                  </Text>
+                </View>
+
+                <View style={styles.stepMetricItem}>
+                  <MaterialCommunityIcons
+                    name="timer-outline"
+                    size={18}
+                    color="#2563EB"
+                  />
+                  <Text style={styles.stepMetricText} numberOfLines={1}>
+                    {activeMinutes} active min
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.stepButtonsRow}>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={styles.stepActionBtn}
+                  onPress={handleOpenStepTracker}
+                >
+                  <Text style={styles.stepActionBtnText}>Start walk</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={styles.stepActionBtn}
+                  onPress={handleOpenWeeklyReport}
+                >
+                  <Text style={styles.stepActionBtnText}>Weekly report</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* CARDS 2-4: SCROLLABLE HEALTH ADS & OFFER CARDS */}
+            {adOfferCards.map(ad => (
+              <TouchableOpacity
+                key={ad.id}
+                activeOpacity={0.92}
+                onPress={ad.onPress}
+                style={{ width: availableWidth }}
+              >
+                <LinearGradient
+                  colors={ad.colors}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.adOfferCard}
+                >
+                  <View style={styles.adOfferTopRow}>
+                    <View style={styles.adOfferBadgePill}>
+                      <Text style={styles.adOfferBadgeText}>{ad.badge}</Text>
+                    </View>
+                    <View style={styles.adOfferIconCircle}>
+                      <MaterialCommunityIcons
+                        name={ad.iconName as any}
+                        size={20}
+                        color="#006064"
+                      />
+                    </View>
                   </View>
 
-                  <View
-                    style={[
-                      styles.markerCheckedBox,
-                      !isSelected && styles.markerUncheckedBox,
-                    ]}
-                  >
-                    {isSelected && (
+                  <Text style={styles.adOfferTitle} numberOfLines={2}>
+                    {ad.title}
+                  </Text>
+                  <Text style={styles.adOfferSubtitle} numberOfLines={2}>
+                    {ad.subtitle}
+                  </Text>
+
+                  <View style={styles.adOfferFooter}>
+                    <View style={styles.adOfferCtaPill}>
+                      <Text style={styles.adOfferCtaText}>{ad.ctaLabel}</Text>
                       <MaterialCommunityIcons
-                        name="check"
-                        size={18}
+                        name="chevron-right"
+                        size={16}
                         color="#FFFFFF"
                       />
-                    )}
+                    </View>
                   </View>
+                </LinearGradient>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          {/* Carousel Indicator Dots */}
+          <View style={styles.carouselDotsRow}>
+            {[0, ...adOfferCards.map((_, i) => i + 1)].map(dotIndex => (
+              <View
+                key={dotIndex}
+                style={[
+                  styles.carouselDot,
+                  activeCarouselIndex === dotIndex && styles.carouselDotActive,
+                ]}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* OUR SERVICES: Labs | Gym | Wellness | Consultancy | Insurance (3 per row, icon-based) */}
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionHeading}>Our Services</Text>
+          <View style={styles.servicesGrid}>
+            {services.map(service => (
+              <TouchableOpacity
+                key={service.id}
+                activeOpacity={0.82}
+                style={[styles.serviceIconTile, { width: serviceCardWidth }]}
+                onPress={service.onPress}
+              >
+                <View style={styles.serviceIconWrap}>
+                  <ServiceTwoToneIcon id={service.id} boxSize={56} iconSize={28} />
+                </View>
+                <Text style={styles.serviceIconLabel} numberOfLines={1}>
+                  {service.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* TALK TO AN EXPERT */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionHeading}>Talk to an expert</Text>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => navigation.navigate('ProvidersScreen')}
+            >
+              <Text style={styles.allExpertsLink}>All experts</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.expertsFilterRow}>
+            {EXPERT_CATEGORIES.map(category => {
+              const isSelected = selectedExpertCategory === category;
+              return (
+                <TouchableOpacity
+                  key={category}
+                  activeOpacity={0.82}
+                  style={[
+                    styles.expertFilterChip,
+                    isSelected && styles.expertFilterChipActive,
+                  ]}
+                  onPress={() => setSelectedExpertCategory(category)}
+                >
+                  <Text
+                    style={[
+                      styles.expertFilterChipText,
+                      isSelected && styles.expertFilterChipTextActive,
+                    ]}
+                  >
+                    {category}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
 
-          <View style={styles.howItWorksSection}>
-            <Text style={styles.howItWorksHeading}>How It Works</Text>
-
-            <View style={styles.stepsWrapper}>
-              {howItWorksSteps.map((step, index) => {
-                const isLast = index === howItWorksSteps.length - 1;
-
-                return (
-                  <View key={step.id} style={styles.stepRow}>
-                    <View style={styles.stepLeft}>
-                      <View style={styles.stepNumberCircle}>
-                        <Text style={styles.stepNumberText}>{step.id}</Text>
-                      </View>
-
-                      {!isLast && <View style={styles.stepLine} />}
-                    </View>
-
-                    <View style={styles.stepContent}>
-                      <Text style={styles.stepTitle}>{step.title}</Text>
-                      <Text style={styles.stepSubtitle}>{step.subtitle}</Text>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={styles.testimonialCard}>
-            <Text style={styles.testimonialQuoteMark}>99</Text>
-
-            <Text style={styles.testimonialText}>
-              "The home collection was seamless. I didn't have to miss work, and
-              my report was ready before my morning coffee the next day!"
-            </Text>
-
-            <View style={styles.testimonialFooter}>
-              <View style={styles.testimonialAvatarOuter}>
-                <SarahJenkinsIcon width={52} height={52} />
-              </View>
-
-              <View style={styles.testimonialInfo}>
-                <Text style={styles.testimonialName}>Sarah Jenkins</Text>
-                <Text style={styles.testimonialRole}>VERIFIED PATIENT</Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.upcomingEventsSection}>
-            <Text style={styles.upcomingEventsHeading}>Upcoming events</Text>
-
-            <FlatList
-              data={upcomingEvents}
-              keyExtractor={item => String(item.id)}
-              renderItem={renderEventCard}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.eventListContent}
-              snapToInterval={EVENT_CARD_WIDTH + 14}
-              decelerationRate="fast"
-            />
-          </View>
-
-          <View style={styles.certifiedPartnersCard}>
-            <Text style={styles.certifiedPartnersEyebrow}>
-              CERTIFIED LAB PARTNERS
-            </Text>
-
-            {certifiedLabPartners.map(item => {
-              const PartnerIcon = item.Icon;
-
-              return (
-                <View key={item.id} style={styles.certifiedPartnerRow}>
-                  <View style={styles.certifiedPartnerIconWrap}>
-                    <PartnerIcon width={24} height={24} />
-                  </View>
-                  <Text style={styles.certifiedPartnerText}>{item.title}</Text>
+          <View style={styles.expertsList}>
+            {filteredExperts.map(expert => (
+              <View key={expert.id} style={styles.expertCard}>
+                <View style={styles.expertAvatarCircle}>
+                  <Text style={styles.expertAvatarInitials}>
+                    {expert.initials}
+                  </Text>
                 </View>
-              );
-            })}
-          </View>
 
-          <View style={styles.activeVenuesSection}>
-            <Text style={styles.activeVenuesHeading}>
-              Active venues near you
+                <View style={styles.expertInfoCol}>
+                  <Text style={styles.expertName} numberOfLines={1}>
+                    {expert.name}
+                  </Text>
+                  <Text style={styles.expertRoleSubtitle} numberOfLines={2}>
+                    {expert.roleSubtitle}
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  style={styles.expertBookBtn}
+                  onPress={() =>
+                    navigation.navigate('DoctorDetailsScreen', {
+                      doctor: {
+                        name: expert.name,
+                        specialty: expert.specialty,
+                        timeSlot: expert.timeSlot,
+                        rating: expert.rating,
+                        avatarType: 'priya',
+                      },
+                    })
+                  }
+                >
+                  <Text style={styles.expertBookBtnText}>Book</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* YOUR HEALTH AT A GLANCE */}
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionHeading}>Your Health at a Glance</Text>
+          <Text style={styles.sectionSubheading}>
+            Manage your health, all in one place.
+          </Text>
+
+          <View style={styles.glanceGrid}>
+            {healthGlanceCards.map(card => (
+              <TouchableOpacity
+                key={card.id}
+                activeOpacity={0.85}
+                style={[
+                  styles.glanceCard,
+                  { width: glanceCardWidth, backgroundColor: card.bgColor },
+                ]}
+                onPress={card.onPress}
+              >
+                <MaterialCommunityIcons
+                  name={card.iconName as any}
+                  size={20}
+                  color={card.iconColor}
+                  style={styles.glanceIcon}
+                />
+                <Text style={styles.glanceTitle}>{card.title}</Text>
+                <Text style={styles.glanceSubtitle}>{card.subtitle}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* GYM NEAR YOU */}
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionHeading}>Gym near you</Text>
+
+          <View style={styles.gymCard}>
+            <View style={styles.gymTopRow}>
+              <Text style={styles.gymNameText} numberOfLines={1}>
+                PulseFit Gym &amp; Studio
+              </Text>
+              <View style={styles.gymOpenBadge}>
+                <Text style={styles.gymOpenBadgeText}>Open now</Text>
+              </View>
+            </View>
+
+            <Text style={styles.gymLocationText}>
+              Koregaon Park · 1.2 km away
+            </Text>
+            <Text style={styles.gymNextClassText}>
+              Next class: HIIT · 6:00 PM · 8 spots left
             </Text>
 
-            <FlatList
-              data={activeVenues}
-              keyExtractor={item => String(item.id)}
-              renderItem={renderActiveVenueCard}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.activeVenuesListContent}
-              snapToInterval={ACTIVE_VENUE_CARD_WIDTH + 14}
-              decelerationRate="fast"
-            />
+            <View style={styles.gymButtonsRow}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.gymCheckInBtn}
+                onPress={() =>
+                  Alert.alert(
+                    'Gym Check-in',
+                    'You are checked in at PulseFit Gym & Studio!',
+                  )
+                }
+              >
+                <Text style={styles.gymCheckInBtnText}>Check in</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.gymViewPlansBtn}
+                onPress={() => navigation.navigate('ComingSoonScreen')}
+              >
+                <Text style={styles.gymViewPlansBtnText}>View plans</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-          <View style={styles.healthcareFaqSection}>
-  <View style={styles.healthcareFaqTopRow}>
-    <Text style={styles.healthcareFaqSmallTitle}>Got Questions?</Text>
-
-<View style={styles.healthcareFaqHeaderRow}>
-  <TouchableOpacity activeOpacity={0.75} style={styles.healthcareBackBtn}>
-    <MaterialCommunityIcons name="arrow-left" size={26} color="#075BC8" />
-  </TouchableOpacity>
-
-  <View style={styles.healthcareAvatar}>
-    <HealthcareAvatar width={42} height={42} />
-  </View>
-
-  <Text style={styles.healthcareFaqTitle}>Healthcare</Text>
-
-  <TouchableOpacity activeOpacity={0.75} style={styles.healthcareBellBtn}>
-    <MaterialCommunityIcons
-      name="bell-outline"
-      size={24}
-      color="#075BC8"
-    />
-  </TouchableOpacity>
-</View>
-  </View>
-
-  <View style={styles.healthcareFaqList}>
-    {healthcareFaqs.map(renderHealthcareFaqItem)}
-  </View>
-</View>
         </View>
       </ScrollView>
 
-      <HealthBottomTabs activeTabKey="Home" onTabPress={handleHealthTabPress} />
-    </View>
+      <HealthBottomTabs
+        activeTabKey="Home"
+        onTabPress={handleBottomTabPress}
+        onCenterPress={handleGoToAppHome}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-
-  screen: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-
-  content: {
-    paddingBottom: 32,
-  },
-
-  hero: {
-    margin: 16,
-    borderRadius: 28,
-    paddingHorizontal: 22,
-    paddingTop: 26,
-    paddingBottom: 28,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-
-  heroLogoWrap: {
-    position: 'absolute',
-    top: 18,
-    right: 18,
-    zIndex: 2,
-  },
-
-  heroBadge: {
-    alignSelf: 'flex-start',
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    marginBottom: 26,
-  },
-
-  heroBadgeText: {
-    color: '#EAF3FF',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.7,
-    fontFamily: 'Manrope',
-  },
-
-  heroTitle: {
-    color: '#F8FAFC',
-    fontSize: 28,
-    lineHeight: 39,
-    fontWeight: '800',
-    marginBottom: 16,
-    fontFamily: 'Manrope',
-  },
-
-  heroSubtitle: {
-    color: 'rgba(226,238,255,0.92)',
-    fontSize: 15,
-    lineHeight: 26,
-    marginBottom: 28,
-    fontFamily: 'Manrope',
-  },
-
-  heroSubtitleStrong: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-  },
-
-  heroCta: {
-    minHeight: 68,
-    borderRadius: 34,
     backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 22,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
   },
 
-  heroCtaText: {
-    color: '#0B57BA',
-    fontSize: 17,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-  },
-
-  heroFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  heroFooterText: {
-    color: '#DCEBFF',
-    fontSize: 13.5,
-    fontWeight: '500',
-    marginLeft: 10,
-    fontFamily: 'Manrope',
-  },
-
-  appointmentSection: {
-    marginHorizontal: 20,
-    marginBottom: 20,
-    marginTop: 8,
-  },
-
-  appointmentHeader: {
+  /* HEADER */
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    paddingVertical: 6,
   },
-
-  appointmentTitle: {
-    color: '#0F172A',
-    fontSize: 19,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-  },
-
-  appointmentHeaderAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  appointmentAction: {
-    color: '#0B57BA',
-    fontSize: 15,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-    marginRight: 6,
-  },
-
-  appointmentCard: {
-    borderRadius: 28,
+  backHomeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
-    padding: 18,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 2,
-  },
-
-  appointmentCardRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-
-  appointmentInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-
-  appointmentDateBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-  },
-
-  appointmentDateDay: {
-    color: '#2563EB',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    fontFamily: 'Manrope',
-  },
-
-  appointmentDateNumber: {
-    color: '#0F172A',
-    fontSize: 24,
-    fontWeight: '800',
-    marginTop: 2,
-    fontFamily: 'Manrope',
-  },
-
-  appointmentMeta: {
-    flex: 1,
-  },
-
-  appointmentCardTitle: {
-    color: '#0F172A',
-    fontSize: 16,
-    fontWeight: '800',
-    marginBottom: 4,
-    fontFamily: 'Manrope',
-  },
-
-  appointmentCardSubtitle: {
-    color: '#475569',
-    fontSize: 14,
-    marginBottom: 8,
-    fontFamily: 'Manrope',
-  },
-
-  appointmentTimeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  appointmentTimeIcon: {
-    marginRight: 6,
-  },
-
-  appointmentCardTime: {
-    color: '#64748B',
-    fontSize: 14,
-    fontFamily: 'Manrope',
-  },
-
-  appointmentStatusPill: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  appointmentStatusConfirmed: {
-    backgroundColor: '#CCFBF1',
-  },
-
-  appointmentStatusPending: {
-    backgroundColor: '#E5E7EB',
-  },
-
-  appointmentStatusText: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    fontFamily: 'Manrope',
-  },
-
-  appointmentStatusConfirmedText: {
-    color: '#0F766E',
-    fontFamily: 'Manrope',
-  },
-
-  appointmentStatusPendingText: {
-    color: '#475569',
-    fontFamily: 'Manrope',
-  },
-
-  diagnosticSection: {
-    marginHorizontal: 0,
-    marginBottom: 20,
-    marginTop: 10,
-  },
-
-  diagnosticSectionHeader: {
-    marginBottom: 16,
-  },
-
-  diagnosticSectionTitle: {
-    color: '#0F172A',
-    fontSize: 19,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-    marginBottom: 4,
-  },
-
-  diagnosticSectionCaption: {
-    color: '#64748B',
-    fontSize: 15,
-    fontFamily: 'Manrope',
-  },
-
-  diagnosticGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'stretch',
-  },
-
-  diagnosticCard: {
-    width: '48%',
-    height: 178,
-    borderRadius: 28,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 14,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 2,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-
-  diagnosticCardSelected: {
-    borderColor: '#006EDC',
-    borderWidth: 2,
-    shadowColor: '#006EDC',
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
-  },
-
-  diagnosticBadge: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    height: 24,
-    backgroundColor: '#006EDC',
-    paddingHorizontal: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderTopRightRadius: 26,
-    borderBottomLeftRadius: 10,
-    zIndex: 10,
-  },
-
-  diagnosticBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 8,
-    lineHeight: 10,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-    letterSpacing: 0.1,
-  },
-
-  diagnosticCardTitle: {
-    color: '#0F172A',
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-    marginTop: 10,
-    marginBottom: 4,
-  },
-
-  diagnosticCardTitleSelected: {
-    color: '#0F172A',
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-    marginTop: 10,
-    marginBottom: 4,
-  },
-
-  diagnosticCardSubtitle: {
-    color: '#64748B',
-    fontSize: 14,
-    lineHeight: 18,
-    fontFamily: 'Manrope',
-    marginBottom: 0,
-  },
-
-  diagnosticCardSubtitleSelected: {
-    color: '#64748B',
-    fontSize: 14,
-    lineHeight: 18,
-    fontFamily: 'Manrope',
-    marginBottom: 0,
-  },
-
-  markersSection: {
-    backgroundColor: '#EFF4FF',
-    borderWidth: 1,
-    borderColor: '#D8E2FF',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 20,
-    marginTop: 2,
-  },
-
-  markersHeading: {
-    color: '#1A2438',
-    fontSize: 18,
-    lineHeight: 29,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-    marginBottom: 2,
-  },
-
-  markersSubheading: {
-    color: '#687489',
-    fontSize: 13,
-    lineHeight: 22,
-    fontFamily: 'Manrope',
-    marginBottom: 14,
-  },
-
-  selectAllCard: {
-    minHeight: 48,
-    width: 270,
-    alignSelf: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#CDD5E4',
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
-  },
-
-  selectAllLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  selectAllDivider: {
-    width: 1,
-    height: 26,
-    backgroundColor: '#D3DAE6',
-    marginHorizontal: 14,
-  },
-
-  checkedBox: {
-    width: 26,
-    height: 26,
-    borderRadius: 6,
-    backgroundColor: '#0E61C9',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
-
-  uncheckedBox: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#0E61C9',
-  },
-
-  selectAllText: {
-    color: '#1A2438',
-    fontSize: 15,
-    fontFamily: 'Manrope',
-    fontWeight: '500',
-  },
-
-  testsSelectedText: {
-    color: '#0E61C9',
-    fontSize: 15,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-  },
-
-  markerCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#006EDC',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-
-  markerCardUnselected: {
-    borderColor: '#D8E2FF',
-    opacity: 0.7,
-  },
-
-  markerIconOnly: {
-    width: 44,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-
-  markerContent: {
+  headerLeft: {
     flex: 1,
     paddingRight: 12,
+    justifyContent: 'center',
   },
-
-  markerTitle: {
-    color: 'black',
-    fontSize: 15,
-    lineHeight: 20,
+  greetingSub: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: '#64748B',
+    lineHeight: 16,
+  },
+  greetingName: {
+    fontSize: 19,
     fontWeight: '700',
-    fontFamily: 'Manrope',
-    marginBottom: 2,
+    color: '#0F172A',
+    letterSpacing: -0.3,
+    lineHeight: 24,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  bellCircleBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  notificationDot: {
+    position: 'absolute',
+    top: 10,
+    right: 12,
+    width: 7.5,
+    height: 7.5,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+  },
+  walletColBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 44,
+  },
+  walletAmountText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#111827',
+    marginTop: 2,
   },
 
-  markerSubtitle: {
-    color: '#5E6A7E',
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: 'Manrope',
+  /* SEARCH BAR */
+  searchPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  searchPillSpacer: {
+    marginTop: 14,
+  },
+  searchIcon: {
+    marginRight: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14.5,
+    color: '#111827',
+    paddingVertical: 0,
   },
 
-  markerSubtitleStrong: {
-    color: '#5E6A7E',
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
+  /* SCROLLABLE STEP COUNTER + ADS CAROUSEL */
+  heroCarouselSection: {
+    marginTop: 18,
   },
-
-  markerCheckedBox: {
-    width: 22,
-    height: 22,
-    borderRadius: 5,
-    backgroundColor: '#0E61C9',
+  heroCarouselScroll: {
+    marginHorizontal: -16,
+  },
+  heroCarouselContent: {
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  stepHeroCard: {
+    backgroundColor: '#80DEEA',
+    borderRadius: 20,
+    paddingHorizontal: 18,
+    paddingVertical: 18,
+    minHeight: 214,
+    justifyContent: 'space-between',
+    shadowColor: '#00838F',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  stepTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  stepLeftHalf: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  markerUncheckedBox: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#0E61C9',
-  },
-
-  howItWorksSection: {
-    paddingTop: 22,
-    paddingBottom: 8,
-    marginTop: 22,
-  },
-
-  howItWorksHeading: {
-    color: '#0F172A',
-    fontSize: 19,
-    lineHeight: 26,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-    marginBottom: 22,
-  },
-
-  stepsWrapper: {
-    paddingBottom: 6,
-  },
-
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    minHeight: 102,
-  },
-
-  stepLeft: {
-    width: 62,
+  stepRingWrap: {
+    width: STEP_RING_SIZE,
+    height: STEP_RING_SIZE,
     alignItems: 'center',
-    marginRight: 10,
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  stepRingCenter: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepRingPercentText: {
+    fontSize: 25,
+    fontWeight: '800',
+    color: '#042F2E',
+    lineHeight: 28,
+  },
+  stepRingSubText: {
+    fontSize: 13.5,
+    fontWeight: '500',
+    color: '#042F2E',
+    marginTop: 1,
+  },
+  stepRightHalf: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingLeft: 8,
+  },
+  stepHeaderLabel: {
+    fontSize: 15.5,
+    fontWeight: '500',
+    color: '#042F2E',
+  },
+  stepCountLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginTop: 3,
+  },
+  stepBigValue: {
+    fontSize: 34,
+    fontWeight: '800',
+    color: '#042F2E',
+    letterSpacing: -0.6,
+    lineHeight: 38,
+    flexShrink: 1,
+  },
+  stepUnitLabel: {
+    fontSize: 17,
+    fontWeight: '500',
+    color: '#042F2E',
+  },
+  stepMetaLine: {
+    fontSize: 14.5,
+    fontWeight: '500',
+    color: '#042F2E',
+    marginTop: 4,
+  },
+  stepMetricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    marginTop: 14,
+  },
+  stepMetricItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  stepMetricText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#042F2E',
+  },
+  stepButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 14,
+  },
+  stepActionBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#00838F',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#006064',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  stepActionBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 
-  stepNumberCircle: {
+  /* SCROLLABLE AD & OFFER CARDS */
+  adOfferCard: {
+    borderRadius: 20,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    minHeight: 208,
+    justifyContent: 'space-between',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  adOfferTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  adOfferBadgePill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  adOfferBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#006064',
+    letterSpacing: 0.6,
+  },
+  adOfferIconCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#0062C7',
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 2,
   },
-
-  stepContent: {
-    flex: 1,
-    paddingTop: 7,
-    paddingBottom: 16,
-  },
-
-  stepNumberText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-  },
-
-  stepLine: {
-    width: 1.4,
-    flex: 1,
-    backgroundColor: '#CAD3E3',
-    marginTop: 0,
-  },
-
-  stepTitle: {
-    color: '#0F172A',
-    fontSize: 19,
-    lineHeight: 26,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-    marginBottom: 4,
-  },
-
-  stepSubtitle: {
-    color: '#475569',
-    fontSize: 15,
-    lineHeight: 24,
-    fontWeight: '400',
-    fontFamily: 'Manrope',
-  },
-
-  testimonialCard: {
-    marginTop: 10,
-    marginBottom: 18,
-    backgroundColor: '#E0F4F6',
-    borderRadius: 30,
-    paddingTop: 28,
-    paddingHorizontal: 28,
-    paddingBottom: 26,
-  },
-
-  testimonialQuoteMark: {
-    color: '#82AEB3',
-    fontSize: 26,
-    lineHeight: 34,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-    marginBottom: 8,
-  },
-
-  testimonialText: {
-    color: '#007487',
+  adOfferTitle: {
     fontSize: 20,
-    lineHeight: 30,
+    fontWeight: '800',
+    color: '#042F2E',
+    lineHeight: 25,
+    marginTop: 8,
+  },
+  adOfferSubtitle: {
+    fontSize: 12.5,
     fontWeight: '500',
-    fontFamily: 'Manrope',
-    marginBottom: 28,
-  },
-
-  testimonialFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  testimonialAvatarOuter: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    backgroundColor: 'transparent',
-    marginRight: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.16,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-    overflow: 'hidden',
-  },
-
-  testimonialInfo: {
-    flex: 1,
-  },
-
-  testimonialName: {
-    color: '#006E75',
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-  },
-
-  testimonialRole: {
-    color: '#4D9FA8',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    fontFamily: 'Manrope',
-  },
-
-  upcomingEventsSection: {
-    marginTop: 6,
-    marginBottom: 20,
-  },
-
-  certifiedPartnersCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 24,
-    paddingTop: 22,
-    paddingBottom: 20,
-    marginBottom: 20,
-    alignItems: 'center',
-  },
-
-  certifiedPartnersEyebrow: {
-    color: '#64748B',
-    fontSize: 16,
+    color: '#0F766E',
     lineHeight: 18,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-    letterSpacing: 2.2,
-    marginBottom: 18,
+    marginTop: 4,
   },
-
-  certifiedPartnerRow: {
+  adOfferFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-start',
-    width: 170,
-    minHeight: 42,
-    marginBottom: 12,
-  },
-
-  certifiedPartnerIconWrap: {
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 18,
-  },
-
-  certifiedPartnerText: {
-    color: '#8D96A5',
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-    flexShrink: 0,
-  },
-
-  upcomingEventsHeading: {
-    color: '#0F172A',
-    fontSize: 19,
-    lineHeight: 22,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-    marginBottom: 10,
-  },
-
-  eventSliderWrapper: {
-    width: '100%',
-    position: 'relative',
-    overflow: 'visible',
-  },
-
-  eventSlide: {
-    width: '100%',
-  },
-  eventListContent: {
-    paddingRight: 20,
-  },
-
-  eventCard: {
-    width: EVENT_CARD_WIDTH,
-    backgroundColor: '#F8FAFF',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    overflow: 'hidden',
-    marginRight: 14,
-  },
-
-  eventBannerWrap: {
-    width: EVENT_CARD_WIDTH,
-    height: 130,
-    backgroundColor: '#FFFFFF',
-    overflow: 'hidden',
-  },
-
-  eventContent: {
-    paddingHorizontal: 16,
-    paddingTop: 22,
-    paddingBottom: 22,
-  },
-
-  eventTitle: {
-    color: '#0F172A',
-    fontSize: 17,
-    lineHeight: 21,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-    marginBottom: 8,
-  },
-
-  eventDescription: {
-    color: '#475569',
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: '400',
-    fontFamily: 'Manrope',
-    marginBottom: 12,
-  },
-
-  eventMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 5,
-  },
-
-  eventMetaText: {
-    color: '#475569',
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: '500',
-    fontFamily: 'Manrope',
-    marginLeft: 4,
-  },
-
-  eventButton: {
-    height: 38,
-    borderRadius: 5,
-    backgroundColor: '#0B63CE',
-    alignItems: 'center',
-    justifyContent: 'center',
     marginTop: 12,
   },
-
-  eventButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
+  adOfferCtaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#00838F',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    shadowColor: '#006064',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  activeVenuesSection: {
-  marginTop: 4,
-  marginBottom: 24,
-},
+  adOfferCtaText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  carouselDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 10,
+  },
+  carouselDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#CBD5E1',
+  },
+  carouselDotActive: {
+    width: 18,
+    backgroundColor: '#00838F',
+  },
 
-activeVenuesHeading: {
-  color: '#0F172A',
-  fontSize: 19,
-  lineHeight: 22,
-  fontWeight: '800',
-  fontFamily: 'Manrope',
-  marginBottom: 10,
-},
+  /* SECTIONS */
+  sectionBlock: {
+    marginTop: 26,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionHeading: {
+    fontSize: 16.5,
+    fontWeight: '700',
+    color: '#111827',
+    letterSpacing: -0.2,
+  },
+  sectionSubheading: {
+    fontSize: 12.5,
+    color: '#4B5563',
+    marginTop: 2,
+  },
 
-activeVenuesListContent: {
-  paddingRight: 20,
-},
+  /* OUR SERVICES (3 per row, icon + label only, no background card) */
+  servicesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 10,
+    columnGap: 10,
+    marginTop: 14,
+  },
+  serviceIconTile: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+  },
+  serviceIconWrap: {
+    width: 60,
+    height: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  serviceIconLabel: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#111827',
+    textAlign: 'center',
+  },
 
-activeVenueCard: {
-  width: ACTIVE_VENUE_CARD_WIDTH,
-  backgroundColor: '#F8FAFF',
-  borderRadius: 18,
-  borderWidth: 1,
-  borderColor: '#CBD5E1',
-  overflow: 'hidden',
-  marginRight: 14,
-},
+  /* TALK TO AN EXPERT */
+  allExpertsLink: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#00838F',
+    textDecorationLine: 'underline',
+  },
+  expertsFilterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  expertFilterChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  expertFilterChipActive: {
+    backgroundColor: '#00838F',
+    borderColor: '#00838F',
+  },
+  expertFilterChipText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#111827',
+  },
+  expertFilterChipTextActive: {
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  expertsList: {
+    marginTop: 14,
+    gap: 10,
+  },
+  expertCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  expertAvatarCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#DFE3FA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  expertAvatarInitials: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#312E81',
+  },
+  expertInfoCol: {
+    flex: 1,
+    marginLeft: 12,
+    marginRight: 10,
+  },
+  expertName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  expertRoleSubtitle: {
+    fontSize: 12.5,
+    fontWeight: '400',
+    color: '#4B5563',
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  expertBookBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#00838F',
+    backgroundColor: '#00838F',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  expertBookBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
 
-activeVenueBannerWrap: {
-  width: ACTIVE_VENUE_CARD_WIDTH,
-  height: 165,
-  backgroundColor: '#FFFFFF',
-  overflow: 'hidden',
-  position: 'relative',
-  borderTopLeftRadius: 18,
-  borderTopRightRadius: 18,
-},
-activeVenueContent: {
-  paddingHorizontal: 16,
-  paddingTop: 20,
-  paddingBottom: 22,
-},
-activeVenueButton: {
-  height: 36,
-  borderRadius: 10,
-  backgroundColor: '#0B63CE',
-  alignItems: 'center',
-  justifyContent: 'center',
-  marginTop: 12,
-},
+  /* YOUR HEALTH AT A GLANCE */
+  glanceGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginTop: 14,
+  },
+  glanceCard: {
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    minHeight: 112,
+    justifyContent: 'flex-start',
+  },
+  glanceIcon: {
+    marginBottom: 8,
+  },
+  glanceTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  glanceSubtitle: {
+    fontSize: 12.5,
+    color: '#4B5563',
+    lineHeight: 17,
+    marginTop: 3,
+  },
 
-activeVenueRatingPill: {
-  position: 'absolute',
-  top: 10,
-  right: 10,
-  minWidth: 58,
-  height: 28,
-  borderRadius: 14,
-  backgroundColor: '#EAF4FF',
-  flexDirection: 'row',
-  alignItems: 'center',
-  justifyContent: 'center',
-  paddingHorizontal: 9,
-},
-
-activeVenueRatingText: {
-  color: '#0F172A',
-  fontSize: 14,
-  lineHeight: 16,
-  fontWeight: '700',
-  fontFamily: 'Manrope',
-  marginLeft: 4,
-},
-healthcareFaqSection: {
-  marginTop: 4,
-  marginBottom: 28,
-  backgroundColor: '#FFFFFF',
-},
-
-healthcareFaqTopRow: {
-  backgroundColor: '#FFFFFF',
-},
-
-healthcareFaqSmallTitle: {
-  color: '#111827',
-  fontSize: 19,
-  lineHeight: 25,
-  fontWeight: '800',
-  fontFamily: 'Manrope',
-  marginBottom: 14,
-  marginTop: 14,
-  marginLeft: 14,
-},
-
-healthcareFaqHeaderRow: {
-  height: 46,
-  flexDirection: 'row',
-  alignItems: 'center',
-},
-
-healthcareBackBtn: {
-  width: 34,
-  height: 34,
-  alignItems: 'center',
-  justifyContent: 'center',
-  marginRight: 10,
-},
-
-
-healthcareFaqTitle: {
-  flex: 1,
-  color: '#075BC8',
-  fontSize: 25,
-  lineHeight: 31,
-  fontWeight: '800',
-  fontFamily: 'Manrope',
-},
-
-healthcareBellBtn: {
-  width: 38,
-  height: 38,
-  alignItems: 'center',
-  justifyContent: 'center',
-},
-
-healthcareFaqList: {
-  marginTop: 14,
-  borderBottomWidth: 1,
-  borderBottomColor: '#E5E7EB',
-},
-
-healthcareFaqItem: {
-  borderBottomWidth: 1,
-  borderBottomColor: '#E5E7EB',
-},
-
-healthcareFaqQuestionRow: {
-  minHeight: 65,
-  flexDirection: 'row',
-  alignItems: 'center',
-  paddingHorizontal: 14,
-  backgroundColor: '#FFFFFF',
-},
-
-healthcareFaqQuestionRowActive: {
-  backgroundColor: '#EFF4FF',
-},
-
-healthcareFaqQuestionText: {
-  flex: 1,
-  color: '#3F3F46',
-  fontSize: 15,
-  lineHeight: 21,
-  fontWeight: '700',
-  fontFamily: 'Manrope',
-  marginLeft: 18,
-},
-
-healthcareFaqAnswerBox: {
-  backgroundColor: '#EFF4FF',
-  paddingLeft: 49,
-  paddingRight: 22,
-  paddingBottom: 20,
-},
-
-healthcareFaqAnswerText: {
-  color: '#27272A',
-  fontSize: 15,
-  lineHeight: 26,
-  fontWeight: '400',
-  fontFamily: 'Manrope',
-},
-healthcareAvatar: {
-  width: 42,
-  height: 42,
-  borderRadius: 21,
-  marginRight: 10,
-  overflow: 'hidden',
-  alignItems: 'center',
-  justifyContent: 'center',
-},
+  /* GYM NEAR YOU */
+  gymCard: {
+    marginTop: 12,
+    backgroundColor: '#B2EBF2',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+  },
+  gymTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  gymNameText: {
+    flex: 1,
+    fontSize: 16.5,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  gymOpenBadge: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  gymOpenBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  gymLocationText: {
+    fontSize: 13,
+    fontWeight: '400',
+    color: '#0F766E',
+    marginTop: 4,
+  },
+  gymNextClassText: {
+    fontSize: 13,
+    fontWeight: '400',
+    color: '#0F766E',
+    marginTop: 10,
+  },
+  gymButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 16,
+  },
+  gymCheckInBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#00838F',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#00838F',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  gymCheckInBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  gymViewPlansBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#00838F',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gymViewPlansBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#00838F',
+  },
 });
-

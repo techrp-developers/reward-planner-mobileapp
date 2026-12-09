@@ -1,567 +1,500 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  FlatList,
+  Alert,
+  Dimensions,
+  Image,
   Modal,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 
-import HealthcareAvatar from '../../assets/icons/healthcare-avatar.svg';
 import type { HealthStackParamList } from '../../navigation/types';
+
+const CbcImg = require('../../assets/images/cbc.png');
+const LftImg = require('../../assets/images/lft.png');
 
 type Props = NativeStackScreenProps<HealthStackParamList, 'BookAppointment'>;
 
-const venues = [
-  {
-    id: 'north-suburban',
-    name: 'North Suburban Clinic',
-    address: '890 Oak Ridge Pkwy',
-    distance: '3.8 miles',
-    isSelected: false,
+interface CartTestItem {
+  id: string;
+  title: string;
+  reportTimeText: string;
+  reportHrs: string;
+  price: number;
+  originalPrice: number;
+  image: any;
+}
+
+const ALL_TEST_DEFS: Record<string, CartTestItem> = {
+  cbc: {
+    id: 'cbc',
+    title: 'CBC (Complete Blood Count)',
+    reportTimeText: 'Report in ',
+    reportHrs: '7 hrs',
+    price: 309,
+    originalPrice: 389,
+    image: CbcImg,
   },
-  {
-    id: 'city-lab',
-    name: 'City Lab Center',
-    address: '452 Medical Plaza, Suite 100',
-    distance: '1.2 miles',
-    isSelected: true,
+  lft: {
+    id: 'lft',
+    title: 'LFT(Liver Function Test)',
+    reportTimeText: 'Report in ',
+    reportHrs: '7 hrs',
+    price: 300,
+    originalPrice: 779,
+    image: LftImg,
   },
-] as const;
+  cbc_2: {
+    id: 'cbc_2',
+    title: 'CBC (Complete Blood Count)',
+    reportTimeText: 'Report in ',
+    reportHrs: '7 hrs',
+    price: 250,
+    originalPrice: 389,
+    image: CbcImg,
+  },
+  lft_2: {
+    id: 'lft_2',
+    title: 'LFT(Liver Function Test)',
+    reportTimeText: 'Report in ',
+    reportHrs: '7 hrs',
+    price: 300,
+    originalPrice: 779,
+    image: LftImg,
+  },
+};
 
-const morningSlots = [
-  '08:30 AM',
-  '09:30 AM',
-  '10:00 AM',
-  '10:30 AM',
-  '11:00 AM',
-  '11:30 AM',
-] as const;
+export default function BookAppointment({ navigation, route }: Props) {
+  const insets = useSafeAreaInsets();
 
-const afternoonSlots = [
-  '02:00 PM',
-  '02:30 PM',
-  '03:30 PM',
-  '04:00 PM',
-  '04:30 PM',
-  '05:00 PM',
-] as const;
-
-export default function BookAppointment({ navigation }: Props) {
-  const today = useMemo(() => new Date(), []);
-  const { width: screenWidth } = useWindowDimensions();
-  const dateListRef = useRef<FlatList>(null);
-  const [selectedVenueId, setSelectedVenueId] = useState('city-lab');
-  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
-  const [isConfirmModalVisible, setIsConfirmModalVisible] = useState(false);
-  const dateOptions = useMemo(() => {
-    const year = today.getFullYear();
-    const month = today.getMonth();
-    const totalDays = new Date(year, month + 1, 0).getDate();
-
-    return Array.from({ length: totalDays }, (_, index) => {
-      const date = new Date(year, month, index + 1);
-
-      return {
-        id: `${year}-${month + 1}-${index + 1}`,
-        day: date.toLocaleDateString('en-US', { weekday: 'short' }),
-        date: String(index + 1),
-        monthLabel: date.toLocaleDateString('en-US', {
-          month: 'long',
-          year: 'numeric',
-        }),
-      };
-    });
-  }, [today]);
-  const [selectedDateId, setSelectedDateId] = useState(dateOptions[today.getDate() - 1]?.id);
-
-  const selectedDateIndex = dateOptions.findIndex(
-    option => option.id === selectedDateId,
-  );
-  const monthLabel = dateOptions[0]?.monthLabel ?? '';
-  const DATE_CARD_WIDTH = 68;
-  const DATE_CARD_GAP = 10;
-  const dateSidePadding = Math.max((screenWidth - 28 - DATE_CARD_WIDTH) / 2, 0);
-
-  const handleGoBack = useCallback(() => {
-    navigation.goBack();
-  }, [navigation]);
-
-  const handleOpenConfirmModal = useCallback(() => {
-    setIsConfirmModalVisible(true);
-  }, []);
-
-  const handleCloseConfirmModal = useCallback(() => {
-    setIsConfirmModalVisible(false);
-  }, []);
-
-  const handleOpenBookings = useCallback(() => {
-    navigation.navigate('UpcomingEvenetsScreen');
-  }, [navigation]);
-
-  const selectedVenue = venues.find(venue => venue.id === selectedVenueId);
-  const selectedDate = dateOptions.find(option => option.id === selectedDateId);
-
-  useEffect(() => {
-    if (selectedDateIndex < 0) {
-      return;
+  // Initial cart items from navigation route, fallback to CBC test matching mockup
+  const initialItems = useMemo(() => {
+    const passed = route.params?.cartItems;
+    if (passed && passed.length > 0) {
+      return passed;
     }
+    return ['cbc'];
+  }, [route.params?.cartItems]);
 
-    const timeoutId = setTimeout(() => {
-      dateListRef.current?.scrollToIndex({
-        index: selectedDateIndex,
-        animated: false,
-        viewPosition: 0.5,
-      });
+  const [cartItemIds, setCartItemIds] = useState<string[]>(initialItems);
+  const [patientCounts, setPatientCounts] = useState<Record<string, number>>(
+    route.params?.patientCounts || { cbc: 1 },
+  );
+
+  const [selectedDelivery, setSelectedDelivery] = useState<'faster' | 'standard'>('faster');
+  const [isPatientModalVisible, setIsPatientModalVisible] = useState(false);
+  const [selectedItemForPatient, setSelectedItemForPatient] = useState<string | null>(null);
+  const [isBillSummaryVisible, setIsBillSummaryVisible] = useState(false);
+
+  const mergedDefs = useMemo(() => {
+    const custom = route.params?.customTestDefs;
+    if (!custom) return ALL_TEST_DEFS;
+    const out: Record<string, CartTestItem> = { ...ALL_TEST_DEFS };
+    Object.values(custom).forEach(def => {
+      out[def.id] = { ...def, image: CbcImg };
+    });
+    return out;
+  }, [route.params?.customTestDefs]);
+
+  // Active cart items array
+  const activeItems = useMemo(() => {
+    return cartItemIds
+      .map(id => mergedDefs[id] || ALL_TEST_DEFS.cbc)
+      .filter(Boolean);
+  }, [cartItemIds, mergedDefs]);
+
+  // Total patient count
+  const totalPatients = useMemo(() => {
+    return cartItemIds.reduce((sum, id) => sum + (patientCounts[id] || 1), 0);
+  }, [cartItemIds, patientCounts]);
+
+  // Pricing calculation
+  const itemsTotal = useMemo(() => {
+    return cartItemIds.reduce((sum, id) => {
+      const def = mergedDefs[id] || ALL_TEST_DEFS.cbc;
+      const count = patientCounts[id] || 1;
+      return sum + def.price * count;
     }, 0);
+  }, [cartItemIds, mergedDefs, patientCounts]);
 
-    return () => clearTimeout(timeoutId);
-  }, [selectedDateIndex]);
+  const deliveryFee = selectedDelivery === 'faster' ? 29 : 0;
+  const platformFee = itemsTotal > 0 ? 0 : 0; // matching exactly ₹338 (309 + 29 = 338)
+  const finalTotal = itemsTotal > 0 ? itemsTotal + deliveryFee + platformFee : 0;
+
+  const handleOpenPatientModal = useCallback((testId: string) => {
+    setSelectedItemForPatient(testId);
+    setIsPatientModalVisible(true);
+  }, []);
+
+  const handleSelectPatientCount = useCallback(
+    (count: number) => {
+      if (selectedItemForPatient) {
+        setPatientCounts(prev => ({ ...prev, [selectedItemForPatient]: count }));
+      }
+      setIsPatientModalVisible(false);
+    },
+    [selectedItemForPatient],
+  );
+
+  const handleRemoveItem = useCallback(
+    (testId: string) => {
+      setCartItemIds(prev => prev.filter(id => id !== testId));
+      setPatientCounts(prev => {
+        const copy = { ...prev };
+        delete copy[testId];
+        return copy;
+      });
+      setIsPatientModalVisible(false);
+    },
+    [],
+  );
+
+  const handleContinue = useCallback(() => {
+    Alert.alert(
+      'Proceed to Booking',
+      `Total payable: ₹${finalTotal}. Proceed to select slot & patient details?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Confirm',
+          onPress: () => {
+            Alert.alert('Booking Confirmed', 'Your home sample collection is scheduled successfully!', [
+              {
+                text: 'View Bookings',
+                onPress: () => navigation.navigate('AppointmentsScreen'),
+              },
+            ]);
+          },
+        },
+      ],
+    );
+  }, [finalTotal, navigation]);
+
+  const handleAddAddress = useCallback(() => {
+    Alert.alert('Address', 'Deliver sample collection to: Pune, Maharashtra, India', [
+      { text: 'OK' },
+    ]);
+  }, []);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+
+      {/* TOP HEADER (< Cart) */}
       <View style={styles.header}>
         <TouchableOpacity
-          activeOpacity={0.8}
-          style={styles.headerIconButton}
-          onPress={handleGoBack}
+          activeOpacity={0.7}
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
         >
-          <MaterialCommunityIcons name="arrow-left" size={22} color="#0A63C9" />
+          <MaterialCommunityIcons name="chevron-left" size={26} color="#111827" />
         </TouchableOpacity>
-
-        <View style={styles.headerTitleWrap}>
-          <View style={styles.headerAvatar}>
-            <HealthcareAvatar width={32} height={32} />
-          </View>
-          <Text style={styles.headerTitle}>Book Appointment</Text>
-        </View>
-
-        <TouchableOpacity activeOpacity={0.8} style={styles.headerIconButton}>
-          <MaterialCommunityIcons
-            name="bell-outline"
-            size={21}
-            color="#0A63C9"
-          />
-        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Cart</Text>
       </View>
 
       <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 16) + 90 },
+        ]}
       >
-        <View style={styles.searchRow}>
-          <View style={styles.searchInputWrap}>
-            <MaterialCommunityIcons name="magnify" size={18} color="#94A3B8" />
-            <TextInput
-              placeholder="Search events..."
-              placeholderTextColor="#94A3B8"
-              style={styles.searchInput}
-            />
-          </View>
-
-          <TouchableOpacity activeOpacity={0.85} style={styles.filterButton}>
-            <MaterialCommunityIcons
-              name="filter-variant"
-              size={18}
-              color="#334155"
-            />
-            <Text style={styles.filterButtonText}>Filter</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Select Nearest Lab</Text>
-          <View style={styles.locationRow}>
-            <MaterialCommunityIcons
-              name="crosshairs-gps"
-              size={14}
-              color="#0A63C9"
-            />
-            <Text style={styles.locationText}>Current Location</Text>
-          </View>
-        </View>
-
-        {venues.map(venue => {
-          const isSelected = venue.id === selectedVenueId;
-
-          return (
+        {activeItems.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <MaterialCommunityIcons name="cart-off" size={60} color="#94A3B8" />
+            <Text style={styles.emptyTitle}>Your cart is empty</Text>
+            <Text style={styles.emptySubtitle}>
+              Explore our wide range of lab tests & checkup packages.
+            </Text>
             <TouchableOpacity
-              key={venue.id}
-              activeOpacity={0.9}
-              style={[
-                styles.venueCard,
-                isSelected && styles.venueCardSelected,
-              ]}
-              onPress={() => setSelectedVenueId(venue.id)}
+              activeOpacity={0.85}
+              style={styles.exploreBtn}
+              onPress={() => navigation.goBack()}
             >
-              <View
-                style={[
-                  styles.venueIconWrap,
-                  isSelected && styles.venueIconWrapSelected,
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name={isSelected ? 'hospital-box' : 'shield-check-outline'}
-                  size={18}
-                  color={isSelected ? '#FFFFFF' : '#4B6DAA'}
-                />
-              </View>
-
-              <View style={styles.venueTextWrap}>
-                <Text style={styles.venueTitle}>{venue.name}</Text>
-                <Text style={styles.venueAddress}>{venue.address}</Text>
-                {isSelected && (
-                  <View style={styles.selectedVenueRow}>
-                    <MaterialCommunityIcons
-                      name="check-circle"
-                      size={12}
-                      color="#0A63C9"
-                    />
-                    <Text style={styles.selectedVenueText}>Selected Venue</Text>
-                  </View>
-                )}
-              </View>
-
-              <View style={styles.distancePill}>
-                <Text style={styles.distanceText}>{venue.distance}</Text>
-              </View>
+              <Text style={styles.exploreBtnText}>Explore Tests</Text>
             </TouchableOpacity>
-          );
-        })}
+          </View>
+        ) : (
+          <>
+            {/* SECTION 1: Test Added */}
+            <Text style={styles.sectionHeaderTitle}>Test Added</Text>
 
-        <View style={styles.dateHeader}>
-          <Text style={styles.sectionTitle}>Select Date</Text>
-          <Text style={styles.monthText}>{monthLabel}</Text>
-        </View>
+            {activeItems.map(item => {
+              const currentCount = patientCounts[item.id] || 1;
+              return (
+                <View key={item.id} style={styles.testCard}>
+                  {/* Big visual illustration */}
+                  <Image source={item.image} style={styles.testCardImage} resizeMode="cover" />
 
-        <FlatList
-          ref={dateListRef}
-          horizontal
-          data={dateOptions}
-          keyExtractor={item => item.id}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.dateListContent,
-            { paddingHorizontal: dateSidePadding },
-          ]}
-          getItemLayout={(_, index) => ({
-            length: DATE_CARD_WIDTH + DATE_CARD_GAP,
-            offset: (DATE_CARD_WIDTH + DATE_CARD_GAP) * index,
-            index,
-          })}
-          onScrollToIndexFailed={() => {}}
-          renderItem={({ item, index }) => {
-            const isSelected = item.id === selectedDateId;
+                  {/* Card Details */}
+                  <View style={styles.testCardBody}>
+                    <View style={styles.testTitleRow}>
+                      <Text style={styles.testTitle} numberOfLines={2}>
+                        {item.title}
+                      </Text>
+                      <View style={styles.testPriceWrap}>
+                        <Text style={styles.testPriceBold}>₹{item.price}</Text>
+                        <Text style={styles.testPriceStrikethrough}>₹{item.originalPrice}</Text>
+                      </View>
+                    </View>
 
-            return (
+                    <Text style={styles.reportTimeLabel}>
+                      {item.reportTimeText}
+                      <Text style={styles.reportTimeHighlighted}>{item.reportHrs}</Text>
+                    </Text>
+
+                    {/* Patient Dropdown Button (Light Faint Green background, green text and icon) */}
+                    <TouchableOpacity
+                      activeOpacity={0.88}
+                      style={styles.patientSelectBtn}
+                      onPress={() => handleOpenPatientModal(item.id)}
+                    >
+                      <Text style={styles.patientSelectBtnText}>
+                        {currentCount} Patient{currentCount > 1 ? 's' : ''}
+                      </Text>
+                      <View style={styles.patientChevronCircle}>
+                        <MaterialCommunityIcons name="chevron-down" size={15} color="#047857" />
+                      </View>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+
+            {/* DASHED DIVIDER */}
+            <View style={styles.dashedDivider} />
+
+            {/* SECTION 2: Faster Report */}
+            <View style={styles.fasterReportSection}>
+              <Text style={styles.fasterReportTitle}>Faster Report</Text>
+              <Text style={styles.fasterReportSubtitle}>
+                All of the tests in your cart are eligible for faster reports
+              </Text>
+
+              {/* Delivery Options 2 columns */}
+              <View style={styles.deliveryCardsRow}>
+                {/* Faster Delivery Option */}
+                <TouchableOpacity
+                  activeOpacity={0.88}
+                  style={[
+                    styles.deliveryCard,
+                    selectedDelivery === 'faster' && styles.deliveryCardActive,
+                  ]}
+                  onPress={() => setSelectedDelivery('faster')}
+                >
+                  <View style={styles.deliveryCardHeader}>
+                    <Text style={styles.deliveryCardTitle}>Faster Delivery</Text>
+                    <View
+                      style={[
+                        styles.radioCircleOuter,
+                        selectedDelivery === 'faster' && styles.radioCircleOuterActive,
+                      ]}
+                    >
+                      {selectedDelivery === 'faster' && <View style={styles.radioCircleInner} />}
+                    </View>
+                  </View>
+                  <Text style={styles.fasterDeliveryHours}>7 hrs</Text>
+                  <View style={styles.deliveryCardDivider} />
+                  <Text style={styles.deliveryPriceText}>
+                    <Text style={styles.deliveryPriceBold}>₹29 </Text>per patient
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Standard Delivery Option */}
+                <TouchableOpacity
+                  activeOpacity={0.88}
+                  style={[
+                    styles.deliveryCard,
+                    selectedDelivery === 'standard' && styles.deliveryCardActive,
+                  ]}
+                  onPress={() => setSelectedDelivery('standard')}
+                >
+                  <View style={styles.deliveryCardHeader}>
+                    <Text style={styles.deliveryCardTitle}>Standard Delivery</Text>
+                    <View
+                      style={[
+                        styles.radioCircleOuter,
+                        selectedDelivery === 'standard' && styles.radioCircleOuterActive,
+                      ]}
+                    >
+                      {selectedDelivery === 'standard' && <View style={styles.radioCircleInner} />}
+                    </View>
+                  </View>
+                  <Text style={styles.standardDeliveryHours}>10 hrs</Text>
+                  <View style={styles.deliveryCardDivider} />
+                  <Text style={styles.deliveryPriceText}>
+                    <Text style={styles.deliveryPriceBold}>₹29 </Text>per patient
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Add Address link */}
               <TouchableOpacity
-                activeOpacity={0.9}
-                style={[
-                  styles.dateCard,
-                  index !== dateOptions.length - 1 && styles.dateCardGap,
-                  isSelected && styles.dateCardSelected,
-                ]}
-                onPress={() => {
-                  setSelectedDateId(item.id);
-                  dateListRef.current?.scrollToIndex({
-                    index,
-                    animated: true,
-                    viewPosition: 0.5,
-                  });
-                }}
+                activeOpacity={0.7}
+                style={styles.addAddressRow}
+                onPress={handleAddAddress}
               >
-                <Text
-                  style={[
-                    styles.dateDayText,
-                    isSelected && styles.dateTextSelected,
-                  ]}
-                >
-                  {item.day}
-                </Text>
-                <Text
-                  style={[
-                    styles.dateNumberText,
-                    isSelected && styles.dateTextSelected,
-                  ]}
-                >
-                  {item.date}
-                </Text>
+                <Text style={styles.addAddressText}>Add Address</Text>
               </TouchableOpacity>
-            );
-          }}
-        />
-
-        <View style={styles.slotsHeader}>
-          <Text style={styles.sectionTitle}>Available slots</Text>
-          <Text style={styles.monthText}>October 2026</Text>
-        </View>
-
-        <View style={styles.slotSection}>
-          <View style={styles.slotLabelRow}>
-            <MaterialCommunityIcons
-              name="weather-sunny"
-              size={17}
-              color="#4F46E5"
-            />
-            <Text style={styles.slotLabelText}>Morning Slots</Text>
-          </View>
-
-          <View style={styles.slotGrid}>
-            {morningSlots.map(slot => {
-              const isSelected = selectedSlot === slot;
-
-              return (
-                <TouchableOpacity
-                  key={slot}
-                  activeOpacity={0.9}
-                  style={[
-                    styles.slotCard,
-                    isSelected && styles.slotCardSelected,
-                  ]}
-                  onPress={() => setSelectedSlot(slot)}
-                >
-                  <Text
-                    style={[
-                      styles.slotText,
-                      isSelected && styles.slotTextSelected,
-                    ]}
-                  >
-                    {slot}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        <View style={styles.slotSection}>
-          <View style={styles.slotLabelRow}>
-            <MaterialCommunityIcons
-              name="weather-sunset"
-              size={17}
-              color="#0F766E"
-            />
-            <Text style={styles.slotLabelText}>Afternoon Slots</Text>
-          </View>
-
-          <View style={styles.slotGrid}>
-            {afternoonSlots.map(slot => {
-              const isSelected = selectedSlot === slot;
-
-              return (
-                <TouchableOpacity
-                  key={slot}
-                  activeOpacity={0.9}
-                  style={[
-                    styles.slotCard,
-                    isSelected && styles.slotCardSelected,
-                  ]}
-                  onPress={() => setSelectedSlot(slot)}
-                >
-                  <Text
-                    style={[
-                      styles.slotText,
-                      isSelected && styles.slotTextSelected,
-                    ]}
-                  >
-                    {slot}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        <TouchableOpacity
-          activeOpacity={0.9}
-          style={styles.confirmButton}
-          onPress={handleOpenConfirmModal}
-        >
-          <Text style={styles.confirmButtonText}>Confirm Appointment</Text>
-        </TouchableOpacity>
-
-        <View style={styles.infoCard}>
-          <View style={styles.infoIconWrap}>
-            <MaterialCommunityIcons
-              name="briefcase-check-outline"
-              size={18}
-              color="#0A63C9"
-            />
-          </View>
-          <View style={styles.infoTextWrap}>
-            <Text style={styles.infoTitle}>Pre-visit Prep</Text>
-            <Text style={styles.infoDescription}>
-              Please refrain from eating 8 hours prior to your blood work for
-              accurate results.
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.infoCard}>
-          <View style={styles.infoIconWrap}>
-            <MaterialCommunityIcons
-              name="shield-check"
-              size={18}
-              color="#0F766E"
-            />
-          </View>
-          <View style={styles.infoTextWrap}>
-            <Text style={styles.infoTitle}>Insurance Verified</Text>
-            <Text style={styles.infoDescription}>
-              Your current plan covers 100% of this laboratory diagnostic
-              screening.
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.infoCard}>
-          <View style={styles.infoIconWrap}>
-            <MaterialCommunityIcons
-              name="map-outline"
-              size={18}
-              color="#4F46E5"
-            />
-          </View>
-          <View style={styles.infoTextWrap}>
-            <Text style={styles.infoTitle}>Live Traffic</Text>
-            <Text style={styles.infoDescription}>
-              Traffic is currently light. Estimated travel time is 8 minutes
-              from your location.
-            </Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          activeOpacity={0.9}
-          style={styles.calendarButton}
-          onPress={handleOpenBookings}
-        >
-          <Text style={styles.calendarButtonText}>View calendar</Text>
-        </TouchableOpacity>
+            </View>
+          </>
+        )}
       </ScrollView>
 
+      {/* STICKY BOTTOM BAR */}
+      {activeItems.length > 0 && (
+        <View
+          style={[
+            styles.bottomStickyBar,
+            { paddingBottom: Math.max(insets.bottom, 12) + 6 },
+          ]}
+        >
+          <View style={styles.bottomPriceCol}>
+            <Text style={styles.bottomPriceBold}>₹{finalTotal}</Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => setIsBillSummaryVisible(true)}
+            >
+              <Text style={styles.seeBillSummaryText}>See bill summary</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Continue button in Green shade (#047857) */}
+          <TouchableOpacity
+            activeOpacity={0.88}
+            style={styles.continueButton}
+            onPress={handleContinue}
+          >
+            <Text style={styles.continueButtonText}>Continue</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* SELECT NUMBER OF PATIENTS BOTTOM SHEET MODAL (Image 1) */}
       <Modal
-        visible={isConfirmModalVisible}
-        transparent
+        visible={isPatientModalVisible}
+        transparent={true}
         animationType="fade"
-        onRequestClose={handleCloseConfirmModal}
+        onRequestClose={() => setIsPatientModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.modalCloseButton}
-              onPress={handleCloseConfirmModal}
-            >
-              <MaterialCommunityIcons
-                name="close"
-                size={18}
-                color="#0F172A"
-              />
-            </TouchableOpacity>
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity
+            style={styles.modalBackdrop}
+            activeOpacity={1}
+            onPress={() => setIsPatientModalVisible(false)}
+          />
+          <View
+            style={[
+              styles.patientSheetContainer,
+              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+            ]}
+          >
+            <Text style={styles.patientSheetTitle}>Select your number of patients</Text>
+            <View style={styles.patientSheetDivider} />
 
-            <View style={styles.modalSuccessIcon}>
-              <MaterialCommunityIcons
-                name="check"
-                size={34}
-                color="#FFFFFF"
-              />
+            {/* Options 1 to 5 */}
+            {[1, 2, 3, 4, 5].map(num => {
+              const currentCount = selectedItemForPatient
+                ? patientCounts[selectedItemForPatient] || 1
+                : 1;
+              const isSelected = currentCount === num;
+              return (
+                <TouchableOpacity
+                  key={num}
+                  activeOpacity={0.7}
+                  style={styles.patientOptionRow}
+                  onPress={() => handleSelectPatientCount(num)}
+                >
+                  <Text style={styles.patientOptionNumber}>{num}</Text>
+                  <View
+                    style={[
+                      styles.patientRadioCircle,
+                      isSelected && styles.patientRadioCircleActive,
+                    ]}
+                  >
+                    {isSelected && (
+                      <MaterialCommunityIcons name="check" size={14} color="#FFFFFF" />
+                    )}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+
+            <View style={styles.patientSheetDivider} />
+
+            {/* Remove Action */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={styles.patientRemoveBtn}
+              onPress={() => {
+                if (selectedItemForPatient) {
+                  handleRemoveItem(selectedItemForPatient);
+                }
+              }}
+            >
+              <MaterialCommunityIcons name="delete-outline" size={19} color="#EF4444" />
+              <Text style={styles.patientRemoveBtnText}>Remove</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* BILL SUMMARY MODAL */}
+      <Modal
+        visible={isBillSummaryVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setIsBillSummaryVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity
+            style={styles.modalBackdrop}
+            activeOpacity={1}
+            onPress={() => setIsBillSummaryVisible(false)}
+          />
+          <View
+            style={[
+              styles.billSheetContainer,
+              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+            ]}
+          >
+            <Text style={styles.billSheetTitle}>Bill Summary</Text>
+            <View style={styles.billDivider} />
+
+            <View style={styles.billRow}>
+              <Text style={styles.billRowLabel}>
+                Item Total ({totalPatients} patient{totalPatients > 1 ? 's' : ''})
+              </Text>
+              <Text style={styles.billRowValue}>₹{itemsTotal}</Text>
             </View>
 
-            <Text style={styles.modalTitle}>Confirm Appointment</Text>
-            <Text style={styles.modalSubtitle}>
-              Please review your checkup details
-            </Text>
+            <View style={styles.billRow}>
+              <Text style={styles.billRowLabel}>
+                {selectedDelivery === 'faster' ? 'Faster Delivery (7 hrs)' : 'Standard Delivery (10 hrs)'}
+              </Text>
+              <Text style={styles.billRowValue}>₹{deliveryFee}</Text>
+            </View>
 
-            <View style={styles.modalInfoCard}>
-              <View style={styles.modalInfoRow}>
-                <View style={styles.modalInfoIconWrap}>
-                  <MaterialCommunityIcons
-                    name="briefcase-check-outline"
-                    size={16}
-                    color="#0A63C9"
-                  />
-                </View>
-                <View style={styles.modalInfoTextWrap}>
-                  <Text style={styles.modalInfoLabel}>Service</Text>
-                  <Text style={styles.modalInfoValue}>Blood Checkup</Text>
-                </View>
-              </View>
+            <View style={styles.billDivider} />
 
-              <View style={styles.modalInfoRow}>
-                <View style={styles.modalInfoIconWrap}>
-                  <MaterialCommunityIcons
-                    name="map-marker-outline"
-                    size={16}
-                    color="#0A63C9"
-                  />
-                </View>
-                <View style={styles.modalInfoTextWrap}>
-                  <Text style={styles.modalInfoLabel}>Facility</Text>
-                  <Text style={styles.modalInfoValue}>
-                    {selectedVenue?.name ?? 'City Lab Center'}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.modalDateTimeRow}>
-                <View style={styles.modalDateTimeCard}>
-                  <View style={styles.modalDateTimeIconWrap}>
-                    <MaterialCommunityIcons
-                      name="calendar-month-outline"
-                      size={15}
-                      color="#0A63C9"
-                    />
-                  </View>
-                  <View>
-                    <Text style={styles.modalDateTimeTopText}>
-                      {selectedDate?.day ?? 'Wed'} {selectedDate?.date ?? '18'},
-                    </Text>
-                    <Text style={styles.modalDateTimeBottomText}>
-                      {today.getFullYear()}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.modalDateTimeCard}>
-                  <View style={styles.modalDateTimeIconWrap}>
-                    <MaterialCommunityIcons
-                      name="clock-outline"
-                      size={15}
-                      color="#0A63C9"
-                    />
-                  </View>
-                  <View>
-                    <Text style={styles.modalDateTimeTopText}>
-                      {selectedSlot ?? '--:--'}
-                    </Text>
-                    <Text style={styles.modalDateTimeBottomText}>AM</Text>
-                  </View>
-                </View>
-              </View>
+            <View style={styles.billRowTotal}>
+              <Text style={styles.billTotalLabel}>Grand Total</Text>
+              <Text style={styles.billTotalValue}>₹{finalTotal}</Text>
             </View>
 
             <TouchableOpacity
-              activeOpacity={0.9}
-              style={styles.modalPrimaryButton}
+              activeOpacity={0.88}
+              style={styles.billCloseBtn}
+              onPress={() => setIsBillSummaryVisible(false)}
             >
-              <Text style={styles.modalPrimaryButtonText}>Confirm details</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.9}
-              style={styles.modalSecondaryButton}
-              onPress={handleCloseConfirmModal}
-            >
-              <Text style={styles.modalSecondaryButtonText}>Edit Details</Text>
+              <Text style={styles.billCloseBtnText}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -575,526 +508,457 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
-  screen: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  content: {
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 28,
-  },
   header: {
-    height: 58,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F8FAFC',
   },
-  headerIconButton: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitleWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 2,
-  },
-  headerAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
+  backButton: {
+    padding: 4,
+    marginRight: 8,
+    marginLeft: -4,
   },
   headerTitle: {
-    color: '#0A63C9',
     fontSize: 17,
-    fontWeight: '800',
-    fontFamily: 'Manrope',
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    marginBottom: 26,
-  },
-  searchInputWrap: {
-    flex: 1,
-    height: 46,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#FFFFFF',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    marginRight: 10,
-  },
-  searchInput: {
-    flex: 1,
+    fontWeight: '700',
     color: '#0F172A',
-    fontSize: 13,
-    fontFamily: 'Manrope',
-    marginLeft: 6,
-    paddingVertical: 0,
   },
-  filterButton: {
-    height: 46,
-    minWidth: 92,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  filterButtonText: {
-    color: '#0F172A',
-    fontSize: 14,
-    fontWeight: '600',
-    fontFamily: 'Manrope',
-    marginLeft: 6,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 18,
-  },
-  sectionTitle: {
-    color: '#1E293B',
-    fontSize: 19,
-    lineHeight: 22,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-  },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  locationText: {
-    color: '#0A63C9',
-    fontSize: 14,
-    lineHeight: 14,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-    marginLeft: 4,
-  },
-  venueCard: {
-    minHeight: 82,
-    marginBottom: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#D5DEED',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  venueCardSelected: {
-    borderColor: '#0A63C9',
-    backgroundColor: '#FCFDFF',
-  },
-  venueIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    backgroundColor: '#E7EEFB',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  venueIconWrapSelected: {
-    backgroundColor: '#0A63C9',
-  },
-  venueTextWrap: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  venueTitle: {
-    color: '#1E293B',
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-    marginBottom: 2,
-  },
-  venueAddress: {
-    color: '#6B7280',
-    fontSize: 14,
-    lineHeight: 18,
-    fontFamily: 'Manrope',
-  },
-  selectedVenueRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 3,
-  },
-  selectedVenueText: {
-    color: '#0A63C9',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
-    fontFamily: 'Manrope',
-    marginLeft: 4,
-  },
-  distancePill: {
-    minWidth: 64,
-    height: 22,
-    borderRadius: 999,
-    backgroundColor: '#DCEBFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  distanceText: {
-    color: '#0A63C9',
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-  },
-  dateHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 26,
-    marginBottom: 19,
-  },
-  monthText: {
-    color: '#6B7280',
-    fontSize: 14,
-    lineHeight: 16,
-    fontFamily: 'Manrope',
-  },
-  dateListContent: {
-    paddingRight: 14,
-  },
-  dateCard: {
-    width: 68,
-    height: 74,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#D5DEED',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dateCardGap: {
-    marginRight: 10,
-  },
-  dateCardSelected: {
-    backgroundColor: '#0A63C9',
-    borderColor: '#0A63C9',
-  },
-  dateDayText: {
-    color: '#6B7280',
-    fontSize: 12,
-    lineHeight: 16,
-    fontFamily: 'Manrope',
-    marginBottom: 6,
-  },
-  dateNumberText: {
-    color: '#1E293B',
-    fontSize: 26,
-    lineHeight: 30,
-    fontWeight: '500',
-    fontFamily: 'Manrope',
-  },
-  dateTextSelected: {
-    color: '#FFFFFF',
-  },
-  slotsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 36,
-    marginBottom: 18,
-  },
-  slotSection: {
-    marginBottom: 14,
-  },
-  slotLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  slotLabelText: {
-    color: '#1E293B',
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '600',
-    fontFamily: 'Manrope',
-    marginLeft: 8,
-  },
-  slotGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  slotCard: {
-    width: '30.5%',
-    height: 40,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  slotCardSelected: {
-    backgroundColor: '#79E2E8',
-    borderColor: '#0A63C9',
-  },
-  slotText: {
-    color: '#0F172A',
-    fontSize: 14,
-    lineHeight: 16,
-    fontFamily: 'Manrope',
-  },
-  slotTextSelected: {
-    color: '#0A63C9',
-    fontWeight: '600',
-  },
-  confirmButton: {
-    height: 42,
-    borderRadius: 10,
-    backgroundColor: '#0A63C9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    marginBottom: 18,
-  },
-  confirmButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-  },
-  infoCard: {
-    minHeight: 108,
-    backgroundColor: '#DCE9FF',
-    borderRadius: 12,
+  scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 16,
+    paddingTop: 14,
+  },
+
+  /* EMPTY STATE */
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 80,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginTop: 16,
+  },
+  emptySubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 6,
+    paddingHorizontal: 32,
+    lineHeight: 18,
+  },
+  exploreBtn: {
+    marginTop: 20,
+    backgroundColor: '#047857',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  exploreBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+
+  /* SECTION 1: Test Added */
+  sectionHeaderTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#111827',
     marginBottom: 12,
   },
-  infoIconWrap: {
+  testCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 16,
+  },
+  testCardImage: {
+    width: '100%',
+    height: 165,
+    backgroundColor: '#F8FAFC',
+  },
+  testCardBody: {
+    padding: 12,
+  },
+  testTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  testTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    lineHeight: 19,
+  },
+  testPriceWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  testPriceBold: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  testPriceStrikethrough: {
+    fontSize: 11.5,
+    color: '#94A3B8',
+    textDecorationLine: 'line-through',
+    marginLeft: 5,
+  },
+  reportTimeLabel: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  reportTimeHighlighted: {
+    color: '#EF4444',
+    fontWeight: '600',
+  },
+
+  /* Patient Dropdown Button (Light faint green bg) */
+  patientSelectBtn: {
+    height: 38,
+    borderRadius: 8,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+  },
+  patientSelectBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#047857',
+    letterSpacing: -0.2,
+  },
+  patientChevronCircle: {
     width: 22,
     height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  infoTextWrap: {
-    paddingRight: 4,
-  },
-  infoTitle: {
-    color: '#1E293B',
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '600',
-    fontFamily: 'Manrope',
-    marginBottom: 8,
-  },
-  infoDescription: {
-    color: '#6B7280',
-    fontSize: 13,
-    lineHeight: 20,
-    fontFamily: 'Manrope',
-  },
-  calendarButton: {
-    height: 42,
-    borderRadius: 12,
-    borderWidth: 1.4,
-    borderColor: '#0A63C9',
+    borderRadius: 11,
     backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  /* DASHED DIVIDER */
+  dashedDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+    borderStyle: 'dashed',
+    marginVertical: 18,
+  },
+
+  /* SECTION 2: Faster Report */
+  fasterReportSection: {
     marginTop: 2,
   },
-  calendarButtonText: {
-    color: '#0A63C9',
-    fontSize: 16,
-    lineHeight: 20,
+  fasterReportTitle: {
+    fontSize: 15,
     fontWeight: '700',
-    fontFamily: 'Manrope',
+    color: '#111827',
+  },
+  fasterReportSubtitle: {
+    fontSize: 12,
+    color: '#4B5563',
+    marginTop: 4,
+    marginBottom: 14,
+    lineHeight: 17,
+  },
+  deliveryCardsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  deliveryCard: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    padding: 12,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  deliveryCardActive: {
+    borderColor: '#047857',
+    borderWidth: 1.5,
+    shadowOpacity: 0.08,
+    elevation: 2,
+  },
+  deliveryCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  deliveryCardTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#111827',
+    flex: 1,
+    marginRight: 4,
+    lineHeight: 16,
+  },
+  radioCircleOuter: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: '#4B5563',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  radioCircleOuterActive: {
+    borderColor: '#047857',
+  },
+  radioCircleInner: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: '#047857',
+  },
+  fasterDeliveryHours: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#047857',
+    marginTop: 4,
+  },
+  standardDeliveryHours: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#111827',
+    marginTop: 4,
+  },
+  deliveryCardDivider: {
+    height: 1,
+    backgroundColor: '#E5E7EB',
+    marginVertical: 10,
+    width: '75%',
+  },
+  deliveryPriceText: {
+    fontSize: 12,
+    color: '#4B5563',
+  },
+  deliveryPriceBold: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  addAddressRow: {
+    alignSelf: 'flex-end',
+    marginTop: 16,
+    paddingVertical: 4,
+  },
+  addAddressText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#F74619',
+  },
+
+  /* STICKY BOTTOM BAR */
+  bottomStickyBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 5,
+    elevation: 10,
+  },
+  bottomPriceCol: {
+    justifyContent: 'center',
+  },
+  bottomPriceBold: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#111827',
+  },
+  seeBillSummaryText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#F74619',
+    marginTop: 2,
+  },
+  continueButton: {
+    backgroundColor: '#047857',
+    borderRadius: 8,
+    paddingHorizontal: 32,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#047857',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  continueButtonText: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+
+  /* MODAL SHARED */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'flex-end',
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.34)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
   },
-  modalCard: {
-    width: '100%',
-    maxWidth: 390,
-    minHeight: 520,
-    maxHeight: 700,
-    borderRadius: 14,
+
+  /* SELECT NUMBER OF PATIENTS MODAL (Image 1) */
+  patientSheetContainer: {
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingTop: 18,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+  patientSheetTitle: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: '#111827',
+    textAlign: 'center',
     paddingBottom: 14,
   },
-  modalCloseButton: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2,
+  patientSheetDivider: {
+    height: 1,
+    backgroundColor: '#F3F4F6',
+    marginVertical: 6,
   },
-  modalSuccessIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#0A63C9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginTop: 8,
-    marginBottom: 14,
-  },
-  modalTitle: {
-    color: '#0F172A',
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '700',
-    fontFamily: 'Manrope',
-    textAlign: 'center',
-  },
-  modalSubtitle: {
-    color: '#6B7280',
-    fontSize: 11,
-    lineHeight: 16,
-    fontFamily: 'Manrope',
-    textAlign: 'center',
-    marginTop: 2,
-    marginBottom: 16,
-  },
-  modalInfoCard: {
-    backgroundColor: '#F8FBFF',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingTop: 10,
-    paddingBottom: 10,
-    marginBottom: 14,
-  },
-  modalInfoRow: {
+  patientOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EAF2FF',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    marginBottom: 8,
+    justifyContent: 'space-between',
+    paddingVertical: 12,
   },
-  modalInfoIconWrap: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    backgroundColor: '#DCEBFF',
+  patientOptionNumber: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  patientRadioCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: '#9CA3AF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    backgroundColor: '#FFFFFF',
   },
-  modalInfoTextWrap: {
-    flex: 1,
+  patientRadioCircleActive: {
+    borderColor: '#047857',
+    backgroundColor: '#047857',
   },
-  modalInfoLabel: {
-    color: '#64748B',
-    fontSize: 10,
-    lineHeight: 12,
-    fontFamily: 'Manrope',
-    marginBottom: 2,
+  patientRemoveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    marginTop: 4,
   },
-  modalInfoValue: {
-    color: '#0F172A',
-    fontSize: 12,
-    lineHeight: 16,
+  patientRemoveBtnText: {
+    fontSize: 14.5,
     fontWeight: '600',
-    fontFamily: 'Manrope',
+    color: '#EF4444',
   },
-  modalDateTimeRow: {
+
+  /* BILL SUMMARY MODAL */
+  billSheetContainer: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+  },
+  billSheetTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  billDivider: {
+    height: 1,
+    backgroundColor: '#E2E8F0',
+    marginVertical: 10,
+  },
+  billRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    paddingVertical: 6,
   },
-  modalDateTimeCard: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EAF2FF',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-  },
-  modalDateTimeIconWrap: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    backgroundColor: '#DCEBFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 8,
-  },
-  modalDateTimeTopText: {
-    color: '#0F172A',
-    fontSize: 10.5,
-    lineHeight: 14,
-    fontWeight: '600',
-    fontFamily: 'Manrope',
-  },
-  modalDateTimeBottomText: {
+  billRowLabel: {
+    fontSize: 13.5,
     color: '#475569',
-    fontSize: 10.5,
-    lineHeight: 14,
-    fontFamily: 'Manrope',
   },
-  modalPrimaryButton: {
-    height: 40,
+  billRowValue: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  billRowTotal: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+  },
+  billTotalLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  billTotalValue: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  billCloseBtn: {
+    marginTop: 14,
+    backgroundColor: '#047857',
     borderRadius: 8,
-    backgroundColor: '#0A63C9',
+    paddingVertical: 12,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
   },
-  modalPrimaryButtonText: {
+  billCloseBtnText: {
     color: '#FFFFFF',
     fontSize: 14,
-    lineHeight: 18,
     fontWeight: '700',
-    fontFamily: 'Manrope',
-  },
-  modalSecondaryButton: {
-    height: 38,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#D8E2F1',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalSecondaryButtonText: {
-    color: '#0A63C9',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '500',
-    fontFamily: 'Manrope',
   },
 });
