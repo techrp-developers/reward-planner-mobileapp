@@ -1,0 +1,241 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StatusBar,
+  StyleSheet, Text, TextInput, TextInputProps, TouchableOpacity, View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBottomTabsInset } from '../../../../../bottombar/BottomTabsInsetContext';
+import { useNavigation } from '@react-navigation/native';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useServicesTheme } from '../../../utils/useServicesTheme';
+import { toMFError } from '../../../api/MutualFundInvestAPI';
+
+export const useMF = () => {
+  const t = useServicesTheme();
+  return t;
+};
+
+/** Page frame: back arrow, title, optional pull-to-refresh. */
+export function MFScreen({
+  title, children, onRefresh, refreshing, footer, scroll = true,
+}: {
+  title: string; children: React.ReactNode; onRefresh?: () => void; refreshing?: boolean;
+  footer?: React.ReactNode; scroll?: boolean;
+}) {
+  const t = useMF();
+  const navigation = useNavigation();
+  // The app's bottom tab bar overlays Services screens; clear it when shown,
+  // otherwise clear the system navigation bar / home indicator.
+  const tabInset = useBottomTabsInset();
+  const safeBottom = useSafeAreaInsets().bottom;
+  const bottomInset = tabInset > 0 ? tabInset : safeBottom;
+  const body = scroll ? (
+    <ScrollView
+      contentContainerStyle={[s.content, !footer && { paddingBottom: 32 + bottomInset }]}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={t.colors.primary} /> : undefined}
+    >
+      {children}
+    </ScrollView>
+  ) : <View style={[s.content, s.flex, !footer && { paddingBottom: 16 + bottomInset }]}>{children}</View>;
+  return (
+    <SafeAreaView style={[s.flex, { backgroundColor: t.colors.background }]} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle={t.isDark ? 'light-content' : 'dark-content'} backgroundColor={t.colors.background} />
+      <View style={[s.header, { borderBottomColor: t.colors.divider }]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12} accessibilityLabel="Go back">
+          <MaterialCommunityIcons name="arrow-left" size={24} color={t.colors.text} />
+        </TouchableOpacity>
+        <Text style={[s.headerTitle, { color: t.colors.text }]} numberOfLines={1}>{title}</Text>
+      </View>
+      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {body}
+        {footer ? <View style={[s.footer, { borderTopColor: t.colors.divider, backgroundColor: t.colors.background, paddingBottom: 16 + bottomInset }]}>{footer}</View> : null}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+export const Card = ({ children, onPress, style }: { children: React.ReactNode; onPress?: () => void; style?: object }) => {
+  const t = useMF();
+  const Wrapper: any = onPress ? TouchableOpacity : View;
+  return (
+    <Wrapper
+      activeOpacity={0.85}
+      onPress={onPress}
+      style={[s.card, { backgroundColor: t.colors.surface, borderColor: t.colors.border }, style]}
+    >
+      {children}
+    </Wrapper>
+  );
+};
+
+export const H = ({ children }: { children: React.ReactNode }) => {
+  const t = useMF();
+  return <Text style={[s.h, { color: t.colors.textStrong }]}>{children}</Text>;
+};
+
+export const Muted = ({ children, style }: { children: React.ReactNode; style?: object }) => {
+  const t = useMF();
+  return <Text style={[s.muted, { color: t.colors.muted }, style]}>{children}</Text>;
+};
+
+export const Btn = ({
+  label, onPress, loading, disabled, variant = 'primary',
+}: { label: string; onPress: () => void; loading?: boolean; disabled?: boolean; variant?: 'primary' | 'outline' | 'danger' }) => {
+  const t = useMF();
+  const off = disabled || loading;
+  const bg = variant === 'primary' ? t.colors.primary : variant === 'danger' ? '#DC2626' : 'transparent';
+  const color = variant === 'outline' ? t.colors.primary : '#FFFFFF';
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={off}
+      activeOpacity={0.85}
+      style={[s.btn, { backgroundColor: bg, borderColor: variant === 'outline' ? t.colors.primary : bg, opacity: off ? 0.55 : 1 }]}
+    >
+      {loading ? <ActivityIndicator color={color} /> : <Text style={[s.btnText, { color }]}>{label}</Text>}
+    </TouchableOpacity>
+  );
+};
+
+export const Field = ({
+  label, error, ...rest
+}: { label: string; error?: string | null } & TextInputProps) => {
+  const t = useMF();
+  return (
+    <View style={s.field}>
+      <Text style={[s.label, { color: t.colors.muted }]}>{label}</Text>
+      <TextInput
+        placeholderTextColor={t.colors.subtle}
+        {...rest}
+        style={[s.input, { color: t.colors.text, backgroundColor: t.colors.surface, borderColor: error ? '#DC2626' : t.colors.border }]}
+      />
+      {error ? <Text style={s.error}>{error}</Text> : null}
+    </View>
+  );
+};
+
+/** Single-choice chips, e.g. gender or payment mode. */
+export function Chips<T extends string | number>({
+  options, value, onChange,
+}: { options: { value: T; label: string }[]; value: T | null | undefined; onChange: (v: T) => void }) {
+  const t = useMF();
+  return (
+    <View style={s.chips}>
+      {options.map(o => {
+        const on = o.value === value;
+        return (
+          <TouchableOpacity
+            key={String(o.value)}
+            onPress={() => onChange(o.value)}
+            style={[s.chip, { borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.primarySoft : t.colors.surface }]}
+          >
+            <Text style={{ color: on ? t.colors.primary : t.colors.text, fontWeight: on ? '700' : '500', fontSize: 13 }}>{o.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+const TONES: Record<string, string> = {
+  good: '#16A34A', warn: '#D97706', bad: '#DC2626', info: '#2563EB',
+};
+const toneFor = (status: string) => {
+  if (/^(ACTIVE|DONE|SUCCESS|APPROVED|SUBMITTED|REGISTERED)$/.test(status)) return 'good';
+  if (/FAIL|REJECT|CANCEL/.test(status)) return 'bad';
+  if (/PENDING|SUBMITTING|UNKNOWN|VERIFYING|INITIATED|AWAITING|LOCKED/.test(status)) return 'warn';
+  return 'info';
+};
+export const Pill = ({ status, label }: { status: string; label?: string }) => {
+  const c = TONES[toneFor(status)];
+  return (
+    <View style={[s.pill, { backgroundColor: `${c}1F` }]}>
+      <Text style={{ color: c, fontSize: 11, fontWeight: '700' }}>{(label ?? status).replace(/_/g, ' ')}</Text>
+    </View>
+  );
+};
+
+export const Row = ({ k, v }: { k: string; v?: string | null }) => {
+  const t = useMF();
+  if (!v) return null;
+  return (
+    <View style={s.row}>
+      <Text style={[s.muted, { color: t.colors.muted }]}>{k}</Text>
+      <Text style={[s.rowV, { color: t.colors.text }]}>{v}</Text>
+    </View>
+  );
+};
+
+export const ErrorBox = ({ message, onRetry }: { message: string; onRetry?: () => void }) => (
+  <View style={s.errBox}>
+    <Text style={s.errText}>{message}</Text>
+    {onRetry ? <TouchableOpacity onPress={onRetry}><Text style={s.retry}>Try again</Text></TouchableOpacity> : null}
+  </View>
+);
+
+export const Loading = () => {
+  const t = useMF();
+  return <View style={s.center}><ActivityIndicator size="large" color={t.colors.primary} /></View>;
+};
+
+/** Loads on mount and on demand; keeps a friendly error string. */
+export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const run = useCallback(async (pull = false) => {
+    pull ? setRefreshing(true) : setLoading(true);
+    try {
+      setData(await loader());
+      setError(null);
+    } catch (e) {
+      setError(toMFError(e, 'Something went wrong.').message);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  useEffect(() => { run(); }, [run]);
+  return { data, error, loading, refreshing, reload: () => run(false), pull: () => run(true), setData };
+}
+
+/** Runs `fn` on screen focus (so lists refresh after returning from a flow). */
+export function useOnFocus(fn: () => void) {
+  const navigation = useNavigation();
+  useEffect(() => navigation.addListener('focus', fn), [navigation, fn]);
+}
+
+export const inr = (v: string | null | undefined) => {
+  if (!v) return '—';
+  const n = Number(v);
+  return Number.isFinite(n) ? `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : v;
+};
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  content: { padding: 16, paddingBottom: 32, gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  headerTitle: { fontSize: 18, fontWeight: '700', flex: 1 },
+  footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
+  card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
+  h: { fontSize: 16, fontWeight: '700' },
+  muted: { fontSize: 13, lineHeight: 18 },
+  btn: { borderWidth: 1, borderRadius: 12, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  btnText: { fontSize: 15, fontWeight: '700' },
+  field: { gap: 4 },
+  label: { fontSize: 12, fontWeight: '600' },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 15 },
+  error: { color: '#DC2626', fontSize: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+  pill: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  rowV: { fontSize: 13, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
+  errBox: { backgroundColor: '#FEE2E2', borderRadius: 10, padding: 12, gap: 6 },
+  errText: { color: '#991B1B', fontSize: 13 },
+  retry: { color: '#991B1B', fontWeight: '700', fontSize: 13 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
+});

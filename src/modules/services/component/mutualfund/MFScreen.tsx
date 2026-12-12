@@ -175,6 +175,22 @@ const ListHeader = memo<Props>(({ navigation }) => {
       </View>
     </LinearGradient>
 
+    <TouchableOpacity
+      activeOpacity={0.88}
+      onPress={() => navigation.navigate('MFInvestHome')}
+      style={{
+        marginHorizontal: 16, marginTop: 16, padding: 14, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 12,
+        backgroundColor: servicesTheme.colors.primarySoft, borderWidth: 1, borderColor: servicesTheme.colors.border,
+      }}
+    >
+      <MaterialCommunityIcons name="trending-up" size={26} color={servicesTheme.colors.primary} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: servicesTheme.colors.textStrong, fontWeight: '700', fontSize: 15 }}>Invest in mutual funds</Text>
+        <Text style={{ color: servicesTheme.colors.muted, fontSize: 12 }}>Open an account, buy funds, start a SIP</Text>
+      </View>
+      <MaterialCommunityIcons name="chevron-right" size={22} color={servicesTheme.colors.primary} />
+    </TouchableOpacity>
+
     <FAQSection navigation={navigation} />
 
     <View style={styles.sectionHeadingRow}>

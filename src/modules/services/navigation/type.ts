@@ -114,6 +114,19 @@ export type HomeStackParamList = {
   ArticleDetails: { articleId: number; sectionId: number };
   MFInvestorsDetail: { categoryId: number };
   MFSectionArticles: { sectionId: number; sectionTitle: string };
+  // Mutual fund investing (/v1/mf)
+  MFInvestHome: undefined;
+  MFKyc: undefined;
+  MFAccountForm: { pan?: string } | undefined;
+  MFFatca: undefined;
+  MFConsent: undefined;
+  MFSchemes: undefined;
+  MFBuy: { scheme: import('../api/MutualFundInvestAPI').MFScheme };
+  MFPaymentStatus: { paymentId: number; orderId: number };
+  MFOrders: undefined;
+  MFOrderDetail: { orderId: number };
+  MFPlans: undefined;
+  MFBanks: undefined;
   AddressSelect: { fromCart?: boolean; manageOnly?: boolean } | undefined;
   AddressDetails:
     | undefined
