@@ -11,6 +11,7 @@ import {
   KNOWN_CHANNEL_IDS,
   NOTIFICATION_ACCENT_COLOR,
   NOTIFICATION_LARGE_ICON,
+  NOTIFICATION_PRESS_ACTION,
   NOTIFICATION_SMALL_ICON,
   OFFERS_CHANNEL_ID,
   UPDATES_CHANNEL_ID,
@@ -104,15 +105,18 @@ export const buildLocalNotification = (message: RemoteMessage): Notification | n
         message.notification?.android?.channelId ?? message.data?.android_channel_id,
       ),
       smallIcon: NOTIFICATION_SMALL_ICON,
-      largeIcon: NOTIFICATION_LARGE_ICON,
+      // Match Android's own rendering of FCM image notifications (background):
+      // the collapsed row shows the image as a thumbnail, and the expanded
+      // Big Picture hides it (style.largeIcon null) so it is not shown twice.
+      largeIcon: imageUrl ?? NOTIFICATION_LARGE_ICON,
       color: NOTIFICATION_ACCENT_COLOR,
-      pressAction: { id: "default" },
+      pressAction: { ...NOTIFICATION_PRESS_ACTION },
       ...(Platform.OS === "android" ? {
         showTimestamp: true,
         timestamp: message.sentTime || Date.now(),
       } : {}),
       style: imageUrl
-        ? { type: AndroidStyle.BIGPICTURE, picture: imageUrl, summary: body }
+        ? { type: AndroidStyle.BIGPICTURE, picture: imageUrl, summary: body, largeIcon: null }
         : { type: AndroidStyle.BIGTEXT, text: body },
     },
   };
@@ -148,10 +152,13 @@ export const displayLocalNotification = async (notification: Notification) => {
       // Keep the same ID and channel if Notifee cannot build the picture.
     }
   }
+  // Text-only fallback: the brand mark again, since the image thumbnail is
+  // exactly what could not be loaded.
   await notifee.displayNotification({
     ...notification,
     android: {
       ...notification.android,
+      largeIcon: NOTIFICATION_LARGE_ICON,
       style: { type: AndroidStyle.BIGTEXT, text: notification.body || "" },
     },
   });

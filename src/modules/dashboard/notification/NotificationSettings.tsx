@@ -17,6 +17,7 @@ import { useAppTheme } from "../../../theme/ThemeContext";
 import OrderHeading from "../../ecommerce/constants/heading/OrderHeading";
 import {
   buildQuietHoursUpdate,
+  CONSENT_DISCLOSURE_VERSION,
   getNotificationPreferences,
   updateNotificationPreferences,
   type NotificationPreferences,
@@ -193,8 +194,13 @@ function NotificationSettings() {
   };
 
   // Only an explicit toggle by the user changes consent, and only that field is sent.
+  // The disclosure version records which wording the employee saw (server consent audit).
   const handleToggle = (field: ConsentField, value: boolean) =>
-    savePreferences(field, { [field]: value }, "Could not save your choice. Please try again.");
+    savePreferences(
+      field,
+      { [field]: value, consent_disclosure_version: CONSENT_DISCLOSURE_VERSION },
+      "Could not save your choice. Please try again.",
+    );
 
   const handleQuietHours = (start: string | null, end: string | null) => {
     const update = buildQuietHoursUpdate(start, end);
@@ -209,7 +215,9 @@ function NotificationSettings() {
   const quietHourChoices = currentQuietHours &&
     !QUIET_HOUR_PRESETS.some(p => p.start && `${p.start}–${p.end}` === currentQuietHours)
     ? [...QUIET_HOUR_PRESETS, {
-        label: currentQuietHours,
+        label: preferences?.quiet_hours_default
+          ? `${translateUi("notifications:quietHoursDefault", "Default")} ${currentQuietHours}`
+          : currentQuietHours,
         start: preferences!.quiet_hours_start,
         end: preferences!.quiet_hours_end,
       }]
@@ -315,6 +323,11 @@ function NotificationSettings() {
                   <View style={styles.rowCopy}>
                     <Text style={[styles.rowTitle, themed.text]}>{option.title}</Text>
                     <Text style={[styles.rowDescription, themed.mutedText]}>{option.description}</Text>
+                    {preferences[option.field === "marketing_enabled" ? "marketing_state" : "engagement_state"] === "not_configured" ? (
+                      <Text style={[styles.rowDescription, styles.notSetText]} testID={`consent-not-set-${option.field}`}>
+                        {translateUi("notifications:notSet", "Not set yet. Turn on to receive these.")}
+                      </Text>
+                    ) : null}
                   </View>
                   <Switch
                     accessibilityLabel={option.title}
@@ -328,6 +341,15 @@ function NotificationSettings() {
               </View>
             ))
           )}
+
+          {preferences && !loading && !unavailable ? (
+            <Text style={[styles.rowDescription, themed.mutedText, styles.disclosure]} testID="consent-disclosure">
+              {translateUi(
+                "notifications:consentDisclosure",
+                "Offers and engagement notifications are optional. We use your choice only to decide which of these to send. You can turn them off at any time; order, payment and account updates are not affected.",
+              )}
+            </Text>
+          ) : null}
 
           {preferences && !loading && !unavailable ? (
             <View>
@@ -406,6 +428,14 @@ function NotificationSettings() {
 export default NotificationSettings;
 
 const styles = StyleSheet.create({
+  notSetText: {
+    marginTop: 4,
+    color: "#B45309",
+    fontWeight: "700",
+  },
+  disclosure: {
+    marginTop: 12,
+  },
   safe: {
     flex: 1,
   },

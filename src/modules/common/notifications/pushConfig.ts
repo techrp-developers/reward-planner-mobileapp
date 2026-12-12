@@ -17,6 +17,16 @@ export const PRIMARY_FIREBASE_PROJECT_ID = "reward-planners-2324d";
 
 // Status bar: must stay the monochrome vector; a full-colour PNG renders as a blank square.
 export const NOTIFICATION_SMALL_ICON = "ic_stat_notification";
+// Tap action for notifications the app displays through Notifee. The launcher
+// entry is an <activity-alias> (switchable app icons), and Notifee's implicit
+// launchActivity "default" resolves to that alias name, which is not a class:
+// the tap intent then fails ("Launch Activity for notification does not exist").
+// Naming the real activity keeps taps working whichever icon alias is enabled.
+export const NOTIFICATION_LAUNCH_ACTIVITY = "com.rewardsplanners.MainActivity";
+export const NOTIFICATION_PRESS_ACTION = Object.freeze({
+  id: "default",
+  launchActivity: NOTIFICATION_LAUNCH_ACTIVITY,
+});
 // Colour brand mark shown beside notifications the app displays itself
 // (foreground and data-only). A trimmed 256px copy of assets/menu/logo.png.
 export const NOTIFICATION_LARGE_ICON = require("../../../assets/notifications/notification_large_icon.png");
