@@ -86,8 +86,8 @@ export function resolveServiceDetails(data: NormalizedServiceData, variant: Norm
   };
   const serviceText = String(service.description ?? '').trim() || null;
   const variantText = String(variant?.short_description ?? '').trim() || null;
-  // One overview: the service's own description, else the variant's.
-  const overview = serviceText ?? variantText;
+  // One overview: the variant's effective description, else the service's, else the variant subtitle.
+  const overview = (variant?.description || null) ?? serviceText ?? variantText;
   // Shown only when it says something the overview doesn't already say.
   const variantDescription =
     variantText && normalizeText(variantText) !== normalizeText(overview) && !contains(overview, variantText)
@@ -131,8 +131,10 @@ export function resolveServiceDetails(data: NormalizedServiceData, variant: Norm
     pushBlock(item?.title, Array.isArray(item?.content) ? item.content : [item?.content]);
   }
 
+  // The variant's own effective FAQs when the server sends them ([] = explicitly
+  // none, never refilled from the service); otherwise the common service FAQs.
   const seenQuestions = new Set<string>();
-  const faqs = data.faqData.filter(faq => {
+  const faqs = (variant?.faqs ?? data.faqData).filter(faq => {
     const key = normalizeText(faq.question);
     if (!key || !faq.answer.trim() || seenQuestions.has(key)) return false;
     seenQuestions.add(key);
@@ -162,11 +164,17 @@ export interface DetailsDocument {
 }
 
 /**
- * Documents for the selected variant: the booking form's effective preview when
- * available (variant-scoped, conditional rules), otherwise the service list.
+ * Documents for the selected variant, most authoritative first:
+ *   1. the booking form's preview (signed in: variant scope and rules applied);
+ *   2. the server's effective_documents for this variant (signed out), plus the
+ *      rule-based documents that depend on booking answers;
+ *   3. older servers: the service list limited to documents common to every
+ *      variant or scoped to this one (applies_to_variant_ids).
+ * A list the server sent is used even when empty: that variant needs nothing.
  */
 export function resolveDocuments(
   preview: BookingDocumentPreview[] | null | undefined,
+  variant: NormalizedVariant | null,
   serviceDocuments: NormalizedServiceData['documents'],
 ): DetailsDocument[] {
   const seen = new Set<string>();
@@ -177,7 +185,7 @@ export function resolveDocuments(
     seen.add(key);
     out.push(doc);
   };
-  if (preview && preview.length) {
+  if (Array.isArray(preview)) {
     preview.forEach(doc => add({
       key: doc.document_key,
       name: doc.document_name,
@@ -186,11 +194,24 @@ export function resolveDocuments(
     }));
     return out;
   }
-  serviceDocuments.forEach(doc => add({
-    key: `doc-${doc.id}-${normalizeText(doc.name)}`,
-    name: doc.name,
-    requirement: doc.mandatory ? 'mandatory' : 'optional',
-    note: null,
-  }));
+  if (variant?.effectiveDocuments) {
+    variant.effectiveDocuments.forEach(doc => add({
+      key: doc.document_key || `doc-${normalizeText(doc.document_name)}`,
+      name: doc.document_name,
+      requirement: doc.requirement,
+      note: doc.condition_note || doc.instructions || null,
+    }));
+    variant.conditionalDocuments.forEach(doc => add({ key: doc.key, name: doc.name, requirement: 'conditional', note: doc.note }));
+    return out;
+  }
+  const variantId = Number(variant?.id || 0);
+  serviceDocuments
+    .filter(doc => !doc.variantIds || (variantId > 0 && doc.variantIds.includes(variantId)))
+    .forEach(doc => add({
+      key: doc.key || `doc-${doc.id}-${normalizeText(doc.name)}`,
+      name: doc.name,
+      requirement: doc.requirementType,
+      note: doc.note,
+    }));
   return out;
 }

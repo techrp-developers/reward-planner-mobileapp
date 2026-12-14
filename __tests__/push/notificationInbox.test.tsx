@@ -31,6 +31,8 @@ jest.mock('../../src/modules/common/notifications/chatNotificationTarget', () =>
 jest.mock('../../src/modules/dashboard/notification/NotificationAPI', () => ({
   getMyNotifications: jest.fn(),
   getNotificationBadge: jest.fn(async () => ({ count: 1 })),
+  getNotificationBadgeByCategory: jest.fn(async () => ({ success: true, count: 1, byCategory: { offers: 1, orders: 0, rewards: 0, activity: 0 } })),
+  INBOX_TABS: ['all', 'offers', 'orders', 'rewards', 'activity'],
   markNotificationAsRead: jest.fn(async () => ({})),
   reportNotificationOpened: jest.fn(async () => ({})),
   NOTIFICATION_PAGE_SIZE: 20,
@@ -90,6 +92,56 @@ describe('Android notification inbox', () => {
     await act(async () => tree.root.findByType(FastImage).props.onError());
     expect(tree.root.findAllByType(FastImage)).toHaveLength(0);
     expect(tree.root.findByType(FlatList).props.data[0].title).toBe(item.title);
+  });
+
+  it('shows the tabs with per-tab unread counts and loads one tab with its own paging', async () => {
+    const offer = { ...item, inbox_category: 'offers' };
+    const order = { ...item, notification_id: 2, title: 'Payment received', module: 'ecommerce', type: 'order_paid', metadata: null, inbox_category: 'orders' };
+    (getMyNotifications as jest.Mock).mockResolvedValue({ success: true, data: [order, offer] });
+    await act(async () => { tree = TestRenderer.create(<Inbox />); });
+    expect(getMyNotifications).toHaveBeenLastCalledWith({ category: 'all' });
+    const tab = (name: string) => tree.root.findByProps({ testID: `notification-tab-${name}` });
+    expect(['all', 'offers', 'orders', 'rewards', 'activity'].every(name => tab(name))).toBe(true);
+    expect(tab('all').props.accessibilityState).toEqual({ selected: true });
+    expect(tab('offers').props.accessibilityLabel).toBe('notifications:tabOffers, 1 notifications:unread');
+
+    (getMyNotifications as jest.Mock).mockResolvedValue({ success: true, data: [offer] });
+    await act(async () => tab('offers').props.onPress());
+    expect(getMyNotifications).toHaveBeenLastCalledWith({ category: 'offers' });
+    expect(tab('offers').props.accessibilityState).toEqual({ selected: true });
+    expect(tree.root.findByType(FlatList).props.data.map((row: any) => row.notification_id)).toEqual([1]);
+
+    // Paging stays inside the selected tab.
+    (getMyNotifications as jest.Mock).mockResolvedValue({ success: true, data: Array.from({ length: 20 }, (_, i) => ({ ...offer, notification_id: 100 - i })) });
+    await act(async () => tab('all').props.onPress());
+    await act(async () => tab('offers').props.onPress());
+    await act(async () => tree.root.findByType(FlatList).props.onEndReached());
+    expect(getMyNotifications).toHaveBeenLastCalledWith({ beforeId: 81, category: 'offers' });
+  });
+
+  it('labels cards for screen readers and shows a CTA only when the card has a destination', async () => {
+    Platform.OS = 'ios';
+    const order = { ...item, notification_id: 2, title: 'Payment received', message: 'Order paid.', module: 'wallet', type: 'order_reward_earned', metadata: JSON.stringify({ destination_type: 'wallet' }), inbox_category: 'rewards' };
+    const plain = { ...item, notification_id: 3, title: 'Password changed', message: 'Done.', module: 'common', type: 'password_changed', metadata: null, inbox_category: 'activity' };
+    (getMyNotifications as jest.Mock).mockResolvedValue({ success: true, data: [order, plain] });
+    await act(async () => { tree = TestRenderer.create(<Inbox />); });
+    const cards = tree.root.findAll(node => node.type === TouchableOpacity && /Payment received|Password changed/.test(String(node.props.accessibilityLabel)));
+    expect(cards.map(card => card.props.accessibilityLabel)).toEqual([
+      expect.stringMatching(/^notifications:unread. Payment received. Order paid. /),
+      expect.stringMatching(/^notifications:unread. Password changed. Done. /),
+    ]);
+    // Host nodes only: findAllByProps also matches the composite <Text> wrapper.
+    const cta = (card: TestRenderer.ReactTestInstance) =>
+      card.findAll(node => typeof node.type === 'string' && node.props.testID === 'notification-cta');
+    expect(cta(cards[0])).toHaveLength(1);
+    expect(cta(cards[1])).toHaveLength(0);
+  });
+
+  it('shows every row under a tab when an older backend sends no inbox_category', async () => {
+    await act(async () => { tree = TestRenderer.create(<Inbox />); });
+    (getMyNotifications as jest.Mock).mockResolvedValue({ success: true, data: [item] });
+    await act(async () => tree.root.findByProps({ testID: 'notification-tab-rewards' }).props.onPress());
+    expect(tree.root.findByType(FlatList).props.data).toHaveLength(1);
   });
 
   it('keeps an iOS row compact', async () => {

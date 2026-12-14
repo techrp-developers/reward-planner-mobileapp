@@ -34,7 +34,10 @@ jest.mock('../../src/modules/services/component/constant/DynamicEnquiryForm', ()
   const { Text: FormText } = require('react-native');
   return ({ title }: { title: string }) => <FormText>{title}</FormText>;
 });
-jest.mock('../../src/modules/services/api/ServiceBookingAPI', () => ({ getBookingForm: jest.fn(async () => ({ documents_preview: [] })) }));
+// Same shape as the booking form API: the selected variant's resolved documents.
+jest.mock('../../src/modules/services/api/ServiceBookingAPI', () => ({
+  getBookingForm: jest.fn(async () => ({ documents_preview: [{ document_key: 'pan_card', document_name: 'PAN Card', requirement: 'mandatory' }] })),
+}));
 jest.mock('../../src/modules/services/api/ServiceAPI', () => ({ createServiceEnquiry: jest.fn() }));
 jest.mock('../../src/modules/services/api/CartAPI', () => ({ addServiceToCart: jest.fn(async () => ({ success: true })) }));
 jest.mock('../../src/modules/common/auth/api/AuthAPI', () => ({ fetchUserInfo: jest.fn(async () => null) }));
@@ -134,5 +137,38 @@ describe('enquiry-only service', () => {
     expect(all).toContain('Price on enquiry');
     expect(all).not.toContain('Book Now');
     expect(all).not.toContain('₹250');
+  });
+});
+
+describe('Service Details variant content', () => {
+  const withVariantFaqs = () => {
+    const copy = JSON.parse(JSON.stringify(panRaw));
+    const variants = copy.data?.variants ?? copy.variants;
+    // 14: no key (inherits the service FAQs); 15: custom; 16: explicitly none.
+    variants[1].faqs = [{ question: 'Which proof fixes a wrong date of birth?', answer: 'A birth certificate or matriculation certificate.' }];
+    variants[2].faqs = [];
+    return normalizeServiceData(copy);
+  };
+
+  it("swaps the FAQs with the variant, closes the open answer and hides an explicitly empty list", async () => {
+    mockDetails = withVariantFaqs();
+    mockParams = { serviceId: 1, variantId: 14 };
+    const r = await render();
+    const serviceFaq = (mockDetails as { faqData: { question: string; answer: string }[] }).faqData[0];
+    expect(texts(r)).toContain(serviceFaq.question);
+
+    await pressLabel(r, serviceFaq.question);
+    expect(texts(r)).toContain(serviceFaq.answer);
+
+    await pressLabel(r, 'PAN Card Correction, ₹250');
+    const afterSwitch = texts(r);
+    expect(afterSwitch).toContain('Which proof fixes a wrong date of birth?');
+    expect(afterSwitch).not.toContain(serviceFaq.question);
+    // The previously open answer is gone and the new list starts closed.
+    expect(afterSwitch).not.toContain(serviceFaq.answer);
+    expect(afterSwitch).not.toContain('A birth certificate or matriculation certificate.');
+
+    await pressLabel(r, 'PAN Card Reprint, ₹250');
+    expect(texts(r)).not.toContain('FAQs');
   });
 });

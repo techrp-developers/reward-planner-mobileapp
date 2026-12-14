@@ -59,6 +59,22 @@ export interface ServiceVariantRaw {
   when_required?: WhenRequiredItem[];
   journey?: JourneyItem[];
   rewards?: ServiceRewards;
+  /** Effective FAQs for this variant (custom or inherited). Absent on older servers; [] = explicitly none. */
+  faqs?: FAQItemRaw[];
+  /** Effective description (service text unless the variant overrides it). */
+  description?: string | null;
+  /** Documents this variant needs, resolved by the server (no booking answers yet). */
+  effective_documents?: VariantDocumentRaw[];
+  /** Rule-based documents that depend on booking answers, scoped to this variant. */
+  conditional_documents?: Array<{ document_key: string; document_name: string; condition_note?: string | null }>;
+}
+
+export interface VariantDocumentRaw {
+  document_key: string;
+  document_name: string;
+  requirement: 'mandatory' | 'optional' | 'conditional';
+  condition_note?: string | null;
+  instructions?: string | null;
 }
 
 export interface ServiceRewards {
@@ -86,6 +102,12 @@ export interface ServiceDocumentRaw {
   id: number;
   document_name: string;
   is_mandatory: 0 | 1;
+  document_key?: string;
+  requirement_type?: 'mandatory' | 'optional' | 'conditional' | null;
+  condition_note?: string | null;
+  /** JSON array of variant ids (string or parsed); null/empty = every variant. */
+  applies_to_variant_ids?: string | number[] | null;
+  is_active?: 0 | 1;
 }
 
 export interface FAQItemRaw {
@@ -133,12 +155,24 @@ export interface NormalizedVariant {
   when_required: WhenRequiredItem[];
   journey: JourneyItem[];
   rewards: ServiceRewards;
+  /** Effective description; null when the server does not send it. */
+  description: string | null;
+  /** null when the server does not send variant FAQs (use the service FAQs). */
+  faqs: FAQItem[] | null;
+  /** null when the server does not send effective_documents (legacy fallback). */
+  effectiveDocuments: VariantDocumentRaw[] | null;
+  conditionalDocuments: Array<{ key: string; name: string; note: string | null }>;
 }
 
 export interface NormalizedDocument {
   id: number;
   name: string;
   mandatory: boolean;
+  key: string | null;
+  requirementType: 'mandatory' | 'optional' | 'conditional';
+  note: string | null;
+  /** Variant ids this document is limited to; null = common to every variant. */
+  variantIds: number[] | null;
 }
 
 export interface FAQItem {

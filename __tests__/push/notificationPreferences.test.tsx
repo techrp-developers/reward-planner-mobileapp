@@ -93,6 +93,8 @@ const switchFor = (label: string) =>
   tree.root.findAllByType(Switch).find(node => node.props.accessibilityLabel === label)!;
 const marketing = () => switchFor('Offers & promotions');
 const engagement = () => switchFor('Engagement notifications');
+// Host nodes only: findAllByProps also matches the composite <Text> wrapper.
+const byTestId = (id: string) => tree.root.findAll(node => typeof node.type === 'string' && node.props.testID === id);
 const texts = () => tree.root.findAllByType(Text).map(node => [].concat(node.props.children).join(''));
 
 beforeEach(() => {
@@ -132,6 +134,33 @@ describe('Notification Settings: Marketing and Engagement display', () => {
     expect(engagement().props.value).toBe(false);
   });
 
+  it('marks a switch with no saved choice as not set, from the server state or from stored=false', async () => {
+    get.mockResolvedValue(prefs({ stored: false, marketing_enabled: false, engagement_enabled: false, marketing_state: 'not_configured', engagement_state: 'not_configured' }));
+    await render();
+    expect(byTestId('consent-not-set-marketing_enabled')).toHaveLength(1);
+    expect(byTestId('consent-not-set-engagement_enabled')).toHaveLength(1);
+    expect(marketing().props.value).toBe(false);
+    await act(async () => tree.unmount());
+
+    // An older backend sends no *_state: stored=false still means "not set".
+    get.mockResolvedValue(prefs({ stored: false }));
+    await render();
+    expect(byTestId('consent-not-set-marketing_enabled')).toHaveLength(1);
+    await act(async () => tree.unmount());
+
+    get.mockResolvedValue(prefs({ marketing_state: 'on', engagement_state: 'off', engagement_enabled: false }));
+    await render();
+    expect(byTestId('consent-not-set-marketing_enabled')).toHaveLength(0);
+    expect(byTestId('consent-not-set-engagement_enabled')).toHaveLength(0);
+    expect(byTestId('consent-disclosure')).toHaveLength(1);
+  });
+
+  it('labels the server default quiet hours as the default window', async () => {
+    get.mockResolvedValue(prefs({ quiet_hours_start: '21:00', quiet_hours_end: '08:00', quiet_hours_default: true }));
+    await render();
+    expect(texts()).toContain('notifications:quietHoursDefault 21:00–08:00');
+  });
+
   it('keeps OS notification permission separate from backend preferences', async () => {
     (getNotificationPermissionState as jest.Mock).mockResolvedValue('denied');
     get.mockResolvedValue(prefs());
@@ -151,7 +180,11 @@ describe('Notification Settings: saving', () => {
 
     await act(async () => { await marketing().props.onValueChange(false); });
     expect(put).toHaveBeenCalledTimes(1);
-    expect(put).toHaveBeenCalledWith('/v1/notification/preferences', { marketing_enabled: false });
+    // Only the changed switch, plus the version of the consent wording shown (server audit).
+    expect(put).toHaveBeenCalledWith('/v1/notification/preferences', {
+      marketing_enabled: false,
+      consent_disclosure_version: 'notif-consent-2026-12',
+    });
     expect(marketing().props.value).toBe(false);
     expect(engagement().props.value).toBe(true);
   });

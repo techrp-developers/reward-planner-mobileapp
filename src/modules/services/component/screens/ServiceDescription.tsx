@@ -126,8 +126,11 @@ function ServiceDescription() {
     retry: false,
   });
   const documents = useMemo(
-    () => resolveDocuments(bookingFormQuery.data?.documents_preview, serviceData?.documents ?? []),
-    [bookingFormQuery.data, serviceData?.documents],
+    // While the selected variant's booking form loads, its data is undefined
+    // (the query key includes the variant), so the variant's own server list is
+    // shown: never the previous variant's documents.
+    () => resolveDocuments(bookingFormQuery.data?.documents_preview, activeVariant, serviceData?.documents ?? []),
+    [bookingFormQuery.data, activeVariant, serviceData?.documents],
   );
   const hasConditionalDocs = documents.some(doc => doc.requirement === 'conditional');
 
@@ -345,7 +348,8 @@ function ServiceDescription() {
 
         {content.faqs.length ? (
           <DetailsSection title="FAQs" icon="help-outline" badge={String(content.faqs.length)} collapsible={false}>
-            <FaqAccordion faqs={content.faqs} />
+            {/* Keyed by variant: switching closes any open answer from the previous variant. */}
+            <FaqAccordion key={activeVariant?.id ?? 'service'} faqs={content.faqs} />
           </DetailsSection>
         ) : null}
 

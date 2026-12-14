@@ -9,6 +9,27 @@ import type {
 } from '../types/ServiceTypes';
 import { parseCustomerPricing } from './customerPricing';
 
+/** FAQ rows with both a question and an answer, trimmed. */
+const toFaqItems = (list: unknown[]): FAQItem[] =>
+  list
+    .map((q: any) => ({ question: String(q?.question || '').trim(), answer: String(q?.answer || '').trim() }))
+    .filter(q => q.question && q.answer);
+
+const DOCUMENT_REQUIREMENTS = ['mandatory', 'optional', 'conditional'] as const;
+const requirementOf = (value: unknown, fallback: 'mandatory' | 'optional'): 'mandatory' | 'optional' | 'conditional' =>
+  (DOCUMENT_REQUIREMENTS as readonly string[]).includes(String(value)) ? (value as 'mandatory' | 'optional' | 'conditional') : fallback;
+
+/** applies_to_variant_ids arrives as a JSON string or an array; null/empty = every variant. */
+const variantScope = (value: unknown): number[] | null => {
+  let parsed = value;
+  if (typeof value === 'string') {
+    try { parsed = JSON.parse(value); } catch { return null; }
+  }
+  if (!Array.isArray(parsed)) return null;
+  const ids = parsed.map(Number).filter(id => Number.isFinite(id) && id > 0);
+  return ids.length ? ids : null;
+};
+
 /** Approved trust statistics arrive as {label, value}; older payloads sent strings. */
 const trustStatText = (stat: unknown): string | null => {
   if (typeof stat === 'string') return stat.trim() || null;
@@ -70,6 +91,20 @@ function normalizeVariant(raw: ServiceVariantRaw): NormalizedVariant {
       redemption_type: raw.rewards?.redemption_type ?? null,
       redemption_value: Number(raw.rewards?.redemption_value || 0),
     },
+    description: typeof raw.description === 'string' ? raw.description.trim() : null,
+    // Presence matters: an array (even empty) is this variant's effective list;
+    // a missing key means an older server, so the service-level data applies.
+    faqs: Array.isArray(raw.faqs) ? toFaqItems(raw.faqs) : null,
+    effectiveDocuments: Array.isArray(raw.effective_documents)
+      ? raw.effective_documents
+          .filter(doc => doc && String(doc.document_name || '').trim())
+          .map(doc => ({ ...doc, document_name: String(doc.document_name).trim(), requirement: requirementOf(doc.requirement, 'optional') }))
+      : null,
+    conditionalDocuments: Array.isArray(raw.conditional_documents)
+      ? raw.conditional_documents
+          .filter(doc => doc && String(doc.document_name || '').trim())
+          .map(doc => ({ key: String(doc.document_key || doc.document_name), name: String(doc.document_name).trim(), note: doc.condition_note || null }))
+      : [],
   };
 }
 
@@ -204,11 +239,19 @@ export function normalizeServiceData(apiResponse: any): NormalizedServiceData | 
 
   const documents: NormalizedDocument[] = Array.isArray(data.documents)
     ? data.documents
-        .map((d: any) => ({
-          id: Number(d?.id) || 0,
-          name: String(d?.document_name || '').trim(),
-          mandatory: Number(d?.is_mandatory || 0) === 1,
-        }))
+        .filter((d: any) => d?.is_active === undefined || Number(d.is_active) !== 0)
+        .map((d: any) => {
+          const mandatory = Number(d?.is_mandatory || 0) === 1;
+          return {
+            id: Number(d?.id) || 0,
+            name: String(d?.document_name || '').trim(),
+            mandatory,
+            key: d?.document_key ? String(d.document_key) : null,
+            requirementType: requirementOf(d?.requirement_type, mandatory ? 'mandatory' : 'optional'),
+            note: d?.condition_note ? String(d.condition_note) : null,
+            variantIds: variantScope(d?.applies_to_variant_ids),
+          };
+        })
         .filter((d: NormalizedDocument) => !!d.name)
     : [];
 
@@ -218,11 +261,7 @@ export function normalizeServiceData(apiResponse: any): NormalizedServiceData | 
       String(s?.section_type || '').toLowerCase() === 'faq' && Array.isArray(s?.content),
   );
 
-  const faqData: FAQItem[] = faqSection?.content?.length
-    ? (faqSection.content as any[])
-        .map((q) => ({ question: String(q?.question || '').trim(), answer: String(q?.answer || '').trim() }))
-        .filter((q) => q.question && q.answer)
-    : [];
+  const faqData: FAQItem[] = faqSection?.content?.length ? toFaqItems(faqSection.content as unknown[]) : [];
 
   return {
     service: data.service,
