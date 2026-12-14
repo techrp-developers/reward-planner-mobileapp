@@ -30,6 +30,7 @@ import {
   type ServiceOrder,
 } from "../../api/OrderAPI";
 import { useServicesTheme } from "../../utils/useServicesTheme";
+import { useServiceAutoRefresh } from "../../hooks/useServiceAutoRefresh";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
@@ -416,8 +417,12 @@ export default function MyOrder() {
   const [error, setError] = useState("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Newest request wins: a background refresh never overwrites a newer search or filter.
+  const ordersGeneration = useRef(0);
+
   const loadOrders = useCallback(
     async (pageNum = 1, append = false) => {
+      const ticket = ++ordersGeneration.current;
       if (!isAuthenticated) {
         setOrders([]);
         setLoading(false);
@@ -437,6 +442,7 @@ export default function MyOrder() {
           status: statusFilter,
           timeFilter,
         });
+        if (ticket !== ordersGeneration.current) return;
 
         if (res.success) {
           const fetched = res.orders || [];
@@ -458,6 +464,28 @@ export default function MyOrder() {
     },
     [isAuthenticated, searchQuery, statusFilter, timeFilter],
   );
+
+  /**
+   * Silent status refresh of the first page (payment, documents, processing,
+   * refunds). Rows already on screen are updated in place and new orders are
+   * added on top, so pagination and filters are kept; failures keep the list.
+   */
+  const refreshOrders = useCallback(async () => {
+    if (!isAuthenticated) return;
+    const ticket = ++ordersGeneration.current;
+    const res = await getMyServiceOrders({ page: 1, limit: 10, search: searchQuery, status: statusFilter, timeFilter }).catch(() => null);
+    if (ticket !== ordersGeneration.current || !res?.success) return;
+    const fetched = res.orders || [];
+    setOrders(prev => {
+      const byId = new Map(fetched.map(order => [order.parent_order_id, order]));
+      const updated = prev.map(order => byId.get(order.parent_order_id) ?? order);
+      const known = new Set(prev.map(order => order.parent_order_id));
+      const next = [...fetched.filter(order => !known.has(order.parent_order_id)), ...updated];
+      return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+    });
+    setSummaryData(prev => (JSON.stringify(prev) === JSON.stringify(res.summary || null) ? prev : res.summary || null));
+  }, [isAuthenticated, searchQuery, statusFilter, timeFilter]);
+  useServiceAutoRefresh(refreshOrders, { enabled: isAuthenticated && !loading && !loadingMore });
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);

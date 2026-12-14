@@ -1,8 +1,9 @@
 import { InteractionManager } from 'react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getCachedService,
   prefetchServiceDetails,
+  revalidateServiceDetails,
   setCachedService,
 } from '../utils/serviceCache';
 import type { NormalizedServiceData } from '../types/ServiceTypes';
@@ -12,6 +13,17 @@ export type ServiceDetailsState = {
   loading: boolean;
   error: string | null;
 };
+
+export type ServiceDetailsResult = ServiceDetailsState & {
+  /**
+   * Fetch the latest published details without a loader. Keeps the current
+   * data when the request fails, and ignores a response for a service the
+   * screen no longer shows or one overtaken by a newer refresh.
+   */
+  refresh: () => Promise<void>;
+};
+
+export const SERVICE_UNAVAILABLE_MESSAGE = 'This service is no longer available.';
 
 /**
  * Hook that returns normalised service data for a given serviceId.
@@ -26,7 +38,7 @@ export type ServiceDetailsState = {
 export function useServiceDetails(
   serviceId: number,
   initialData?: NormalizedServiceData | null,
-): ServiceDetailsState {
+): ServiceDetailsResult {
   const [state, setState] = useState<ServiceDetailsState>(() => {
     const seededId = Number(initialData?.service?.id || 0);
     if (initialData && seededId === serviceId) {
@@ -110,5 +122,26 @@ export function useServiceDetails(
     };
   }, [initialData, serviceId]);
 
-  return state;
+  const generation = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  const refresh = useCallback(async () => {
+    if (!Number.isFinite(serviceId) || serviceId <= 0) return;
+    const ticket = ++generation.current;
+    const result = await revalidateServiceDetails(serviceId);
+    if (!mounted.current || ticket !== generation.current || latestIdRef.current !== serviceId) return;
+    if (result.status === 'unavailable') {
+      setState({ data: null, loading: false, error: SERVICE_UNAVAILABLE_MESSAGE });
+      return;
+    }
+    if (result.status !== 'ok') return;
+    setState(prev => {
+      // Same published content: keep the old object so nothing re-renders.
+      if (prev.data && JSON.stringify(prev.data) === JSON.stringify(result.data)) return prev;
+      return { data: result.data, loading: false, error: null };
+    });
+  }, [serviceId]);
+
+  return { ...state, refresh };
 }

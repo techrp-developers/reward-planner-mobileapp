@@ -137,7 +137,8 @@ export function getCachedCategoryServices(categoryId: number): CategoryServicesR
   return cached.result;
 }
 
-export async function getCategoryServices(categoryId: number): Promise<CategoryServicesResult> {
+/** `force` skips the cache (screen refresh) and stores the new result. */
+export async function getCategoryServices(categoryId: number, force = false): Promise<CategoryServicesResult> {
   if (!Number.isFinite(categoryId) || categoryId <= 0) {
     return {
       kind: 'list',
@@ -146,7 +147,7 @@ export async function getCategoryServices(categoryId: number): Promise<CategoryS
     };
   }
 
-  const cached = getCachedCategoryServices(categoryId);
+  const cached = force ? null : getCachedCategoryServices(categoryId);
   if (cached) return cached;
 
   const response = await getServiceByCategory(categoryId);

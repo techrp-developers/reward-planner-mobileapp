@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -52,6 +52,7 @@ import {
   verifyServicePayment,
 } from '../../api/ServicepaymentAPI';
 import { fetchParentOrderDocuments } from '../../api/DocumentAPI';
+import { SERVICE_POLL_INTERVAL_MS, useServiceAutoRefresh, type ServiceRefreshReason } from '../../hooks/useServiceAutoRefresh';
 import {
   groupDocumentsByApplicant,
   isMandatoryDocument,
@@ -93,6 +94,17 @@ function getOrderStatusSummary(items: ServiceItem[]): { label: string; color: st
   return { label: `${completed} of ${total} Services Completed`, color: '#2563EB' };
 }
 
+const FINAL_ITEM_STATUSES = new Set(['completed', 'cancelled', 'refunded', 'rejected']);
+const FINAL_REFUND_STATUSES = new Set(['', 'completed', 'processed', 'refunded', 'failed', 'rejected']);
+
+/** Every service finished and no refund still moving: nothing left to poll for. */
+export function isOrderSettled(order: ServiceOrderDetails): boolean {
+  const items = [...(order.items ?? []), ...(order.bundles ?? []).flatMap(bundle => bundle.items ?? [])];
+  return items.length > 0 && items.every(item =>
+    FINAL_ITEM_STATUSES.has(String(item.status || '').toLowerCase())
+    && FINAL_REFUND_STATUSES.has(String(item.refund?.status ?? '').toLowerCase()));
+}
+
 function buildAddressLine(order: ServiceOrderDetails): string {
   const a = order.address;
   if (!a) return '';
@@ -130,11 +142,16 @@ export default function ServiceOrderDetail() {
   const [error, setError] = useState('');
 
   // ── API call ───────────────────────────────────────────────────────────────
+  // Only the newest response is applied, so a slow poll never overwrites a
+  // fresher load (for example right after a payment is verified).
+  const orderGeneration = useRef(0);
   const fetchOrder = useCallback(async (silent = false) => {
+    const ticket = ++orderGeneration.current;
     if (!silent) setLoading(true);
     setError('');
     try {
       const res = await getServiceOrderDetails(parent_order_id);
+      if (ticket !== orderGeneration.current) return;
       if (res?.success && res?.data) {
         setOrder(res.data as ServiceOrderDetails);
       } else {
@@ -149,6 +166,14 @@ export default function ServiceOrderDetail() {
   }, [parent_order_id]);
 
   useEffect(() => { fetchOrder(); }, [fetchOrder]);
+
+  /** Background check: status changes appear without a loader; failures keep the shown order. */
+  const pollOrder = useCallback(async () => {
+    const ticket = ++orderGeneration.current;
+    const res = await getServiceOrderDetails(parent_order_id).catch(() => null);
+    if (ticket !== orderGeneration.current || !res?.success || !res?.data) return;
+    setOrder(prev => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : (res.data as ServiceOrderDetails)));
+  }, [parent_order_id]);
 
   // Paid orders: the parent-documents endpoint is the source of truth for what is still
   // needed (multi-applicant orders track one upload slot per applicant and document).
@@ -165,6 +190,19 @@ export default function ServiceOrderDetail() {
   useFocusEffect(useCallback(() => {
     if (orderPaid) refetchParentDocs();
   }, [orderPaid, refetchParentDocs]));
+
+  // Orders still moving (payment, documents, processing, refunds) are polled
+  // while this screen is visible; finished orders are not. Paused during
+  // payment, invoice download and pull-to-refresh.
+  const orderSettled = Boolean(order) && isOrderSettled(order!);
+  useServiceAutoRefresh(
+    useCallback((reason: ServiceRefreshReason) => Promise.all([
+      pollOrder(),
+      // The focus effect above already refetches the documents on return.
+      orderPaid && reason !== 'focus' ? refetchParentDocs() : undefined,
+    ]), [orderPaid, pollOrder, refetchParentDocs]),
+    { enabled: Boolean(order) && !paymentLoading && !invoiceDownloading && !refreshing, intervalMs: orderSettled ? null : SERVICE_POLL_INTERVAL_MS },
+  );
 
   const onRefresh = () => {
     setRefreshing(true);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getCategoryServices,
   getCachedCategoryServices,
@@ -35,7 +35,7 @@ const fromResult = (result: CategoryServicesResult): UseCategoryServicesState =>
         category: result.category ?? null,
       };
 
-export function useCategoryServices(categoryId: number): UseCategoryServicesState {
+export function useCategoryServices(categoryId: number): UseCategoryServicesState & { refresh: () => Promise<void> } {
   const [state, setState] = useState<UseCategoryServicesState>(() => {
     const cached =
       Number.isFinite(categoryId) && categoryId > 0
@@ -96,5 +96,27 @@ export function useCategoryServices(categoryId: number): UseCategoryServicesStat
     };
   }, [categoryId]);
 
-  return state;
+  const latestId = useRef(categoryId);
+  latestId.current = categoryId;
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  /**
+   * Re-read the published listing without a loader: renamed or reordered
+   * services, prices and removed (unpublished) services. A failed refresh keeps
+   * the current list. A listing never turns into a direct jump while open.
+   */
+  const refresh = useCallback(async () => {
+    const id = categoryId;
+    if (!Number.isFinite(id) || id <= 0) return;
+    const result = await getCategoryServices(id, true).catch(() => null);
+    if (!result || !mounted.current || latestId.current !== id) return;
+    setState(prev => {
+      if (prev.directServiceId || result.kind === 'direct') return prev;
+      const next = fromResult(result);
+      return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+    });
+  }, [categoryId]);
+
+  return { ...state, refresh };
 }

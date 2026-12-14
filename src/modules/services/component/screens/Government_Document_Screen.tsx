@@ -27,6 +27,7 @@ import CachedImage from '../../../common/components/CachedImage';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import { formatInr } from '../../utils/formatInr';
 import { normalizeText } from '../../utils/serviceDetailsContent';
+import { useServiceAutoRefresh } from '../../hooks/useServiceAutoRefresh';
 import { TAB_BAR_HEIGHT } from '../../../../bottombar/BottomTabs';
 import {
   SERVICE_SPACE,
@@ -161,6 +162,8 @@ function CategoryScreenBody({
   const [query, setQuery] = useState('');
 
   const { services, loading, error, directServiceId, directTitle, category } = state;
+  // Published changes to this category appear while it is open (not for a direct jump).
+  useServiceAutoRefresh(state.refresh, { enabled: !loading && !directServiceId });
 
   useEffect(() => {
     if (!directServiceId || directServiceId <= 0) return;

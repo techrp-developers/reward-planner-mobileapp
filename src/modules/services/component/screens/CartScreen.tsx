@@ -41,6 +41,7 @@ import { parseCustomerPricing, parseCustomerRp } from '../../utils/customerPrici
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import { getServiceBillEarnCoins } from '../../utils/serviceBillRewards';
 import ServiceCardPressable from '../common/ServiceCardPressable';
+import { useServiceAutoRefresh } from '../../hooks/useServiceAutoRefresh';
 
 type ServiceCartItem = {
   offer?: import('../../../common/order/appliedOffer').AppliedOffer | null;
@@ -177,7 +178,11 @@ function CartScreen() {
   const [busyItemId, setBusyItemId] = useState<string | number | null>(null);
   const [error, setError] = useState('');
 
+  // Only the newest cart response is applied (a slow refresh never overwrites a newer load).
+  const cartGeneration = useRef(0);
+
   const loadCart = useCallback(async (isRefresh = false) => {
+    const ticket = ++cartGeneration.current;
     try {
       if (isRefresh) {
         setRefreshing(true);
@@ -186,6 +191,7 @@ function CartScreen() {
       }
 
       const response = await getServiceCartItems();
+      if (ticket !== cartGeneration.current) return;
       const normalized = normalizeCartItems(response);
 
       setItems(normalized);
@@ -208,6 +214,34 @@ function CartScreen() {
   useEffect(() => {
     loadCart();
   }, [loadCart]);
+
+  /**
+   * Silent revalidation on return, foreground and reconnect: the cart lines,
+   * the server totals and the booking status. Keeps the last good cart when a
+   * request fails; never removes lines on its own (the server's cart policy does).
+   */
+  const revalidateCart = useCallback(async () => {
+    const ticket = ++cartGeneration.current;
+    try {
+      const response = await getServiceCartItems();
+      if (ticket !== cartGeneration.current) return;
+      const changed = JSON.stringify(response) !== JSON.stringify(queryClient.getQueryData(cartKey));
+      if (changed) {
+        setItems(normalizeCartItems(response));
+        setCartRp(parseCustomerRp((response as any)?.pricing));
+        queryClient.setQueryData(cartKey, response);
+        queryClient.invalidateQueries({ queryKey: [...SERVICE_CART_QUERY_KEY, 'count'] });
+      }
+      setError('');
+    } catch {
+      return;
+    }
+    await Promise.all([
+      queryClient.refetchQueries({ queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals', userId], type: 'active' }),
+      queryClient.refetchQueries({ queryKey: ['service-booking', 'cart-summary'], type: 'active' }),
+    ]);
+  }, [cartKey, queryClient, userId]);
+  useServiceAutoRefresh(revalidateCart, { intervalMs: null, enabled: isAuthenticated && !loading && busyItemId === null });
 
   useEffect(() => {
     const animation = Animated.loop(
@@ -276,6 +310,18 @@ function CartScreen() {
     grandTotal: money(serverSummary?.final_payable_amount ?? serverSummary?.total),
     earnCoins: getServiceBillEarnCoins(serverSummary),
   };
+
+  // Same cart lines, new server total: a published price changed while the cart
+  // was open. Tell the customer; Review & Pay confirms the final amount again.
+  const [priceChanged, setPriceChanged] = useState(false);
+  const lastTotal = useRef<{ signature: string; total: number } | null>(null);
+  useEffect(() => {
+    if (!serverSummary) return;
+    const previous = lastTotal.current;
+    if (previous && previous.signature === cartSignature && previous.total !== totals.grandTotal) setPriceChanged(true);
+    if (previous && previous.signature !== cartSignature) setPriceChanged(false);
+    lastTotal.current = { signature: cartSignature, total: totals.grandTotal };
+  }, [cartSignature, serverSummary, totals.grandTotal]);
 
   // Booking details status per cart line (server matches drafts by cart_item_id).
   const bookingQuery = useQuery({
@@ -370,6 +416,11 @@ function CartScreen() {
         </View>
         <MaterialIcons name="chevron-right" size={22} color={servicesTheme.colors.muted} />
       </ServiceCardPressable>
+      {priceChanged && serverSummary ? (
+        <Text testID="cart-price-changed" accessibilityRole="alert" style={[styles.priceNotice, { color: servicesTheme.colors.textStrong, backgroundColor: servicesTheme.colors.primarySoft }]}>
+          Prices in your cart were updated. Please review the new total before you pay.
+        </Text>
+      ) : null}
       {serverSummary ? (
         <ServiceBillCard
           itemTotal={totals.subtotal}
@@ -385,7 +436,7 @@ function CartScreen() {
       ) : null}
       <View style={styles.listBottomSpace} />
     </>
-  ), [billRp, rpPrice, navigation, serverSummary, servicesTheme.colors.border, servicesTheme.colors.iconBg, servicesTheme.colors.muted, servicesTheme.colors.primaryDark, servicesTheme.colors.surface, servicesTheme.colors.text, totals.discount, totals.earnCoins, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
+  ), [billRp, rpPrice, navigation, priceChanged, serverSummary, servicesTheme.colors.primarySoft, servicesTheme.colors.textStrong, servicesTheme.colors.border, servicesTheme.colors.iconBg, servicesTheme.colors.muted, servicesTheme.colors.primaryDark, servicesTheme.colors.surface, servicesTheme.colors.text, totals.discount, totals.earnCoins, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
 
   if (!loading && !error && !refreshing && items.length === 0) {
     return (
@@ -475,6 +526,7 @@ const styles = StyleSheet.create({
   headerText: { fontSize: 15, fontWeight: '600', color: '#111' },
   viewAllText: { fontSize: 14, fontWeight: '600', color: '#7C3AED' },
   listBottomSpace: { height: 12 },
+  priceNotice: { marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 12, fontSize: 13, lineHeight: 18 },
   listHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   listHeaderTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   listHeaderTitle: { fontSize: 18, fontWeight: '800' },

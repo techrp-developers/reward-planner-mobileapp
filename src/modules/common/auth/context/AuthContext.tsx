@@ -20,6 +20,8 @@ import { chatSocket } from "../../../chat/services/chatSocket";
 import { getPushTokenForLogout } from "../../notifications/pushRegistration";
 import { resetPushSession } from "../../notifications/pushSession";
 import { clearBookingSession } from "../../../services/utils/bookingSession";
+import { SERVICE_PRIVATE_QUERY_ROOTS } from "../../../services/constant/queryKeys";
+import { queryClient } from "../../../../query/queryClient";
 
 const REFRESH_TOKEN_KEY = "@rewardsplanners_refresh_token";
 const DEVICE_ID_KEY = "@rewardsplanners_device_id";
@@ -142,6 +144,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     chatSocket.disconnect();
     // Drop service booking references so the next account can't reach them.
     clearBookingSession();
+    // …and every cached Service query that belongs to this account.
+    SERVICE_PRIVATE_QUERY_ROOTS.forEach(queryKey => queryClient.removeQueries({ queryKey }));
     updateAccessToken(null);
     setUser(null);
     setTermsAccepted(null); // reset so next login re-checks
