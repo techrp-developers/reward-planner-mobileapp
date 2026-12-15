@@ -17,6 +17,7 @@ import { rs, fs } from '../../../utils/responsive';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { PratyayaLogo } from '../../wellness/components/PratyayaLogo';
 
 type TopTab = 'Product' | 'Services' | 'Payments' | 'DineOut';
 
@@ -36,7 +37,7 @@ type CategoryItem = {
     height?: number | string;
   }>;
   tab?: TopTab | 'Loan';
-  stack?: 'HealthStack';
+  stack?: 'HealthStack' | 'WellnessStack';
   title?: string;
 };
 
@@ -47,6 +48,7 @@ const activeServices: CategoryItem[] = [
   { image: Explore4, tab: 'DineOut' },
   { tab: 'Loan', title: 'Personal Loan' },
   { image: Explore5, stack: 'HealthStack', title: 'Health Checkup' },
+  { stack: 'WellnessStack', title: 'Wellness' },
 ];
 
 const upcomingServices: CategoryItem[] = [
@@ -100,6 +102,8 @@ function ExploreModule() {
       if (item.stack) {
         if (item.stack === 'HealthStack') {
           navigation.navigate('HealthStack', { screen: 'Home' });
+        } else if (item.stack === 'WellnessStack') {
+          navigation.navigate('WellnessStack', { screen: 'WellnessHome' });
         } else {
           navigation.navigate(item.stack);
         }
@@ -179,6 +183,24 @@ function ExploreModule() {
                   <View style={styles.loanCta}><Text style={styles.loanCtaText}>Explore Loan</Text><MaterialCommunityIcons name="arrow-right" size={rs(12)} color="#FFFFFF" /></View>
                 </View>
               </LinearGradient>
+            ) : item.stack === 'WellnessStack' ? (
+              <LinearGradient colors={['#9AB6A1', '#86A28D', '#6E8B76']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.wellnessCard}>
+                <View style={styles.wellnessRightOrb}>
+                  <PratyayaLogo size={rs(54)} />
+                  <Text style={styles.wellnessOrbLabel}>Pratyaya Wellbeing</Text>
+                </View>
+                <View style={styles.wellnessContent}>
+                  <View style={styles.wellnessHeading}>
+                    <MaterialCommunityIcons name="heart-pulse" size={rs(17)} color="#0A201A" />
+                    <Text style={styles.wellnessTitle}>Wellness</Text>
+                  </View>
+                  <Text style={styles.wellnessDescription}>Talk to a counsellor,{ '\n' }privately.</Text>
+                  <View style={styles.wellnessCta}>
+                    <Text style={styles.wellnessCtaText}>Explore Wellness</Text>
+                    <MaterialCommunityIcons name="arrow-right" size={rs(12)} color="#0A201A" />
+                  </View>
+                </View>
+              </LinearGradient>
             ) : item.SvgCard ? (
               <item.SvgCard width={CARD_WIDTH} height={CARD_HEIGHT} />
             ) : (
@@ -256,6 +278,15 @@ const styles = StyleSheet.create({
   loanCta: { flexDirection: 'row', alignItems: 'center', gap: rs(5), borderRadius: rs(14), backgroundColor: '#4C2D56', paddingVertical: rs(4), paddingHorizontal: rs(12) },
   loanCtaText: { fontSize: fs(10), fontWeight: '600', color: '#FFFFFF' },
   loanImage: { position: 'absolute', right: rs(5), bottom: rs(2) },
+  wellnessCard: { flex: 1, padding: rs(15), justifyContent: 'space-between' },
+  wellnessContent: { flex: 1, width: '64%', alignItems: 'flex-start', justifyContent: 'space-between' },
+  wellnessHeading: { flexDirection: 'row', alignItems: 'center', gap: rs(6) },
+  wellnessTitle: { fontSize: fs(16), fontWeight: '700', color: '#0A201A' },
+  wellnessDescription: { fontSize: fs(14.5), fontWeight: '700', lineHeight: rs(19), color: '#0A201A' },
+  wellnessCta: { flexDirection: 'row', alignItems: 'center', gap: rs(5), borderRadius: rs(14), backgroundColor: '#FFFFFF', paddingVertical: rs(5), paddingHorizontal: rs(12) },
+  wellnessCtaText: { fontSize: fs(10.5), fontWeight: '700', color: '#0A201A' },
+  wellnessRightOrb: { position: 'absolute', right: rs(14), top: rs(14), bottom: rs(14), width: '32%', borderRadius: rs(16), backgroundColor: 'rgba(255, 255, 255, 0.28)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.48)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: rs(6), gap: rs(6) },
+  wellnessOrbLabel: { fontSize: fs(9.5), fontWeight: '600', color: '#0A201A', textAlign: 'center' },
   safeArea: {
     flex: 1,
     // backgroundColor via t.safeArea

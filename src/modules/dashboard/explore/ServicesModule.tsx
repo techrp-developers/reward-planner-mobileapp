@@ -24,11 +24,19 @@ import ServiceIcon from '../../../assets/sampleImages/Service.svg';
 import PaymentIcon from '../../../assets/sampleImages/Payment.svg';
 import BusIcon from '../../../assets/sampleImages/Bus_Booking.svg';
 import HealthHomeIconSvg from '../../health/assets/homescreenimages/healthicon.svg';
+import WellnessHomeIconSvg from '../../wellness/assets/wellnessicon.svg';
 
 const HealthIcon = ({ width, height }: { width: number; height: number }) => (
   <HealthHomeIconSvg
     width={Math.round(width * 1.18)}
     height={Math.round(height * 1.18)}
+  />
+);
+
+const WellnessIcon = ({ width, height }: { width: number; height: number }) => (
+  <WellnessHomeIconSvg
+    width={Math.round(width * 1.12)}
+    height={Math.round(height * 1.12)}
   />
 );
 
@@ -51,6 +59,20 @@ const HEALTH_MODULE: CmsModule = {
   module_key: 'health',
   label: 'Health',
   route_key: 'HealthStack',
+  icon_url: null,
+  active_icon_url: null,
+  dashboard_icon_url: null,
+  normal_color: null,
+  active_color: null,
+  gradient_start_color: null,
+  gradient_end_color: null,
+  sort_order: 0,
+  is_active: 1,
+};
+const WELLNESS_MODULE: CmsModule = {
+  module_key: 'wellness',
+  label: 'Wellness',
+  route_key: 'WellnessStack',
   icon_url: null,
   active_icon_url: null,
   dashboard_icon_url: null,
@@ -182,13 +204,15 @@ function ServicesModule({ onModulePress }: ServicesModuleProps) {
       module.route_key !== 'LoanStack' &&
       module.module_key !== 'personal_loan' && module.module_key !== 'loan' &&
       module.route_key !== 'HealthStack' &&
-      module.module_key !== 'health',
+      module.module_key !== 'health' &&
+      module.route_key !== 'WellnessStack' &&
+      module.module_key !== 'wellness',
     );
     const busIndex = items.findIndex(module =>
       module.module_key === 'dineout' || module.route_key === 'DineOutModule',
     );
     const insertIndex = busIndex < 0 ? items.length : busIndex + 1;
-    items.splice(insertIndex, 0, PERSONAL_LOAN_MODULE, HEALTH_MODULE);
+    items.splice(insertIndex, 0, PERSONAL_LOAN_MODULE, HEALTH_MODULE, WELLNESS_MODULE);
     return items;
   }, [modules]);
   const isNavigatingRef = useRef(false);
@@ -238,6 +262,14 @@ function ServicesModule({ onModulePress }: ServicesModuleProps) {
       } else if (module.route_key) {
         if (module.route_key === 'HealthStack') {
           navigation.navigate('HealthStack', { screen: 'Home' });
+          navigationUnlockTimerRef.current = setTimeout(() => {
+            isNavigatingRef.current = false;
+            navigationUnlockTimerRef.current = null;
+          }, 1000);
+          return;
+        }
+        if (module.route_key === 'WellnessStack') {
+          navigation.navigate('WellnessStack', { screen: 'WellnessHome' });
           navigationUnlockTimerRef.current = setTimeout(() => {
             isNavigatingRef.current = false;
             navigationUnlockTimerRef.current = null;
@@ -312,7 +344,13 @@ function ServicesModule({ onModulePress }: ServicesModuleProps) {
               label={module.label}
               iconUrl={iconUrl}
               localIcon={module.route_key === 'LoanStack' ? PERSONAL_LOAN_ICON : undefined}
-              SvgIcon={module.route_key === 'HealthStack' ? HealthIcon : undefined}
+              SvgIcon={
+                module.route_key === 'HealthStack'
+                  ? HealthIcon
+                  : module.route_key === 'WellnessStack'
+                  ? WellnessIcon
+                  : undefined
+              }
               onPress={() => navigateToModule(tab, module)}
             />
           );

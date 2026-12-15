@@ -9,6 +9,7 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   ServiceStack: undefined;
   HealthStack: { screen?: string; params?: any } | undefined;
+  WellnessStack: { screen?: string; params?: any } | undefined;
   RewardStack: { moduleName?: string } | undefined;
   ComingSoon: { moduleName?: string } | undefined;
   BottomTabs: undefined;
