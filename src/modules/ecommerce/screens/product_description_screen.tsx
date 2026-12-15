@@ -13,7 +13,10 @@ import DeliverySection from "../components/cart/deliverysections";
 import BenefitsRow from "../components/cart/benefitsrow";
 import ProductInfoAccordions from "../components/cart/productInioaccordions";
 import BuySection from "../components/cart/buysections";
-import ProductHead from "../constants/heading/Product_Head_Img";
+import ProductHead from "../constants/heading/ProductDetailHeader";
+import ProductBottomBar from "../components/cart/ProductBottomBar";
+import RelatedProductsRow from "../components/cart/RelatedProductsRow";
+import { useStickyBottomCTA } from "../../../bottombar/hooks/useStickyBottomCTA";
 import { checkStock, fetchProductDetailsByID, getProductImageUrl } from "../api/ProductApi";
 import ProductVariants from "../components/cart/productvariants";
 import AddToCartSheet from "../components/cart/AddToCartSheet";
@@ -68,7 +71,8 @@ export default function
   } = route.params;
   const { isAuthenticated } = useAuth();
   const alert = useAlert();
-  const { addItem, updateQuantity, totalQuantity, items: cartItems } = useCart();
+  const { addItem, updateQuantity, items: cartItems } = useCart();
+  const stickyCTA = useStickyBottomCTA();
   const { theme } = useAppTheme();
   const queryClient = useQueryClient();
 
@@ -503,7 +507,7 @@ export default function
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHead cartCount={totalQuantity} />
+        <ProductHead />
         <ScrollView contentContainerStyle={[styles.skeletonContent, { backgroundColor: theme.background }]}>
           <SkeletonBox pulse={pulse} width="100%" height={320} borderRadius={18} />
           <SkeletonBox pulse={pulse} width="58%" height={20} borderRadius={10} style={styles.skeletonGap} />
@@ -549,9 +553,9 @@ export default function
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ProductHead cartCount={totalQuantity} />
+      <ProductHead />
 
-      <ScrollView contentContainerStyle={[styles.content, { backgroundColor: theme.background }]}>
+      <ScrollView contentContainerStyle={[styles.content, { backgroundColor: theme.background, paddingBottom: stickyCTA.scrollContentPaddingBottom }]}>
 
         <View>
           <MemoProductHero
@@ -569,7 +573,7 @@ export default function
             <MaterialCommunityIcons
               name={wishlisted ? "heart" : "heart-outline"}
               size={18}
-              color={wishlisted ? "#E53935" : theme.secondaryText}
+              color={wishlisted ? theme.text : theme.secondaryText}
             />
           </TouchableOpacity>
         </View>
@@ -593,7 +597,7 @@ export default function
             </Text>
           </View>
 
-          <Text style={[styles.productSubdescription, { color: theme.secondaryText }]}>
+          <Text style={[styles.productSubdescription, { color: theme.text }]}>
             {product?.short_description || productDescription || "No description available"}
           </Text>
         </View>
@@ -647,17 +651,18 @@ export default function
           />
         </View>
 
-        <View style={styles.relatedSection}>
-          <Text style={[styles.relatedTitle, { color: theme.text }]}>{translateUi('common:relatedProducts')}</Text>
-          <ProductGrid
-            key={`related-${relatedProductId}`}
-            useFlatList={false}
-            relatedProductId={relatedProductId}
-            take={8}
-          />
-        </View>
+        <RelatedProductsRow productId={relatedProductId} title={translateUi('common:relatedProducts')} />
 
       </ScrollView>
+      <ProductBottomBar
+        onAddToCart={handleAddToCart}
+        onBuyNow={handleBuyNow}
+        isAdding={adding}
+        isInCart={selectedVariantInCart}
+        inStock={inStock}
+        bottomOffset={stickyCTA.bottomOffset}
+        onLayout={stickyCTA.onCtaLayout}
+      />
       <AddToCartSheet
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}

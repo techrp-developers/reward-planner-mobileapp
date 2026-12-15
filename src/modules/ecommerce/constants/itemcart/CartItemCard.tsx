@@ -1,18 +1,14 @@
 import { formatMoney } from '../../utils/formatMoney';
 import OfferDetails from '../../../common/order/OfferDetails';
 import type { OfferLine } from '../../../common/order/appliedOffer';
-import React, { useCallback, useRef, useState } from 'react'
+import React, { useCallback } from 'react'
+import QtyDropdown from './QtyDropdown'
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  TouchableWithoutFeedback,
   Image,
-  Modal,
-  TextInput,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native'
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
 import { useAppTheme } from '../../../../theme/ThemeContext'
@@ -36,9 +32,6 @@ type Props = {
   onPress?: () => void
 }
 
-const QTY_OPTIONS = [1, 2, 3, 4, 5]
-const MENU_WIDTH = 96
-
 export default function CartItemCard({
   offerLine,
   title,
@@ -55,10 +48,6 @@ export default function CartItemCard({
   onPress,
 }: Props) {
   const { isDark, theme } = useAppTheme()
-  const pillRef = useRef<View>(null)
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
-  const [sheetVisible, setSheetVisible] = useState(false)
-  const [qtyInput, setQtyInput] = useState('')
 
   const discountPct = mrp > price && mrp > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0
   const subtitle = attributes
@@ -83,18 +72,6 @@ export default function CartItemCard({
     },
     [onDecrease, onIncrease, onSetQuantity, quantity]
   )
-
-  const openMenu = useCallback(() => {
-    pillRef.current?.measureInWindow((x, y, w, h) => {
-      setMenu({ x: Math.max(8, x + w - MENU_WIDTH), y: y + h + 4 })
-    })
-  }, [])
-
-  const applyCustomQty = useCallback(() => {
-    const parsed = parseInt(qtyInput, 10)
-    if (Number.isFinite(parsed) && parsed > 0) setQty(parsed)
-    setSheetVisible(false)
-  }, [qtyInput, setQty])
 
   const groupBg = isDark ? '#1C1C1F' : '#F1F1F3'
 
@@ -146,101 +123,9 @@ export default function CartItemCard({
         </TouchableOpacity>
 
         <View style={styles.qtyRow}>
-          <View ref={pillRef} collapsable={false}>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={openMenu}
-              style={[styles.qtyPill, { borderColor: theme.border }]}
-            >
-              <Text style={[styles.qtyLabel, { color: theme.text }]}>Qty: {quantity}</Text>
-              <MaterialCommunityIcons name="menu-down" size={18} color={theme.text} />
-            </TouchableOpacity>
-          </View>
+          <QtyDropdown quantity={quantity} onChange={setQty} />
         </View>
       </View>
-
-      {/* Dropdown */}
-      <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
-        <TouchableWithoutFeedback onPress={() => setMenu(null)}>
-          <View style={styles.menuBackdrop}>
-            {menu && (
-              <View
-                style={[
-                  styles.menu,
-                  { top: menu.y, left: menu.x, backgroundColor: theme.card, borderColor: theme.border },
-                ]}
-              >
-                {QTY_OPTIONS.map((n) => (
-                  <TouchableOpacity
-                    key={n}
-                    style={styles.menuItem}
-                    onPress={() => {
-                      setMenu(null)
-                      setQty(n)
-                    }}
-                  >
-                    <Text style={[styles.menuText, { color: theme.text, fontWeight: n === quantity ? '800' : '500' }]}>{n}</Text>
-                  </TouchableOpacity>
-                ))}
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => {
-                    setMenu(null)
-                    setQtyInput('')
-                    setTimeout(() => setSheetVisible(true), 150)
-                  }}
-                >
-                  <Text style={[styles.menuText, { color: theme.text }]}>More</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
-
-      {/* Enter quantity sheet */}
-      <Modal visible={sheetVisible} transparent animationType="slide" onRequestClose={() => setSheetVisible(false)}>
-        <KeyboardAvoidingView
-          style={styles.sheetBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <TouchableWithoutFeedback onPress={() => setSheetVisible(false)}>
-            <View style={styles.sheetDismiss} />
-          </TouchableWithoutFeedback>
-          <View style={[styles.sheet, { backgroundColor: theme.card }]}>
-            <View style={styles.sheetHeader}>
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>Enter Quantity</Text>
-              <TouchableOpacity onPress={() => setSheetVisible(false)} hitSlop={10}>
-                <MaterialCommunityIcons name="close" size={26} color={theme.text} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.inputWrap, { borderColor: theme.text }]}>
-              <Text style={[styles.inputLabel, { color: theme.secondaryText, backgroundColor: theme.card }]}>Enter Quantity</Text>
-              <TextInput
-                autoFocus
-                keyboardType="number-pad"
-                value={qtyInput}
-                onChangeText={(v) => setQtyInput(v.replace(/[^0-9]/g, ''))}
-                style={[styles.input, { color: theme.text }]}
-                maxLength={3}
-              />
-            </View>
-
-            <View style={styles.sheetButtons}>
-              <TouchableOpacity
-                style={[styles.sheetBtn, styles.cancelBtn, { borderColor: theme.text }]}
-                onPress={() => setSheetVisible(false)}
-              >
-                <Text style={[styles.sheetBtnText, { color: theme.text }]}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.sheetBtn, styles.applyBtn]} onPress={applyCustomQty}>
-                <Text style={[styles.sheetBtnText, { color: '#FFFFFF' }]}>Apply</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
     </View>
   )
 }
@@ -262,34 +147,4 @@ const styles = StyleSheet.create({
   mrp: { fontSize: 11.5, fontWeight: '600', textDecorationLine: 'line-through' },
   discount: { fontSize: 11.5, fontWeight: '700', color: '#16A34A' },
   qtyRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 6 },
-  qtyPill: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 999, paddingLeft: 10, paddingRight: 4, height: 26 },
-  qtyLabel: { fontSize: 11.5, fontWeight: '700' },
-  menuBackdrop: { flex: 1 },
-  menu: {
-    position: 'absolute',
-    width: MENU_WIDTH,
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 4,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  menuItem: { paddingVertical: 7, paddingHorizontal: 14 },
-  menuText: { fontSize: 13 },
-  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  sheetDismiss: { flex: 1 },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 28 },
-  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  sheetTitle: { fontSize: 17, fontWeight: '800' },
-  inputWrap: { borderWidth: 1.5, borderRadius: 14, height: 56, justifyContent: 'center', paddingHorizontal: 14 },
-  inputLabel: { position: 'absolute', top: -10, left: 12, paddingHorizontal: 4, fontSize: 12, fontWeight: '700' },
-  input: { fontSize: 16, fontWeight: '700', padding: 0 },
-  sheetButtons: { flexDirection: 'row', gap: 12, marginTop: 16 },
-  sheetBtn: { flex: 1, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  cancelBtn: { borderWidth: 1.5 },
-  applyBtn: { backgroundColor: '#111111' },
-  sheetBtnText: { fontSize: 14, fontWeight: '800' },
 })

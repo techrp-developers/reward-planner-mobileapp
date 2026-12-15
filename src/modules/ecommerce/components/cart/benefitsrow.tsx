@@ -29,9 +29,9 @@ export default function BenefitsRow(props: BenefitsRowProps) {
         <MaterialCommunityIcons
           name={isReturnable ? "refresh" : "close-circle-outline"}
           size={26}
-          color={isReturnable ? "#10B981" : "#EF4444"}
+          color={theme.text}
         />
-        <Text style={[styles.benefitText, isReturnable ? styles.textGreen : styles.textRed]}>
+        <Text style={[styles.benefitText, { color: theme.text }]}>
           {returnText}
         </Text>
       </View>
@@ -40,22 +40,22 @@ export default function BenefitsRow(props: BenefitsRowProps) {
         <MaterialCommunityIcons
           name={isReplaceable ? "swap-horizontal" : "close-circle-outline"}
           size={26}
-          color={isReplaceable ? "#6366F1" : "#EF4444"}
+          color={theme.text}
         />
-        <Text style={[styles.benefitText, isReplaceable ? styles.textIndigo : styles.textRed]}>
+        <Text style={[styles.benefitText, { color: theme.text }]}>
           {replacementText}
         </Text>
       </View>
 
       <View style={styles.benefitItem}>
-        <MaterialCommunityIcons name="flash" size={26} color="#F97316" />
-        <Text style={[styles.benefitText, { color: theme.secondaryText }]}>Fast Delivery</Text>
+        <MaterialCommunityIcons name="flash" size={26} color={theme.text} />
+        <Text style={[styles.benefitText, { color: theme.text }]}>Fast Delivery</Text>
       </View>
     </View>
 
     {isOpenBox ? (
       <View style={[styles.openBoxBanner, { borderColor: theme.border, backgroundColor: theme.card }]}>
-        <MaterialCommunityIcons name="package-variant" size={22} color="#2563EB" />
+        <MaterialCommunityIcons name="package-variant" size={22} color={theme.text} />
         <View style={styles.openBoxCopy}>
           <Text style={[styles.openBoxTitle, { color: theme.text }]}>Open Box Delivery</Text>
           <Text style={[styles.openBoxText, { color: theme.secondaryText }]}>
