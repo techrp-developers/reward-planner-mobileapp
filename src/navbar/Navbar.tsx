@@ -27,6 +27,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { fetchUserInfo } from "../modules/common/auth/api/AuthAPI";
 import { fetchWalletBalance } from "../modules/ecommerce/api/WalleteAPI";
+import { getTrendingProducts } from "../modules/ecommerce/api/PromotionalApi";
 import { getNotificationBadge } from "../modules/dashboard/notification/NotificationAPI";
 import { useAuth } from "../modules/common/auth/context/AuthContext";
 import { handleNavigateWithPrefetch } from "../modules/ecommerce/navigation/navigationPerformance";
@@ -256,6 +257,8 @@ const STANDARD_MODULE_LABELS = new Map<string, `dashboard:${TranslationKey<'dash
   ['Bus Booking', 'common:busBooking'],
 ]);
 
+const PLACEHOLDER_FALLBACK_PRODUCTS = ["Collagen", "Vitamin C Serum", "Multivitamin", "Fish Oil", "Magnesium"];
+
 function RotatingSearchPlaceholder({
   moduleKey,
   color,
@@ -264,35 +267,84 @@ function RotatingSearchPlaceholder({
   color: string;
 }) {
   const { t } = useTranslation('dashboard');
-  const placeholders = SEARCH_PLACEHOLDERS[moduleKey as keyof typeof SEARCH_PLACEHOLDERS] ?? SEARCH_PLACEHOLDERS.product;
-  const [index, setIndex] = React.useState(0);
-  const opacity = React.useRef(new Animated.Value(1)).current;
+  const isProduct = !(moduleKey in SEARCH_PLACEHOLDERS) || moduleKey === "product";
 
+  // Real catalogue names for the product module (shared, cached query).
+  const { data: catalogNames } = useQuery({
+    queryKey: ["navbar", "placeholder-products"],
+    enabled: isProduct,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const res: any = await getTrendingProducts();
+      const raw =
+        (Array.isArray(res?.products) && res.products) ||
+        (Array.isArray(res?.data?.products) && res.data.products) ||
+        (Array.isArray(res?.data) && res.data) ||
+        [];
+      return raw
+        .map((item: any) => String(item?.product_name || item?.title || item?.name || "").trim())
+        .filter(Boolean)
+        .slice(0, 8) as string[];
+    },
+  });
+
+  const phrases = React.useMemo(() => {
+    if (isProduct) {
+      const names = catalogNames && catalogNames.length > 0 ? catalogNames : PLACEHOLDER_FALLBACK_PRODUCTS;
+      return names.map((name) => `Search for e.g. ${name}`);
+    }
+    const keys = SEARCH_PLACEHOLDERS[moduleKey as keyof typeof SEARCH_PLACEHOLDERS] ?? SEARCH_PLACEHOLDERS.product;
+    return keys.map((key) => t(`dashboard:${key}`));
+  }, [isProduct, catalogNames, moduleKey, t]);
+
+  const [text, setText] = React.useState("");
+
+  // Typing animation: type -> hold -> erase -> next phrase.
   React.useEffect(() => {
-    setIndex(0);
-    opacity.setValue(1);
-    const interval = setInterval(() => {
-      Animated.timing(opacity, { toValue: 0, duration: 180, useNativeDriver: true })
-        .start(({ finished }) => {
-          if (!finished) return;
-          setIndex((current) => (current + 1) % placeholders.length);
-          Animated.timing(opacity, { toValue: 1, duration: 240, useNativeDriver: true }).start();
-        });
-    }, 3200);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let phraseIndex = 0;
+    let charCount = 0;
+    let deleting = false;
 
-    return () => {
-      clearInterval(interval);
-      opacity.stopAnimation();
+    const tick = () => {
+      if (cancelled) return;
+      const phrase = phrases[phraseIndex % phrases.length] ?? "";
+      if (!deleting) {
+        charCount += 1;
+        setText(phrase.slice(0, charCount));
+        if (charCount >= phrase.length) {
+          deleting = true;
+          timer = setTimeout(tick, 1600);
+          return;
+        }
+        timer = setTimeout(tick, 70);
+      } else {
+        charCount -= 1;
+        setText(phrase.slice(0, Math.max(charCount, 0)));
+        if (charCount <= 0) {
+          deleting = false;
+          phraseIndex += 1;
+          timer = setTimeout(tick, 350);
+          return;
+        }
+        timer = setTimeout(tick, 32);
+      }
     };
-  }, [moduleKey, opacity, placeholders]);
+
+    setText("");
+    timer = setTimeout(tick, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [phrases]);
 
   return (
-    <Animated.Text
-      style={[styles.searchPlaceholder, { color, opacity }]}
-      numberOfLines={1}
-    >
-      {t(`dashboard:${placeholders[index]}`)}
-    </Animated.Text>
+    <Text style={[styles.searchPlaceholder, { color, opacity: 0.55 }]} numberOfLines={1}>
+      {text}
+      <Text style={{ opacity: 0.6 }}>|</Text>
+    </Text>
   );
 }
 
@@ -601,9 +653,9 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
     outputRange: [measuredHeaderHeight, 0],
     extrapolate: "clamp",
   });
-  const headerMarginTop = 0;
-  const headerPaddingBottom = rs(2);
-  const searchHeight = rs(34);
+  const headerMarginTop = rs(6);
+  const headerPaddingBottom = rs(10);
+  const searchHeight = rs(44);
   const compactScale = 1;
   const modulesTranslateY = 0;
   const modulesAnimatedStyle = React.useMemo(
@@ -855,58 +907,45 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
           ]}
         >
           <View style={styles.topRow}>
-            <AnimatedTouchableOpacity
-              activeOpacity={0.9}
-              style={styles.deliveryContainer}
-              onPress={handleAddressPress}
-            >
-              <MaterialCommunityIcons
-                name="map-marker"
-                size={21}
-                color={navbarIconColor}
-                style={styles.deliveryPin}
-              />
-              <View style={styles.deliveryTextBlock}>
-                <View style={styles.deliveryTitleRow}>
-                  <Text style={[styles.deliveryPrefix, { color: navbarMutedColor }]} numberOfLines={1}>
-                    {translateUi('common:deliverTo')}
-                  </Text>
-                  <Text style={[styles.deliveryTitle, { color: navbarIconColor }]} numberOfLines={1}>
-                    {customerName}
-                  </Text>
-                  <MaterialCommunityIcons
-                    name="chevron-down"
-                    size={18}
-                    color={navbarIconColor}
-                    style={styles.deliveryChevron}
-                  />
-                </View>
-                <Text style={[styles.deliveryAddress, { color: navbarMutedColor }]} numberOfLines={1}>
-                  {customerLocation}
-                </Text>
-              </View>
-            </AnimatedTouchableOpacity>
+            <View style={styles.logoSlot}>
+              <Text
+                style={[styles.logoText, { color: navbarIconColor }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                Reward Planners
+              </Text>
+            </View>
 
             <TouchableOpacity
-              activeOpacity={0.85}
-              style={[styles.walletBox, { backgroundColor: frostedSurface, borderColor: navbarBorder }]}
+              activeOpacity={0.8}
+              onPress={() => navigateToScreen("HelpForm")}
+              hitSlop={hitSlop(8)}
+              style={styles.iconBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Help"
+            >
+              <MaterialCommunityIcons name="face-agent" size={26} color={navbarIconColor} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.iconBtn}
               onPress={() => navigateToScreen("WalletHistory")}
               hitSlop={hitSlop(8)}
+              accessibilityRole="button"
+              accessibilityLabel="Wallet"
             >
-              <WalletSvg width={19} height={19} />
-              <View style={[styles.walletTag, { backgroundColor: walletBadgeColor }]}>
-                <View style={styles.walletTagInner}>
-                  <Reward width={11} height={11} />
-                  <Text
-                    style={[styles.walletTagText, { color: walletBadgeTextColor }]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.78}
-                  >
-                    {rewardPointsLabel}
-                  </Text>
-                </View>
-              </View>
+              <MaterialCommunityIcons name="wallet-outline" size={26} color={navbarIconColor} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.iconBtn}
+              onPress={() => navigateToScreen("Notification")}
+              hitSlop={hitSlop(8)}
+            >
+              <MaterialCommunityIcons name="bell-outline" size={25} color={navbarIconColor} />
+              {hasUnreadNotifications ? <View style={styles.bellDot} /> : null}
             </TouchableOpacity>
           </View>
 
@@ -923,15 +962,6 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
               <MaterialCommunityIcons name="magnify" size={20} color={searchContentColor} />
               <RotatingSearchPlaceholder moduleKey={selectedModuleKey} color={searchContentColor} />
             </AnimatedTouchableOpacity>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={[styles.bellBtn, { backgroundColor: searchSurface, borderColor: searchBorderColor }]}
-              onPress={() => navigateToScreen("Notification")}
-              hitSlop={hitSlop(8)}
-            >
-              <MaterialCommunityIcons name="bell-outline" size={19} color={searchContentColor} />
-              {hasUnreadNotifications ? <View style={styles.bellDot} /> : null}
-            </TouchableOpacity>
           </View>
         </View>
       </Animated.View>
@@ -1004,7 +1034,8 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: rs(8),
+    gap: rs(10),
+    minHeight: rs(44),
     minWidth: 0,
   },
 
@@ -1037,6 +1068,30 @@ const styles = StyleSheet.create({
     borderColor: "#fff",
   },
 
+  menuBtn: {
+    width: rs(30),
+    height: rs(34),
+    justifyContent: "center",
+    alignItems: "flex-start",
+  },
+  logoSlot: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "center",
+  },
+  logoText: {
+    fontSize: 21,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+  },
+  iconBtn: {
+    position: "relative",
+    width: rs(38),
+    height: rs(38),
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
   deliveryContainer: {
     flex: 1,
     minWidth: 0,
@@ -1051,9 +1106,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: rs(16),
+    borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: rs(12),
+    paddingHorizontal: rs(14),
     gap: rs(8),
   },
 

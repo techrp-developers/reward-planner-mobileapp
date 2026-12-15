@@ -114,19 +114,21 @@ function ProductScreen() {
   const { theme } = useAppTheme();
   const source = route.params?.source ?? "all";
   const title = route.params?.title ?? COLLECTION_TITLES[source];
-  const [showSearch, setShowSearch] = useState(false);
-  const [searchText, setSearchText] = useState('');
-  const [search, setSearch] = useState('');
+  const initialSearch = route.params?.search ?? '';
+  const [showSearch, setShowSearch] = useState(!!initialSearch);
+  const [searchText, setSearchText] = useState(initialSearch);
+  const [search, setSearch] = useState(initialSearch);
   const searchInput = useRef<TextInput>(null);
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchText.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchText]);
   useEffect(() => {
-    setSearchText('');
-    setSearch('');
-    setShowSearch(false);
-  }, [source, title]);
+    const next = route.params?.search ?? '';
+    setSearchText(next);
+    setSearch(next);
+    setShowSearch(!!next);
+  }, [source, title, route.params?.search]);
 
   const gap = 12;
   const horizontalPadding = 16;

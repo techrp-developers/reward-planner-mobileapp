@@ -172,7 +172,7 @@ export default function FeaturesProduct() {
     ? normalizedTextColor ?? "#FFFFFF"
     : getReadableTextColor(normalizedTextColor, useGradient ? gradientColors : [firstColor]);
   const lightText = getLuminance(textColor) > 0.5;
-  const ctaLabel = campaign.cta_text?.trim() || translateUi('common:exploreMore');
+  const ctaLabel = campaign.cta_text?.trim() || translateUi('common:viewAll');
   const title = typeof campaign.title === "string" ? campaign.title.trim() : "";
   const ctaBackground = lightText ? "rgba(0,0,0,0.28)" : "rgba(255,255,255,0.82)";
   const availableHeaderWidth = Math.max(width - 32, 0);

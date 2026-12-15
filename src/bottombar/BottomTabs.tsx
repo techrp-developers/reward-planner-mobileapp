@@ -7,13 +7,26 @@ import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityI
 
 import ProfileIcon from "../assets/menu/profile.svg";
 import HomeIcon from "../assets/menu/Home.svg";
-import CartIcon from "../assets/menu/Cart.svg";
 import ExploreIcon from "../assets/menu/Explore.svg";
-import SearchIcon from "../assets/menu/Search.svg";
 import HistoryIcon from "../assets/menu/History.svg";
 import { useAppTheme } from "../theme/ThemeContext";
 import RewardIcon from "../assets/menu/logo.png";
 import type { resources } from '../i18n/resources';
+
+const BagIcon = ({ width, color }: { width: number; height: number; color?: string }) => (
+  <MaterialCommunityIcons name="shopping-outline" size={width + 2} color={color ?? "#000000"} />
+);
+
+const PersonIcon = ({ width, color }: { width: number; height: number; color?: string }) => (
+  <MaterialCommunityIcons name="account-outline" size={width + 4} color={color ?? "#000000"} />
+);
+
+const HomeOutlineIcon = ({ width, color }: { width: number; height: number; color?: string }) => (
+  <MaterialCommunityIcons name="home-outline" size={width + 4} color={color ?? "#000000"} />
+);
+const SearchOutlineIcon = ({ width, color }: { width: number; height: number; color?: string }) => (
+  <MaterialCommunityIcons name="magnify" size={width + 4} color={color ?? "#000000"} />
+);
 
 const FLOATING_BOTTOM_GAP = 8;
 const FLOATING_BAR_HEIGHT = 56;
@@ -69,17 +82,17 @@ const NOOP = () => {};
 // (MainLayout / Dashbord) decides where each generic tab key actually
 // navigates based on activeMode, so BottomTabs itself stays mode-agnostic.
 const TABS: TabConfig[] = [
-  { key: "Home", label: "common:home", Icon: HomeIcon },
-  { key: "Search", label: "common:search", Icon: SearchIcon },
-  { key: "Cart", label: "common:cart", Icon: CartIcon },
-  { key: "Profile", label: "common:profile", Icon: ProfileIcon },
+  { key: "Home", label: "common:home", Icon: HomeOutlineIcon },
+  { key: "Search", label: "common:search", Icon: SearchOutlineIcon },
+  { key: "Cart", label: "common:cart", Icon: BagIcon },
+  { key: "Profile", label: "common:profile", Icon: PersonIcon },
 ];
 
 const PAYMENT_TABS: TabConfig[] = [
-  { key: "Home", label: "common:home", Icon: HomeIcon },
-  { key: "Search", label: "common:search", Icon: SearchIcon },
+  { key: "Home", label: "common:home", Icon: HomeOutlineIcon },
+  { key: "Search", label: "common:search", Icon: SearchOutlineIcon },
   { key: "History", label: "common:history", Icon: HistoryIcon },
-  { key: "Profile", label: "common:profile", Icon: ProfileIcon },
+  { key: "Profile", label: "common:profile", Icon: PersonIcon },
 ];
 
 const FITNESS_TABS: TabConfig[] = [
@@ -93,10 +106,10 @@ const FITNESS_TABS: TabConfig[] = [
 // already lives elsewhere on that screen, and Explore gives quick access
 // to the to-do list from the bottom bar.
 const DASHBOARD_TABS: TabConfig[] = [
-  { key: "Home", label: "common:home", Icon: HomeIcon },
-  { key: "Search", label: "common:search", Icon: SearchIcon },
+  { key: "Home", label: "common:home", Icon: HomeOutlineIcon },
+  { key: "Search", label: "common:search", Icon: SearchOutlineIcon },
   { key: "Notes", label: "common:notes", Icon: ExploreIcon },
-  { key: "Profile", label: "common:profile", Icon: ProfileIcon },
+  { key: "Profile", label: "common:profile", Icon: PersonIcon },
 ];
 
 const INACTIVE_COLOR = "#9CA3AF";
@@ -185,8 +198,8 @@ const TabItem = React.memo(({
           <Icon width={22} height={22} color={iconColor} />
         </Animated.View>
         {(badgeCount ?? 0) > 0 && (
-          <View style={[styles.badge, { borderColor: badgeBorderColor }]}>
-            <Text style={styles.badgeText}>{badgeCount}</Text>
+          <View style={styles.tabBadge}>
+            <Text style={styles.tabBadgeText}>{badgeCount! > 99 ? "99+" : badgeCount}</Text>
           </View>
         )}
       </View>
@@ -202,6 +215,7 @@ const TabItem = React.memo(({
       >
         {label}
       </Text>
+      <View style={[styles.activeDot, { backgroundColor: activeIconColor, opacity: active ? 1 : 0 }]} />
     </TouchableOpacity>
   );
 });
@@ -209,14 +223,12 @@ const TabItem = React.memo(({
 TabItem.displayName = "TabItem";
 
 const CenterButton = React.memo(function CenterButton({
-  activeMode,
   onPress,
+  isDark,
 }: {
-  activeMode: AppMode;
   onPress: () => void;
+  isDark: boolean;
 }) {
-  const centerTheme = CENTER_BUTTON_THEME[activeMode] ?? CENTER_BUTTON_THEME.Product;
-
   return (
     <TouchableOpacity
       activeOpacity={0.9}
@@ -226,20 +238,11 @@ const CenterButton = React.memo(function CenterButton({
     >
       <View
         style={[
-          styles.centerGlow,
-          {
-            backgroundColor: centerTheme.background,
-            shadowColor: centerTheme.shadow,
-          },
-        ]}
-      />
-      <View
-        style={[
           styles.centerDiamondButton,
           {
-            backgroundColor: centerTheme.background,
-            borderColor: centerTheme.border,
-            shadowColor: centerTheme.shadow,
+            backgroundColor: "#FFFFFF",
+            borderColor: "#000000",
+            shadowColor: "#000000",
           },
         ]}
       >
@@ -296,10 +299,12 @@ function BottomTabs({
       ? PAYMENT_TABS
       : TABS;
   const tabTheme = TAB_ICON_THEME[activeMode] ?? TAB_ICON_THEME.Product;
-  const inactiveColor = isDark ? theme.secondaryText : INACTIVE_COLOR;
-  const barBackgroundColor = isDark ? theme.card : "rgba(255,255,255,0.78)";
-  const barBorderColor = isDark ? theme.border : "rgba(17,24,39,0.08)";
-  const activeLabelColor = isDark ? tabTheme.activeIcon : tabTheme.activeLabel;
+  // Monochrome bar: black on light, white on dark. Active tab is full-strength + dot.
+  const strongColor = "#000000";
+  const inactiveColor = "#5B5B60";
+  const barBackgroundColor = "#FFFFFF";
+  const barBorderColor = "rgba(17,24,39,0.08)";
+  const activeLabelColor = strongColor;
   const dashboardPillBackground = isDark ? "rgba(11,0,24,0.82)" : "rgba(255,255,255,0.82)";
   const dashboardPillBorder = isDark ? "rgba(255,255,255,0.12)" : "rgba(75,0,130,0.1)";
   const dashboardActiveColor = isDark ? "#FFFFFF" : "#18002E";
@@ -406,8 +411,9 @@ function BottomTabs({
           styles.bar,
           fitness && styles.fitnessBar,
           {
-            height: FLOATING_BAR_HEIGHT + extraLabelRoom,
-            bottom: bottomInset + FLOATING_BOTTOM_GAP,
+            height: FLOATING_BAR_HEIGHT + extraLabelRoom + bottomInset,
+            paddingBottom: bottomInset,
+            bottom: 0,
             backgroundColor: barBackgroundColor,
             borderColor: barBorderColor,
             shadowColor: isDark ? "#000000" : "#000000",
@@ -422,7 +428,7 @@ function BottomTabs({
             active={activeTab === tab.key}
             onPress={pressHandlers[tab.key]}
             Icon={tab.Icon}
-            activeIconColor={tabTheme.activeIcon}
+            activeIconColor={strongColor}
             activeLabelColor={activeLabelColor}
             inactiveColor={inactiveColor}
             compactLabel={fitness}
@@ -440,7 +446,7 @@ function BottomTabs({
             active={activeTab === tab.key}
             onPress={pressHandlers[tab.key]}
             Icon={tab.Icon}
-            activeIconColor={tabTheme.activeIcon}
+            activeIconColor={strongColor}
             activeLabelColor={activeLabelColor}
             inactiveColor={inactiveColor}
             compactLabel={fitness}
@@ -452,7 +458,7 @@ function BottomTabs({
         {/* CENTER BUTTON — onCenterPress is supplied by the parent so this
             component works within the parent's navigation scope. */}
         <CenterButton
-          activeMode={activeMode}
+          isDark={isDark}
           onPress={onCenterPress ?? NOOP}
         />
       </View>
@@ -489,25 +495,29 @@ const styles = StyleSheet.create({
   },
   bar: {
     position: "absolute",
-    left: 24,
-    right: 24,
+    left: 0,
+    right: 0,
     backgroundColor: "#fff",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
     paddingHorizontal: 14,
-    borderRadius: 28,
-    borderWidth: 1,
-    elevation: 10,
+    borderRadius: 0,
+    borderTopWidth: 1,
+    elevation: 8,
     shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.14,
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
   },
   fitnessBar: {
-    left: 16,
-    right: 16,
     paddingHorizontal: 8,
+  },
+  activeDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginTop: 3,
   },
   item: {
     alignItems: "center",
@@ -558,13 +568,13 @@ const styles = StyleSheet.create({
     width: CENTER_BUTTON_SIZE,
     height: CENTER_BUTTON_SIZE,
     borderRadius: CENTER_BUTTON_SIZE / 2,
-    borderWidth: 2,
+    borderWidth: 3,
     alignItems: "center",
     justifyContent: "center",
     shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    elevation: 12,
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 8,
   },
   centerLogoPlate: {
     width: CENTER_BUTTON_SIZE - 10,
@@ -593,6 +603,25 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1.5,
     borderColor: "#fff",
+  },
+  tabBadge: {
+    position: "absolute",
+    top: -6,
+    right: -10,
+    backgroundColor: "#000000",
+    borderRadius: 9,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
+  },
+  tabBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
   },
   chatBadge: {
     paddingHorizontal: 4,

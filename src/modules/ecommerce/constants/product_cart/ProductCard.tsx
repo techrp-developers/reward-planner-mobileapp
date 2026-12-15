@@ -1,5 +1,5 @@
 import appI18n from '../../../../i18n';
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   Dimensions,
   TouchableOpacity,
   Alert,
+  Animated,
+  Easing,
   GestureResponderEvent,
 } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
@@ -20,6 +22,8 @@ import OptimizedImage from "../../components/common/OptimizedImage";
 import { normalizeProduct } from "../../utils/normalizeProduct";
 import { fetchProductDetailsByID } from "../../api/ProductApi";
 import { useAppTheme } from "../../../../theme/ThemeContext";
+import { useCart } from "../../context/CartContext";
+import { useAuth } from "../../../common/auth/context/AuthContext";
 
 const { width: screenWidth } = Dimensions.get("window");
 
@@ -85,22 +89,6 @@ const getWishlistFlag = (item: any) => {
   return ["1", "true", "yes", "y"].includes(normalized);
 };
 
-const StarRating = React.memo(function StarRating({
-  starCount,
-}: {
-  starCount: number;
-}) {
-  const filledStars = "★".repeat(starCount);
-  const emptyStars = "★".repeat(Math.max(0, 5 - starCount));
-
-  return (
-    <Text style={styles.starText} numberOfLines={1}>
-      <Text style={styles.starTextFilled}>{filledStars}</Text>
-      <Text style={styles.starTextEmpty}>{emptyStars}</Text>
-    </Text>
-  );
-});
-
 const ProductCardComponent = ({
   item,
   cardWidth,
@@ -110,6 +98,13 @@ const ProductCardComponent = ({
   const navigation = useNavigation<Nav>();
   const { isDark, theme } = useAppTheme();
   const [wishLoading, setWishLoading] = useState(false);
+  const { addItem } = useCart();
+  const { isAuthenticated } = useAuth();
+  const [buying, setBuying] = useState(false);
+  const [addedToCart, setAddedToCart] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [btnWidth, setBtnWidth] = useState(0);
+  const cartAnim = useRef(new Animated.Value(0)).current;
   const [wishlisted, setWishlisted] = useState(() => getWishlistFlag(item));
   const [resolvedVariantId, setResolvedVariantId] = useState<any>(() => getVariantId(item));
 
@@ -121,9 +116,9 @@ const ProductCardComponent = ({
 
   // Responsive size calculations based on actual card width
   const calculations = useMemo(() => ({
-    imageDynamicSize: Math.round(Math.min(Math.max(usedCardWidth * 0.88, 56), 104)),
-    borderRadius: Math.round(usedCardWidth * 0.06),
-    imageWrapHeight: Math.round(Math.min(Math.max(usedCardWidth * 1.02, 104), 132)),
+    imageDynamicSize: Math.round(usedCardWidth - 16),
+    borderRadius: 14,
+    imageWrapHeight: Math.round(usedCardWidth - 16),
     cardMinHeight: Math.round(Math.min(Math.max(usedCardWidth * 2.18, 238), 286)),
     fontSizeLabel: Math.max(11, Math.round(usedCardWidth * 0.07)),
     fontSizeReview: Math.max(9, Math.round(usedCardWidth * 0.066)),
@@ -267,9 +262,92 @@ const ProductCardComponent = ({
     [handleWishlist]
   );
 
+  const handleAddToCart = useCallback(async () => {
+    if (adding) return;
+    if (addedToCart) {
+      navigation.navigate("Cart" as any);
+      return;
+    }
+    const parsedProductId = Number(productId);
+    if (!parsedProductId || Number.isNaN(parsedProductId)) {
+      Alert.alert("Cart", "Invalid product");
+      return;
+    }
+    try {
+      setAdding(true);
+      let vId = Number(resolvedVariantId ?? variantId);
+      if (!vId || Number.isNaN(vId)) {
+        const details = await fetchProductDetailsByID(parsedProductId);
+        vId = Number(
+          details?.default_variant_id ??
+            details?.variant_id ??
+            details?.variants?.[0]?.variant_id ??
+            details?.variants?.[0]?.id
+        );
+      }
+      if (!vId || Number.isNaN(vId)) {
+        Alert.alert("Cart", "Please choose a variant");
+        navigation.navigate("ProductDescription", { productId });
+        return;
+      }
+      await addItem(parsedProductId, vId, 1);
+      cartAnim.setValue(0);
+      Animated.timing(cartAnim, {
+        toValue: 1,
+        duration: 700,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }).start(() => setAddedToCart(true));
+    } catch (error: any) {
+      Alert.alert("Cart", String(error?.response?.data?.message || error?.message || "Failed to add to cart"));
+    } finally {
+      setAdding(false);
+    }
+  }, [adding, addedToCart, addItem, cartAnim, navigation, productId, resolvedVariantId, variantId]);
+
+  const handleBuyNow = useCallback(async () => {
+    if (buying) return;
+    if (!isAuthenticated) {
+      Alert.alert(appI18n.t("common:loginRequired"), "Please login to buy products.");
+      const parent = (navigation as any)?.getParent?.();
+      if (parent && typeof parent.navigate === "function") parent.navigate("AuthStack");
+      return;
+    }
+    const parsedProductId = Number(productId);
+    if (!parsedProductId || Number.isNaN(parsedProductId)) {
+      Alert.alert("Buy Now", "Invalid product");
+      return;
+    }
+    try {
+      setBuying(true);
+      let vId = Number(resolvedVariantId ?? variantId);
+      if (!vId || Number.isNaN(vId)) {
+        const details = await fetchProductDetailsByID(parsedProductId);
+        vId = Number(
+          details?.default_variant_id ??
+            details?.variant_id ??
+            details?.variants?.[0]?.variant_id ??
+            details?.variants?.[0]?.id
+        );
+      }
+      if (!vId || Number.isNaN(vId)) {
+        navigation.navigate("ProductDescription", { productId });
+        return;
+      }
+      (navigation as any).navigate("OrderStepUI", {
+        mode: "buy_now",
+        product_id: parsedProductId,
+        variant_id: vId,
+        qty: 1,
+      });
+    } catch (error: any) {
+      Alert.alert("Buy Now", String(error?.message || "Something went wrong"));
+    } finally {
+      setBuying(false);
+    }
+  }, [buying, isAuthenticated, navigation, productId, resolvedVariantId, variantId]);
+
   const {
-    starCount,
-    reviewText,
     brandText,
     productNameText,
     priceText,
@@ -277,14 +355,7 @@ const ProductCardComponent = ({
     rpPriceText,
     discount,
   } = useMemo(() => {
-    const ratingValue = Number(normalizedProduct.rating ?? 4.5);
-    const safeRating = Number.isFinite(ratingValue)
-      ? Math.max(0, Math.min(5, ratingValue))
-      : 4.5;
-
     return {
-      starCount: Math.round(safeRating),
-      reviewText: normalizedProduct.reviews ? `(${normalizedProduct.reviews})` : "",
       brandText: item?.brand || item?.brand_name || "",
       productNameText: item?.product_name || item?.title || "",
       priceText: String(normalizedProduct.price ?? ""),
@@ -300,11 +371,8 @@ const ProductCardComponent = ({
         styles.card,
         {
           width: usedCardWidth,
-          minHeight: calculations.cardMinHeight - 42,
-          borderRadius: calculations.borderRadius,
+                    borderRadius: calculations.borderRadius,
           backgroundColor: isDark ? theme.card : "#FFFFFF",
-          borderWidth: 1,
-          borderColor: isDark ? theme.border : "#EEF0F4",
         },
       ]}
     >
@@ -314,7 +382,7 @@ const ProductCardComponent = ({
           {
             height: calculations.imageWrapHeight,
             borderRadius: calculations.borderRadius,
-            backgroundColor: isDark ? "#303038" : "#F9FAFB",
+            backgroundColor: isDark ? "#303038" : "#F3F4F6",
           },
         ]}>
           {/* Discount badge, top-left over the image */}
@@ -343,7 +411,7 @@ const ProductCardComponent = ({
             <FontAwesome
               name={wishlisted ? "heart" : "heart-o"}
               size={14}
-              color={wishlisted ? "#E53935" : theme.secondaryText}
+              color={wishlisted ? (isDark ? "#FFFFFF" : "#000000") : theme.secondaryText}
             />
           </TouchableOpacity>
 
@@ -371,42 +439,23 @@ const ProductCardComponent = ({
           {productNameText}
         </Text>
 
-        {/* Brand below the product name, with rating alongside it */}
-        <View style={styles.brandRow}>
+        {!!brandText && (
           <Text
-            style={[styles.brandName, { fontSize: calculations.fontSizeLabel, color: theme.secondaryText }]}
+            style={[styles.brandName, { fontSize: calculations.fontSizeReview, color: theme.secondaryText }]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
             {brandText}
           </Text>
-          <View style={styles.ratingRow}>
-            <StarRating starCount={starCount} />
-            {!!reviewText && (
-              <Text style={[styles.reviews, { fontSize: calculations.fontSizeReview, color: theme.secondaryText }]}>
-                {reviewText}
-              </Text>
-            )}
-          </View>
-        </View>
+        )}
 
-        {/* ========== RP PRICE + MRP ROW ========== */}
         <View style={styles.priceRow}>
-          {/* RP price (falls back to the plain price when no RP price exists) */}
           <Text
             numberOfLines={1}
-            style={[
-              styles.price,
-              {
-                fontSize: calculations.fontSizeOriginal,
-                color: rpPriceText ? RP_PRICE_COLOR : theme.text,
-              },
-            ]}
+            style={[styles.price, { fontSize: calculations.fontSizePrice, color: theme.text }]}
           >
-            {rpPriceText || priceText}
+            {priceText}
           </Text>
-
-          {/* MRP (strikethrough) */}
           {!!originalPriceText && (
             <Text
               numberOfLines={1}
@@ -416,7 +465,71 @@ const ProductCardComponent = ({
             </Text>
           )}
         </View>
+
+        {!!rpPriceText && (
+          <Text numberOfLines={1} style={[styles.rpPrice, { fontSize: calculations.fontSizeOriginal }]}>
+            {rpPriceText}
+          </Text>
+        )}
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={[styles.addBtn, { borderColor: isDark ? theme.border : "#D1D5DB" }]}
+          onPress={handleAddToCart}
+          onLayout={(e) => setBtnWidth(e.nativeEvent.layout.width)}
+        >
+          {addedToCart ? (
+            <Text style={[styles.addBtnText, styles.goToCartText, { color: theme.text }]} numberOfLines={1}>
+              Go to Cart {">"}
+            </Text>
+          ) : (
+            <>
+              <Animated.Text
+                numberOfLines={1}
+                style={[
+                  styles.addBtnText,
+                  {
+                    color: theme.text,
+                    opacity: cartAnim.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: "clamp" }),
+                  },
+                ]}
+              >
+                Add to Cart
+              </Animated.Text>
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.cartIconWrap,
+                  {
+                    opacity: cartAnim.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, 1, 1, 0] }),
+                    transform: [
+                      {
+                        translateX: cartAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0, Math.max(btnWidth - 40, 0)],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                <FontAwesome name="shopping-cart" size={15} color={theme.text} />
+              </Animated.View>
+            </>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={[styles.buyBtn, { backgroundColor: isDark ? "#FFFFFF" : "#111111" }]}
+          onPress={handleBuyNow}
+        >
+          <Text style={[styles.buyBtnText, { color: isDark ? "#111111" : "#FFFFFF" }]} numberOfLines={1}>
+            Buy Now
+          </Text>
+        </TouchableOpacity>
       </View>
+
     </View>
   );
 };
@@ -465,24 +578,15 @@ export default ProductCard;
 const styles = StyleSheet.create({
   card: {
     backgroundColor: "#FFF",
-    padding: 7,
-    marginBottom: 14,
+    padding: 8,
+    marginBottom: 6,
     justifyContent: "space-between",
-    borderWidth: 1,
-    borderColor: "#EEF0F4",
-    shadowColor: "#111827",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 5,
   },
   imageWrap: {
     backgroundColor: "#F9FAFB",
     justifyContent: "center",
     alignItems: "center",
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "#F1F2F5",
   },
   discountBadgeWrap: {
     position: "absolute",
@@ -528,9 +632,8 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   details: {
-    marginTop: 9,
+    marginTop: 10,
     flex: 1,
-    justifyContent: "space-between",
   },
   brandRow: {
     flexDirection: "row",
@@ -538,21 +641,64 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   brandName: {
-    fontWeight: "400",
-    flexShrink: 1,
-    marginRight: 6,
+    fontFamily: "Manrope",
+    fontWeight: "500",
+    marginTop: 2,
   },
   productTitle: {
-    color: "#374151",
-    fontWeight: "800",
-    lineHeight: 17,
-    minHeight: 34,
-    marginTop: 3,
+    fontFamily: "Manrope",
+    color: "#111827",
+    fontWeight: "700",
+    lineHeight: 18,
+    minHeight: 36,
+    marginTop: 2,
   },
   ratingRow: {
     flexDirection: "row",
     alignItems: "center",
-    flexShrink: 0,
+    marginTop: 4,
+  },
+  rpPrice: {
+    fontFamily: "Manrope",
+    fontWeight: "700",
+    color: RP_PRICE_COLOR,
+    marginTop: 2,
+  },
+  addBtn: {
+    marginTop: 10,
+    height: 34,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  goToCartText: {
+    fontWeight: "800",
+  },
+  cartIconWrap: {
+    position: "absolute",
+    left: 12,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+  },
+  addBtnText: {
+    fontFamily: "Manrope",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  buyBtn: {
+    marginTop: 6,
+    height: 34,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buyBtnText: {
+    fontFamily: "Manrope",
+    fontSize: 12,
+    fontWeight: "700",
   },
   starText: {
     fontSize: 10,
@@ -580,10 +726,12 @@ const styles = StyleSheet.create({
     rowGap: 3,
   },
   original: {
+    fontFamily: "Manrope",
     color: "#9CA3AF",
     textDecorationLine: "line-through",
   },
   price: {
+    fontFamily: "Manrope",
     fontWeight: "800",
     color: "#111827",
   },

@@ -34,7 +34,7 @@ export type HomeStackParamList = {
   CategoriesScreen: undefined;
   OrderReceipt:  undefined;
   Explore : undefined;
-  ProductScreen: { source: ProductCollectionSource; title?: string } | undefined;
+  ProductScreen: { source: ProductCollectionSource; title?: string; search?: string } | undefined;
   CampaignProducts: { campaignId?: number | string; contentId?: number | string; imageId?: number; title: string };
   FeaturedCampaignProducts: { campaignId: number | string; title: string };
   ReviewScreen: {
