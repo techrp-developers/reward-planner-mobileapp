@@ -14,14 +14,20 @@ import { useAppTheme } from "../../../../theme/ThemeContext";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
-export default function ProductDetailHeader() {
+export default function ProductDetailHeader({
+  title,
+  onSearchPress,
+}: {
+  title?: string;
+  onSearchPress?: () => void;
+}) {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const { totalQuantity } = useCart();
   const { theme } = useAppTheme();
 
   const goSearch = () =>
-    handleNavigateWithPrefetch({
+    onSearchPress ? onSearchPress() : handleNavigateWithPrefetch({
       navigate: () => {
         try {
           navigation.navigate("SearchScreen");
@@ -41,6 +47,10 @@ export default function ProductDetailHeader() {
       <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={10} style={styles.btn}>
         <MaterialCommunityIcons name="chevron-left" size={30} color={theme.text} />
       </TouchableOpacity>
+
+      {!!title && (
+        <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{title}</Text>
+      )}
 
       <View style={styles.right}>
         <TouchableOpacity onPress={goSearch} hitSlop={10} style={styles.btn} accessibilityLabel="Search">
@@ -67,6 +77,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingBottom: 8,
   },
+  title: { flex: 1, fontSize: 18, fontWeight: "800", marginLeft: 4 },
   right: { flexDirection: "row", alignItems: "center", gap: 14 },
   btn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   badge: {

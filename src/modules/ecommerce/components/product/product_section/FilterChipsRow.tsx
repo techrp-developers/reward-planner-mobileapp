@@ -54,7 +54,7 @@ export default function FilterChipsRow({
               activeOpacity={0.85}
               style={[
                 styles.chip,
-                { backgroundColor: theme.card, borderColor: active ? theme.primary : theme.border },
+                { backgroundColor: active ? theme.text : theme.card, borderColor: active ? theme.text : theme.border },
               ]}
               onPress={() => {
                 setActiveId(item.id);
@@ -63,15 +63,15 @@ export default function FilterChipsRow({
             >
 
               {item.icon && (
-                <MaterialIcons name={item.icon as any} size={18} color={theme.text} />
+                <MaterialIcons name={item.icon as any} size={18} color={active ? theme.background : theme.text} />
               )}
 
               {item.label !== "" && (
-                <Text style={[styles.chipText, { color: theme.text }]}>{item.label}</Text>
+                <Text style={[styles.chipText, { color: active ? theme.background : theme.text }]}>{item.label}</Text>
               )}
 
               {item.id === "rating" && (
-                <MaterialIcons name="star" size={18} color="#F59E0B" />
+                <MaterialIcons name="star" size={18} color={active ? theme.background : theme.text} />
               )}
 
             </TouchableOpacity>
