@@ -13,7 +13,6 @@ import {
   InteractionManager,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HomeStackParamList } from "../../navigation/types";
@@ -28,7 +27,8 @@ const CATEGORIES_STALE_TIME = 10 * 60 * 1000;
 
 const HORIZONTAL_PADDING = rs(16);
 const CARD_GAP = rs(10);
-const VISIBLE_CATEGORY_COUNT = 5;
+// Tiles visible at once; the fractional part hints that the row scrolls on to the arrow.
+const VISIBLE_TILES = 4.4;
 
 type Category = {
   id: number;
@@ -172,11 +172,9 @@ export default function CategoriesSection() {
   });
 
   const layout = React.useMemo(() => {
-    // Keep exactly five category tiles visible so the row feels balanced
-    // across small and large phones.
     const cardWidth =
-      (width - HORIZONTAL_PADDING * 2 - CARD_GAP * (VISIBLE_CATEGORY_COUNT - 1)) /
-      VISIBLE_CATEGORY_COUNT;
+      (width - HORIZONTAL_PADDING * 2 - CARD_GAP * Math.floor(VISIBLE_TILES)) /
+      VISIBLE_TILES;
 
     return {
       cardWidth,
@@ -218,20 +216,17 @@ export default function CategoriesSection() {
         cardWidth={layout.cardWidth}
         imageHeight={layout.imageHeight}
         labelColor={theme.text}
-        cardBackgroundColor={theme.card}
+        cardBackgroundColor="transparent"
         shadowColor={isDark ? "#000000" : "#94A3B8"}
         onPress={onPressCategory}
       />
     ),
-    [isDark, layout.cardWidth, layout.imageHeight, onPressCategory, theme.card, theme.text]
+    [isDark, layout.cardWidth, layout.imageHeight, onPressCategory, theme.text]
   );
 
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <View style={styles.headerRow}>
-          <Text style={[styles.heading, { color: theme.text }]}>{translateUi('common:categories')}</Text>
-        </View>
         <ModuleSkeleton variant="categories" height={layout.imageHeight + 64} />
       </View>
     );
@@ -241,19 +236,6 @@ export default function CategoriesSection() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.headerRow}>
-        <Text style={[styles.heading, { color: theme.text }]}>{translateUi('common:categories')}</Text>
-
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => navigation.navigate("CategoriesScreen")}
-          style={styles.exploreBtn}
-        >
-          <Text style={[styles.exploreText, { color: theme.text }]}>{translateUi('common:viewAll')}</Text>
-          <MaterialIcons name="chevron-right" size={18} color={theme.text} />
-        </TouchableOpacity>
-      </View>
-
       <FlatList
         data={categories}
         keyExtractor={(item) => String(item.id)}
@@ -276,8 +258,8 @@ export default function CategoriesSection() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: rs(12),
-    paddingBottom: rs(14),
+    paddingTop: rs(10),
+    paddingBottom: rs(12),
   },
   headerRow: {
     paddingHorizontal: HORIZONTAL_PADDING,
@@ -313,10 +295,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
     borderRadius: rs(15),
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 1,
   },
   image: {
     width: "84%",

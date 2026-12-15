@@ -38,6 +38,8 @@ type Props = {
   cardWidth?: number;
   shouldLoadImage?: boolean;
   onProductPress?: (productId: string | number, item: any) => void;
+  /** Text sits directly on a dark section background (no white card). */
+  onDark?: boolean;
 };
 
 const getProductId = (item: any) => item?.id ?? item?.product_id ?? item?.productId;
@@ -94,9 +96,13 @@ const ProductCardComponent = ({
   cardWidth,
   shouldLoadImage = true,
   onProductPress,
+  onDark = false,
 }: Props) => {
   const navigation = useNavigation<Nav>();
   const { isDark, theme } = useAppTheme();
+  const txt = onDark ? "#FFFFFF" : theme.text;
+  const sec = onDark ? "#A1A1AA" : theme.secondaryText;
+  const invertedUi = isDark || onDark;
   const [wishLoading, setWishLoading] = useState(false);
   const { addItem } = useCart();
   const { isAuthenticated } = useAuth();
@@ -294,7 +300,7 @@ const ProductCardComponent = ({
       cartAnim.setValue(0);
       Animated.timing(cartAnim, {
         toValue: 1,
-        duration: 700,
+        duration: 1300,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: true,
       }).start(() => setAddedToCart(true));
@@ -372,7 +378,7 @@ const ProductCardComponent = ({
         {
           width: usedCardWidth,
                     borderRadius: calculations.borderRadius,
-          backgroundColor: isDark ? theme.card : "#FFFFFF",
+          backgroundColor: onDark ? "transparent" : isDark ? theme.card : "#FFFFFF",
         },
       ]}
     >
@@ -431,17 +437,10 @@ const ProductCardComponent = ({
       </TouchableOpacity>
 
       <View style={styles.details}>
-        <Text
-          style={[styles.productTitle, { fontSize: calculations.fontSizeLabel, color: theme.text }]}
-          numberOfLines={2}
-          ellipsizeMode="tail"
-        >
-          {productNameText}
-        </Text>
-
+        <TouchableOpacity activeOpacity={0.75} onPress={goToDetails}>
         {!!brandText && (
           <Text
-            style={[styles.brandName, { fontSize: calculations.fontSizeReview, color: theme.secondaryText }]}
+            style={[styles.brandName, { fontSize: calculations.fontSizeLabel, color: txt }]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
@@ -449,17 +448,26 @@ const ProductCardComponent = ({
           </Text>
         )}
 
+        <Text
+          style={[styles.productTitle, { fontSize: calculations.fontSizeLabel, color: txt }]}
+          numberOfLines={2}
+          ellipsizeMode="tail"
+        >
+          {productNameText}
+        </Text>
+        </TouchableOpacity>
+
         <View style={styles.priceRow}>
           <Text
             numberOfLines={1}
-            style={[styles.price, { fontSize: calculations.fontSizePrice, color: theme.text }]}
+            style={[styles.price, { fontSize: calculations.fontSizePrice, color: txt }]}
           >
             {priceText}
           </Text>
           {!!originalPriceText && (
             <Text
               numberOfLines={1}
-              style={[styles.original, { fontSize: calculations.fontSizeOriginal, color: theme.secondaryText }]}
+              style={[styles.original, { fontSize: calculations.fontSizeOriginal, color: sec }]}
             >
               {originalPriceText}
             </Text>
@@ -474,12 +482,12 @@ const ProductCardComponent = ({
 
         <TouchableOpacity
           activeOpacity={0.8}
-          style={[styles.addBtn, { borderColor: isDark ? theme.border : "#D1D5DB" }]}
+          style={[styles.addBtn, { borderColor: onDark ? "#71717A" : isDark ? theme.border : "#D1D5DB" }]}
           onPress={handleAddToCart}
           onLayout={(e) => setBtnWidth(e.nativeEvent.layout.width)}
         >
           {addedToCart ? (
-            <Text style={[styles.addBtnText, styles.goToCartText, { color: theme.text }]} numberOfLines={1}>
+            <Text style={[styles.addBtnText, styles.goToCartText, { color: txt }]} numberOfLines={1}>
               Go to Cart {">"}
             </Text>
           ) : (
@@ -489,7 +497,7 @@ const ProductCardComponent = ({
                 style={[
                   styles.addBtnText,
                   {
-                    color: theme.text,
+                    color: txt,
                     opacity: cartAnim.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: "clamp" }),
                   },
                 ]}
@@ -513,7 +521,7 @@ const ProductCardComponent = ({
                   },
                 ]}
               >
-                <FontAwesome name="shopping-cart" size={15} color={theme.text} />
+                <FontAwesome name="shopping-cart" size={15} color={txt} />
               </Animated.View>
             </>
           )}
@@ -521,10 +529,10 @@ const ProductCardComponent = ({
 
         <TouchableOpacity
           activeOpacity={0.85}
-          style={[styles.buyBtn, { backgroundColor: isDark ? "#FFFFFF" : "#111111" }]}
+          style={[styles.buyBtn, { backgroundColor: invertedUi ? "#FFFFFF" : "#111111" }]}
           onPress={handleBuyNow}
         >
-          <Text style={[styles.buyBtnText, { color: isDark ? "#111111" : "#FFFFFF" }]} numberOfLines={1}>
+          <Text style={[styles.buyBtnText, { color: invertedUi ? "#111111" : "#FFFFFF" }]} numberOfLines={1}>
             Buy Now
           </Text>
         </TouchableOpacity>
@@ -567,6 +575,7 @@ const ProductCard = React.memo(ProductCardComponent, (prevProps, nextProps) => {
     prevItem?.title === nextItem?.title &&
     prevItem?.brand === nextItem?.brand &&
     prevItem?.brand_name === nextItem?.brand_name &&
+    prevProps.onDark === nextProps.onDark &&
     prevProps.shouldLoadImage === nextProps.shouldLoadImage &&
     prevProps.onProductPress === nextProps.onProductPress
   );
@@ -642,16 +651,16 @@ const styles = StyleSheet.create({
   },
   brandName: {
     fontFamily: "Manrope",
-    fontWeight: "500",
-    marginTop: 2,
+    fontWeight: "800",
+    marginBottom: 1,
   },
   productTitle: {
     fontFamily: "Manrope",
     color: "#111827",
-    fontWeight: "700",
+    fontWeight: "600",
     lineHeight: 18,
     minHeight: 36,
-    marginTop: 2,
+    marginTop: 0,
   },
   ratingRow: {
     flexDirection: "row",
