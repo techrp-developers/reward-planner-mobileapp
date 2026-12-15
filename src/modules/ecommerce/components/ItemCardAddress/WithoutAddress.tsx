@@ -29,7 +29,6 @@ import { getProductImageUrl } from '../../api/ProductApi'
 import EmptyCart from '../cart/EmptyCart'
 import { useAuth } from '../../../common/auth/context/AuthContext'
 import RecommendedProducts from '../Promotion/RecommendedProducts'
-import RecentProduct from '../Promotion/RecentProduct'
 import SkeletonBox from '../../../services/component/constant/SkeletonBox'
 import {
   cartItemsQueryKey,
@@ -386,7 +385,6 @@ export default function WithoutAddress() {
         />
 
         <RecommendedProducts />
-        <RecentProduct />
 
         <View style={styles.listBottomSpace} />
       </>
@@ -403,7 +401,7 @@ export default function WithoutAddress() {
   if (!loading && items.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
+        <ProductHeadColor title="Review Order" showSearch={false} onBackPress={() => navigation.goBack()} />
         <EmptyCart onBrowse={() => navigation.navigate('Home')} />
       </View>
     )
@@ -412,7 +410,7 @@ export default function WithoutAddress() {
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
+        <ProductHeadColor title="Review Order" showSearch={false} onBackPress={() => navigation.goBack()} />
         <ScrollView contentContainerStyle={[styles.skeletonScrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom, backgroundColor: theme.background }]}>
           <SkeletonBox pulse={pulse} width="100%" height={118} borderRadius={14} />
           <SkeletonBox pulse={pulse} width="100%" height={118} borderRadius={14} style={styles.skeletonGap} />
@@ -425,7 +423,7 @@ export default function WithoutAddress() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
+      <ProductHeadColor title="Review Order" showSearch={false} onBackPress={() => navigation.goBack()} />
 
       <FlatList
         data={items}

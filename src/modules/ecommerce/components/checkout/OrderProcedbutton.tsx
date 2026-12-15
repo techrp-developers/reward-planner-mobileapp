@@ -20,6 +20,9 @@ type Props = {
   label?: string;
   /** Line under the total; defaults to "N items selected". */
   countLabel?: string;
+  /** Black pill "Amount to pay" layout used on the Review Order screen. */
+  reviewStyle?: boolean;
+  earnText?: string;
 };
 
 export default function OrderProcedbutton({
@@ -33,6 +36,8 @@ export default function OrderProcedbutton({
   onLayout,
   label,
   countLabel,
+  reviewStyle = false,
+  earnText,
 }: Props) {
   const { t: translateUi } = useTranslation('common');
   const { isDark, theme } = useAppTheme()
@@ -40,6 +45,38 @@ export default function OrderProcedbutton({
   const autoSticky = useStickyBottomCTA();
   const resolvedBottomOffset = bottomOffset ?? autoSticky.bottomOffset;
   const resolvedOnLayout = onLayout ?? autoSticky.onCtaLayout;
+
+  if (reviewStyle) {
+    return (
+      <StickyBottomCTA bottomOffset={resolvedBottomOffset} onLayout={resolvedOnLayout}>
+        {!!earnText && (
+          <View style={styles.earnStrip}>
+            <Text style={styles.earnText} numberOfLines={1}>{earnText}</Text>
+          </View>
+        )}
+        <View style={[styles.reviewWrapper, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
+          <View style={styles.bottomBar}>
+            <View>
+              <Text style={[styles.reviewLabel, { color: theme.secondaryText }]}>Amount to pay</Text>
+              <Text style={[styles.reviewPrice, { color: theme.text }]}>{formatMoney(safeTotal)}</Text>
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={onPlaceOrder}
+              disabled={loading || disabled}
+              style={[styles.reviewButton, (loading || disabled) ? styles.disabledButton : null]}
+            >
+              {loading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.reviewButtonText}>{label ?? 'Proceed to Pay'}</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </StickyBottomCTA>
+    );
+  }
 
   return (
     <StickyBottomCTA bottomOffset={resolvedBottomOffset} onLayout={resolvedOnLayout}>
@@ -75,6 +112,26 @@ export default function OrderProcedbutton({
 
 
 const styles = StyleSheet.create({
+  earnStrip: {
+    alignItems: 'center',
+    backgroundColor: '#FBE9A6',
+    paddingVertical: 6,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+  },
+  earnText: { fontSize: 11, fontWeight: '700', color: '#3B2F0B' },
+  reviewWrapper: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 16, borderTopWidth: 1 },
+  reviewLabel: { fontSize: 11.5, fontWeight: '600' },
+  reviewPrice: { fontSize: 19, fontWeight: '800' },
+  reviewButton: {
+    height: 42,
+    paddingHorizontal: 28,
+    borderRadius: 999,
+    backgroundColor: '#111111',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
   wrapper: {
     backgroundColor: '#F4F5FF',
     padding: 16,

@@ -27,12 +27,14 @@ function ProductHeadColor({
   onSearchPress,
   showSearch = true,
   isDark = false,
+  rightContent,
 }: {
   title?: string;
   onBackPress?: () => void;
   onSearchPress?: () => void;
   showSearch?: boolean;
   isDark?: boolean;
+  rightContent?: React.ReactNode;
 }) {
   const navigation = useNavigation<Nav>();
   const appTheme = useAppTheme();
@@ -75,6 +77,7 @@ function ProductHeadColor({
         </Text>
                
         <View style={styles.rightIcons}>
+          {rightContent ?? null}
           {showSearch ? (
             <AppIconButton
               type="search"
