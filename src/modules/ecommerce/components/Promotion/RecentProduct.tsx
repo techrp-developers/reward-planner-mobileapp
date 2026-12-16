@@ -140,13 +140,14 @@ const styles = StyleSheet.create({
         // Ensure height is not fixed so flexible cards don't get cut off
     },
     headerRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingHorizontal: 16,
-        marginBottom: 16,
-    },
+    flexDirection: "column",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    marginBottom: 16,
+    gap: 6,
+  },
     heading: {
+    textAlign: "center",
         fontSize: 18,
         fontWeight: "800",
         color: "#1A1A1A",

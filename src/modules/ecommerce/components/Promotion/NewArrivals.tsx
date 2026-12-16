@@ -172,18 +172,20 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-end",
+    flexDirection: "column",
+    alignItems: "center",
     paddingHorizontal: 16,
     marginBottom: 16,
+    gap: 6,
   },
   heading: {
+    textAlign: "center",
     fontSize: 15,
     fontWeight: "700",
     color: "#1A1A1A",
   },
   subHeading: {
+    textAlign: "center",
     fontSize: 11,
     color: "#94969F",
     marginTop: 2,

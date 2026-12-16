@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigation } from "@react-navigation/native";
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HomeStackParamList } from "../../navigation/types";
 import { fetchAllCategories, getProductImageUrl } from "../../api/ProductApi";
@@ -27,7 +28,7 @@ const CATEGORIES_STALE_TIME = 10 * 60 * 1000;
 
 const HORIZONTAL_PADDING = rs(16);
 const CARD_GAP = rs(10);
-// Tiles visible at once; the fractional part hints that the row scrolls on to the arrow.
+// Tiles visible at once; the fractional part hints that the row scrolls.
 const VISIBLE_TILES = 4.4;
 
 type Category = {
@@ -198,7 +199,7 @@ export default function CategoriesSection() {
 
     const visibleCount = Math.ceil(width / layout.snapInterval) + 1;
     const task = InteractionManager.runAfterInteractions(() => {
-      categories.slice(0, visibleCount).forEach((item) => {
+      categories.slice(0, Math.min(visibleCount, 6)).forEach((item) => {
         const imageUrl = getProductImageUrl(item.image, "thumbnail", 45);
         if (imageUrl) {
           Image.prefetch(imageUrl).catch(() => {});
@@ -237,7 +238,7 @@ export default function CategoriesSection() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <FlatList
-        data={categories}
+        data={categories.slice(0, 6)}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
         horizontal
@@ -247,6 +248,24 @@ export default function CategoriesSection() {
         snapToAlignment="start"
         contentContainerStyle={styles.listContent}
         ItemSeparatorComponent={CategoryItemSeparator}
+        ListFooterComponent={
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={translateUi('common:categories')}
+            onPress={() => navigation.navigate('CategoriesScreen')}
+            style={[
+              styles.viewAllButton,
+              {
+                marginTop: Math.max(0, (layout.imageHeight - 44) / 2),
+                borderColor: isDark ? '#FFFFFF' : '#000000',
+                backgroundColor: isDark ? '#FFFFFF' : '#000000',
+              },
+            ]}
+          >
+            <Text style={[styles.exploreText, { color: isDark ? '#000000' : '#FFFFFF' }]}>{translateUi('common:viewAll')}</Text>
+            <MaterialCommunityIcons name="arrow-right" size={18} color={isDark ? '#000000' : '#FFFFFF'} />
+          </TouchableOpacity>
+        }
         removeClippedSubviews
         initialNumToRender={6}
         maxToRenderPerBatch={4}
@@ -286,6 +305,19 @@ const styles = StyleSheet.create({
   },
   itemSeparator: {
     width: CARD_GAP,
+  },
+  viewAllButton: {
+    minWidth: 72,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    marginLeft: CARD_GAP,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   categoryTile: {
     alignItems: "center",

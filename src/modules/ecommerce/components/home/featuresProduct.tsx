@@ -191,13 +191,14 @@ export default function FeaturesProduct() {
             styles.headerRow,
             stackHeader && styles.headerStacked,
             !stackHeader && I18nManager.isRTL && styles.headerRowRtl,
+            styles.centeredHeader,
           ]}
         >
-          <View style={styles.headingWrap}>
+          <View style={[styles.headingWrap, styles.centeredHeadingWrap]}>
             <Text
               numberOfLines={stackHeader ? 2 : 1}
               ellipsizeMode="tail"
-              style={[styles.heading, { color: textColor }, I18nManager.isRTL && styles.rtlText]}
+              style={[styles.heading, { color: textColor, textAlign: "center" }]}
             >
               {title}
             </Text>
@@ -209,7 +210,7 @@ export default function FeaturesProduct() {
               stackHeader
                 ? (I18nManager.isRTL ? styles.stackedCtaRtl : styles.stackedCtaLtr)
                 : I18nManager.isRTL && styles.ctaRtl,
-              { backgroundColor: ctaBackground },
+              { backgroundColor: ctaBackground, alignSelf: "center" },
             ]}
             activeOpacity={0.76}
             onPress={handleExplore}
@@ -293,6 +294,8 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   contentWrap: { paddingBottom: 8 },
+  centeredHeader: { flexDirection: "column", alignItems: "center" },
+  centeredHeadingWrap: { flex: 0, width: "100%" },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",

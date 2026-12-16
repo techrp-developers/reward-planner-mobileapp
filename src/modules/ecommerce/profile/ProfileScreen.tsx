@@ -614,16 +614,18 @@ const ProfileScreen: React.FC = () => {
       <Modal visible={visitCardModalVisible} transparent animationType="fade" statusBarTranslucent onShow={handleVisitCardModalShown} onRequestClose={() => setVisitCardModalVisible(false)}>
         <View style={styles.cardModalBackdrop}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setVisitCardModalVisible(false)} accessibilityLabel={translateUi('profile:closeVisiting')} />
-          <View style={styles.cardModalSheet}>
+          <View style={[styles.cardModalSheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
             <View style={styles.cardModalHandle} />
             <View style={styles.cardModalHeader}>
+              <Text style={styles.visitingCardTitle}>{translateUi('profile:visitingCard')}</Text>
               <TouchableOpacity style={styles.cardModalClose} onPress={() => setVisitCardModalVisible(false)}>
                 <MaterialCommunityIcons name="close" size={20} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
             <Animated.View style={[styles.businessCardFlipWrap, { transform: [{ perspective: 1000 }, { rotateY: cardFlipAnimation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}>
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.visitingCardScroll}>
               <ViewShot ref={visitCardCaptureRef} options={{ format: 'jpg', quality: 0.95, result: 'tmpfile', fileName: 'reward-planners-visiting-card' }} style={styles.businessCardCapture}>
-                <LinearGradient colors={['#09090B', '#18181B', '#312E81']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.businessCard} collapsable={false}>
+                <View style={styles.businessCard} collapsable={false}>
                   <View style={styles.businessCardHeader}>
                     {userInfo?.company?.logo ? <Image source={{ uri: userInfo.company.logo }} style={styles.businessCompanyLogo} resizeMode="contain" /> : <MaterialCommunityIcons name="office-building-outline" size={28} color="#FFFFFF" />}
                   </View>
@@ -631,7 +633,7 @@ const ProfileScreen: React.FC = () => {
                     <View style={styles.businessAvatar}>
                       {(avatarUri || userInfo?.userImage) ? <Image source={{ uri: (avatarUri || userInfo?.userImage)! }} style={styles.businessAvatarImage} /> : <Text style={styles.businessInitial}>{displayName.trim().charAt(0).toUpperCase() || 'U'}</Text>}
                     </View>
-                    <Text style={styles.businessName} numberOfLines={1}>{displayName}</Text>
+                    <Text style={styles.businessName}>{displayName}</Text>
                     {emp?.role ? <Text style={styles.businessRole}>{emp.role}</Text> : null}
                     {userInfo?.company?.name ? <Text style={styles.businessCompany}>{userInfo.company.name}</Text> : null}
                     <View style={styles.businessContacts}>
@@ -640,7 +642,7 @@ const ProfileScreen: React.FC = () => {
                     </View>
                     <View style={styles.businessQrColumn}>
                       <View style={styles.businessQrBox}>
-                        {visitCardQr ? <Image source={{ uri: visitCardQr, headers: visitCardHeaders }} style={styles.businessQr} resizeMode="contain" /> : <ActivityIndicator color="#4F46E5" />}
+                        {visitCardQr ? <Image source={{ uri: visitCardQr, headers: visitCardHeaders }} style={styles.businessQr} resizeMode="contain" /> : <ActivityIndicator color="#292929" />}
                       </View>
                       <Text style={styles.businessScanText}>{translateUi('profile:scanContact')}</Text>
                     </View>
@@ -650,13 +652,14 @@ const ProfileScreen: React.FC = () => {
                         <Text style={styles.businessShareText}>{translateUi('common:download')}</Text>
                       </TouchableOpacity>
                       <TouchableOpacity style={styles.businessShareButton} onPress={handleShareVisitCard} disabled={visitCardExporting}>
-                        <MaterialCommunityIcons name="share-variant-outline" size={17} color="#FFFFFF" />
-                        <Text style={styles.businessShareText}>{translateUi('common:share')}</Text>
+                        <MaterialCommunityIcons name="share-variant-outline" size={17} color="#111111" />
+                        <Text style={[styles.businessShareText, styles.businessShareTextDark]}>{translateUi('common:share')}</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
-                </LinearGradient>
+                </View>
               </ViewShot>
+              </ScrollView>
             </Animated.View>
           </View>
         </View>
@@ -706,9 +709,9 @@ const ProfileScreen: React.FC = () => {
 const BusinessContact = ({ icon, value }: { icon: string; value: string }) => (
   <View style={styles.businessContactRow}>
     <View style={styles.businessContactIcon}>
-      <MaterialCommunityIcons name={icon} size={11} color="#FFFFFF" />
+      <MaterialCommunityIcons name={icon} size={16} color="#FFFFFF" />
     </View>
-    <Text style={styles.businessContactText} numberOfLines={1}>{value}</Text>
+    <Text style={styles.businessContactText}>{value}</Text>
   </View>
 );
 
@@ -861,33 +864,36 @@ const styles = StyleSheet.create({
   cardModalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'flex-end' },
   cardModalSheet: { height: '90%', borderTopLeftRadius: rs(24), borderTopRightRadius: rs(24), paddingHorizontal: rs(16), paddingTop: rs(8), paddingBottom: rs(16), elevation: 20, backgroundColor: '#000000' },
   cardModalHandle: { width: rs(40), height: rs(4), borderRadius: rs(2), backgroundColor: '#71717A', opacity: 0.7, alignSelf: 'center', marginBottom: rs(8) },
-  cardModalHeader: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: rs(8) },
+  cardModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: rs(14) },
   cardModalClose: { width: rs(36), height: rs(36), borderRadius: rs(18), alignItems: 'center', justifyContent: 'center', backgroundColor: '#18181B' },
+  visitingCardTitle: { color: '#FFFFFF', fontSize: fs(17), fontWeight: '700' },
+  visitingCardScroll: { paddingBottom: rs(8) },
+  businessShareTextDark: { color: '#111111' },
   businessCardFlipWrap: { width: '100%', flex: 1, backfaceVisibility: 'hidden' },
-  businessCardCapture: { width: '100%', flex: 1, borderRadius: rs(24), overflow: 'hidden', backgroundColor: '#09090B' },
-  businessCard: { width: '100%', flex: 1, minHeight: rs(500), borderRadius: rs(24), padding: rs(16), overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(129,140,248,0.28)' },
-  businessCardHeader: { alignItems: 'center', marginBottom: rs(12) },
+  businessCardCapture: { width: '100%', borderRadius: rs(24), overflow: 'hidden', backgroundColor: '#111111' },
+  businessCard: { width: '100%', borderRadius: rs(24), padding: rs(22), backgroundColor: '#111111', overflow: 'hidden', borderWidth: 1, borderColor: '#333333' },
+  businessCardHeader: { alignItems: 'center', marginBottom: rs(20), paddingBottom: rs(16), borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#404040' },
   businessCompanyLogo: { width: rs(112), height: rs(42) },
   businessCardBody: { flex: 1, alignItems: 'center' },
-  businessAvatar: { width: rs(92), height: rs(92), borderRadius: rs(46), borderWidth: 4, borderColor: '#818CF8', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#4F46E5' },
+  businessAvatar: { width: rs(80), height: rs(80), borderRadius: rs(40), borderWidth: 2, borderColor: '#FFFFFF', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#292929' },
   businessAvatarImage: { width: '100%', height: '100%' },
   businessInitial: { color: '#FFFFFF', fontSize: fs(32), fontWeight: '900' },
-  businessName: { color: '#FFFFFF', fontSize: fs(25), fontWeight: '900', textAlign: 'center', marginTop: rs(8) },
-  businessRole: { color: '#A5B4FC', fontSize: fs(12), fontWeight: '700', marginTop: rs(4), textAlign: 'center' },
-  businessCompany: { color: '#C4B5FD', fontSize: fs(12), fontWeight: '800', marginTop: rs(5), textAlign: 'center' },
-  businessContacts: { width: '82%', gap: rs(8), marginTop: rs(16) },
+  businessName: { color: '#FFFFFF', fontSize: fs(20), fontWeight: '700', textAlign: 'center', marginTop: rs(14) },
+  businessRole: { color: '#D4D4D4', fontSize: fs(13), fontWeight: '600', marginTop: rs(6), textAlign: 'center' },
+  businessCompany: { color: '#A3A3A3', fontSize: fs(13), fontWeight: '600', marginTop: rs(5), textAlign: 'center' },
+  businessContacts: { width: '100%', gap: rs(12), marginTop: rs(22), paddingVertical: rs(16), borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#404040' },
   businessContactRow: { flexDirection: 'row', alignItems: 'center', gap: rs(7) },
-  businessContactIcon: { width: rs(26), height: rs(26), borderRadius: rs(13), backgroundColor: '#4F46E5', alignItems: 'center', justifyContent: 'center' },
-  businessContactText: { flex: 1, color: 'rgba(255,255,255,0.90)', fontSize: fs(11), fontWeight: '600' },
+  businessContactIcon: { width: rs(32), height: rs(32), borderRadius: rs(10), backgroundColor: '#292929', alignItems: 'center', justifyContent: 'center' },
+  businessContactText: { flex: 1, color: '#E5E5E5', fontSize: fs(13), fontWeight: '500', lineHeight: fs(19) },
   businessQrColumn: { alignItems: 'center', gap: rs(8), marginTop: rs(16) },
   businessQrBox: { width: rs(132), height: rs(132), padding: rs(8), borderRadius: rs(17), backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   businessQr: { width: '100%', height: '100%' },
-  businessScanText: { color: '#C4B5FD', fontSize: fs(7), fontWeight: '900', letterSpacing: 0.6 },
+  businessScanText: { color: '#A3A3A3', fontSize: fs(12), fontWeight: '600', textAlign: 'center' },
   businessCardActions: { width: '100%', flexDirection: 'row', gap: rs(10), marginTop: rs(18) },
   businessCardActionsHidden: { opacity: 0 },
-  businessDownloadButton: { flex: 1, minHeight: rs(48), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rs(7), borderRadius: rs(14), backgroundColor: '#27272A', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
-  businessShareButton: { flex: 1, minHeight: rs(48), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rs(7), borderRadius: rs(14), backgroundColor: '#4F46E5' },
-  businessShareText: { color: '#FFFFFF', fontSize: fs(13), fontWeight: '900' },
+  businessDownloadButton: { flex: 1, minHeight: rs(46), paddingHorizontal: rs(8), paddingVertical: rs(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rs(7), borderRadius: rs(99), backgroundColor: '#111111', borderWidth: 1, borderColor: '#737373' },
+  businessShareButton: { flex: 1, minHeight: rs(46), paddingHorizontal: rs(8), paddingVertical: rs(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rs(7), borderRadius: rs(99), backgroundColor: '#FFFFFF' },
+  businessShareText: { color: '#FFFFFF', fontSize: fs(13), fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   infoTableRow: {
     flexDirection: 'row',
     alignItems: 'center',
