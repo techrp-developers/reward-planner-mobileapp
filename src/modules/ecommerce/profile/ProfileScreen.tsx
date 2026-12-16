@@ -164,6 +164,13 @@ const ProfileScreen: React.FC = () => {
   const profileContext: ProfileContext = route.params?.context ?? 'dashboard';
   const isDark = appIsDark;
   const theme = appTheme;
+  const detailsTheme = {
+    ...theme,
+    card: isDark ? '#181818' : '#FFFFFF',
+    text: isDark ? '#FFFFFF' : '#111111',
+    secondaryText: isDark ? '#BDBDBD' : '#666666',
+    border: isDark ? '#444444' : '#DDDDDD',
+  };
   const { isAuthenticated, user: authUser, logout } = useAuth();
   const insets = useSafeAreaInsets();
   const tabBarInset = useBottomTabsInset();
@@ -523,25 +530,33 @@ const ProfileScreen: React.FC = () => {
 
       <Modal visible={detailsVisible} transparent animationType="slide" onRequestClose={() => !savingProfile && setDetailsVisible(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.detailsBackdrop}>
-          <View style={[styles.detailsSheet, { backgroundColor: theme.card, paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('common:close')} disabled={savingProfile} activeOpacity={1} style={styles.detailsDismiss} onPress={() => setDetailsVisible(false)} />
+          <View style={[styles.detailsSheet, { backgroundColor: detailsTheme.card, paddingBottom: Math.max(insets.bottom, 28) }]}>
             <View style={styles.detailsHeader}>
-              <Text style={[styles.headerTitle, { color: theme.text }]}>{translateUi('profile:profileDetails')}</Text>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('common:close')} disabled={savingProfile} style={styles.backButton} onPress={() => setDetailsVisible(false)}><MaterialCommunityIcons name="close" size={24} color={theme.text} /></TouchableOpacity>
+              <Text style={[styles.detailsTitle, { color: detailsTheme.text }]}>{translateUi('profile:profileDetails')}</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('common:close')} disabled={savingProfile} style={styles.backButton} onPress={() => setDetailsVisible(false)}><MaterialCommunityIcons name="close" size={24} color={detailsTheme.text} /></TouchableOpacity>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled">
-              <InfoTableRow icon="account-outline" label={translateUi('common:name')} value={displayName} isDark={isDark} theme={theme} />
-              <InfoTableRow icon="email-outline" label={translateUi('common:email')} value={userInfo?.email || '-'} isDark={isDark} theme={theme} />
+              <InfoTableRow icon="account-outline" label={translateUi('common:name')} value={displayName} isDark={isDark} theme={detailsTheme} />
+              <InfoTableRow icon="email-outline" label={translateUi('common:email')} value={userInfo?.email || '-'} isDark={isDark} theme={detailsTheme} />
               {editingProfile ? <View style={styles.phoneField}>
-                <Text style={[styles.menuText, { color: theme.text }]}>{translateUi('common:phone')}</Text>
-                <TextInput accessibilityLabel={translateUi('common:phone')} value={phoneDraft} onChangeText={setPhoneDraft} editable={!savingProfile} keyboardType="phone-pad" style={[styles.phoneInput, { color: theme.text, borderColor: theme.border }]} />
-                <Text style={[styles.editHint, { color: theme.secondaryText }]}>{translateUi('profile:managedDetails')}</Text>
-              </View> : <InfoTableRow icon="phone-outline" label={translateUi('common:phone')} value={formatPhone(userInfo?.phone || '')} isDark={isDark} theme={theme} />}
-              {emp?.role ? <InfoTableRow icon="briefcase-outline" label={translateUi('profile:role')} value={emp.role} isDark={isDark} theme={theme} /> : null}
-              {emp?.department ? <InfoTableRow icon="domain" label={translateUi('profile:department')} value={emp.department} isDark={isDark} theme={theme} /> : null}
-              {emp?.dateOfJoining ? <InfoTableRow icon="calendar-outline" label={translateUi('profile:joined')} value={formatDate(emp.dateOfJoining)} isDark={isDark} theme={theme} last /> : null}
-              <TouchableOpacity accessibilityRole="button" disabled={savingProfile} style={[styles.saveProfileButton, { backgroundColor: theme.text }]} onPress={editingProfile ? saveProfile : () => setEditingProfile(true)}>
-                {savingProfile ? <ActivityIndicator color={theme.card} /> : <Text style={[styles.menuText, { color: theme.card }]}>{translateUi(editingProfile ? 'common:save' : 'common:edit')}</Text>}
-              </TouchableOpacity>
+                <View style={[styles.phoneInputWrap, { borderColor: detailsTheme.text }]}>
+                  <Text style={[styles.phoneInputLabel, { color: detailsTheme.secondaryText, backgroundColor: detailsTheme.card }]}>{translateUi('common:phone')}</Text>
+                  <TextInput accessibilityLabel={translateUi('common:phone')} value={phoneDraft} onChangeText={setPhoneDraft} editable={!savingProfile} keyboardType="phone-pad" selectionColor={detailsTheme.text} style={[styles.phoneInput, { color: detailsTheme.text }]} />
+                </View>
+                <Text style={[styles.editHint, { color: detailsTheme.secondaryText }]}>{translateUi('profile:managedDetails')}</Text>
+              </View> : <InfoTableRow icon="phone-outline" label={translateUi('common:phone')} value={formatPhone(userInfo?.phone || '')} isDark={isDark} theme={detailsTheme} />}
+              {emp?.role ? <InfoTableRow icon="briefcase-outline" label={translateUi('profile:role')} value={emp.role} isDark={isDark} theme={detailsTheme} /> : null}
+              {emp?.department ? <InfoTableRow icon="domain" label={translateUi('profile:department')} value={emp.department} isDark={isDark} theme={detailsTheme} /> : null}
+              {emp?.dateOfJoining ? <InfoTableRow icon="calendar-outline" label={translateUi('profile:joined')} value={formatDate(emp.dateOfJoining)} isDark={isDark} theme={detailsTheme} last /> : null}
+              <View style={styles.detailsButtons}>
+                <TouchableOpacity accessibilityRole="button" disabled={savingProfile} style={[styles.saveProfileButton, styles.cancelProfileButton, { borderColor: detailsTheme.text }]} onPress={() => setDetailsVisible(false)}>
+                  <Text style={[styles.detailsButtonText, { color: detailsTheme.text }]}>{translateUi('common:cancel')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" disabled={savingProfile} style={[styles.saveProfileButton, { backgroundColor: detailsTheme.text }]} onPress={editingProfile ? saveProfile : () => setEditingProfile(true)}>
+                  {savingProfile ? <ActivityIndicator color={detailsTheme.card} /> : <Text style={[styles.detailsButtonText, { color: detailsTheme.card }]}>{translateUi(editingProfile ? 'common:save' : 'common:edit')}</Text>}
+                </TouchableOpacity>
+              </View>
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
@@ -712,8 +727,8 @@ const InfoTableRow: React.FC<InfoTableRowProps> = ({
     borderBottomColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.07)',
   }]}>
     <View style={styles.infoTableLabelCol}>
-      <View style={[styles.infoTableIcon, { backgroundColor: isDark ? 'rgba(129,140,248,0.14)' : '#EEF2FF' }]}>
-        <MaterialCommunityIcons name={icon} size={15} color="#6366F1" />
+      <View style={[styles.infoTableIcon, { borderColor: theme.border }]}>
+        <MaterialCommunityIcons name={icon} size={17} color={theme.text} />
       </View>
       <Text style={[styles.infoTableLabel, { color: theme.secondaryText }]} numberOfLines={1}>
         {label}
@@ -771,7 +786,7 @@ const DarkModeRow: React.FC<{ isDark: boolean; theme: any; onToggle: () => void 
   }]}>
     <View style={[styles.micon, { borderColor: theme.border }]}>
       <MaterialCommunityIcons
-        name="weather-night"
+        name={isDark ? 'weather-night' : 'white-balance-sunny'}
         size={18}
         color={theme.text}
       />
@@ -817,13 +832,20 @@ const styles = StyleSheet.create({
   cardTileImage: { width: 52, height: 52 },
   cardTile: { flex: 1, minHeight: 104, padding: 14, borderRadius: 22, justifyContent: 'space-between', gap: 16, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.14, shadowRadius: 9, elevation: 5 },
   versionText: { fontSize: 13, fontWeight: '500', textAlign: 'center', marginBottom: 16 },
-  detailsBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-  detailsSheet: { maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16 },
-  detailsHeader: { flexDirection: 'row', alignItems: 'center' },
-  phoneField: { padding: 14, gap: 8 },
-  phoneInput: { borderWidth: 1, borderRadius: 10, minHeight: 46, paddingHorizontal: 12, fontSize: 14 },
+  detailsBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
+  detailsDismiss: { flex: 1 },
+  detailsSheet: { maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
+  detailsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+  detailsTitle: { flex: 1, fontSize: 17, fontWeight: '800' },
+  phoneField: { paddingTop: 20, paddingBottom: 8, gap: 10 },
+  phoneInputWrap: { borderWidth: 1.5, borderRadius: 14, height: 56, justifyContent: 'center', paddingHorizontal: 14 },
+  phoneInputLabel: { position: 'absolute', top: -10, left: 12, paddingHorizontal: 4, fontSize: 12, fontWeight: '700' },
+  phoneInput: { fontSize: 16, fontWeight: '700', padding: 0 },
   editHint: { fontSize: 12, lineHeight: 18 },
-  saveProfileButton: { minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  detailsButtons: { flexDirection: 'row', gap: 12, marginTop: 16 },
+  saveProfileButton: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  cancelProfileButton: { borderWidth: 1.5 },
+  detailsButtonText: { fontSize: 14, fontWeight: '800' },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   avatarImg:   { width: '100%', height: '100%' },
   avatarUploadOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 56, alignItems: 'center', justifyContent: 'center' },
@@ -882,16 +904,17 @@ const styles = StyleSheet.create({
   infoTableIcon: {
     width: rs(26),
     height: rs(26),
-    borderRadius: rs(9),
+    borderRadius: 6,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   infoTableLabel: {
     flex: 1,
-    fontSize: fs(10),
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0,
   },
   infoTableValueCol: {
     flex: 1,
@@ -903,9 +926,9 @@ const styles = StyleSheet.create({
   },
   infoTableValue: {
     flexShrink: 1,
-    fontSize: fs(13),
-    lineHeight: fs(18),
-    fontWeight: '900',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '700',
     letterSpacing: 0,
     textAlign: 'right',
   },
