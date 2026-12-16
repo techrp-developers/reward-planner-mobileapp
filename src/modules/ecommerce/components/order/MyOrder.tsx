@@ -8,17 +8,14 @@ import {
     ScrollView,
     ActivityIndicator,
     TouchableOpacity,
-    Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import LinearGradient from "react-native-linear-gradient";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 
 import OrderHeading from "../../constants/heading/OrderHeading";
 import { HomeStackParamList } from "../../navigation/types";
-import OrderBanner from "../../../../assets/order/order_banner.svg";
 import Coin from "../../../../assets/product/rewards.svg";
 import OrderItemCard from "./OrderItemCard";
 import FilterBottomSheet from "./FilterBottomSheet";
@@ -128,54 +125,56 @@ export default function MyOrder() {
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
-                {/* Banner */}
-                <View style={styles.bannerWrap}>
-                    <OrderBanner width="100%" height={140} />
+                {/* Stats */}
+                <View style={styles.statsRow}>
+                    <View style={[styles.statCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                        <View style={[styles.statIcon, { borderColor: theme.border }]}>
+                            <Coin width={20} height={20} />
+                        </View>
+                        <Text style={[styles.statValue, { color: theme.text }]}>{summary?.totalCoinsEarned || 0}</Text>
+                        <Text style={[styles.statLabel, { color: theme.text }]}>Points Earned{"\n"}Till Date</Text>
+                    </View>
+
+                    <View style={[styles.statCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                        <View style={[styles.statIcon, { borderColor: theme.border }]}>
+                            <MaterialCommunityIcons name="piggy-bank-outline" size={20} color={theme.text} />
+                        </View>
+                        <Text style={[styles.statValue, { color: theme.text }]}>₹{summary?.totalSavings || 0}</Text>
+                        <Text style={[styles.statLabel, { color: theme.text }]}>Total Savings{"\n"}Till Date</Text>
+                    </View>
                 </View>
 
                 {/* Search + filter */}
                 <View style={styles.searchRow}>
-                    <View style={[styles.searchBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                        <MaterialCommunityIcons name="magnify" size={20} color={theme.secondaryText} />
+                    <View style={[styles.searchBox, { backgroundColor: isDark ? "#2A2A30" : "#EEEEEE" }]}>
+                        <MaterialCommunityIcons name="magnify" size={22} color={theme.secondaryText} />
                         <TextInput
                             placeholder={translateUi('common:searchOrders')}
                             placeholderTextColor={theme.secondaryText}
                             style={[styles.searchInput, { color: theme.text }]}
                             value={searchQuery}
                             onChangeText={setSearchQuery}
+                            returnKeyType="search"
                         />
+                        {searchQuery.length > 0 && (
+                            <TouchableOpacity onPress={() => setSearchQuery("")} hitSlop={10}>
+                                <MaterialCommunityIcons name="close" size={18} color={theme.secondaryText} />
+                            </TouchableOpacity>
+                        )}
                     </View>
 
                     <TouchableOpacity
-                        style={[styles.filterBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
+                        style={[styles.filterBtn, { borderColor: theme.text }]}
                         onPress={() => setIsFilterVisible(true)}
+                        accessibilityLabel={translateUi('common:filters')}
                     >
                         <MaterialCommunityIcons name="tune-variant" size={20} color={theme.text} />
-                        <Text style={[styles.filterText, { color: theme.text }]}>{translateUi('common:filters')}</Text>
                     </TouchableOpacity>
-                </View>
-
-                {/* Stats */}
-                <View style={styles.statsRow}>
-                    <LinearGradient colors={isDark ? ["#102016", "#12351F"] : ["#EFFFF4", "#DDFFE8"]} style={[styles.statCard, { borderColor: theme.border }]}>
-                        <Text style={styles.statLabel}>RP Points Earned Till Date:</Text>
-                        <View style={styles.statValueRow}>
-                            <Coin width={22} height={22} />
-                            <Text style={styles.statValue}>{summary?.totalCoinsEarned || 0}</Text>
-                        </View>
-                    </LinearGradient>
-
-                    <LinearGradient colors={isDark ? ["#102016", "#12351F"] : ["#EFFFF4", "#DDFFE8"]} style={[styles.statCard, { borderColor: theme.border }]}>
-                        <Text style={styles.statLabel}>Total Savings Till Date:</Text>
-                        <Text style={[styles.statValue, styles.savingsText]}>
-                            ₹{summary?.totalSavings || 0}
-                        </Text>
-                    </LinearGradient>
                 </View>
 
                 {/* Orders */}
                 {loading ? (
-                    <ActivityIndicator size="large" color="#0D862E" style={styles.loadingIndicator} />
+                    <ActivityIndicator size="large" color={theme.text} style={styles.loadingIndicator} />
                 ) : orders.length === 0 ? (
                     <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
                         {translateUi('common:noOrders')}
@@ -247,119 +246,72 @@ const styles = StyleSheet.create({
         paddingTop: 14,
         paddingBottom: 40,
     },
-    bannerWrap: {
-        width: "100%",
-        borderRadius: 12,
-        overflow: "hidden",
-    },
-
     /* Search */
     searchRow: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 12,
+        gap: 10,
         marginBottom: 18,
     },
-
     searchBox: {
         flex: 1,
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#FFFFFF",
-        borderWidth: 1,
-        borderColor: "#D1E5DB",
-        borderRadius: 10,
-        paddingHorizontal: 12,
+        gap: 8,
+        borderRadius: 999,
+        paddingHorizontal: 14,
         height: 46,
     },
-
     searchInput: {
         flex: 1,
-        fontSize: 14,
-        color: "#333",
+        fontSize: 14.5,
+        fontWeight: "600",
+        paddingVertical: 0,
     },
-
     filterBtn: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
+        width: 46,
         height: 46,
-        paddingHorizontal: 12,
-        borderRadius: 10,
-        borderWidth: 1,
-    },
-
-    filterText: {
-        fontSize: 14,
-        color: "#666",
-        fontWeight: "500",
+        borderRadius: 23,
+        borderWidth: 1.5,
+        alignItems: "center",
+        justifyContent: "center",
     },
 
     /* Stats */
     statsRow: {
-        flexDirection: 'row',
-
-        justifyContent: 'space-between',
-
-        marginBottom: 18,
+        flexDirection: "row",
+        gap: 10,
+        marginBottom: 14,
     },
     statCard: {
-        width: '48%',
-
-        // paddingVertical: Platform.OS === 'ios'
-        //     ? 18
-        //     : 14,
-
-        // paddingHorizontal: 12,
-
-        borderRadius: 12,
-
+        flex: 1,
+        borderRadius: 18,
+        borderWidth: StyleSheet.hairlineWidth,
+        padding: 10,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.07,
+        shadowRadius: 12,
+        elevation: 3,
+    },
+    statIcon: {
+        width: 34,
+        height: 34,
+        borderRadius: 10,
         borderWidth: 1,
-        borderColor: '#E6E6E6',
-
-        alignItems: 'center',
-        justifyContent: 'center',
-
-        minHeight: Platform.OS === 'ios'
-            ? 140
-            : 96,
-    },
-
-    statLabel: {
-        fontSize: 12,
-
-        fontWeight: Platform.OS === 'ios'
-            ? '700'
-            : '600',
-
-        color: '#0D862E',
-
-        marginBottom: 10,
-
-        textAlign: 'center',
-
-        lineHeight: Platform.OS === 'ios'
-            ? 18
-            : 16,
-
-        includeFontPadding: false,
-    },
-
-    statValueRow: {
-        flexDirection: "row",
         alignItems: "center",
-        gap: 6,
+        justifyContent: "center",
+        marginBottom: 8,
     },
-
     statValue: {
         fontSize: 18,
-        fontWeight: "700",
-        color: "#0D862E",
+        fontWeight: "800",
     },
-
-    savingsText: {
-        borderBottomWidth: 1,
-        borderBottomColor: "#0D862E",
+    statLabel: {
+        marginTop: 2,
+        fontSize: 11.5,
+        fontWeight: "700",
+        lineHeight: 15,
     },
 
     /* Placeholder content */

@@ -44,7 +44,7 @@ export default function OrderItemCard({
             <MaterialCommunityIcons
               name="content-copy"
               size={16}
-              color={theme.primary}
+              color={theme.text}
             />
           </TouchableOpacity>
         </View>

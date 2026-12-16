@@ -104,12 +104,12 @@
 
         {/* Purple redeemed banner */}
         {service && !(rewardRedeemed > 0) ? null : (
-          <View style={[styles.redeemedBanner, service ? { backgroundColor: isDark ? '#3C2919' : '#FFF1E2' } : { backgroundColor: isDark ? "#2D2148" : "#F3E8FF" }]}>
-            <MaterialIcons name={service ? 'toll' : 'auto-awesome'} size={18} color={service ? (isDark ? '#FDB875' : '#9A430B') : theme.primary} />
-            <Text style={[styles.redeemedText, service && { color: isDark ? '#FDB875' : '#9A430B' }]}>
+          <View style={[styles.redeemedBanner, service ? { backgroundColor: isDark ? '#3C2919' : '#FFF1E2' } : { backgroundColor: isDark ? "#26262B" : "#F1F1F3" }]}>
+            <MaterialIcons name={service ? 'toll' : 'auto-awesome'} size={18} color={service ? (isDark ? '#FDB875' : '#9A430B') : theme.text} />
+            <Text style={[styles.redeemedText, service ? { color: isDark ? '#FDB875' : '#9A430B' } : { color: theme.text }]}>
               {rewardRedeemed} {service ? 'RP Coins Redeemed' : 'RP Points Redeemed'}
             </Text>
-            {service ? null : <MaterialIcons name="auto-awesome" size={18} color={theme.primary} />}
+            {service ? null : <MaterialIcons name="auto-awesome" size={18} color={theme.text} />}
           </View>
         )}
       </View>
@@ -237,6 +237,6 @@
     redeemedText: {
       fontSize: 13,
       fontWeight: "600",
-      color: "#6D28D9",
+      color: "#111827",
     },
   });

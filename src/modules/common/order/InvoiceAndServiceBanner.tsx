@@ -8,9 +8,11 @@ import { useAppTheme } from "../../../theme/ThemeContext";
 
 type InvoiceAndServiceBannerProps = {
   orderId: number | string;
+  /** Promotional service banner under the invoice row. Defaults to shown. */
+  showBanner?: boolean;
 };
 
-export default function InvoiceAndServiceBanner({ orderId }: InvoiceAndServiceBannerProps) {
+export default function InvoiceAndServiceBanner({ orderId, showBanner = true }: InvoiceAndServiceBannerProps) {
   const { t: translateUi } = useTranslation('common');
   const [isDownloading, setIsDownloading] = useState(false);
   const { theme } = useAppTheme();
@@ -65,23 +67,27 @@ export default function InvoiceAndServiceBanner({ orderId }: InvoiceAndServiceBa
           style={styles.downloadAction}
         >
           {isDownloading ? (
-            <ActivityIndicator size="small" color={theme.primary} />
+            <ActivityIndicator size="small" color={theme.text} />
           ) : (
-            <Text style={[styles.downloadText, { color: theme.primary }]}>{translateUi('common:downloadInvoice')}</Text>
+            <Text style={[styles.downloadText, { color: theme.text, fontWeight: "800" }]}>{translateUi('common:downloadInvoice')}</Text>
           )}
         </TouchableOpacity>
       </View>
 
-      {/* Banner card */}
-      <View style={styles.bannerCard}>
-        <ServiceBanner width="100%" height={200} />
-      </View>
+      {showBanner ? (
+        <>
+          {/* Banner card */}
+          <View style={styles.bannerCard}>
+            <ServiceBanner width="100%" height={200} />
+          </View>
 
-      {/* Pagination dots (static) */}
-      <View style={styles.dotsRow}>
-        <View style={[styles.dot, styles.dotActive, { backgroundColor: theme.primary }]} />
-        <View style={[styles.dot, { backgroundColor: theme.border }]} />
-      </View>
+          {/* Pagination dots (static) */}
+          <View style={styles.dotsRow}>
+            <View style={[styles.dot, styles.dotActive, { backgroundColor: theme.primary }]} />
+            <View style={[styles.dot, { backgroundColor: theme.border }]} />
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }

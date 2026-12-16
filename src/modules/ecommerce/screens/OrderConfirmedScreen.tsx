@@ -467,7 +467,7 @@ export default function OrderConfirmedScreen() {
                     onHelpPress={handleHelpPress}
                 />
                 <View style={styles.centeredState}>
-                    <ActivityIndicator size="large" color={theme.primary} />
+                    <ActivityIndicator size="large" color={theme.text} />
                     <Text style={[styles.stateText, { color: theme.secondaryText }]}>Loading order details...</Text>
                 </View>
             </SafeAreaView>
@@ -540,8 +540,8 @@ export default function OrderConfirmedScreen() {
                         <Text style={[styles.reviewSectionTitle, { color: theme.text }]}>Order items</Text>
 
                         {cancellationWindowText ? (
-                            <View style={[styles.cancelWindowBanner, { backgroundColor: isDark ? "#2A2410" : "#FFF7E0", borderColor: isDark ? "#5C4A16" : "#FDE68A" }]}>
-                                <Text style={[styles.cancelWindowText, { color: isDark ? "#FCD34D" : "#92400E" }]}>
+                            <View style={[styles.cancelWindowBanner, { backgroundColor: isDark ? "#26262B" : "#F1F1F3", borderColor: theme.border }]}>
+                                <Text style={[styles.cancelWindowText, { color: theme.text }]}>
                                     Free cancellation available until {cancellationWindowText}
                                 </Text>
                             </View>
@@ -585,7 +585,7 @@ export default function OrderConfirmedScreen() {
                                             </Text>
                                         ) : null}
                                         {item.open_box_delivery && item.shipping_status !== "delivered" ? (
-                                            <Text style={[styles.openBoxNote, { color: isDark ? "#93C5FD" : "#1D4ED8" }]}>
+                                            <Text style={[styles.openBoxNote, { color: theme.text }]}>
                                                 Open box delivery: check the product in front of the delivery agent before accepting it.
                                             </Text>
                                         ) : null}
@@ -597,14 +597,14 @@ export default function OrderConfirmedScreen() {
                                                 style={[
                                                     styles.reviewButton,
                                                     {
-                                                        backgroundColor: isDark ? "#2A1618" : "#FFF5F5",
-                                                        borderColor: isDark ? "#7F1D1D" : "#FFB4B4",
+                                                        backgroundColor: "transparent",
+                                                        borderColor: theme.text,
                                                     },
                                                 ]}
                                                 activeOpacity={0.82}
                                                 onPress={() => openItemCancellationStatus(item)}
                                             >
-                                                <Text style={[styles.reviewButtonText, { color: "#DC2626" }]}>
+                                                <Text style={[styles.reviewButtonText, { color: theme.text }]}>
                                                     {toTitleCase(cancellation?.status || "")}
                                                 </Text>
                                             </TouchableOpacity>
@@ -613,14 +613,14 @@ export default function OrderConfirmedScreen() {
                                                 style={[
                                                     styles.reviewButton,
                                                     {
-                                                        backgroundColor: isDark ? "#2A1618" : "#FFF5F5",
-                                                        borderColor: isDark ? "#7F1D1D" : "#FFB4B4",
+                                                        backgroundColor: "transparent",
+                                                        borderColor: theme.text,
                                                     },
                                                 ]}
                                                 activeOpacity={0.82}
                                                 onPress={() => openItemCancelScreen(item)}
                                             >
-                                                <Text style={[styles.reviewButtonText, { color: "#DC2626" }]}>Cancel Item</Text>
+                                                <Text style={[styles.reviewButtonText, { color: theme.text }]}>Cancel Item</Text>
                                             </TouchableOpacity>
                                         ) : null}
 
@@ -629,14 +629,14 @@ export default function OrderConfirmedScreen() {
                                                 style={[
                                                     styles.reviewButton,
                                                     {
-                                                        backgroundColor: isDark ? "#132235" : "#EFF6FF",
-                                                        borderColor: isDark ? "#1E3A5F" : "#BFDBFE",
+                                                        backgroundColor: "transparent",
+                                                        borderColor: theme.text,
                                                     },
                                                 ]}
                                                 activeOpacity={0.82}
                                                 onPress={() => openItemReturnStatus(item)}
                                             >
-                                                <Text style={[styles.reviewButtonText, { color: "#2563EB" }]}>
+                                                <Text style={[styles.reviewButtonText, { color: theme.text }]}>
                                                     {returnTypeLabel} {toTitleCase(returnRequest?.status || "")}
                                                 </Text>
                                             </TouchableOpacity>
@@ -645,14 +645,14 @@ export default function OrderConfirmedScreen() {
                                                 style={[
                                                     styles.reviewButton,
                                                     {
-                                                        backgroundColor: isDark ? "#132235" : "#EFF6FF",
-                                                        borderColor: isDark ? "#1E3A5F" : "#BFDBFE",
+                                                        backgroundColor: "transparent",
+                                                        borderColor: theme.text,
                                                     },
                                                 ]}
                                                 activeOpacity={0.82}
                                                 onPress={() => openItemReturnScreen(item, meta)}
                                             >
-                                                <Text style={[styles.reviewButtonText, { color: "#2563EB" }]}>{returnActionLabel}</Text>
+                                                <Text style={[styles.reviewButtonText, { color: theme.text }]}>{returnActionLabel}</Text>
                                             </TouchableOpacity>
                                         ) : null}
 
@@ -661,17 +661,17 @@ export default function OrderConfirmedScreen() {
                                                 style={[
                                                     styles.reviewButton,
                                                     {
-                                                        backgroundColor: isDark ? "#2D2148" : "#F5F3FF",
-                                                        borderColor: isDark ? "#5B4B86" : "#DDD6FE",
+                                                        backgroundColor: "transparent",
+                                                        borderColor: theme.text,
                                                     },
                                                 ]}
                                                 activeOpacity={0.82}
                                                 onPress={() => openReviewScreen(item)}
                                             >
-                                                <Text style={[styles.reviewButtonText, { color: theme.primary }]}>Write Review</Text>
+                                                <Text style={[styles.reviewButtonText, { color: theme.text }]}>Write Review</Text>
                                             </TouchableOpacity>
                                         ) : feedback?.submitted ? (
-                                            <Text style={[styles.reviewDoneText, { color: "#16A34A" }]}>Reviewed</Text>
+                                            <Text style={[styles.reviewDoneText, { color: theme.text }]}>Reviewed</Text>
                                         ) : null}
                                     </View>
                                 </View>
@@ -699,7 +699,7 @@ export default function OrderConfirmedScreen() {
                     paymentMethod="Online"
                 />
 
-                <InvoiceAndServiceBanner orderId={orderData.order.order_id} />
+                <InvoiceAndServiceBanner orderId={orderData.order.order_id} showBanner={false} />
                 <View>
                     <Text style={[styles.relatedTitle, { color: theme.text }]}>You may also like this</Text>
 
@@ -729,7 +729,7 @@ const styles = StyleSheet.create({
     },
     reviewSection: {
         marginBottom: 16,
-        borderRadius: 12,
+        borderRadius: 16,
         borderWidth: 1,
         borderColor: "#E5E7EB",
         backgroundColor: "#FFFFFF",
@@ -793,9 +793,9 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     reviewButton: {
-        borderRadius: 9,
+        borderRadius: 999,
         backgroundColor: "#F5F3FF",
-        borderWidth: 1,
+        borderWidth: 1.5,
         borderColor: "#DDD6FE",
         paddingHorizontal: 12,
         paddingVertical: 8,
