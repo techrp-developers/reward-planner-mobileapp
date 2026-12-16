@@ -105,6 +105,15 @@ jest.mock('../src/assets/sampleImages/Payment.svg', () => 'PaymentSvg');
 jest.mock('../src/assets/sampleImages/Bus_Booking.svg', () => 'BusSvg');
 jest.mock('../src/assets/menu/Home.svg', () => 'HomeSvg');
 jest.mock('../src/assets/menu/Explore.svg', () => 'ExploreSvg');
+jest.mock('../src/modules/services/api/ServiceAPI', () => ({
+  getAllServiceCategories: jest.fn(() => Promise.resolve([])),
+  getServiceByCategory: jest.fn(() => Promise.resolve({ success: false, type: 'unknown', category: null, services: [] })),
+}));
+jest.mock('../src/modules/ecommerce/api/ProductApi', () => ({
+  fetchAllCategories: jest.fn(() => Promise.resolve({ data: [] })),
+  fetchCategoriesScreenAll: jest.fn(() => Promise.resolve({ data: [] })),
+  fetchSearchSuggestions: jest.fn(() => Promise.resolve({ suggestions: [] })),
+}));
 jest.mock('react-native-linear-gradient', () => require('react-native').View);
 jest.mock('react-native-video', () => 'Video');
 
@@ -730,10 +739,10 @@ describe('Wellness complete frontend flow', () => {
     act(() => {
       exploreTree = TestRenderer.create(<ExploreModule />);
     });
+    expect(collectAllText(exploreTree.root)).toContain('Discover Health');
     expect(collectAllText(exploreTree.root)).toContain('Wellness');
-    expect(collectAllText(exploreTree.root)).toContain('Explore Wellness');
 
-    const exploreCard = findTouchableByText(exploreTree.root, 'Explore Wellness');
+    const exploreCard = findTouchableByText(exploreTree.root, 'Wellness');
     act(() => {
       exploreCard.props.onPress();
     });

@@ -627,10 +627,19 @@ function StatusViewerModal({ group, own, currentUserId, visible, onClose, onFini
   );
 }
 
-function StatusTray({ textColor }: { textColor?: string }) {
+function StatusTray({
+  textColor,
+  variant = 'default',
+}: {
+  textColor?: string;
+  variant?: 'default' | 'minimal';
+}) {
   const { isAuthenticated, user } = useAuth();
   const { isDark } = useAppTheme();
-  const labelColor = textColor ?? (isDark ? '#FFFFFF' : '#0F172A');
+  const isMinimal = variant === 'minimal';
+  const labelColor = textColor ?? (isDark ? (isMinimal ? '#F8FAFC' : '#FFFFFF') : isMinimal ? '#475569' : '#0F172A');
+  const minimalBadgeBorderColor = isDark ? '#000000' : '#FFFFFF';
+  const avatarSize = isMinimal ? 54 : 40;
   const [composerVisible, setComposerVisible] = useState(false);
   const [activeGroup, setActiveGroup] = useState<StatusFeedGroup | null>(null);
   const [viewingOwn, setViewingOwn] = useState(false);
@@ -673,22 +682,47 @@ function StatusTray({ textColor }: { textColor?: string }) {
 
   if (!isAuthenticated) return null;
   return (
-    <View style={styles.tray}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trayContent}>
-        <View style={styles.storyItem}>
-          <Pressable onPress={() => myGroup ? (setViewingOwn(true), setActiveGroup(myGroup)) : setComposerVisible(true)} onLongPress={() => setComposerVisible(true)} style={[styles.storyRing, myGroup && styles.storyRingActive]}>
-            <Avatar uri={profileQuery.data ? profileQuery.data.userImage : myGroup?.user.image_url} name={profileQuery.data?.name || user?.name} size={40} />
-            <Pressable onPress={() => setComposerVisible(true)} style={styles.addBadge}><MaterialCommunityIcons name="plus" color="#FFF" size={16} /></Pressable>
+    <View style={[styles.tray, isMinimal && styles.minimalTray]}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.trayContent, isMinimal && styles.minimalTrayContent]}>
+        <View style={[styles.storyItem, isMinimal && styles.minimalStoryItem]}>
+          <Pressable
+            onPress={() => myGroup ? (setViewingOwn(true), setActiveGroup(myGroup)) : setComposerVisible(true)}
+            onLongPress={() => setComposerVisible(true)}
+            style={[
+              isMinimal ? styles.minimalRing : styles.storyRing,
+              myGroup && (isMinimal ? styles.minimalRingActive : styles.storyRingActive),
+            ]}
+          >
+            <Avatar uri={profileQuery.data ? profileQuery.data.userImage : myGroup?.user.image_url} name={profileQuery.data?.name || user?.name} size={avatarSize} />
+            <Pressable onPress={() => setComposerVisible(true)} style={[styles.addBadge, isMinimal && styles.minimalAddBadge, isMinimal && { borderColor: minimalBadgeBorderColor }]}>
+              <MaterialCommunityIcons name="plus" color="#FFF" size={isMinimal ? 13 : 16} />
+            </Pressable>
           </Pressable>
-          <Text numberOfLines={1} style={[styles.storyName, { color: labelColor }]}>My status</Text>
+          <Text numberOfLines={1} style={[styles.storyName, isMinimal && styles.minimalStoryName, { color: labelColor }]}>My status</Text>
         </View>
-        {visibleFeed.map(group => (
-          <Pressable key={group.user.id} style={styles.storyItem} onPress={() => { setViewingOwn(false); setActiveGroup(group); }}>
-            <View style={[styles.storyRing, group.has_unviewed ? styles.storyRingActive : styles.storyRingViewed]}><Avatar key={group.user.id} uri={group.user.image_url} name={group.user.name} size={40} /></View>
-            <Text numberOfLines={1} style={[styles.storyName, { color: labelColor }]}>{group.user.name || 'User'}</Text>
-          </Pressable>
-        ))}
-        {(mineQuery.isFetching || feedQuery.isFetching) && <ActivityIndicator size="small" color="#A5B4FC" />}
+        {visibleFeed.map(group => {
+          const firstName = (group.user.name || 'User').trim().split(/\s+/)[0] || 'User';
+          return (
+            <Pressable key={group.user.id} style={[styles.storyItem, isMinimal && styles.minimalStoryItem]} onPress={() => { setViewingOwn(false); setActiveGroup(group); }}>
+              <View
+                style={[
+                  isMinimal ? styles.minimalRing : styles.storyRing,
+                  group.has_unviewed
+                    ? (isMinimal ? styles.minimalRingActive : styles.storyRingActive)
+                    : (isMinimal ? styles.minimalRingViewed : styles.storyRingViewed),
+                ]}
+              >
+                <Avatar key={group.user.id} uri={group.user.image_url} name={group.user.name} size={avatarSize} />
+              </View>
+              <Text numberOfLines={1} style={[styles.storyName, isMinimal && styles.minimalStoryName, { color: labelColor }]}>
+                {isMinimal ? firstName : group.user.name || 'User'}
+              </Text>
+            </Pressable>
+          );
+        })}
+        {(!isMinimal ? (mineQuery.isFetching || feedQuery.isFetching) : (mineQuery.isLoading || feedQuery.isLoading)) && (
+          <ActivityIndicator size="small" color="#A5B4FC" />
+        )}
       </ScrollView>
       <StatusComposer visible={composerVisible} onClose={() => setComposerVisible(false)} onCreated={refresh} />
       <StatusViewerModal key={user?.user_id} group={activeGroup} own={viewingOwn} currentUserId={user?.user_id} visible={!!activeGroup} onClose={() => { setActiveGroup(null); refresh(); }} onFinished={finishViewer} onChanged={refresh} />
@@ -700,9 +734,19 @@ export default memo(StatusTray);
 
 const styles = StyleSheet.create({
   tray: { marginTop: 8, marginBottom: 6 },
-  trayContent: { paddingHorizontal: 0, gap: 16, alignItems: 'center' }, storyItem: { width: 56, alignItems: 'center' },
+  minimalTray: { marginTop: 4, marginBottom: 0 },
+  trayContent: { paddingHorizontal: 0, gap: 16, alignItems: 'center' },
+  minimalTrayContent: { paddingHorizontal: 16, gap: 14, alignItems: 'center' },
+  storyItem: { width: 56, alignItems: 'center' },
+  minimalStoryItem: { width: 62, alignItems: 'center' },
   storyRing: { width: 50, height: 50, borderRadius: 25, padding: 3, borderWidth: 2, borderColor: '#D4D4D8' }, storyRingActive: { borderColor: '#7C3AED' }, storyRingViewed: { borderColor: '#A1A1AA' },
-  storyName: { fontSize: 11, marginTop: 5, width: 56, textAlign: 'center' }, addBadge: { position: 'absolute', right: 0, bottom: 0, width: 22, height: 22, borderRadius: 11, backgroundColor: '#7C3AED', borderWidth: 2, borderColor: '#FFF', alignItems: 'center', justifyContent: 'center' },
+  minimalRing: { width: 60, height: 60, borderRadius: 30, padding: 1, alignItems: 'center', justifyContent: 'center' },
+  minimalRingActive: { borderWidth: 2, borderColor: '#6D28D9' },
+  minimalRingViewed: { borderWidth: 0 },
+  storyName: { fontSize: 11, marginTop: 5, width: 56, textAlign: 'center' },
+  minimalStoryName: { fontSize: 11.5, fontWeight: '500', marginTop: 6, width: 62, textAlign: 'center' },
+  addBadge: { position: 'absolute', right: 0, bottom: 0, width: 22, height: 22, borderRadius: 11, backgroundColor: '#7C3AED', borderWidth: 2, borderColor: '#FFF', alignItems: 'center', justifyContent: 'center' },
+  minimalAddBadge: { right: 0, bottom: 0, width: 20, height: 20, borderRadius: 10, backgroundColor: '#2563EB', borderWidth: 2, borderColor: '#FFFFFF' },
   avatarFallback: { backgroundColor: '#4F46E5', alignItems: 'center', justifyContent: 'center' }, avatarInitial: { color: '#FFF', fontWeight: '800' },
   composer: { flex: 1 }, composerHeader: { height: 62, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, composerTitle: { color: '#FFF', fontSize: 18, fontWeight: '700' }, composerBody: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   statusInput: { width: '88%', color: '#FFF', fontSize: 30, lineHeight: 40, fontWeight: '700', maxHeight: '70%' }, composerImage: { width: '100%', height: '100%' }, videoSelected: { alignItems: 'center', padding: 24 }, videoSelectedText: { color: '#FFF', marginTop: 14, fontSize: 16, fontWeight: '600', textAlign: 'center' }, videoHint: { color: '#A1A1AA', marginTop: 7 },
