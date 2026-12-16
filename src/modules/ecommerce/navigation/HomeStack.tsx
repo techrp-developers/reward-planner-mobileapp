@@ -117,7 +117,7 @@ export default function HomeStack() {
       <Stack.Screen
         name="AddressDetails"
         getComponent={() => require("../components/ItemCardAddress/NewAddressForm").default}
-        options={{ presentation: "modal" }}
+        options={{ presentation: "card" }}
       />
       <Stack.Screen name="SelectItemCancellationReason" getComponent={() => require("../components/order/SelectItemCancellationReason").default} />
       <Stack.Screen name="ItemCancellationDetails" getComponent={() => require("../screens/ItemCancellationDetailsScreen").default} />

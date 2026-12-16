@@ -72,7 +72,9 @@ function useStates() {
     setError(false);
     try {
       const res = await fetchAllStates(forceRefresh);
-      setStates(Array.isArray(res?.data) ? res.data : []);
+      const nextStates = Array.isArray(res?.data) ? res.data : [];
+      setStates(nextStates);
+      setError(nextStates.length === 0);
     } catch {
       setStates([]);
       setError(true);
