@@ -1,4 +1,23 @@
 {
+  "walletUi": {
+    "availableBalance": "Your available balance",
+    "totalEarned": "Total earned: {{count}} RP Points",
+    "expiring": "{{count}} points expiring",
+    "howToUse": "How to use RP Points?",
+    "useHelp": "Check the reward options on eligible products and at checkout. Review the points applied and your final total before confirming your order.",
+    "faq": "FAQs",
+    "earnQuestion": "Where can I see rewards for a product?",
+    "earnAnswer": "Check the product details and order summary for the reward information shown for your purchase.",
+    "historyQuestion": "How do I track my points?",
+    "historyAnswer": "Use the transaction history below to view credits, debits, and expired points. Each entry shows its transaction reference and date.",
+    "expiryQuestion": "When do my points expire?",
+    "expiryAnswer": "Check the expiry details shown on this page and on individual transactions. Expiry dates can vary between rewards.",
+    "viewAll": "View All",
+    "credited": "Credited",
+    "expired": "Expired",
+    "debited": "Debited",
+    "empty": "No transactions found."
+  },
   "back": "Go back",
   "home": "Home",
   "search": "Search",

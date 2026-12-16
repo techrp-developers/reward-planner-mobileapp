@@ -511,8 +511,10 @@ const ProfileScreen: React.FC = () => {
         </View>
         <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
           <AccountRow icon="account-outline" label={translateUi('profile:profileDetails')} isDark={isDark} theme={theme} onPress={() => openDetails()} />
-          <AccountRow icon="home-outline" label={translateUi('profile:myAddress')} isDark={isDark} theme={theme} onPress={() => navigation.navigate('AddressSelect', { manageOnly: true } as any)} />
-          <AccountRow icon="package-variant-closed" label={translateUi('common:myOrders')} isDark={isDark} theme={theme} last onPress={openOrders} />
+          <AccountRow icon="home-outline" label={translateUi('profile:myAddress')} isDark={isDark} theme={theme} last={profileContext === 'dashboard'} onPress={() => navigation.navigate('AddressSelect', { manageOnly: true } as any)} />
+          {profileContext !== 'dashboard' && (
+            <AccountRow icon="package-variant-closed" label={translateUi('common:myOrders')} isDark={isDark} theme={theme} last onPress={openOrders} />
+          )}
         </View>
         <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
           <AccountRow icon="translate" label={t('language:title')} isDark={isDark} theme={theme} onPress={() => rootNavigation.navigate('App', { screen: 'AppLanguage' })} />

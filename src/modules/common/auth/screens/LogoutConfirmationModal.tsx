@@ -31,6 +31,7 @@ const LogoutConfirmationModalComponent = ({
   icon = "logout",
   confirmText,
   loadingText,
+  danger = false,
   showCancel = true,
 }: LogoutConfirmationModalProps) => {
   const { t: translateUi } = useTranslation(['profile', 'common']);
@@ -84,14 +85,14 @@ const LogoutConfirmationModalComponent = ({
           </Text>
 
           {/* Button Row */}
-          <View style={styles.buttonRow}>
+          <View style={[styles.buttonRow, danger && styles.stackedButtons]}>
             {/* Cancel Button */}
             {showCancel ? (
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={handleCancel}
                 disabled={isLoading}
-                style={styles.cancelButtonContainer}
+                style={[styles.cancelButtonContainer, danger && styles.fullWidthButton]}
               >
                 <View
                   style={[
@@ -112,7 +113,7 @@ const LogoutConfirmationModalComponent = ({
               activeOpacity={0.8}
               onPress={handleConfirm}
               disabled={isLoading}
-              style={styles.confirmButtonContainer}
+              style={[styles.confirmButtonContainer, danger && styles.fullWidthButton]}
             >
               <View style={[styles.confirmBtn, { backgroundColor: isDark ? "#F5F5F5" : "#292929" }, isLoading && styles.disabledButton]}>
                 <Text style={[styles.confirmBtnText, { color: isDark ? "#18181B" : "#FFFFFF" }]}>
@@ -187,9 +188,15 @@ const styles = StyleSheet.create({
   cancelButtonContainer: {
     flex: 1,
   },
+  stackedButtons: {
+    flexDirection: "column",
+  },
+  fullWidthButton: {
+    flex: 0,
+    width: "100%",
+  },
   cancelBtn: {
     minHeight: 48,
-    flex: 1,
     paddingVertical: 12,
     paddingHorizontal: 10,
     borderRadius: 999,
@@ -198,6 +205,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   cancelBtnText: {
+    textAlign: "center",
     fontSize: 13,
     fontWeight: "700",
   },
@@ -207,7 +215,6 @@ const styles = StyleSheet.create({
   disabledButton: { opacity: 0.6 },
   confirmBtn: {
     minHeight: 48,
-    flex: 1,
     paddingVertical: 12,
     paddingHorizontal: 10,
     borderRadius: 999,
@@ -215,6 +222,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   confirmBtnText: {
+    alignSelf: "stretch",
     textAlign: "center",
     fontSize: 13,
     fontWeight: "700",
