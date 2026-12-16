@@ -35,5 +35,16 @@
   "logoutDescription": "Are you sure you want to logout?",
   "logoutHelp": "You will need to login again to access your account.",
   "logoutConfirm": "Yes, Logout",
-  "loggingOut": "Logging out..."
+  "loggingOut": "Logging out...",
+  "hello": "Hello",
+  "yourNotes": "Your Notes",
+  "profileDetails": "Profile Details",
+  "myAddress": "My Address",
+  "darkMode": "Dark Mode",
+  "addAddress": "Add your address",
+  "noMediclaim": "No mediclaim card is available for your account.",
+  "appVersion": "App version {{version}} ({{build}})",
+  "validPhone": "Enter a valid phone number.",
+  "saveError": "Could not save your profile. Please try again.",
+  "managedDetails": "Name and email cannot be changed here. You can update your phone number."
 }

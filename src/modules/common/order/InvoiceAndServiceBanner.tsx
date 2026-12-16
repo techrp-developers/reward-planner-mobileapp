@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, Platform } from "react-native";
+import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import Share from "react-native-share";
 import ServiceBanner from "../../../assets/order/serviceBanner.svg";
 import { fetchOrderInvoice } from "../../ecommerce/api/OrderApi";
@@ -10,9 +11,10 @@ type InvoiceAndServiceBannerProps = {
   orderId: number | string;
   /** Promotional service banner under the invoice row. Defaults to shown. */
   showBanner?: boolean;
+  compact?: boolean;
 };
 
-export default function InvoiceAndServiceBanner({ orderId, showBanner = true }: InvoiceAndServiceBannerProps) {
+export default function InvoiceAndServiceBanner({ orderId, showBanner = true, compact = false }: InvoiceAndServiceBannerProps) {
   const { t: translateUi } = useTranslation('common');
   const [isDownloading, setIsDownloading] = useState(false);
   const { theme } = useAppTheme();
@@ -52,24 +54,28 @@ export default function InvoiceAndServiceBanner({ orderId, showBanner = true }: 
   };
 
   return (
-    <View style={styles.wrapper}>
+    <View style={compact ? styles.compactWrapper : styles.wrapper}>
       {/* Invoice row */}
-      <View style={[styles.invoiceRow, { backgroundColor: theme.card, borderColor: theme.border }]}>
-        <Text style={[styles.invoiceText, { color: theme.text }]}>
+      <View style={[styles.invoiceRow, compact && styles.compactRow, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {!compact && <Text style={[styles.invoiceText, { color: theme.text }]}>
           {translateUi('common:saveOrderCopy')}
-        </Text>
+        </Text>}
 
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={handleDownloadInvoice}
           disabled={isDownloading}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={styles.downloadAction}
+          accessibilityRole="button"
+          style={[styles.downloadAction, compact && styles.compactAction]}
         >
           {isDownloading ? (
             <ActivityIndicator size="small" color={theme.text} />
           ) : (
-            <Text style={[styles.downloadText, { color: theme.text, fontWeight: "800" }]}>{translateUi('common:downloadInvoice')}</Text>
+            <View style={styles.downloadLabel}>
+              {compact && <MaterialCommunityIcons name="download-outline" size={18} color="#0088FF" />}
+              <Text style={[styles.downloadText, { color: compact ? "#0088FF" : theme.text, fontWeight: compact ? "700" : "800", fontSize: 13 }]}>{translateUi('common:downloadInvoice')}</Text>
+            </View>
           )}
         </TouchableOpacity>
       </View>
@@ -92,6 +98,10 @@ export default function InvoiceAndServiceBanner({ orderId, showBanner = true }: 
   );
 }
 const styles = StyleSheet.create({
+  compactWrapper: { marginTop: 12 },
+  compactRow: { borderWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, borderRadius: 0, marginBottom: 0, justifyContent: "center" },
+  compactAction: { alignItems: "center", minHeight: 44, justifyContent: "center" },
+  downloadLabel: { flexDirection: "row", alignItems: "center", gap: 8 },
   wrapper: {
     marginBottom: 20,
   },

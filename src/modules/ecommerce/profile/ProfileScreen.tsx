@@ -6,13 +6,12 @@
 import appI18n from '../../../i18n';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LANGUAGES, isAppLanguage } from '../../../i18n/languages';
 import { getAppLocale } from '../../../i18n/format';
 import { Svg, Path } from 'react-native-svg';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   Image, ActivityIndicator, Alert, Animated, Easing, Modal, Platform, Linking, PermissionsAndroid, Switch,
-  Dimensions,
+  TextInput, KeyboardAvoidingView,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -28,7 +27,7 @@ import { getStoredUserName, deleteCustomer, getAuthHeaders, updateProfile } from
 import { LogoutConfirmationModal } from '../../common/auth/screens/LogoutConfirmationModal';
 import { rs, fs } from '../../../utils/responsive';
 import axios from 'axios';
-import Reward from '../../../assets/product/rewards.svg';
+import DeviceInfo from 'react-native-device-info';
 import { API_BASE_URL } from '../../../config/apiConfig';
 import { fetchGmcDetails } from '../../inssurance/services/inssuranceApi';
 import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
@@ -157,14 +156,12 @@ const CardPattern: React.FC = () => {
 // ── Component ─────────────────────────────────────────────────────────────────
 const ProfileScreen: React.FC = () => {
   const { t: translateUi } = useTranslation('common');
-  const { t, i18n } = useTranslation('language');
-  const language = isAppLanguage(i18n.language) ? i18n.language : 'en';
+  const { t } = useTranslation('language');
   const navigation = useNavigation<Nav>();
   const route = useRoute<any>();
   const rootNavigation = findRootNavigation(navigation);
   const { isDark: appIsDark, theme: appTheme, toggleTheme } = useAppTheme();
   const profileContext: ProfileContext = route.params?.context ?? 'dashboard';
-  const isDashboardProfile = profileContext === 'dashboard';
   const isDark = appIsDark;
   const theme = appTheme;
   const { isAuthenticated, user: authUser, logout } = useAuth();
@@ -197,7 +194,35 @@ const ProfileScreen: React.FC = () => {
   const visitCardCaptureRef = useRef<ViewShotRef>(null);
   const cardFlipAnimation = useRef(new Animated.Value(0)).current;
 
-  const cardWidth = Dimensions.get('window').width - rs(40);
+  const [detailsVisible, setDetailsVisible] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const openDetails = (edit = false) => {
+    setPhoneDraft(userInfo?.phone ?? '');
+    setEditingProfile(edit);
+    setDetailsVisible(true);
+  };
+  const saveProfile = async () => {
+    if (savingProfile) return;
+    if (!/^\+?[\d\s()-]{7,20}$/.test(phoneDraft.trim())) {
+      Alert.alert(translateUi('profile:profileDetails'), translateUi('profile:validPhone'));
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const data = new FormData();
+      data.append('phone', phoneDraft.trim());
+      const result = await updateProfile(data);
+      if (!result?.success) throw new Error(result?.message || translateUi('profile:saveError'));
+      await loadUser();
+      setDetailsVisible(false);
+    } catch (error) {
+      Alert.alert(translateUi('common:failed'), error instanceof Error ? error.message : translateUi('profile:saveError'));
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const topPadding =
     (insets.top > 0 ? insets.top : Platform.OS === 'android' ? 24 : 50) + 8;
@@ -428,377 +453,99 @@ const ProfileScreen: React.FC = () => {
 
   const emp = userInfo?.employeeInfo;
 
-  // Fields we show from employeeInfo — date_of_birth and role (if null/empty)
-  // are explicitly excluded below with conditional rendering
-  const showRole       = !!emp?.role && emp.role.trim().length > 0;
-  const showDepartment = !!emp?.department && emp.department.trim().length > 0;
-  const showJoining    = !!emp?.dateOfJoining;
+  const address = userInfo?.defaultAddress;
+  const addressText = [address?.line1, address?.line2, address?.city].filter(Boolean).join(', ');
+  const openOrders = () => {
+    if (profileContext === 'dashboard') rootNavigation.navigate('App', { screen: 'TrackOrders' });
+    else navigation.navigate((profileContext === 'bbps' ? 'OrderHistory' : 'MyOrder') as any);
+  };
 
   return (
-    <LinearGradient
-      colors={isDark ? ['#09090B', '#111827', '#151526'] : ['#F8FAFC', '#EEF2FF', '#FFFFFF']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={styles.root}
-    >
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: rs(56) + tabBarInset }}
-        bounces
-      >
-        {/* ════════════════════════════════════
-            HERO
-        ════════════════════════════════════ */}
-        <LinearGradient
-          colors={isDark ? ['#09090B', '#111827', '#151526'] : ['#F8FAFC', '#EEF2FF', '#FFFFFF']}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={[styles.hero, { paddingTop: topPadding }]}
-        >
-          {/* Top bar */}
-          <View style={styles.heroBar}>
-            <TouchableOpacity style={styles.heroBtn} onPress={() => navigation.goBack()}>
-              <MaterialCommunityIcons name="arrow-left" size={20} color={isDark ? '#FFFFFF' : '#0F172A'} />
+    <View style={[styles.root, { backgroundColor: theme.background }]}>
+      <View style={[styles.profileHeader, { paddingTop: topPadding }]}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('common:back')} style={styles.backButton} onPress={() => navigation.goBack()}>
+          <MaterialCommunityIcons name="chevron-left" size={28} color={theme.text} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>{translateUi('profile:myProfile')}</Text>
+      </View>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.profileContent, { paddingBottom: Math.max(insets.bottom, tabBarInset) + rs(24) }]}>
+        <View style={[styles.menuGroup, styles.identityCard, cardColor(isDark, theme)]}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('profile:profilePicture')} onPress={handlePickImage} disabled={imageUploading} style={[styles.profileAvatar, { borderColor: theme.secondaryText }]}>
+            {(avatarUri || userInfo?.userImage) ? <Image source={{ uri: (avatarUri || userInfo?.userImage)! }} style={styles.avatarImg} /> : <MaterialCommunityIcons name="account-outline" size={36} color={theme.text} />}
+            {imageUploading && <View style={styles.avatarUploadOverlay}><ActivityIndicator color="#FFFFFF" /></View>}
+          </TouchableOpacity>
+          <View style={styles.flex1}>
+            <Text style={[styles.greeting, { color: theme.text }]}>{translateUi('profile:hello')}, <Text style={styles.nameBold}>{displayName}</Text></Text>
+            <View style={styles.addressLine}>
+              <MaterialCommunityIcons name="map-marker-outline" size={18} color={theme.text} />
+              <Text numberOfLines={2} style={[styles.addressCopy, { color: theme.text }]}>{addressText || translateUi('profile:addAddress')}</Text>
+            </View>
+            <TouchableOpacity accessibilityRole="button" onPress={() => openDetails(true)} style={styles.editAction}>
+              <Text style={[styles.menuText, { color: theme.text }]}>{translateUi('common:edit')}</Text>
+              <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.text} />
             </TouchableOpacity>
-            <Text style={[styles.heroTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{translateUi('profile:myProfile')}</Text>
-            <View style={styles.heroBtnGhost} />
           </View>
-          {/* Swipable Carousel for Profile Card and Policybazaar Card */}
-          <View style={{ width: '100%' }}>
-            <ScrollView
-              horizontal
-              scrollEnabled={false}
-              showsHorizontalScrollIndicator={false}
-              snapToInterval={cardWidth + rs(12)}
-              decelerationRate="fast"
-              snapToAlignment="start"
-              contentContainerStyle={{
-                paddingHorizontal: rs(20),
-                gap: rs(12),
-              }}
-              style={{ marginHorizontal: -rs(20) }}
-            >
-              {/* Card 1: Main Profile Info Card */}
-              <LinearGradient
-                colors={isDark ? ['#18181B', '#27233A', '#312E81'] : ['#111827', '#312E81', '#4F46E5']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={[styles.profilePanel, { width: cardWidth }]}
-              >
-                <View style={styles.avatarWrap}>
-                  <TouchableOpacity onPress={handlePickImage} activeOpacity={0.85} disabled={imageUploading}>
-                    <View style={styles.avatarRing}>
-                      <View style={[styles.avatarInner, { backgroundColor: isDark ? '#18181B' : '#FFFFFF' }]}>
-                        {(avatarUri || userInfo?.userImage)
-                          ? <Image
-                              source={{ uri: (avatarUri || userInfo?.userImage)! }}
-                              style={styles.avatarImg}
-                            />
-                          : <MaterialCommunityIcons name="account-circle" size={76} color="#6366F1" />}
-
-                        {imageUploading && (
-                          <View style={styles.avatarUploadOverlay}>
-                            <ActivityIndicator size="small" color="#fff" />
-                          </View>
-                        )}
-                      </View>
-                    </View>
-                    <View style={styles.camBadge}>
-                      <MaterialCommunityIcons name="camera" size={12} color="#FFFFFF" />
-                    </View>
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.heroInfo}>
-                  <Text style={styles.heroName} numberOfLines={1}>
-                    {displayName}
-                  </Text>
-                  {showRole && (
-                    <Text style={styles.heroRole} numberOfLines={1}>
-                      {emp!.role}
-                    </Text>
-                  )}
-
-                  <View style={styles.heroMetrics}>
-                    <View style={styles.heroMetricCard}>
-                      <View style={styles.heroMetricIcon}>
-                        <Reward width={18} height={18} />
-                      </View>
-                      <View style={styles.flex1}>
-                        <Text style={styles.heroMetricValue} numberOfLines={1}>
-                          {userInfo?.rewardPoints?.toLocaleString() ?? '0'}
-                        </Text>
-                        <Text style={styles.heroMetricLabel}>{translateUi('common:points')}</Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.heroMetricCard}>
-                      {userInfo?.company?.logo ? (
-                        <Image source={{ uri: userInfo.company.logo }} style={styles.heroCompanyLogo} resizeMode="contain" />
-                      ) : (
-                        <View style={styles.heroMetricIcon}>
-                          <MaterialCommunityIcons name="office-building-outline" size={16} color="#4F46E5" />
-                        </View>
-                      )}
-                      <View style={styles.flex1}>
-                        <Text style={styles.heroMetricValue} numberOfLines={1}>
-                          {userInfo?.company?.name ?? 'Company'}
-                        </Text>
-                        <Text style={styles.heroMetricLabel}>{translateUi('profile:company')}</Text>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-              </LinearGradient>
-            </ScrollView>
-
-          </View>
-        </LinearGradient>
-
-        {/* ════════════════════════════════════
-            STATS ROW — Reward pts (big) + company logo
-        ════════════════════════════════════ */}
-        <View style={styles.body}>
-          {isDashboardProfile && (
-            <>
-              <SectionHead title={translateUi('profile:myCards')} isDark={isDark} />
-              <TouchableOpacity style={[styles.cardDirectoryItem, cardColor(isDark, theme)]} onPress={handleOpenVisitCard} activeOpacity={0.78}>
-                <LinearGradient colors={['#4F46E5', '#7C3AED']} style={styles.cardDirectoryIcon}>
-                  <MaterialCommunityIcons name="card-account-details-outline" size={24} color="#FFFFFF" />
-                </LinearGradient>
-                <View style={styles.cardDirectoryCopy}>
-                  <Text style={[styles.cardDirectoryTitle, { color: theme.text }]}>{translateUi('profile:visitingCard')}</Text>
-                  <Text style={[styles.cardDirectorySubtitle, { color: theme.secondaryText }]}>{translateUi('profile:visitingCardActions')}</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={21} color="#8B5CF6" />
-              </TouchableOpacity>
-              {gmcDetails && (
-                <TouchableOpacity
-                  style={[styles.cardDirectoryItem, styles.cardDirectorySpacing, cardColor(isDark, theme)]}
-                  onPress={() => setMediclaimCardModalVisible(true)}
-                  activeOpacity={0.78}
-                >
-                  <LinearGradient colors={['#009AC7', '#005B7F']} style={[styles.cardDirectoryIcon, styles.mediclaimThumbnail]}>
-                    <View style={styles.mediclaimLogoRow}>
-                      <View style={styles.mediclaimCareBox}>
-                        <Text style={styles.mediclaimCareText}>care</Text>
-                      </View>
-                      <View>
-                        <Text style={styles.mediclaimHealthText}>{translateUi('common:health')}</Text>
-                        <Text style={styles.mediclaimInsuranceText}>{translateUi('common:insuranceHeading')}</Text>
-                      </View>
-                    </View>
-                    <View style={styles.mediclaimCardLine} />
-                    <View style={styles.mediclaimCardLineShort} />
-                  </LinearGradient>
-                  <View style={styles.cardDirectoryCopy}>
-                    <Text style={[styles.cardDirectoryTitle, { color: theme.text }]}>{translateUi('profile:mediclaimCard')}</Text>
-                    <Text style={[styles.cardDirectorySubtitle, { color: theme.secondaryText }]}>{translateUi('profile:showHealthCard')}</Text>
-                  </View>
-                  <MaterialCommunityIcons name="chevron-right" size={21} color="#007CA5" />
-                </TouchableOpacity>
-              )}
-            </>
-          )}
-
-          {/* ════════════════════════════════════
-              CONTACT INFO
-          ════════════════════════════════════ */}
-          {isDashboardProfile && gmcDetails && (
-            <>
-              {/* Health Insurance Section */}
-              <SectionHead title={translateUi('common:healthInsurance')} isDark={isDark} />
-              <TouchableOpacity
-                style={[styles.horizontalClaimCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}
-                onPress={() => navigation.navigate('InssuranceStack' as any)}
-                activeOpacity={0.8}
-              >
-                <LinearGradient
-                  colors={isDark ? ['#005b7f', '#002534'] : ['#e5f6fd', '#d0f0fd']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.horizontalClaimGradient}
-                >
-                  <View style={styles.horizontalClaimLeft}>
-                    <View style={[styles.claimIconBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#005b7f' }]}>
-                      <MaterialCommunityIcons name="hand-heart" size={20} color="#FFFFFF" />
-                    </View>
-                    <View style={{ marginLeft: rs(10) }}>
-                      <Text style={[styles.claimTitle, { color: isDark ? '#FFFFFF' : '#003950' }]}>Mediclaim</Text>
-                      <Text style={[styles.claimSub, { color: isDark ? 'rgba(255,255,255,0.7)' : '#005b7f' }]}>{translateUi('insurance:raiseTrackClaims')}</Text>
-                    </View>
-                  </View>
-                  <MaterialCommunityIcons name="chevron-right" size={20} color={isDark ? '#FFFFFF' : '#005b7f'} />
-                </LinearGradient>
-              </TouchableOpacity>
-            </>
-          )}
-
-          {isDashboardProfile && (
-            <>
-              <SectionHead title={translateUi('profile:userInfo')} isDark={isDark} />
-              <View style={[styles.userInfoCard, cardColor(isDark, theme)]}>
-            <InfoGroupTitle title={translateUi('profile:contactInfo')} isDark={isDark} />
-            <InfoTableRow
-                icon="phone-outline"
-                label={translateUi('common:mobile')}
-                value={formatPhone(userInfo?.phone ?? '')}
-                isDark={isDark}
-                theme={theme}
-              />
-              <InfoTableRow
-                icon="email-outline"
-                label={translateUi('common:email')}
-                value={userInfo?.email ?? ''}
-                isDark={isDark}
-                theme={theme}
-              />
-              <InfoTableRow
-                icon="identifier"
-                label={translateUi('profile:userId')}
-                value={`#RP-${String(userInfo?.userId ?? 0).padStart(5, '0')}`}
-                isDark={isDark}
-                theme={theme}
-                badge="Active"
-                last={!showRole && !showDepartment && !showJoining}
-              />
-              {(showRole || showDepartment || showJoining) && (
-                <InfoGroupTitle title={translateUi('profile:workInfo')} isDark={isDark} />
-              )}
-              {showRole && (
-                <InfoTableRow
-                  icon="briefcase-outline"
-                  label={translateUi('profile:role')}
-                  value={emp!.role}
-                  isDark={isDark}
-                  theme={theme}
-                  last={!showDepartment && !showJoining}
-                />
-              )}
-              {showDepartment && (
-                <InfoTableRow
-                  icon="domain"
-                  label={translateUi('profile:department')}
-                  value={emp!.department}
-                  isDark={isDark}
-                  theme={theme}
-                  last={!showJoining}
-                />
-              )}
-              {showJoining && (
-                <InfoTableRow
-                  icon="calendar-check-outline"
-                  label={translateUi('profile:joined')}
-                  value={formatDate(emp!.dateOfJoining)}
-                  isDark={isDark}
-                  theme={theme}
-                  last
-                />
-              )}
-              </View>
-            </>
-          )}
-
-          {/* ════════════════════════════════════
-              EMPLOYEE INFO
-              — date_of_birth: always hidden
-              — role: only if non-empty from API
-              — department + dateOfJoining: shown
-          ════════════════════════════════════ */}
-          {/* ════════════════════════════════════
-              DEFAULT ADDRESS
-          ════════════════════════════════════ */}
-          {(profileContext === 'ecommerce' || profileContext === 'services' || profileContext === 'bbps') && (
-            <>
-              <SectionHead title={profileContext === 'services' ? 'Services' : 'Shop'} isDark={isDark} />
-              <View style={[styles.card, cardColor(isDark, theme)]}>
-            {/* My Orders — expandable dropdown */}
-            <TouchableOpacity
-              style={[styles.mrow, {
-                borderBottomWidth: profileContext === 'ecommerce' ? 0.5 : 0,
-                borderBottomColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.07)',
-              }]}
-              onPress={() => navigation.navigate(
-                (profileContext === 'bbps' ? 'OrderHistory' : 'MyOrder') as any
-              )}
-              activeOpacity={0.7}
-            >
-              <View style={[styles.micon, { backgroundColor: isDark ? 'rgba(129,140,248,0.12)' : '#EEF2FF' }]}>
-                <MaterialCommunityIcons name={profileContext === 'services' ? 'briefcase-check-outline' : 'shopping-outline'} size={17} color="#4F46E5" />
-              </View>
-              <View style={styles.flex1}>
-                <Text style={[styles.rowVal, { color: theme.text }]}>{translateUi('common:myOrders')}</Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-right" size={18} color="#CBD5E1" />
-            </TouchableOpacity>
-
-                {profileContext === 'ecommerce' && <AccountRow icon="heart-outline" label={translateUi('common:wishlist')} isDark={isDark} theme={theme} last onPress={() => navigation.navigate('WishList' as any)} />}
-              </View>
-            </>
-          )}
-
-          <SectionHead title={translateUi('common:address')} isDark={isDark} />
-          <View style={[styles.card, cardColor(isDark, theme)]}>
-            <AccountRow icon="map-marker-outline" label={translateUi('common:savedAddresses')} isDark={isDark} theme={theme} last onPress={() => navigation.navigate('AddressSelect', { manageOnly: true } as any)} />
-          </View>
-
-          {isDashboardProfile && (
-            <>
-              <SectionHead title={translateUi('common:allOrders')} isDark={isDark} />
-              <View style={[styles.card, cardColor(isDark, theme)]}>
-                <AccountRow
-                  icon="clipboard-list-outline"
-                  label={translateUi('common:allOrders')}
-                  sub={translateUi('profile:orderTypes')}
-                  isDark={isDark}
-                  theme={theme}
-                  last
-                  onPress={() => rootNavigation.navigate('App', {
-                    screen: 'TrackOrders',
-                  } as any)}
-                />
-              </View>
-            </>
-          )}
-
-          {/* ════════════════════════════════════
-              OTHERS / ACCOUNT
-          ════════════════════════════════════ */}
-          <SectionHead title={t('language:settings')} isDark={isDark} />
-          <View style={[styles.card, cardColor(isDark, theme)]}>
-            <DarkModeRow isDark={isDark} theme={theme} onToggle={toggleTheme} />
-            <AccountRow
-              icon="translate"
-              label={t('language:title')}
-              sub={LANGUAGES[language].nativeName}
-              isDark={isDark}
-              theme={theme}
-              onPress={() => rootNavigation.navigate('App', { screen: 'AppLanguage' })}
-            />
-            <AccountRow icon="file-document-outline" label={translateUi('common:terms')} isDark={isDark} theme={theme} onPress={() => navigation.navigate('TermsAndConditions' as any)} />
-            <AccountRow icon="shield-lock-outline"   label={translateUi('common:privacyPolicy')}     isDark={isDark} theme={theme} onPress={() => navigation.navigate('PrivacyPolicy' as any)} />
-            <AccountRow icon="star-outline"          label={translateUi('common:rateUs')}            isDark={isDark} theme={theme} onPress={handleRateUs} />
-            <AccountRow icon="help-circle-outline"   label={translateUi('common:helpAndSupport')}     isDark={isDark} theme={theme} last onPress={() => navigation.navigate('HelpForm' as any, { context: profileContext })} />
-          </View>
-
-          <View style={[styles.dangerCard, cardColor(isDark, theme)]}>
-            <AccountRow icon="logout"        label={translateUi('common:logout')}        isDark={isDark} theme={theme} danger onPress={() => setLogoutModalVisible(true)} />
-            <AccountRow icon="delete-outline" label={translateUi('common:deleteAccount')} sub={translateUi('profile:recoveryPeriod')} isDark={isDark} theme={theme} danger last onPress={handleDeleteAccount} />
-          </View>
-
-          {/* ════════════════════════════════════
-              FOOTER — copyright + member since
-          ════════════════════════════════════ */}
-          <View style={styles.footer}>
-            
-            {userInfo?.created_at ? (
-              <Text style={[styles.footerMember, { color: theme.secondaryText }]}>
-                {translateUi('profile:memberSince', { date: formatDate(userInfo.created_at) })}
-              </Text>
-            ) : null}
-          </View>
-
         </View>
+
+        <View style={styles.cardTiles}>
+          <TouchableOpacity accessibilityRole="button" style={[styles.cardTile, cardColor(isDark, theme)]} onPress={handleOpenVisitCard}>
+            <Image source={require('../../../assets/profile/visiting_card.png')} style={styles.cardTileImage} resizeMode="contain" />
+            <Text style={[styles.menuText, { color: theme.text }]}>{translateUi('profile:visitingCard')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" style={[styles.cardTile, cardColor(isDark, theme)]} onPress={() => gmcDetails ? setMediclaimCardModalVisible(true) : Alert.alert(translateUi('profile:mediclaimCard'), translateUi('profile:noMediclaim'))}>
+            <Image source={require('../../../assets/profile/mediclaim.png')} style={styles.cardTileImage} resizeMode="contain" />
+            <Text style={[styles.menuText, { color: theme.text }]}>{translateUi('profile:mediclaimCard')}</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
+          <DarkModeRow isDark={isDark} theme={theme} onToggle={toggleTheme} />
+          <AccountRow icon="book-open-page-variant-outline" label={translateUi('profile:yourNotes')} isDark={isDark} theme={theme} last onPress={() => rootNavigation.navigate('App', { screen: 'TodoList' })} />
+        </View>
+        <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
+          <AccountRow icon="account-outline" label={translateUi('profile:profileDetails')} isDark={isDark} theme={theme} onPress={() => openDetails()} />
+          <AccountRow icon="home-outline" label={translateUi('profile:myAddress')} isDark={isDark} theme={theme} onPress={() => navigation.navigate('AddressSelect', { manageOnly: true } as any)} />
+          <AccountRow icon="package-variant-closed" label={translateUi('common:myOrders')} isDark={isDark} theme={theme} last onPress={openOrders} />
+        </View>
+        <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
+          <AccountRow icon="translate" label={t('language:title')} isDark={isDark} theme={theme} onPress={() => rootNavigation.navigate('App', { screen: 'AppLanguage' })} />
+          <AccountRow icon="file-document-edit-outline" label={translateUi('common:terms')} isDark={isDark} theme={theme} onPress={() => navigation.navigate('TermsAndConditions' as any)} />
+          <AccountRow icon="lock-outline" label={translateUi('common:privacyPolicy')} isDark={isDark} theme={theme} onPress={() => navigation.navigate('PrivacyPolicy' as any)} />
+          <AccountRow icon="star-outline" label={translateUi('common:rateUs')} isDark={isDark} theme={theme} onPress={handleRateUs} />
+          <AccountRow icon="headset" label={translateUi('common:helpAndSupport')} isDark={isDark} theme={theme} last onPress={() => navigation.navigate('HelpForm' as any, { context: profileContext })} />
+        </View>
+        <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
+          <AccountRow icon="logout" label={translateUi('common:logout')} isDark={isDark} theme={theme} danger onPress={() => setLogoutModalVisible(true)} />
+          <AccountRow icon="trash-can-outline" label={translateUi('common:deleteAccount')} isDark={isDark} theme={theme} danger last onPress={handleDeleteAccount} />
+        </View>
+        <Text style={[styles.versionText, { color: theme.text }]}>{translateUi('profile:appVersion', { version: DeviceInfo.getVersion(), build: DeviceInfo.getBuildNumber() })}</Text>
       </ScrollView>
+
+      <Modal visible={detailsVisible} transparent animationType="slide" onRequestClose={() => !savingProfile && setDetailsVisible(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.detailsBackdrop}>
+          <View style={[styles.detailsSheet, { backgroundColor: theme.card, paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <View style={styles.detailsHeader}>
+              <Text style={[styles.headerTitle, { color: theme.text }]}>{translateUi('profile:profileDetails')}</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('common:close')} disabled={savingProfile} style={styles.backButton} onPress={() => setDetailsVisible(false)}><MaterialCommunityIcons name="close" size={24} color={theme.text} /></TouchableOpacity>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <InfoTableRow icon="account-outline" label={translateUi('common:name')} value={displayName} isDark={isDark} theme={theme} />
+              <InfoTableRow icon="email-outline" label={translateUi('common:email')} value={userInfo?.email || '-'} isDark={isDark} theme={theme} />
+              {editingProfile ? <View style={styles.phoneField}>
+                <Text style={[styles.menuText, { color: theme.text }]}>{translateUi('common:phone')}</Text>
+                <TextInput accessibilityLabel={translateUi('common:phone')} value={phoneDraft} onChangeText={setPhoneDraft} editable={!savingProfile} keyboardType="phone-pad" style={[styles.phoneInput, { color: theme.text, borderColor: theme.border }]} />
+                <Text style={[styles.editHint, { color: theme.secondaryText }]}>{translateUi('profile:managedDetails')}</Text>
+              </View> : <InfoTableRow icon="phone-outline" label={translateUi('common:phone')} value={formatPhone(userInfo?.phone || '')} isDark={isDark} theme={theme} />}
+              {emp?.role ? <InfoTableRow icon="briefcase-outline" label={translateUi('profile:role')} value={emp.role} isDark={isDark} theme={theme} /> : null}
+              {emp?.department ? <InfoTableRow icon="domain" label={translateUi('profile:department')} value={emp.department} isDark={isDark} theme={theme} /> : null}
+              {emp?.dateOfJoining ? <InfoTableRow icon="calendar-outline" label={translateUi('profile:joined')} value={formatDate(emp.dateOfJoining)} isDark={isDark} theme={theme} last /> : null}
+              <TouchableOpacity accessibilityRole="button" disabled={savingProfile} style={[styles.saveProfileButton, { backgroundColor: theme.text }]} onPress={editingProfile ? saveProfile : () => setEditingProfile(true)}>
+                {savingProfile ? <ActivityIndicator color={theme.card} /> : <Text style={[styles.menuText, { color: theme.card }]}>{translateUi(editingProfile ? 'common:save' : 'common:edit')}</Text>}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       <Modal visible={mediclaimCardModalVisible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setMediclaimCardModalVisible(false)}>
         <View style={styles.mediclaimModalBackdrop}>
@@ -933,7 +680,7 @@ const ProfileScreen: React.FC = () => {
         onConfirm={handleDeletionScheduledAcknowledge}
         onCancel={handleDeletionScheduledAcknowledge}
       />
-    </LinearGradient>
+    </View>
   );
 };
 
@@ -945,29 +692,6 @@ const BusinessContact = ({ icon, value }: { icon: string; value: string }) => (
       <MaterialCommunityIcons name={icon} size={11} color="#FFFFFF" />
     </View>
     <Text style={styles.businessContactText} numberOfLines={1}>{value}</Text>
-  </View>
-);
-
-const SectionHead = ({ title, isDark, action, onAction }: {
-  title: string; isDark: boolean; action?: string; onAction?: () => void;
-}) => (
-  <View style={styles.secHead}>
-    <Text style={[styles.secTitle, { color: isDark ? '#A1A1AA' : '#475569' }]}>
-      {title.toUpperCase()}
-    </Text>
-    {action && (
-      <TouchableOpacity onPress={onAction}>
-        <Text style={styles.secAction}>{action}</Text>
-      </TouchableOpacity>
-    )}
-  </View>
-);
-
-const InfoGroupTitle: React.FC<{ title: string; isDark: boolean }> = ({ title, isDark }) => (
-  <View style={[styles.infoGroupTitleWrap, { backgroundColor: isDark ? 'rgba(129,140,248,0.08)' : '#EEF2FF' }]}>
-    <Text style={[styles.infoGroupTitle, { color: isDark ? '#C4B5FD' : '#4F46E5' }]}>
-      {title}
-    </Text>
   </View>
 );
 
@@ -1025,19 +749,15 @@ const AccountRow: React.FC<AccountRowProps> = ({
     activeOpacity={0.7}
     accessibilityRole="button"
   >
-    <View style={[styles.micon, {
-      backgroundColor: danger
-        ? (isDark ? 'rgba(239,68,68,0.12)' : '#FFF0F0')
-        : (isDark ? 'rgba(129,140,248,0.12)' : '#EEF2FF'),
-    }]}>
-      <MaterialCommunityIcons name={icon} size={16} color={danger ? '#EF4444' : '#6366F1'} />
+    <View style={[styles.micon, { borderColor: theme.border }]}>
+      <MaterialCommunityIcons name={icon} size={21} color={danger ? '#FF2424' : theme.text} />
     </View>
     <View style={{ flex: 1 }}>
       <Text style={[styles.rowVal, { color: danger ? '#EF4444' : theme.text }]}>{label}</Text>
       {sub ? <Text style={[styles.rowLbl, { color: theme.secondaryText }]}>{sub}</Text> : null}
     </View>
     {!danger && (
-      <MaterialCommunityIcons name="chevron-right" size={18} color={isDark ? '#52525B' : '#CBD5E1'} />
+      <MaterialCommunityIcons name="chevron-right" size={18} color={theme.text} />
     )}
   </TouchableOpacity>
 );
@@ -1049,18 +769,16 @@ const DarkModeRow: React.FC<{ isDark: boolean; theme: any; onToggle: () => void 
     borderBottomWidth: 0.5,
     borderBottomColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.07)',
   }]}>
-    <View style={[styles.micon, { backgroundColor: isDark ? 'rgba(129,140,248,0.14)' : '#EEF2FF' }]}>
+    <View style={[styles.micon, { borderColor: theme.border }]}>
       <MaterialCommunityIcons
-        name={isDark ? 'weather-night' : 'white-balance-sunny'}
+        name="weather-night"
         size={18}
-        color="#6366F1"
+        color={theme.text}
       />
     </View>
     <View style={{ flex: 1 }}>
-      <Text style={[styles.rowVal, { color: theme.text }]}>Dark Mode</Text>
-      <Text style={[styles.rowLbl, { color: theme.secondaryText }]}>
-        {isDark ? 'Dark theme active' : 'Light theme active'}
-      </Text>
+      <Text style={[styles.rowVal, { color: theme.text }]}>{appI18n.t('profile:darkMode')}</Text>
+
     </View>
     <Switch
       value={isDark}
@@ -1074,147 +792,41 @@ const DarkModeRow: React.FC<{ isDark: boolean; theme: any; onToggle: () => void 
 
 // ── Style helpers ─────────────────────────────────────────────────────────────
 const cardColor = (isDark: boolean, _theme: any) => ({
-  backgroundColor: isDark ? '#111113' : 'rgba(255,255,255,0.82)',
+  backgroundColor: isDark ? '#1C1C20' : '#FFFFFF',
   borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
-  shadowColor: isDark ? '#000' : '#94A3B8',
+  shadowColor: '#000000',
 });
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  root:   { flex: 1 },
+  root: { flex: 1 },
+  profileHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 14, gap: 8 },
+  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 16, fontWeight: '700', flex: 1 },
+  profileContent: { paddingHorizontal: 16, paddingTop: 12 },
+  menuGroup: { borderRadius: 22, paddingHorizontal: 14, marginBottom: 26, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.14, shadowRadius: 9, elevation: 5 },
+  identityCard: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 20 },
+  profileAvatar: { width: 64, height: 64, borderRadius: 32, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  greeting: { fontSize: 15, lineHeight: 22, fontWeight: '500' },
+  nameBold: { fontWeight: '700' },
+  addressLine: { flexDirection: 'row', gap: 4, marginTop: 5 },
+  addressCopy: { flex: 1, fontSize: 13, lineHeight: 19, fontWeight: '500' },
+  editAction: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  menuText: { fontSize: 14, fontWeight: '600' },
+  cardTiles: { flexDirection: 'row', gap: 16, marginBottom: 26 },
+  cardTileImage: { width: 52, height: 52 },
+  cardTile: { flex: 1, minHeight: 104, padding: 14, borderRadius: 22, justifyContent: 'space-between', gap: 16, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.14, shadowRadius: 9, elevation: 5 },
+  versionText: { fontSize: 13, fontWeight: '500', textAlign: 'center', marginBottom: 16 },
+  detailsBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+  detailsSheet: { maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16 },
+  detailsHeader: { flexDirection: 'row', alignItems: 'center' },
+  phoneField: { padding: 14, gap: 8 },
+  phoneInput: { borderWidth: 1, borderRadius: 10, minHeight: 46, paddingHorizontal: 12, fontSize: 14 },
+  editHint: { fontSize: 12, lineHeight: 18 },
+  saveProfileButton: { minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-
-  // ── Hero ──
-  hero: {
-    paddingHorizontal: rs(20),
-    paddingBottom: rs(18),
-    overflow: 'hidden',
-    borderBottomLeftRadius: rs(30),
-    borderBottomRightRadius: rs(30),
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(148,163,184,0.16)',
-  },
-  heroBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: rs(16), zIndex: 2 },
-  heroTitle: { fontSize: fs(16), fontWeight: '800', letterSpacing: 0 },
-  heroBtn:  {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.72)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(148,163,184,0.20)',
-  },
-  heroBtnGhost: {
-    width: 38,
-    height: 38,
-  },
-
-  profilePanel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: rs(16),
-    zIndex: 2,
-    borderRadius: rs(24),
-    paddingHorizontal: rs(14),
-    paddingVertical: rs(16),
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: rs(12) },
-    shadowOpacity: 0.22,
-    shadowRadius: rs(18),
-    elevation: 8,
-  },
-  avatarWrap: { alignItems: 'center', zIndex: 2 },
-  avatarRing:  {
-    width: 118,
-    height: 118,
-    borderRadius: 59,
-    backgroundColor: '#FFFFFF',
-    padding: 3,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    elevation: 8,
-  },
-  avatarInner: { width: '100%', height: '100%', borderRadius: 56, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E5E7EB', overflow: 'hidden' },
   avatarImg:   { width: '100%', height: '100%' },
   avatarUploadOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 56, alignItems: 'center', justifyContent: 'center' },
-  camBadge:    { position: 'absolute', bottom: 5, right: 5, width: 28, height: 28, borderRadius: 14, backgroundColor: '#4F46E5', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },
-  heroInfo: {
-    flex: 1,
-    minWidth: 0,
-  },
-  heroName:    { fontSize: fs(20), fontWeight: '800', letterSpacing: 0, color: '#FFFFFF' },
-  heroRole:    { fontSize: fs(12), marginTop: 4, fontWeight: '600', color: 'rgba(255,255,255,0.72)' },
-  heroMetrics: {
-    marginTop: rs(12),
-    gap: rs(8),
-  },
-  heroMetricCard: {
-    minHeight: rs(42),
-    borderRadius: rs(14),
-    paddingHorizontal: rs(10),
-    paddingVertical: rs(8),
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: rs(8),
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    backgroundColor: 'rgba(255,255,255,0.10)',
-  },
-  heroMetricIcon: {
-    width: rs(28),
-    height: rs(28),
-    borderRadius: rs(9),
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroMetricValue: {
-    fontSize: fs(13),
-    fontWeight: '800',
-    letterSpacing: 0,
-    color: '#FFFFFF',
-  },
-  heroMetricLabel: {
-    fontSize: fs(10),
-    marginTop: 1,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.70)',
-  },
-  heroCompanyLogo: {
-    width: rs(36),
-    height: rs(24),
-    borderRadius: rs(6),
-    backgroundColor: '#FFFFFF',
-  },
-
-  // Company bar inside hero
-
-  // ── Stats row — reward pts + company ──
-
-  // ── Body ──
-  body:    { paddingHorizontal: rs(16), marginTop: rs(16) },
-  secHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: rs(22), marginBottom: rs(9), marginLeft: rs(10), marginRight: rs(8) },
-  secTitle: { fontSize: fs(10), fontWeight: '800', letterSpacing: 0.6 },
-  secAction: { fontSize: fs(12), color: '#4F46E5', fontWeight: '800' },
-
-  cardDirectoryItem: { minHeight: rs(78), borderRadius: rs(18), borderWidth: 1, padding: rs(12), flexDirection: 'row', alignItems: 'center', gap: rs(11), elevation: 2, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 12 },
-  cardDirectorySpacing: { marginTop: rs(10) },
-  cardDirectoryIcon: { width: rs(50), height: rs(50), borderRadius: rs(15), alignItems: 'center', justifyContent: 'center' },
-  mediclaimThumbnail: { alignItems: 'flex-start', justifyContent: 'space-between', paddingHorizontal: rs(5), paddingVertical: rs(7), overflow: 'hidden' },
-  mediclaimLogoRow: { flexDirection: 'row', alignItems: 'center', gap: rs(2) },
-  mediclaimCareBox: { backgroundColor: '#FBBF24', borderRadius: rs(2), paddingHorizontal: rs(3), paddingVertical: rs(1) },
-  mediclaimCareText: { color: '#0F172A', fontSize: fs(6), lineHeight: fs(7), fontWeight: '900' },
-  mediclaimHealthText: { color: '#FBBF24', fontSize: fs(4), lineHeight: fs(5), fontWeight: '900' },
-  mediclaimInsuranceText: { color: '#FFFFFF', fontSize: fs(3), lineHeight: fs(4), fontWeight: '800' },
-  mediclaimCardLine: { width: '88%', height: rs(2), borderRadius: rs(1), backgroundColor: 'rgba(255,255,255,0.78)' },
-  mediclaimCardLineShort: { width: '58%', height: rs(2), borderRadius: rs(1), backgroundColor: 'rgba(255,255,255,0.48)' },
   mediclaimModalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'center', paddingHorizontal: rs(16) },
   mediclaimModalContent: { width: '100%' },
   mediclaimModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: rs(12), paddingHorizontal: rs(4) },
@@ -1222,9 +834,6 @@ const styles = StyleSheet.create({
   mediclaimModalClose: { width: rs(38), height: rs(38), borderRadius: rs(19), alignItems: 'center', justifyContent: 'center', backgroundColor: '#27272A' },
   mediclaimPreviewCard: { width: '100%', aspectRatio: 1.58, borderRadius: rs(22), overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   mediclaimFieldCopy: { marginLeft: rs(4), flex: 1 },
-  cardDirectoryCopy: { flex: 1, minWidth: 0 },
-  cardDirectoryTitle: { fontSize: fs(14), fontWeight: '900' },
-  cardDirectorySubtitle: { fontSize: fs(9), lineHeight: fs(13), fontWeight: '600', marginTop: rs(3) },
   cardModalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'flex-end' },
   cardModalSheet: { height: '90%', borderTopLeftRadius: rs(24), borderTopRightRadius: rs(24), paddingHorizontal: rs(16), paddingTop: rs(8), paddingBottom: rs(16), elevation: 20, backgroundColor: '#000000' },
   cardModalHandle: { width: rs(40), height: rs(4), borderRadius: rs(2), backgroundColor: '#71717A', opacity: 0.7, alignSelf: 'center', marginBottom: rs(8) },
@@ -1255,35 +864,6 @@ const styles = StyleSheet.create({
   businessDownloadButton: { flex: 1, minHeight: rs(48), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rs(7), borderRadius: rs(14), backgroundColor: '#27272A', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
   businessShareButton: { flex: 1, minHeight: rs(48), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rs(7), borderRadius: rs(14), backgroundColor: '#4F46E5' },
   businessShareText: { color: '#FFFFFF', fontSize: fs(13), fontWeight: '900' },
-
-  card: {
-    borderRadius: rs(18),
-    borderWidth: 1,
-    overflow: 'hidden',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.035,
-    shadowRadius: 16,
-    elevation: 1,
-  },
-  userInfoCard: {
-    borderRadius: rs(18),
-    borderWidth: 1,
-    overflow: 'hidden',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.035,
-    shadowRadius: 16,
-    elevation: 1,
-  },
-  infoGroupTitleWrap: {
-    paddingHorizontal: rs(14),
-    paddingVertical: rs(9),
-  },
-  infoGroupTitle: {
-    fontSize: fs(10),
-    fontWeight: '900',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
   infoTableRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1329,259 +909,16 @@ const styles = StyleSheet.create({
     letterSpacing: 0,
     textAlign: 'right',
   },
-  dangerCard: {
-    marginTop: rs(14),
-    borderRadius: rs(18),
-    borderWidth: 1,
-    overflow: 'hidden',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.025,
-    shadowRadius: 14,
-    elevation: 1,
-  },
-  mrow: { flexDirection: 'row', alignItems: 'center', minHeight: rs(58), paddingHorizontal: rs(14), paddingVertical: rs(10), gap: rs(12) },
-  micon: { width: rs(30), height: rs(30), borderRadius: rs(10), alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  mrow: { flexDirection: 'row', alignItems: 'center', minHeight: 66, paddingVertical: 14, gap: 16 },
+  micon: { width: 32, height: 32, borderRadius: 5, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   rowLbl: { fontSize: fs(10), marginBottom: 2, fontWeight: '600' },
-  rowVal: { fontSize: fs(13), fontWeight: '800', letterSpacing: 0 },
+  rowVal: { fontSize: 14, fontWeight: '500', letterSpacing: 0 },
 
   // Badges
   badgePurple:     { backgroundColor: '#EEF2FF', borderRadius: 20, paddingHorizontal: 9, paddingVertical: 3 },
   badgePurpleText: { fontSize: fs(10), fontWeight: '800', color: '#4338CA' },
-  badgeGreen:      { backgroundColor: '#ECFDF5', borderRadius: 20, paddingHorizontal: 9, paddingVertical: 3 },
-  badgeGreenText:  { fontSize: fs(10), fontWeight: '800', color: '#047857' },
 
   flex1:   { flex: 1 },
-  subRow:  { paddingLeft: rs(10) },
-
-  // Footer
-  footer:       { alignItems: 'center', paddingVertical: rs(28), gap: rs(5) },
-  footerCopy:   { fontSize: fs(11), fontWeight: '400', textAlign: 'center' },
-  footerMember: { fontSize: fs(11), fontWeight: '500', textAlign: 'center' },
-
-  // Health Card Paging Styles (Care Group Card format)
-  healthCardContent: {
-    borderRadius: rs(18),
-    padding: rs(12),
-    aspectRatio: 1.7, // Shorter card ratio
-    justifyContent: 'space-between',
-  },
-  careCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  careLogoContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: rs(4),
-  },
-  careLogoBox: {
-    backgroundColor: '#FBBF24',
-    paddingHorizontal: rs(6),
-    paddingVertical: rs(2),
-    borderRadius: rs(4),
-    marginRight: rs(4),
-  },
-  careLogoText: {
-    fontSize: fs(13.5),
-    fontWeight: '900',
-    color: '#0F172A',
-  },
-  careLogoSubBox: {
-    justifyContent: 'center',
-  },
-  careLogoSubText: {
-    fontSize: fs(8.5),
-    fontWeight: '800',
-    color: '#FBBF24',
-    lineHeight: fs(9.5),
-  },
-  careLogoSubTextMin: {
-    fontSize: fs(6.5),
-    fontWeight: '800',
-    color: '#FFFFFF',
-    lineHeight: fs(8),
-  },
-  carePolicyRow: {
-    marginVertical: rs(2),
-  },
-  carePolicySubRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: rs(1.5),
-  },
-  careMetaTextMin: {
-    fontSize: fs(8),
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontWeight: '500',
-  },
-  carePolicyType: {
-    fontSize: fs(8.5),
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontWeight: '600',
-  },
-  careOrgName: {
-    fontSize: fs(9),
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  careHeaderRight: {
-    alignItems: 'flex-end',
-    flex: 1,
-  },
-  careMetaText: {
-    fontSize: fs(8.5),
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontWeight: '500',
-    lineHeight: fs(11),
-  },
-  careMetaBold: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-  careDivider: {
-    height: 0.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    marginVertical: rs(6),
-  },
-  careTable: {
-    flex: 1,
-    justifyContent: 'space-around',
-  },
-  careTableHeader: {
-    flexDirection: 'row',
-    borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(255, 255, 255, 0.15)',
-    paddingBottom: rs(2),
-    marginBottom: rs(2),
-  },
-  careColHeader: {
-    fontSize: fs(8),
-    color: 'rgba(255, 255, 255, 0.6)',
-    fontWeight: '800',
-    textTransform: 'uppercase',
-  },
-  careTableRow: {
-    flexDirection: 'row',
-    paddingVertical: rs(1),
-  },
-  careColValue: {
-    fontSize: fs(8.5),
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-
-  // Back of card styles
-  careBackHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: rs(4),
-  },
-  careBackUrl: {
-    fontSize: fs(9.5),
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  careBackIconsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginVertical: rs(4),
-  },
-  careBackIconBox: {
-    alignItems: 'center',
-    flex: 1,
-    gap: rs(2),
-  },
-  careBackIconsRowBox: {
-    alignItems: 'center',
-    flex: 1,
-    gap: rs(2),
-  },
-  careBackIconText: {
-    fontSize: fs(8),
-    color: '#FFFFFF',
-    fontWeight: '700',
-    textAlign: 'center',
-    lineHeight: fs(9.5),
-  },
-  careBackQueries: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    paddingVertical: rs(3),
-    paddingHorizontal: rs(6),
-    borderRadius: rs(4),
-    alignItems: 'center',
-    marginVertical: rs(3),
-  },
-  careBackQueriesText: {
-    fontSize: fs(8),
-    color: '#FFFFFF',
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  careDisclaimer: {
-    paddingHorizontal: rs(2),
-  },
-  disclaimerTitle: {
-    fontSize: fs(8),
-    color: '#FFFFFF',
-    fontWeight: '800',
-    marginBottom: rs(1),
-  },
-  disclaimerLine: {
-    fontSize: fs(7),
-    color: 'rgba(255, 255, 255, 0.75)',
-    fontWeight: '600',
-    lineHeight: fs(9.5),
-  },
-  careBackFooter: {
-    alignItems: 'center',
-    marginTop: rs(4),
-  },
-  careBackFooterText: {
-    fontSize: fs(8.5),
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-
-  // dots & claim now button
-  healthDotsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginVertical: rs(8),
-    gap: rs(6),
-  },
-  healthDot: {
-    width: rs(6),
-    height: rs(6),
-    borderRadius: rs(3),
-  },
-  healthDotActive: {
-    backgroundColor: '#6366F1',
-    width: rs(12),
-  },
-  healthDotInactive: {
-    backgroundColor: '#D1D5DB',
-  },
-  claimNowBtn: {
-    borderRadius: rs(8),
-    overflow: 'hidden',
-    width: rs(130),
-    alignSelf: 'center',
-  },
-  claimNowBtnGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: rs(7),
-  },
-  claimNowBtnText: {
-    color: '#FFFFFF',
-    fontSize: fs(11),
-    fontWeight: '800',
-  },
   pbCardUpperContent: {
     paddingHorizontal: rs(14),
     paddingTop: rs(14),
@@ -1745,92 +1082,6 @@ const styles = StyleSheet.create({
     height: rs(20),
     backgroundColor: '#CBD5E1',
     marginHorizontal: rs(4),
-  },
-  horizontalClaimCard: {
-    borderRadius: rs(14),
-    overflow: 'hidden',
-    marginBottom: rs(16),
-    marginHorizontal: rs(10),
-    borderWidth: 1,
-    borderColor: 'rgba(0, 91, 127, 0.08)',
-  },
-  horizontalClaimGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: rs(12),
-  },
-  horizontalClaimLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  claimIconBox: {
-    width: rs(36),
-    height: rs(36),
-    borderRadius: rs(18),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  claimTitle: {
-    fontSize: fs(13),
-    fontWeight: '800',
-  },
-  claimSub: {
-    fontSize: fs(9),
-    fontWeight: '500',
-    marginTop: rs(2),
-  },
-  // Group Card & Care Logo Styles
-  groupCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: rs(6),
-  },
-  groupHeaderRight: {
-    alignItems: 'flex-end',
-  },
-  groupHeaderRightText: {
-    fontSize: fs(7.5),
-    fontWeight: '800',
-    color: '#FFFFFF',
-    textTransform: 'uppercase',
-  },
-  groupPolicyText: {
-    fontSize: fs(9),
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  groupCompanyText: {
-    fontSize: fs(8),
-    fontWeight: '700',
-    color: 'rgba(255, 255, 255, 0.75)',
-    marginTop: rs(1),
-  },
-  groupTableContainer: {
-    marginTop: rs(6),
-    width: '100%',
-  },
-  groupTableHeader: {
-    flexDirection: 'row',
-    borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(255, 255, 255, 0.3)',
-    paddingBottom: rs(1.5),
-  },
-  groupColHeader: {
-    fontSize: fs(7.5),
-    color: 'rgba(255, 255, 255, 0.6)',
-    fontWeight: '800',
-    textTransform: 'uppercase',
-  },
-  groupTableRow: {
-    flexDirection: 'row',
-    paddingVertical: rs(1.5),
-  },
-  groupColVal: {
-    fontSize: fs(8),
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
 });
 

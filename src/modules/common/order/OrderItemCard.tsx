@@ -13,6 +13,8 @@ type Props = {
   title: string;
   weight: string;
   orderId: string;
+  /** Optional: makes the card tappable (e.g. open the product page). */
+  onPress?: () => void;
 };
 
 export default function OrderItemCard({
@@ -20,11 +22,17 @@ export default function OrderItemCard({
   title,
   weight,
   orderId,
+  onPress,
 }: Props) {
   const { theme } = useAppTheme();
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <TouchableOpacity
+      activeOpacity={onPress ? 0.85 : 1}
+      disabled={!onPress}
+      onPress={onPress}
+      style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
+    >
       {/* Image */}
       <View style={[styles.imageWrap, { backgroundColor: theme.background, borderColor: theme.border }]}>{image}</View>
 
@@ -49,7 +57,7 @@ export default function OrderItemCard({
           </TouchableOpacity>
         </View>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
