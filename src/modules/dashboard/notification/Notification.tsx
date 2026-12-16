@@ -10,16 +10,17 @@ import {
   RefreshControl,
   Alert,
   Platform,
+  StatusBar,
 } from "react-native";
 import FastImage from "@d11/react-native-fast-image";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBottomTabsInset } from '../../../bottombar/BottomTabsInsetContext';
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import LinearGradient from "react-native-linear-gradient";
 import { useAppTheme } from "../../../theme/ThemeContext";
 
-import OrderHeading from "../../ecommerce/constants/heading/OrderHeading";
+import AddressHeader from '../../ecommerce/components/ItemCardAddress/AddressHeader';
 import {
   deleteNotification,
   getNotificationBadge,
@@ -70,29 +71,11 @@ function getIconName(icon?: string | null, module?: string) {
 }
 
 function getModuleMeta(module?: string, highPriority = false) {
-  if (highPriority) {
-    return {
-      label: "Urgent",
-      color: "#DC2626",
-      bg: "#FEF2F2",
-      border: "#FECACA",
-    };
-  }
-
-  switch (module) {
-    case "ecommerce":
-      return { label: "Order", color: "#7C3AED", bg: "#F4F0FF", border: "#DDD6FE" };
-    case "service":
-      return { label: "Service", color: "#2563EB", bg: "#EFF6FF", border: "#BFDBFE" };
-    case "wallet":
-      return { label: "Wallet", color: "#0F766E", bg: "#ECFDF5", border: "#99F6E4" };
-    case "fitness":
-      return { label: "Fitness", color: "#16A34A", bg: "#F0FDF4", border: "#BBF7D0" };
-    case "bbps":
-      return { label: "Payment", color: "#D97706", bg: "#FFFBEB", border: "#FDE68A" };
-    default:
-      return { label: "Update", color: "#6D5AE6", bg: "#F4F0FF", border: "#E9D5FF" };
-  }
+  const labels: Record<string, string> = {
+    ecommerce: "Order", service: "Service", wallet: "Wallet",
+    fitness: "Fitness", bbps: "Payment",
+  };
+  return { label: highPriority ? "Urgent" : labels[module || ""] || "Update" };
 }
 
 function formatNotificationTime(value: string) {
@@ -125,6 +108,8 @@ function isUnread(item: NotificationItem) {
 function Notification() {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
+  const insets = useSafeAreaInsets();
+  const tabBarInset = useBottomTabsInset();
   const { isDark, theme } = useAppTheme();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -141,22 +126,22 @@ function Notification() {
   const themed = useMemo(
     () =>
       StyleSheet.create({
-        screen: { backgroundColor: isDark ? "#09090B" : "#F5F3FA" },
+        screen: { backgroundColor: isDark ? "#09090B" : "#FAFAFA" },
         card: {
           backgroundColor: isDark ? "#18181B" : "#FFFFFF",
-          borderColor: isDark ? "rgba(255,255,255,0.24)" : "#ECE8F4",
+          borderColor: isDark ? "rgba(255,255,255,0.24)" : "#E5E5E5",
         },
         unreadCard: {
-          backgroundColor: isDark ? "#1E1B2E" : "#FFFEFF",
-          borderColor: isDark ? "#FFFFFF" : "#CFC5FF",
+          backgroundColor: isDark ? "#222222" : "#FFFFFF",
+          borderColor: isDark ? "#FFFFFF" : "#A3A3A3",
         },
         text: { color: theme.text },
         mutedText: { color: theme.secondaryText },
-        softButton: { backgroundColor: isDark ? "#27233A" : "#F2EDFF" },
-        disabledButton: { backgroundColor: isDark ? "#202024" : "#ECE8F4" },
-        emptyIcon: { backgroundColor: isDark ? "#27233A" : "#F1ECFF" },
-        actionText: { color: isDark ? "#FFFFFF" : "#6D5AE6" },
-        disabledText: { color: isDark ? "#71717A" : "#A19AAD" },
+        softButton: { backgroundColor: isDark ? "#292929" : "#F0F0F0" },
+        disabledButton: { backgroundColor: isDark ? "#202024" : "#E5E5E5" },
+        emptyIcon: { backgroundColor: isDark ? "#292929" : "#F5F5F5" },
+        actionText: { color: isDark ? "#FFFFFF" : "#292929" },
+        disabledText: { color: isDark ? "#71717A" : "#A3A3A3" },
       }),
     [isDark, theme.secondaryText, theme.text],
   );
@@ -335,7 +320,7 @@ function Notification() {
           <View style={styles.artworkContent}>
             <View style={styles.titleRow}>
               <Text style={[styles.title, themed.text]}>{item.title}</Text>
-              {unread ? <View style={styles.unreadDot} testID="notification-unread" /> : null}
+              {unread ? <View style={[styles.unreadDot, { backgroundColor: isDark ? "#FFFFFF" : "#292929" }]} testID="notification-unread" /> : null}
             </View>
             <Text style={[styles.message, themed.mutedText]}>{item.message}</Text>
             <Text style={[styles.time, themed.mutedText, styles.artworkTime]}>{formatNotificationTime(item.created_at)}</Text>
@@ -346,8 +331,8 @@ function Notification() {
 
     const highPriority = item.priority === "high";
     const meta = getModuleMeta(item.module, highPriority);
-    const metaBackground = isDark ? `${meta.color}20` : meta.bg;
-    const metaBorder = isDark ? `${meta.color}55` : meta.border;
+    const metaBackground = isDark ? "#292929" : "#F5F5F5";
+    const metaBorder = isDark ? "#404040" : "#E5E5E5";
 
     return (
       <TouchableOpacity
@@ -370,14 +355,14 @@ function Notification() {
           <MaterialCommunityIcons
             name={getIconName(item.icon, item.module)}
             size={21}
-            color={meta.color}
+            color={isDark ? "#F5F5F5" : "#292929"}
           />
         </View>
 
         <View style={styles.contentWrap}>
           <View style={styles.metaRow}>
             <View style={[styles.modulePill, { backgroundColor: metaBackground }]}>
-              <Text style={[styles.moduleText, { color: meta.color }]}>
+              <Text style={[styles.moduleText, { color: isDark ? "#F5F5F5" : "#292929" }]}>
                 {meta.label}
               </Text>
             </View>
@@ -399,7 +384,7 @@ function Notification() {
             <MaterialCommunityIcons
               name="chevron-right"
               size={20}
-              color={isDark ? "#818CF8" : "#C4B5FD"}
+              color={isDark ? "#A3A3A3" : "#737373"}
             />
           ) : null}
         </View>
@@ -408,26 +393,33 @@ function Notification() {
   };
 
   return (
-    <SafeAreaView style={[styles.safe, themed.screen]}>
-      <OrderHeading
-        title={translateUi('common:notifications')}
-        onBackPress={() => navigation.goBack()}
-        showHelp={false}
-        isDark={isDark}
-      />
-
-      <TouchableOpacity
-        accessibilityRole="button"
-        onPress={() => navigation.navigate("NotificationSettings")}
-        style={styles.preferencesButton}
-      >
-        <Text style={themed.mutedText}>Notification preferences</Text>
-        <MaterialCommunityIcons name="cog-outline" size={22} color={isDark ? "#A5B4FC" : "#6D5AE6"} />
-      </TouchableOpacity>
+    <View style={[styles.safe, themed.screen]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#202020' : '#F1F1F1'} />
+      <AddressHeader title={translateUi('common:notifications')} onBack={() => navigation.goBack()} />
+      <View style={styles.toolbar}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => navigation.navigate("NotificationSettings")}
+          style={[styles.preferencesButton, themed.card]}
+        >
+          <MaterialCommunityIcons name="cog-outline" size={18} color={isDark ? '#FFFFFF' : '#292929'} />
+          <Text style={[styles.markAllText, themed.text]}>Preferences</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ disabled: badgeCount <= 0 || loading }}
+          disabled={badgeCount <= 0 || loading}
+          onPress={handleMarkAllRead}
+          style={[styles.markAllButton, themed.softButton, (badgeCount <= 0 || loading) && themed.disabledButton]}
+        >
+          <MaterialCommunityIcons name="check-all" size={18} color={isDark ? '#FFFFFF' : '#292929'} />
+          <Text style={[styles.markAllText, themed.actionText, (badgeCount <= 0 || loading) && themed.disabledText]}>Mark all read</Text>
+        </TouchableOpacity>
+      </View>
 
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color="#6D5AE6" />
+          <ActivityIndicator size="large" color={isDark ? "#FFFFFF" : "#292929"} />
           <Text style={[styles.loadingText, themed.mutedText]}>Loading notifications...</Text>
         </View>
       ) : error ? (
@@ -443,91 +435,33 @@ function Notification() {
           data={notifications}
           keyExtractor={(item) => String(item.notification_id)}
           renderItem={renderNotification}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 24 + Math.max(insets.bottom, tabBarInset) }]}
           showsVerticalScrollIndicator={false}
           onEndReached={loadMoreNotifications}
           onEndReachedThreshold={0.4}
           ListFooterComponent={
             loadingMore ? (
-              <ActivityIndicator style={styles.footerLoader} color="#6D5AE6" />
+              <ActivityIndicator style={styles.footerLoader} color="#292929" />
             ) : null
           }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => loadNotifications(true)}
-              tintColor={isDark ? "#A5B4FC" : "#6D5AE6"}
-              colors={[isDark ? "#A5B4FC" : "#6D5AE6"]}
+              tintColor={isDark ? "#E5E5E5" : "#292929"}
+              colors={[isDark ? "#E5E5E5" : "#292929"]}
             />
           }
-          ListHeaderComponent={
-            <View>
-              <LinearGradient
-                colors={isDark
-                  ? ["#18181B", "#27233A", "#4338CA"]
-                  : ["#2F225F", "#6D5AE6", "#8B5CF6"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.summaryCard}
-              >
-                <View style={styles.summaryIcon}>
-                  <MaterialCommunityIcons
-                    name={badgeCount > 0 ? "bell-ring-outline" : "bell-check-outline"}
-                    size={23}
-                    color="#FFFFFF"
-                  />
-                </View>
-                <View style={styles.summaryCopy}>
-                  <Text style={styles.summaryKicker}>NOTIFICATION CENTER</Text>
-                  <Text style={styles.summaryText}>
-                    {badgeCount > 0
-                      ? `${badgeCount} new notification${badgeCount > 1 ? "s" : ""}`
-                      : "You are all caught up"}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={translateUi('common:notificationSettings')}
-                  activeOpacity={0.78}
-                  style={[styles.summaryIcon, styles.settingsButton]}
-                  onPress={() => navigation.navigate("NotificationSettings")}
-                >
-                  <MaterialCommunityIcons name="cog-outline" size={21} color="#FFFFFF" />
-                </TouchableOpacity>
-              </LinearGradient>
-              {notifications.length > 0 ? (
-                <View style={styles.sectionHeader}>
-                  <Text style={[styles.sectionTitle, themed.mutedText]}>Recent updates</Text>
-                  <TouchableOpacity
-                    activeOpacity={0.78}
-                    disabled={badgeCount <= 0}
-                    style={[
-                      styles.markAllButton,
-                      themed.softButton,
-                      badgeCount <= 0 && styles.markAllButtonDisabled,
-                      badgeCount <= 0 && themed.disabledButton,
-                    ]}
-                    onPress={handleMarkAllRead}
-                  >
-                    <Text
-                      style={[
-                        styles.markAllText,
-                        themed.actionText,
-                        badgeCount <= 0 && styles.markAllTextDisabled,
-                        badgeCount <= 0 && themed.disabledText,
-                      ]}
-                    >
-                      Mark all read
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              ) : null}
+          ListHeaderComponent={notifications.length > 0 ? (
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, themed.text]}>Recent updates</Text>
+              <Text style={[styles.time, themed.mutedText]}>{badgeCount} unread</Text>
             </View>
-          }
+          ) : null}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <View style={[styles.emptyIconWrap, themed.emptyIcon]}>
-                <MaterialCommunityIcons name="bell-sleep-outline" size={34} color="#7C3AED" />
+                <MaterialCommunityIcons name="bell-off-outline" size={48} color="#737373" />
               </View>
               <Text style={[styles.emptyTitle, themed.text]}>No notifications yet</Text>
               <Text style={[styles.emptyText, themed.mutedText]}>
@@ -537,61 +471,24 @@ function Notification() {
           }
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
 export default Notification;
 
 const styles = StyleSheet.create({
-  preferencesButton: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingVertical: 14 },
+  toolbar: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 16 },
+  preferencesButton: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 999, minHeight: 44, paddingHorizontal: 10, paddingVertical: 10 },
   safe: {
     flex: 1,
-    backgroundColor: "#F5F3FA",
+    backgroundColor: "#FAFAFA",
   },
   scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 18,
     paddingTop: 6,
     paddingBottom: 30,
-  },
-  summaryCard: {
-    minHeight: 82,
-    borderRadius: 18,
-    paddingVertical: 13,
-    paddingHorizontal: 16,
-    marginBottom: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    shadowColor: "#2F225F",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    elevation: 5,
-  },
-  summaryIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 15,
-    backgroundColor: "rgba(255,255,255,0.17)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 13,
-  },
-  summaryCopy: {
-    flex: 1,
-  },
-  summaryKicker: {
-    color: "rgba(255,255,255,0.68)",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1,
-    marginBottom: 5,
-  },
-  summaryText: {
-    fontSize: 16,
-    color: "#FFFFFF",
-    fontWeight: "800",
-    letterSpacing: 0,
   },
   sectionHeader: {
     marginBottom: 10,
@@ -600,26 +497,28 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   markAllButton: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
     borderRadius: 999,
-    backgroundColor: "#F2EDFF",
+    backgroundColor: "#F0F0F0",
     paddingHorizontal: 11,
     paddingVertical: 6,
   },
-  markAllButtonDisabled: {
-    backgroundColor: "#ECE8F4",
-  },
   markAllText: {
-    fontSize: 11,
-    color: "#6D5AE6",
+    flexShrink: 1,
+    textAlign: "center",
+    fontSize: 13,
+    color: "#292929",
     fontWeight: "700",
-  },
-  markAllTextDisabled: {
-    color: "#A19AAD",
   },
   sectionTitle: {
     marginLeft: 2,
     fontSize: 12,
-    color: "#7C728B",
+    color: "#737373",
     fontWeight: "800",
     letterSpacing: 0.8,
     textTransform: "uppercase",
@@ -628,20 +527,20 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#ECE8F4",
+    borderColor: "#E5E5E5",
     padding: 15,
     marginBottom: 12,
     flexDirection: "row",
     alignItems: "flex-start",
-    shadowColor: "#2F225F",
+    shadowColor: "#000000",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.06,
     shadowRadius: 12,
     elevation: 2,
   },
   cardUnread: {
-    borderColor: "#CFC5FF",
-    backgroundColor: "#FFFEFF",
+    borderColor: "#A3A3A3",
+    backgroundColor: "#FFFFFF",
   },
   artworkCard: {
     flexDirection: "column",
@@ -697,19 +596,19 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 15,
-    color: "#1F1738",
+    color: "#292929",
     fontWeight: "800",
     flex: 1,
     letterSpacing: 0,
   },
   time: {
     fontSize: 11,
-    color: "#9B92A9",
+    color: "#737373",
     fontWeight: "700",
   },
   message: {
     fontSize: 13,
-    color: "#6F667D",
+    color: "#595959",
     lineHeight: 19,
     fontWeight: "500",
   },
@@ -723,33 +622,35 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: "#6D5AE6",
+    backgroundColor: "#292929",
     marginTop: 4,
   },
   emptyWrap: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 58,
     paddingHorizontal: 20,
   },
   emptyIconWrap: {
-    width: 74,
-    height: 74,
-    borderRadius: 25,
-    backgroundColor: "#F1ECFF",
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: "#F5F5F5",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 14,
   },
   emptyTitle: {
-    fontSize: 16,
-    color: "#1F1738",
+    fontSize: 17,
+    textAlign: "center",
+    color: "#292929",
     fontWeight: "800",
     marginBottom: 6,
   },
   emptyText: {
     fontSize: 13,
-    color: "#7C728B",
+    color: "#737373",
     fontWeight: "600",
     textAlign: "center",
     lineHeight: 19,
@@ -763,7 +664,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 13,
-    color: "#7C728B",
+    color: "#737373",
     fontWeight: "600",
   },
   errorText: {
@@ -775,8 +676,8 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   retryButton: {
-    backgroundColor: "#6D5AE6",
-    borderRadius: 10,
+    backgroundColor: "#292929",
+    borderRadius: 999,
     paddingHorizontal: 18,
     paddingVertical: 10,
   },
@@ -787,9 +688,5 @@ const styles = StyleSheet.create({
   },
   footerLoader: {
     paddingVertical: 14,
-  },
-  settingsButton: {
-    marginRight: 0,
-    marginLeft: 10,
   },
 });
