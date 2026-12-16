@@ -348,6 +348,20 @@ function RotatingSearchPlaceholder({
   );
 }
 
+// Temporary preview: disable to restore the CMS images and gradients.
+const PREVIEW_MODULE_LINE_ICONS = true;
+const MODULE_LINE_ICONS: Record<string, string> = {
+  product: 'shopping-outline',
+  ecommerce: 'shopping-outline',
+  services: 'briefcase-outline',
+  service: 'briefcase-outline',
+  payments: 'credit-card-outline',
+  payment: 'credit-card-outline',
+  bbps: 'credit-card-outline',
+  dineout: 'bus',
+  bus: 'bus',
+};
+
 // --- Sub-component (icon-forward, no card background — dot indicator marks active) ---
 const TopIconWithLabel = React.memo(
   ({
@@ -442,7 +456,15 @@ const TopIconWithLabel = React.memo(
         style={[styles.tabItem, { width: itemWidth, transform: [{ scale }] }]}
         hitSlop={hitSlop(8)}
       >
-        {imageUrl ? (
+        {PREVIEW_MODULE_LINE_ICONS && MODULE_LINE_ICONS[moduleKey] ? (
+          <View style={{ width: iconSize, height: iconSize, alignItems: 'center', justifyContent: 'center' }}>
+            <MaterialCommunityIcons
+              name={active ? MODULE_LINE_ICONS[moduleKey].replace('-outline', '') : MODULE_LINE_ICONS[moduleKey]}
+              size={Math.min(iconSize, rs(active ? 33 : 30))}
+              color={tint}
+            />
+          </View>
+        ) : imageUrl ? (
           hasGradient ? (
             <LinearGradient
               colors={[gradientStart as string, gradientEnd as string]}
@@ -990,12 +1012,16 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
                 moduleKey={module.module_key}
                 label={labelKey ? translateUi(labelKey) : module.label}
                 activeTint={
-                  isScrolledWhite
+                  PREVIEW_MODULE_LINE_ICONS
+                    ? (isDark ? '#FFFFFF' : '#111111')
+                    : isScrolledWhite
                     ? module.active_color || "#B77900"
                     : module.active_color || activeThemeColor
                 }
                 inactiveTint={
-                  isScrolledWhite
+                  PREVIEW_MODULE_LINE_ICONS
+                    ? (isDark ? '#A3A3A3' : '#737373')
+                    : isScrolledWhite
                     ? "#111827"
                     : isDark
                       ? "#FFFFFF"

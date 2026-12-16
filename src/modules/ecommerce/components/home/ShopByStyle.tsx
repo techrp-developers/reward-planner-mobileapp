@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   section: { paddingHorizontal: rs(16), paddingTop: rs(20), paddingBottom: rs(24) },
   heading: { fontSize: fs(17), fontWeight: '700', textAlign: 'center', marginBottom: rs(18) },
   row: { flexDirection: 'row', gap: rs(10), alignItems: 'stretch' },
-  card: { flex: 1, minWidth: 0, aspectRatio: 2 / 3, overflow: 'hidden', borderRadius: rs(4), backgroundColor: '#ECECEC' },
+  card: { flex: 1, minWidth: 0, aspectRatio: 4 / 5, overflow: 'hidden', borderRadius: rs(4), backgroundColor: '#ECECEC' },
   photo: { width: '100%', height: '100%' },
   tileHeading: { position: 'absolute', top: rs(10), left: rs(8), right: rs(6), flexDirection: 'row', alignItems: 'center' },
   title: { fontSize: fs(12), fontWeight: '700', color: '#202020', textTransform: 'uppercase', flexShrink: 1 },
