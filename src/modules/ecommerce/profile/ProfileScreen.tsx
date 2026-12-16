@@ -799,8 +799,8 @@ const DarkModeRow: React.FC<{ isDark: boolean; theme: any; onToggle: () => void 
       value={isDark}
       onValueChange={onToggle}
       thumbColor="#FFFFFF"
-      trackColor={{ false: '#CBD5E1', true: '#4F46E5' }}
-      ios_backgroundColor="#CBD5E1"
+      trackColor={{ false: '#D4D4D4', true: '#000000' }}
+      ios_backgroundColor="#D4D4D4"
     />
   </View>
 );
