@@ -145,6 +145,7 @@ const styles = StyleSheet.create({
     color: "#1A1A1A",
   },
   viewAllBtn: {
+    alignSelf: "flex-end",
     flexDirection: "row",
     alignItems: "center",
   },

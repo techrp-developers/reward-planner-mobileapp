@@ -191,6 +191,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   exploreBtn: {
+    alignSelf: "flex-end",
     flexDirection: "row",
     alignItems: "center",
   },

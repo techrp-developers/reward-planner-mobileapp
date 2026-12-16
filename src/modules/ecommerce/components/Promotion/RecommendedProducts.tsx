@@ -161,6 +161,7 @@ const styles = StyleSheet.create({
         backgroundColor: "#FFFFFF",
     },
     exploreBtn: {
+    alignSelf: "flex-end",
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",

@@ -210,7 +210,7 @@ export default function FeaturesProduct() {
               stackHeader
                 ? (I18nManager.isRTL ? styles.stackedCtaRtl : styles.stackedCtaLtr)
                 : I18nManager.isRTL && styles.ctaRtl,
-              { backgroundColor: ctaBackground, alignSelf: "center" },
+              { backgroundColor: ctaBackground, alignSelf: "flex-end" },
             ]}
             activeOpacity={0.76}
             onPress={handleExplore}

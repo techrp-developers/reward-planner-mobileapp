@@ -154,6 +154,7 @@ const styles = StyleSheet.create({
         letterSpacing: -0.5,
     },
     viewAllBtn: {
+    alignSelf: "flex-end",
         backgroundColor: 'rgba(255, 255, 255, 0.4)',
         paddingHorizontal: 12,
         paddingVertical: 8,
