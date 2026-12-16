@@ -633,7 +633,9 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
       ? "rgba(255,255,255,0.14)"
       : "rgba(0,0,0,0.08)";
   const activeBanner = banners[activeTab];
-  const navbarIconColor = isScrolledWhite
+  const navbarIconColor = isDark
+    ? "#FFFFFF"
+    : isScrolledWhite
     ? (isDark ? "#FFFFFF" : "#111827")
     : activeBanner?.textColor || (isDark || activeBanner?.imageUrl
       ? "#FFFFFF"
@@ -645,17 +647,23 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
     : isDark
       ? "#D4D4D8"
       : navbarIconColor;
-  const searchSurface = isScrolledWhite
+  const searchSurface = isDark
+    ? "#27272A"
+    : isScrolledWhite
     ? "#F8FAFC"
     : isDark
       ? "rgba(24,24,27,0.94)"
       : "rgba(255,255,255,0.94)";
-  const searchContentColor = isScrolledWhite
+  const searchContentColor = isDark
+    ? "#F4F4F5"
+    : isScrolledWhite
     ? "#111827"
     : isDark
       ? "#F4F4F5"
       : "#111827";
-  const searchBorderColor = isScrolledWhite
+  const searchBorderColor = isDark
+    ? "rgba(255,255,255,0.18)"
+    : isScrolledWhite
     ? "rgba(0,0,0,0.08)"
     : isDark
       ? "rgba(255,255,255,0.14)"
@@ -899,7 +907,7 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
   return (
     <View style={[styles.wrapper, { paddingTop: insets.top }]}>
       <StatusBar
-        barStyle={isScrolledWhite ? "dark-content" : isDark ? "light-content" : "dark-content"}
+        barStyle={isDark ? "light-content" : "dark-content"}
         translucent
         backgroundColor="transparent"
       />
