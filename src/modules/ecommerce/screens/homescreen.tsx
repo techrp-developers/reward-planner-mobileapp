@@ -8,6 +8,9 @@ import {
   ViewToken,
 } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { HomeStackParamList } from '../navigation/types';
 import CategoriesSection from '../components/home/categories_section';
 import ShopByStyle from '../components/home/ShopByStyle';
 import HomeSectionSkeleton from '../components/home/HomeSectionSkeleton';
@@ -253,6 +256,18 @@ const ThemedHomeSurface = React.memo(function ThemedHomeSurface({
 });
 
 function HomeScreen() {
+  const previewNavigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
+  const openedOrderPreview = useRef(false);
+
+  // Temporary design preview: open once on home load, without creating an order.
+  useEffect(() => {
+    if (!__DEV__ || openedOrderPreview.current) return;
+    const task = InteractionManager.runAfterInteractions(() => {
+      openedOrderPreview.current = true;
+      previewNavigation.navigate('OrderConfirm', { preview: true });
+    });
+    return () => task.cancel();
+  }, [previewNavigation]);
   const { isAuthenticated, user } = useAuth();
   const { onScroll } = useNavbarScroll();
   const queryClient = useQueryClient();

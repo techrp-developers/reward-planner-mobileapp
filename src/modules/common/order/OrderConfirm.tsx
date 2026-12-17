@@ -10,20 +10,34 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import LinearGradient from "react-native-linear-gradient";
-import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import OrderReceipt from "./OrderReceipt";
+import { useAppTheme } from "../../../theme/ThemeContext";
 import ReturnHomeButton from './ReturnHomeButton';
 import { fetchOrderReceipt } from "../../ecommerce/api/OrderApi";
 
 const { height } = Dimensions.get("window");
 
+// Local UI fixture only; never sent to checkout or payment APIs.
+const PREVIEW_RECEIPT = {
+  orderId: 'DEMO-1001',
+  status: 'confirmed',
+  orderDate: '17 Dec 2026',
+  expectedDeliveryDate: '22 Dec 2026',
+  username: 'Sample Customer',
+  address: { line1: 'Flat 12, Sample Residency', line2: 'Sample Road', city: 'Pune', state: 'Maharashtra', zipcode: '411048' },
+  items: [{ product_name: 'Sample Product', image: '', quantity: 1, price: 1299, final_price: 1299 }],
+  bill: { item_total: 1299, delivery_fee: 50, reward_discount: 0, order_total: 1349 },
+  rewards: { earned: 65, used: 0 },
+};
+
 export default function OrderConfirmScreen() {
   const navigation = useNavigation();
+  const { theme, isDark } = useAppTheme();
   const route = useRoute<any>();
-  const { order_id } = route.params;
+  const { order_id, previewImage } = route.params ?? {};
+  const isPreview = __DEV__ && route.params?.preview === true;
 
   const [showReceipt, setShowReceipt] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -33,6 +47,11 @@ export default function OrderConfirmScreen() {
 
   /* ---------------- LOAD RECEIPT ---------------- */
   const loadReceipt = useCallback(async () => {
+    if (isPreview) {
+      setReceipt({ ...PREVIEW_RECEIPT, items: [{ ...PREVIEW_RECEIPT.items[0], image: previewImage || '' }] });
+      setLoading(false);
+      return;
+    }
     try {
       const res = await fetchOrderReceipt(order_id);
       if (res?.success) {
@@ -43,7 +62,7 @@ export default function OrderConfirmScreen() {
     } finally {
       setLoading(false);
     }
-  }, [order_id]);
+  }, [isPreview, order_id, previewImage]);
 
   useEffect(() => {
     loadReceipt();
@@ -65,259 +84,73 @@ export default function OrderConfirmScreen() {
     return () => clearTimeout(timer);
   }, [receipt, slideAnim]);
 
-  /* ---------------- LOADING STATE ---------------- */
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.loaderWrap}>
-        <View style={styles.header}>
-          <View style={styles.headerSpacer} />
-          <ReturnHomeButton />
-        </View>
-        <View style={styles.loaderContent}>
-          <ActivityIndicator size="large" color="#8665FF" />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  /* ---------------- NO RECEIPT CASE ---------------- */
-  if (!receipt) {
-    return (
-      <SafeAreaView style={styles.loaderWrap}>
-        <View style={styles.header}>
-          <View style={styles.headerSpacer} />
-          <ReturnHomeButton />
-        </View>
-        <View style={styles.loaderContent}>
-          <Text style={styles.errorText}>Unable to load your order. Check order history before paying again.</Text>
-          <Pressable onPress={loadReceipt}><Text style={styles.subtitle}>Try loading the order again</Text></Pressable>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  const formattedDate = receipt.orderDate;
-  const status = String(receipt.status ?? 'pending').toLowerCase();
+  const status = String(receipt?.status ?? 'pending').toLowerCase();
   const confirmed = ['paid', 'confirmed', 'processing', 'shipped', 'delivered', 'completed'].includes(status);
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
-      <View style={styles.header}>
-        <View style={styles.headerSpacer} />
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+      <View style={[styles.header, { borderBottomColor: theme.border }]}>
+        <View style={styles.headerSide}>
+          {isPreview && <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
+            <MaterialCommunityIcons name="chevron-left" size={26} color={theme.text} />
+          </Pressable>}
+        </View>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Order summary</Text>
         <ReturnHomeButton />
       </View>
-
-      <LinearGradient
-        colors={["rgba(62, 182, 85, 0.2)", "rgba(255, 255, 255, 0.2)"]}
-        style={styles.bg}
-      >
-        <View style={styles.container}>
-          <View style={styles.content}>
-            {/* Green check badge */}
-            <View style={styles.checkWrap}>
-              <LinearGradient
-                colors={["#52FF6A", "#0A8F19"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.checkCircle}
-              >
-                <MaterialIcons name={confirmed ? 'check' : 'info-outline'} size={50} color="#FFFFFF" />
-              </LinearGradient>
-            </View>
-
-            {/* Title */}
-            <Text style={styles.title}>{confirmed ? 'Order Placed Successfully!' : 'Check Your Payment Status'}</Text>
-
-            {/* Subtitle */}
-            <Text style={styles.subtitle}>{confirmed ? 'Your order is being prepared' : 'Payment has not been confirmed.'}</Text>
-            <Text style={styles.subtitle}>
-              {confirmed ? "We'll keep you updated on your delivery." : 'Check this order in order history before paying again.'}
-            </Text>
-
-            {/* Reward Section */}
-            {confirmed && <View style={styles.rewardContainer}>
-              <View style={styles.rewardHeaderRow}>
-                <MaterialCommunityIcons name="gift-outline" size={18} color="#8665FF" />
-                <Text style={styles.rewardHeader}>You earned RP Points</Text>
-              </View>
-
-              <Pressable
-                onPress={() => navigation.navigate("Home" as never)}
-                style={styles.rewardBtnOuter}
-              >
-                <LinearGradient
-                  colors={["#8665FF", "#5B47A3"]}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.rewardBtn}
-                >
-                  <MaterialCommunityIcons name="star-four-points" size={18} color="#FFFFFF" />
-                  <Text style={styles.rewardBtnText}>
-                    +{Number(receipt?.rewards?.earned ?? 0)} RP Points earned on this order
-                  </Text>
-                </LinearGradient>
-              </Pressable>
-            </View>}
-          </View>
-
-          {/* Order Summary Card */}
-          <View style={styles.card}>
-            <View style={styles.row}>
-              <MaterialCommunityIcons
-                name="shopping-outline"
-                size={20}
-                color="#7E69FF"
-              />
-              <Text style={styles.orderText}>
-                Order ID #{receipt.orderId}
-              </Text>
-
-              <View
-                style={[
-                  styles.statusBadge,
-                  receipt.status === "pending"
-                    ? styles.pending
-                    : styles.paid,
-                ]}
-              >
-                <Text style={styles.statusText}>
-                  {status.toUpperCase()}
-                </Text>
-              </View>
-            </View>
-
-            <Text style={styles.dateText}>{formattedDate}</Text>
-          </View>
+      {isPreview && <Text style={[styles.previewLabel, { color: theme.secondaryText }]}>Sample order preview</Text>}
+      {loading ? (
+        <View style={styles.center}><ActivityIndicator color={theme.text} /></View>
+      ) : !receipt ? (
+        <View style={styles.center}>
+          <Text style={[styles.subtitle, { color: theme.secondaryText }]}>Unable to load your order. Check order history before paying again.</Text>
+          <Pressable onPress={loadReceipt} style={[styles.button, { backgroundColor: theme.text }]}>
+            <Text style={[styles.buttonText, { color: theme.background }]}>Try again</Text>
+          </Pressable>
         </View>
-
-        {/* Slide-up Receipt */}
-        {!confirmed && <Pressable onPress={loadReceipt}><Text style={styles.subtitle}>Refresh payment status</Text></Pressable>}
-        {showReceipt && (
-          <Animated.View
-            style={[
-              styles.receiptWrap,
-              { transform: [{ translateY: slideAnim }] },
-            ]}
-          >
-            <OrderReceipt orderId={order_id} receiptData={receipt} />
-          </Animated.View>
-        )}
-      </LinearGradient>
+      ) : (
+        <View style={styles.body}>
+          <View style={styles.confirmation}>
+            <View style={[styles.check, { backgroundColor: theme.text }]}>
+              <MaterialCommunityIcons name={confirmed ? 'check' : 'clock-outline'} size={26} color={theme.background} />
+            </View>
+            <Text style={[styles.title, { color: theme.text }]}>{confirmed ? 'Order placed successfully' : 'Payment not yet confirmed'}</Text>
+            <Text style={[styles.subtitle, { color: theme.secondaryText }]}>
+              {confirmed ? "We'll keep you updated on your delivery." : 'Check this order before paying again.'}
+            </Text>
+            <Text style={[styles.orderMeta, { color: theme.secondaryText }]}>#{receipt.orderId} ? {receipt.orderDate}</Text>
+          </View>
+          {showReceipt && confirmed ? (
+            <Animated.View style={[styles.receiptWrap, { transform: [{ translateY: slideAnim }] }]}>
+              <OrderReceipt orderId={order_id} receiptData={receipt} embedded />
+            </Animated.View>
+          ) : !confirmed ? (
+            <Pressable onPress={loadReceipt} style={[styles.button, { backgroundColor: theme.text }]}>
+              <Text style={[styles.buttonText, { color: theme.background }]}>Refresh payment status</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
     </SafeAreaView>
   );
 }
 
-/* ---------------- STYLES ---------------- */
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#E8F5E9" },
-  bg: { flex: 1 },
-  container: { flex: 1, justifyContent: "space-between" },
-  loaderWrap: { flex: 1, backgroundColor: "#E8F5E9" },
-  loaderContent: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 24 },
-  header: { height: 56, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
-  headerSpacer: { flex: 1 },
-  errorText: {
-    fontSize: 16,
-    color: "#666",
-    marginTop: 10,
-  },
-  content: {
-    alignItems: "center",
-    paddingHorizontal: 30,
-    paddingTop: height * 0.25,
-  },
-  checkWrap: { marginBottom: 30 },
-  checkCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 5,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#7E69FF",
-    textAlign: "center",
-    marginBottom: 15,
-  },
-  subtitle: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: "#666",
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: 5,
-  },
-  rewardContainer: {
-    marginTop: 60,
-    alignItems: "center",
-    width: "100%",
-  },
-  rewardHeader: {
-    fontSize: 14,
-    color: "#555",
-    fontWeight: "600",
-  },
-  rewardHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 12,
-  },
-  rewardBtnOuter: {
-    width: "90%",
-    borderRadius: 12,
-    overflow: "hidden",
-  },
-  rewardBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-  },
-  rewardBtnText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    marginLeft: 8,
-  },
-  receiptWrap: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height,
-  },
-  card: {
-    backgroundColor: "#F7F7F7",
-    padding: 16,
-    borderRadius: 14,
-    margin: 20,
-    elevation: 3,
-  },
-  row: { flexDirection: "row", alignItems: "center" },
-  orderText: {
-    marginLeft: 8,
-    fontSize: 14,
-    fontWeight: "600",
-    flex: 1,
-    color: "#333",
-  },
-  dateText: { fontSize: 12, color: "#666", marginTop: 4 },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-  },
-  pending: { backgroundColor: "#FFF3CD" },
-  paid: { backgroundColor: "#D4EDDA" },
-  statusText: { fontSize: 10, fontWeight: "700" },
+  safe: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  headerSide: { width: 44 },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700' },
+  previewLabel: { textAlign: 'center', fontSize: 11, paddingTop: 6 },
+  body: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
+  confirmation: { alignItems: 'center', paddingHorizontal: 20, paddingVertical: 18, gap: 8 },
+  check: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  title: { fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  subtitle: { fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  orderMeta: { fontSize: 12, textAlign: 'center' },
+  receiptWrap: { flex: 1, minHeight: 0 },
+  button: { alignSelf: 'center', borderRadius: 24, paddingHorizontal: 24, paddingVertical: 13, marginVertical: 12 },
+  buttonText: { fontSize: 13, fontWeight: '600' },
 });
