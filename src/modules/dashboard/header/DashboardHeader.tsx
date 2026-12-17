@@ -104,17 +104,17 @@ function DashboardHeader({
 
   const colors = useMemo(
     () => ({
-      greeting: isDark ? '#A1A1AA' : '#64748B',
-      name: isDark ? '#FFFFFF' : '#111827',
+      greeting: isDark ? '#BDBDBD' : '#525252',
+      name: isDark ? '#FFFFFF' : '#171717',
       pillBg: '#FFFFFF',
       pillBorder: isDark ? 'rgba(255,255,255,0.12)' : '#E5E7EB',
       pillDivider: '#E5E7EB',
       pointsLabel: '#6B7280',
       pointsValue: '#111827',
-      bellBg: isDark ? '#FFFFFF' : '#F3F2F8',
-      bellIcon: '#111827',
-      avatarFallbackBg: isDark ? '#27272A' : '#EDE9FE',
-      avatarFallbackText: isDark ? '#F8FAFC' : '#5B21B6',
+      bellBg: isDark ? '#FFFFFF' : '#F5F5F5',
+      bellIcon: '#171717',
+      avatarFallbackBg: isDark ? '#262626' : '#F0F0F0',
+      avatarFallbackText: isDark ? '#FFFFFF' : '#171717',
       logoPlaceholderBg: '#F8FAFC',
     }),
     [isDark],
@@ -196,7 +196,7 @@ function DashboardHeader({
               />
             ) : (
               <View style={[styles.companyFallback, { backgroundColor: colors.logoPlaceholderBg }]}>
-                <MaterialCommunityIcons name="domain" size={rs(18)} color="#6D28D9" />
+                <MaterialCommunityIcons name="domain" size={rs(18)} color="#171717" />
               </View>
             )}
           </View>
@@ -270,14 +270,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   greetingText: {
-    fontSize: fs(11),
-    fontWeight: '500',
-    lineHeight: rs(14),
+    fontSize: fs(12),
+    fontWeight: '600',
+    lineHeight: fs(16),
   },
   nameText: {
-    fontSize: fs(14),
+    fontSize: fs(15),
     fontWeight: '700',
-    lineHeight: rs(18),
+    lineHeight: fs(20),
     marginTop: 1,
   },
   rightCluster: {

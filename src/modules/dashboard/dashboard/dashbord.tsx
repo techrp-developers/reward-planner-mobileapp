@@ -372,8 +372,8 @@ function Dashbord() {
   }, [navigation]);
 
   const rootBg = isDark ? '#000000' : '#FFFFFF';
-  const chatCircleBg = isDark ? '#FFFFFF' : '#F3F2F8';
-  const chatCircleBorder = isDark ? 'transparent' : '#E5E7EB';
+  const chatCircleBg = '#FFFFFF';
+  const chatCircleBorder = isDark ? '#FFFFFF' : '#E5E5E5';
   const sliderWidth = useMemo(
     () => Math.min(Math.max(rs(196), windowWidth - rs(118)), rs(260)),
     [windowWidth],
@@ -410,7 +410,8 @@ function Dashbord() {
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
-            tintColor={isDark ? '#FFFFFF' : '#6D28D9'}
+            tintColor={isDark ? '#FFFFFF' : '#171717'}
+            colors={['#171717']}
           />
         }
       >
@@ -463,9 +464,9 @@ function Dashbord() {
                 ]}
               >
                 <MaterialCommunityIcons
-                  name="chat-outline"
-                  size={rs(23)}
-                  color="#111827"
+                  name="message-processing"
+                  size={rs(27)}
+                  color="#111111"
                 />
                 {chatUnreadCount > 0 && (
                   <View style={[styles.chatBadge, { borderColor: rootBg }]}>

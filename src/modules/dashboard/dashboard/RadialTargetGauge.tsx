@@ -179,9 +179,9 @@ function RadialTargetGauge({
   );
   const activeTickCount = Math.round((clampedPercent / 100) * TICK_COUNT);
 
-  const activeColor = isDark ? '#FFFFFF' : '#5B1FD6';
-  const inactiveColor = isDark ? 'rgba(255,255,255,0.28)' : '#D5CBEB';
-  const subtitleColor = isDark ? '#D1D5DB' : '#475569';
+  const activeColor = isDark ? '#FFFFFF' : '#171717';
+  const inactiveColor = isDark ? '#737373' : '#BDBDBD';
+  const subtitleColor = isDark ? '#D4D4D4' : '#525252';
 
   const center = size / 2;
   const baseOuterRadius = size * 0.44;
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     marginTop: rs(8),
     fontSize: fs(13),
     lineHeight: rs(18),
-    fontWeight: '500',
+    fontWeight: '600',
     textAlign: 'center',
   },
 });

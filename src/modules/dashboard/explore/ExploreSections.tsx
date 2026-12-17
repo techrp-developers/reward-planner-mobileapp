@@ -84,7 +84,7 @@ export const DISCOVER_SERVICES_TILES: readonly TileDef<ServiceTileId>[] = [
 
 export const ESSENTIALS_TILES: readonly TileDef<ServiceTileId>[] = [
   { id: 'laundry', label: 'Laundry', searchLabel: 'Laundry', singleLine: true },
-  { id: 'saloon', label: 'Saloon', searchLabel: 'Saloon', singleLine: true },
+  { id: 'saloon', label: 'Salon', searchLabel: 'Saloon', singleLine: true },
   { id: 'house_cleaning', label: 'House\nCleaning', searchLabel: 'House Cleaning' },
   { id: 'car_bike_washes', label: 'Car/Bike\nWashes', searchLabel: 'Car/Bike Washes' },
 ];
@@ -591,7 +591,7 @@ export function HealthCardRow({
       case 'labs':
         return (
           <LinearGradient
-            colors={['#DCE5F5', '#849AC4']}
+            colors={isDark ? ['#17273B', '#326BC1'] : ['#DCE5F5', '#849AC4']}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
             style={[
@@ -620,7 +620,7 @@ export function HealthCardRow({
         return (
           <View style={[styles.healthSlotInner, { width: cardWidth, height: slotHeight }]}>
             <LinearGradient
-              colors={['#F5DCC6', '#C88B64']}
+              colors={isDark ? ['#3D2518', '#C96C2E'] : ['#F5DCC6', '#C88B64']}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={[
@@ -655,7 +655,7 @@ export function HealthCardRow({
         return (
           <View style={[styles.healthSlotInner, { width: cardWidth, height: slotHeight }]}>
             <LinearGradient
-              colors={['#E8DDF5', '#A28AC8']}
+              colors={isDark ? ['#302344', '#7055A4'] : ['#E8DDF5', '#A28AC8']}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={[
@@ -691,7 +691,7 @@ export function HealthCardRow({
         return (
           <View style={[styles.healthSlotInner, { width: cardWidth, height: slotHeight }]}>
             <LinearGradient
-              colors={['#DCECE1', '#86B49D']}
+              colors={isDark ? ['#18372C', '#419C79'] : ['#DCECE1', '#86B49D']}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={[
@@ -936,7 +936,8 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...APP_BOLD_LABEL,
-    fontSize: fs(17.5),
+    fontSize: fs(17),
+    flexShrink: 1,
     letterSpacing: -0.2,
   },
   viewAllText: {
@@ -979,16 +980,18 @@ const styles = StyleSheet.create({
   },
   tileLabel: {
     ...APP_BOLD_LABEL,
+    fontWeight: '600',
     marginTop: rs(7),
-    fontSize: fs(12),
-    lineHeight: fs(15.5),
+    fontSize: fs(13),
+    lineHeight: fs(18),
     textAlign: 'center',
   },
   productLabel: {
     ...APP_BOLD_LABEL,
+    fontWeight: '600',
     marginTop: rs(6),
-    fontSize: fs(12),
-    lineHeight: fs(15.5),
+    fontSize: fs(13),
+    lineHeight: fs(18),
     textAlign: 'center',
   },
   healthSlotInner: {
@@ -1002,9 +1005,10 @@ const styles = StyleSheet.create({
   },
   healthLabel: {
     ...APP_BOLD_LABEL,
+    fontWeight: '600',
     marginTop: rs(4),
-    fontSize: fs(12),
-    lineHeight: fs(15.5),
+    fontSize: fs(13),
+    lineHeight: fs(18),
     textAlign: 'center',
   },
   travelCardBody: {

@@ -301,7 +301,7 @@ function SlideToExplore({
           <LinearGradient
             colors={[
               'rgba(255,255,255,0)',
-              'rgba(109,40,217,0.16)',
+              'rgba(0,0,0,0.06)',
               'rgba(255,255,255,0)',
             ]}
             start={{ x: 0, y: 0.5 }}

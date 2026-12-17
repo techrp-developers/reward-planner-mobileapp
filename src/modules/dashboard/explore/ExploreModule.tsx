@@ -282,7 +282,7 @@ const ExploreModule = () => {
           <SectionHeader
             title="Discover Products"
             isDark={isDark}
-            onViewAll={isDark ? handleViewAllProducts : undefined}
+            onViewAll={handleViewAllProducts}
           />
           <ProductCircleRow
             tiles={DISCOVER_PRODUCTS_TILES}
