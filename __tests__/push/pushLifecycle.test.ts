@@ -69,7 +69,6 @@ const remote = (patch: Record<string, any> = {}) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   Platform.OS = 'android';
-  jest.spyOn(Image, 'getSize').mockImplementation(() => Promise.resolve({ width: 1200, height: 600 }));
   settings.mockResolvedValue({ authorizationStatus: 1 });
   display.mockResolvedValue('id');
   (notifee.cancelDisplayedNotifications as jest.Mock).mockResolvedValue(undefined);
@@ -191,14 +190,21 @@ describe('foreground messages', () => {
     expect(reportNotificationOpened).toHaveBeenCalledWith(15462, expect.objectContaining({ app_state: 'background', outcome: 'opened_target' }));
   });
 
-  it('posts text directly when Android cannot decode the image', async () => {
-    (Image.getSize as jest.Mock).mockRejectedValueOnce(new Error('404'));
+  it('lets Android load valid notification artwork without a React Native image pre-check', async () => {
+    const getSize = jest.spyOn(Image, 'getSize').mockRejectedValue(new Error('unsupported by React Native image loader'));
     await handleForegroundMessage(remote({
       notification: { title: 'Sale', body: 'Big sale' },
-      data: { image_url: 'https://cdn.rewardplanners.com/unavailable.png' },
+      data: { image_url: 'https://cdn.rewardplanners.com/sale.png' },
     }) as any);
+
     expect(display).toHaveBeenCalledTimes(1);
-    expect(display.mock.calls[0][0].android.style).toEqual({ type: 1, text: 'Big sale' });
+    expect(getSize).not.toHaveBeenCalled();
+    expect(display.mock.calls[0][0].android.style).toEqual({
+      type: 0,
+      picture: 'https://cdn.rewardplanners.com/sale.png',
+      summary: 'Big sale',
+      largeIcon: null,
+    });
   });
 
   it('drops untrusted image hosts instead of fetching them', async () => {

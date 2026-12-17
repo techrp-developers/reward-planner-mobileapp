@@ -4,7 +4,7 @@ import notifee, {
   AuthorizationStatus,
   type Notification,
 } from "@notifee/react-native";
-import { Image, Platform } from "react-native";
+import { Platform } from "react-native";
 import type { RemoteMessage } from "@react-native-firebase/messaging";
 import {
   GENERAL_CHANNEL_ID,
@@ -122,35 +122,17 @@ export const buildLocalNotification = (message: RemoteMessage): Notification | n
   };
 };
 
-const canLoadPicture = async (uri: string) => {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      Image.getSize(uri).then(({ width, height }) => width > 0 && height > 0, () => false),
-      new Promise<boolean>(resolve => { timeout = setTimeout(() => resolve(false), 4000); }),
-    ]);
-  } catch {
-    return false;
-  } finally {
-    if (timeout) clearTimeout(timeout);
-  }
-};
-
-// Notifee can resolve successfully with an empty picture if its loader fails.
-// Check that a remote Android image decodes before choosing the expanded style.
 export const displayLocalNotification = async (notification: Notification) => {
   const style = notification.android?.style;
   if (style?.type !== AndroidStyle.BIGPICTURE) {
     await notifee.displayNotification(notification);
     return;
   }
-  if (Platform.OS !== "android" || typeof style.picture !== "string" || await canLoadPicture(style.picture)) {
-    try {
-      await notifee.displayNotification(notification);
-      return;
-    } catch {
-      // Keep the same ID and channel if Notifee cannot build the picture.
-    }
+  try {
+    await notifee.displayNotification(notification);
+    return;
+  } catch {
+    // Keep the same ID and channel if Notifee cannot build the picture.
   }
   // Text-only fallback: the brand mark again, since the image thumbnail is
   // exactly what could not be loaded.
