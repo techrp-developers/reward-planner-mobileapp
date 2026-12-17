@@ -21,7 +21,6 @@ import { checkStock, fetchProductDetailsByID, getProductImageUrl } from "../api/
 import ProductVariants from "../components/cart/productvariants";
 import AddToCartSheet from "../components/cart/AddToCartSheet";
 import CustomerReviewsView from "../components/product/product_section/CustomerReviewsView";
-import ProductGrid from "../components/home/productgrid";
 import { checkWishlist, isWishlistPresent, setWishlistState } from "../api/WishlistApi";
 import { useAuth } from "../../common/auth/context/AuthContext";
 import { useAlert } from "../components/alerts";
@@ -425,22 +424,13 @@ export default function
 
       if (selectedCartItem?.id && Number(selectedCartItem.quantity) !== Number(qty)) {
         await updateQuantity(selectedCartItem.id, qty);
-        alert.success("Cart Updated", "Cart quantity updated successfully.", 2500);
+        setSheetVisible(true);
         return;
       }
 
       await addItem(product.product_id, selectedVariant.variant_id, qty, campaignId, contentId);
 
-      // Open sheet first so it isn't blocked by alert overlays.
       setSheetVisible(true);
-
-      InteractionManager.runAfterInteractions(() => {
-        alert.success(
-          "Added to Cart",
-          `${product.product_name} added to cart successfully!`,
-          2500
-        );
-      });
     } catch (err: any) {
       console.error("Add to cart failed", err?.response?.data || err.message);
       const message =
@@ -467,7 +457,6 @@ export default function
     updateQuantity,
     addItem,
     alert,
-    product?.product_name,
   ]);
 
   const handleWishlist = useCallback(async () => {

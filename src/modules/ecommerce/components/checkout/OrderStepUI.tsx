@@ -1051,7 +1051,6 @@ export default function OrderStepUI() {
         .catch(async (error: any) => {
           isCreatingOrder.current = false;
           setPlacing(false);
-          console.error('❌ Payment cancelled/failed:', error);
 
           const errorCode = String(error?.code ?? '');
           let errorText =
@@ -1104,6 +1103,7 @@ export default function OrderStepUI() {
           }
 
           // Payment failed
+          console.error('Payment failed:', errorCode, String(errorText));
           const released = await cancelOrderAndRestoreCart(orderId);
           if (released) {
             alert.error('Payment Failed', String(errorText));
