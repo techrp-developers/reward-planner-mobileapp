@@ -1,11 +1,11 @@
 import { createCareStyles } from '../theme/cleaningRestorationTokens';
 import React from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { HomeStackParamList } from '../../../services/navigation/type';
-import { getCustomerEnquiries, type CustomerEnquiry } from '../api/cleaningRestorationAPI';
+import { getCustomerEnquiries, getCleaningRestorationError, type CustomerEnquiry } from '../api/cleaningRestorationAPI';
 import { Page, useCommonStyles } from '../components/CleaningRestorationShared';
 import { lightPalette, statusColorFor, elevation } from '../theme/cleaningRestorationTokens';
 
@@ -15,7 +15,7 @@ export function friendlyStatus(status: string, statusLabel?: string) {
   if (statusLabel?.trim()) return statusLabel.trim();
   const normalized = status.trim().toUpperCase();
   const known: Record<string, string> = {
-    NEW: 'Received',
+    NEW: 'New',
     CONTACTED: 'Our team has contacted you',
     FOLLOW_UP: 'Follow-up scheduled',
     CLOSED: 'Closed',
@@ -40,11 +40,15 @@ export function EnquiryStatus({ status, statusLabel }: { status: string; statusL
 export default function CleaningRestorationEnquiriesScreen({ navigation }: Props) {
   const { styles, CARE, visualColors } = useStyles();
   const { styles: common } = useCommonStyles();
-  const query = useQuery({
-    queryKey: ['external-services', 'enquiries'],
-    queryFn: getCustomerEnquiries,
+  const query = useInfiniteQuery({
+    queryKey: ['cleaning-restoration', 'enquiries'],
+    queryFn: ({ pageParam }) => getCustomerEnquiries(pageParam, 20),
+    initialPageParam: 1,
+    getNextPageParam: lastPage => lastPage.hasMore ? lastPage.page + 1 : undefined,
     retry: false,
   });
+  const enquiries = query.data?.pages.flatMap(page => page.items) || [];
+  const loadError = query.error ? getCleaningRestorationError(query.error).message : undefined;
   const renderEnquiry = (item: CustomerEnquiry) => (
     <TouchableOpacity
       key={item.id}
@@ -56,7 +60,8 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
       <View style={styles.cardTop}>
         <View style={styles.categoryIcon}><MaterialCommunityIcons name="bag-personal-outline" size={24} color={lightPalette.bag.icon} /></View>
         <View style={styles.reference}>
-          <Text style={styles.categoryName}>{(item as CustomerEnquiry & { categoryNames?: string[] }).categoryNames?.join(', ') || 'Care request'}</Text>
+          <Text style={styles.categoryName}>{item.serviceTypeName || 'Care request'}</Text>
+          {!!item.providerName && <Text style={styles.providerName}>{item.providerName}</Text>}
           <Text style={styles.referenceLabel}>REFERENCE</Text>
           <Text style={styles.referenceValue}>{item.enquiryNo}</Text>
         </View>
@@ -71,7 +76,7 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
   );
   return (
     <Page title="My enquiries" back={() => navigation.goBack()}>
-      <ScrollView contentContainerStyle={[common.body, styles.content]} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => query.refetch()} />}>
+      <ScrollView contentContainerStyle={[common.body, styles.content]} refreshControl={<RefreshControl refreshing={query.isRefetching && !query.isFetchingNextPage} onRefresh={() => query.refetch()} />}>
         <Text style={styles.intro}>Keep track of your care requests in one place.</Text>
         {query.isLoading ? (
           <View accessibilityLabel="Loading your enquiries">{[0, 1, 2].map(index => <View key={index} style={styles.skeleton}><View style={styles.skeletonIcon} /><View style={styles.skeletonLines}><View style={styles.skeletonLine} /><View style={styles.skeletonLineShort} /></View></View>)}</View>
@@ -79,11 +84,18 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
           <View style={styles.empty}>
             <MaterialCommunityIcons name="wifi-alert" size={36} color={CARE.muted} />
             <Text style={styles.emptyTitle}>We couldn’t load your enquiries</Text>
-            <Text style={common.muted}>Check your connection and try again.</Text>
+            <Text style={common.muted}>{loadError || 'Check your connection and try again.'}</Text>
             <TouchableOpacity accessibilityRole="button" onPress={() => query.refetch()} style={styles.retry}><Text style={styles.retryText}>Try again</Text></TouchableOpacity>
           </View>
-        ) : query.data?.length ? (
-          query.data.map(renderEnquiry)
+        ) : enquiries.length ? (
+          <>
+            {enquiries.map(renderEnquiry)}
+            {query.hasNextPage && (
+              <TouchableOpacity accessibilityRole="button" accessibilityState={{ busy: query.isFetchingNextPage }} disabled={query.isFetchingNextPage} onPress={() => query.fetchNextPage()} style={styles.loadMore}>
+                {query.isFetchingNextPage ? <ActivityIndicator color={CARE.text} /> : <Text style={styles.retryText}>Load more enquiries</Text>}
+              </TouchableOpacity>
+            )}
+          </>
         ) : (
           <View style={styles.empty}>
             <View style={styles.emptyIllustration}><View style={styles.emptyDisc} /><View style={styles.emptyPaper}><MaterialCommunityIcons name="clipboard-text-outline" size={38} color={visualColors.c7B6A3C} /></View></View>
@@ -108,6 +120,7 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   categoryIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: lightPalette.bag.background, alignItems: 'center', justifyContent: 'center' },
   categoryName: { color: CARE.text, fontSize: 15, fontWeight: '700' },
+  providerName: { color: CARE.muted, fontSize: 12, marginTop: 2 },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   reference: { flex: 1, gap: 4 },
   referenceLabel: { color: CARE.muted, fontSize: 10, letterSpacing: 0.9, fontWeight: '700' },
@@ -123,5 +136,6 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
   emptyPaper: { width: 56, height: 56, borderRadius: 16, backgroundColor: CARE.surface, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { color: CARE.text, fontSize: 18, fontWeight: '700', textAlign: 'center' },
   retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  loadMore: { minHeight: 50, alignItems: 'center', justifyContent: 'center', marginTop: 4, borderRadius: 14, backgroundColor: CARE.surfaceSoft },
   retryText: { color: CARE.text, fontWeight: '700' },
 }));

@@ -21,12 +21,6 @@ export const radii = { input: 14, card: 18, hero: 24, pill: 999 };
 export const typography = { display: { fontSize: 28, lineHeight: 34, fontWeight: '700' as const, letterSpacing: -0.5 }, title: { fontSize: 20, lineHeight: 26, fontWeight: '700' as const, letterSpacing: -0.3 }, heading: { fontSize: 17, lineHeight: 24, fontWeight: '600' as const }, body: { fontSize: 15, lineHeight: 22 }, caption: { fontSize: 12, lineHeight: 16 } };
 export const elevation = { card: { shadowColor: lightPalette.ink, shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 }, footer: { shadowColor: lightPalette.ink, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -4 }, elevation: 8 } };
 export const CARE = { accent: lightPalette.brand, accentSoft: lightPalette.cream, text: lightPalette.text, muted: lightPalette.muted, surface: lightPalette.canvas, surfaceSoft: lightPalette.surface, border: lightPalette.border, error: lightPalette.error, success: lightPalette.success };
-export const conditionLabels: Record<string, string> = { DUST: 'Dust and dirt', STAINS: 'Stains', FADED_COLOUR: 'Faded colour', SCRATCHES: 'Scratches', CRACKS_DAMAGE: 'Cracks or damage', BAD_SMELL: 'Bad smell', WATER_DAMAGE: 'Water damage', GENERAL_MAINTENANCE: 'General maintenance' };
-export function prettyLabel(code: string, label: string) {
-  const original = code.toLowerCase().split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
-  return label === original ? conditionLabels[code] || label : label;
-}
-
 // Additional semantic surfaces used by the current light illustrations and states.
 export const visualColors = {
   c333333: '#333333',

@@ -28,7 +28,8 @@ const TIMELINE = [
 export default function CleaningRestorationConfirmationScreen({ navigation, route }: Props) {
   const { styles, CARE } = useStyles();
   const { styles: common } = useCommonStyles();
-  const { enquiryNo, serviceType, category } = route.params;
+  const { enquiryNo, serviceType, categories, category, enquiryId, status, providerName } = route.params;
+  const selectedCategories = categories?.length ? categories : category ? [category] : [];
   const [copied, setCopied] = React.useState(false);
   const [reduceMotion, setReduceMotion] = React.useState<boolean | null>(null);
   const scale = React.useRef(new Animated.Value(0.94)).current;
@@ -64,15 +65,21 @@ export default function CleaningRestorationConfirmationScreen({ navigation, rout
         <Text accessibilityRole="header" style={styles.heading}>We’ve got it.</Text>
         <Text style={styles.subheading}>Your care request has been received. Our team will be in touch with you.</Text>
         <View style={styles.summary}>
-          <CleaningRestorationArtwork item={category} size={56} />
+          {selectedCategories[0]
+            ? <CleaningRestorationArtwork item={selectedCategories[0]} size={56} />
+            : <MaterialCommunityIcons name="shimmer" size={40} color={CARE.text} />}
           <View style={styles.summaryText}>
-            <Text style={styles.category}>{serviceType.name} · {category.name}</Text>
+            <Text style={styles.category}>{serviceType.name}</Text>
+            {!!providerName && <Text style={styles.summaryMeta}>Provider: {providerName}</Text>}
+            <Text style={styles.summaryMeta}>{selectedCategories.map(item => item.name).join(', ')}</Text>
           </View>
         </View>
         <View style={styles.referenceCard}>
           <View style={styles.referenceCopy}>
             <Text style={styles.referenceLabel}>YOUR ENQUIRY NUMBER</Text>
             <Text selectable style={styles.reference}>{enquiryNo}</Text>
+            {!!enquiryId && <Text selectable style={styles.summaryMeta}>ID: {enquiryId}</Text>}
+            {!!status && <Text style={styles.summaryMeta}>Status: {status.replace(/_/g, ' ')}</Text>}
           </View>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={copied ? 'Enquiry number copied' : 'Copy enquiry number'} onPress={copyReference} style={styles.copy}>
             <MaterialCommunityIcons name={copied ? 'check' : 'content-copy'} size={19} color={CARE.text} />
@@ -96,7 +103,12 @@ export default function CleaningRestorationConfirmationScreen({ navigation, rout
             </View>
           ))}
         </View>
-        <PrimaryButton label="View my enquiries" onPress={() => navigation.navigate('CleaningRestorationEnquiries')} />
+        <PrimaryButton
+          label="View enquiry"
+          onPress={() => enquiryId
+            ? navigation.navigate('CleaningRestorationEnquiryDetail', { enquiryId })
+            : navigation.navigate('CleaningRestorationEnquiries')}
+        />
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Done, return to Services" onPress={home} style={styles.done}>
           <Text style={styles.doneText}>Back to Services</Text>
         </TouchableOpacity>
@@ -113,6 +125,7 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
   summary: { flexDirection: 'row', alignItems: 'center', backgroundColor: CARE.accentSoft, borderRadius: 18, padding: 14, marginBottom: 14 },
   summaryText: { flex: 1, marginLeft: 12, gap: 4 },
   category: { color: CARE.text, fontSize: 15, fontWeight: '700' },
+  summaryMeta: { color: CARE.muted, fontSize: 12, lineHeight: 18 },
   referenceCard: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: CARE.border, borderRadius: 16, padding: 14 },
   referenceCopy: { flex: 1, gap: 5 },
   referenceLabel: { color: CARE.muted, fontSize: 10, fontWeight: '700', letterSpacing: 0.9 },

@@ -21,7 +21,7 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
   const { styles, CARE, visualColors } = useStyles();
   const { styles: common } = useCommonStyles();
   const query = useQuery({
-    queryKey: ['external-services', 'enquiry', route.params.enquiryId],
+    queryKey: ['cleaning-restoration', 'enquiry', route.params.enquiryId],
     queryFn: () => getCustomerEnquiry(route.params.enquiryId),
     retry: false,
   });
@@ -53,10 +53,30 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
               <View style={styles.statusRow}><EnquiryStatus status={query.data.status} statusLabel={query.data.statusLabel} /></View>
             </View>
             <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Service details</Text>
+              <Text style={styles.detailLine}>{query.data.serviceTypeName || 'Cleaning & Restoration'}</Text>
+              {!!query.data.providerName && <Text style={common.muted}>Provider: {query.data.providerName}</Text>}
+            </View>
+            <View style={styles.section}>
               <Text style={styles.sectionTitle}>Enquiry progress</Text>
-              <View style={styles.timelineRow}><View style={styles.timelineDot} /><Text style={common.text}>Enquiry received</Text></View>
-              <View style={styles.timelineLine} />
-              <View style={styles.timelineRow}><View style={styles.timelineDotOutline} /><Text style={common.muted}>Current status: {query.data.statusLabel || query.data.status.replace(/_/g, ' ')}</Text></View>
+              {(query.data.activity || query.data.history)?.length ? (
+                (query.data.activity || query.data.history || []).map((activity, index) => (
+                  <View key={activity.id || `${activity.status || activity.title}-${index}`} style={styles.activity}>
+                    <View style={[styles.timelineDot, index === 0 && styles.timelineDotActive]} />
+                    <View style={styles.activityCopy}>
+                      <Text style={common.text}>{activity.title || activity.status || 'Update'}</Text>
+                      {!!activity.description && <Text style={common.muted}>{activity.description}</Text>}
+                      {!!activity.createdAt && <Text style={styles.activityDate}>{formatEnquiryDate(activity.createdAt)}</Text>}
+                    </View>
+                  </View>
+                ))
+              ) : (
+                <>
+                  <View style={styles.timelineRow}><View style={styles.timelineDot} /><Text style={common.text}>Enquiry received</Text></View>
+                  <View style={styles.timelineLine} />
+                  <View style={styles.timelineRow}><View style={styles.timelineDotOutline} /><Text style={common.muted}>Current status: {query.data.statusLabel || query.data.status.replace(/_/g, ' ')}</Text></View>
+                </>
+              )}
             </View>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Contact details</Text>
@@ -123,8 +143,12 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
   item: { padding: 16, marginBottom: 12, borderRadius: 18, backgroundColor: CARE.surfaceSoft, gap: 8 },
   timelineRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28 },
   timelineDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: CARE.accent },
+  timelineDotActive: { backgroundColor: CARE.success },
   timelineDotOutline: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: CARE.border },
   timelineLine: { width: 2, height: 18, marginLeft: 5, backgroundColor: CARE.border },
+  activity: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 8 },
+  activityCopy: { flex: 1, gap: 3 },
+  activityDate: { color: CARE.muted, fontSize: 12, marginTop: 2 },
   itemHeading: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 },
   itemCopy: { flex: 1 },
   itemName: { color: CARE.text, fontSize: 15, fontWeight: '600', marginBottom: 2 },

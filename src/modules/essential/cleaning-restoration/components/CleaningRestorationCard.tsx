@@ -1,47 +1,21 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { HomeStackParamList } from '../../../services/navigation/type';
 import { useServicesTheme } from '../../../services/utils/useServicesTheme';
-import { getCleaningRestorationProvider, getCleaningRestorationError, getProviders } from '../api/cleaningRestorationAPI';
-import CleaningRestorationArtwork from './CleaningRestorationArtwork';
 
 export default function CleaningRestorationCard({ width }: { width: number }) {
   const { colors, isDark } = useServicesTheme();
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
-  const [checkingAvailability, setCheckingAvailability] = React.useState(false);
-
-  const openCleaningRestoration = async () => {
-    if (checkingAvailability) return;
-    setCheckingAvailability(true);
-    try {
-      const providers = await getProviders();
-      const provider = getCleaningRestorationProvider(providers);
-      if (!provider || provider.isAcceptingEnquiries === false) {
-        navigation.navigate('CleaningRestorationComingSoon', { providerName: provider?.name || 'United Shine', availability: 'unavailable' });
-        return;
-      }
-      navigation.navigate('CleaningRestorationCategories', { providerId: String(provider.id), providerName: provider.name || 'United Shine' });
-    } catch (error) {
-      const serviceError = getCleaningRestorationError(error);
-      navigation.navigate('CleaningRestorationComingSoon', {
-        providerName: 'United Shine',
-        availability: serviceError.status === 503 && serviceError.code === 'EXTERNAL_SERVICES_NOT_CONFIGURED' ? 'unavailable' : 'could-not-check',
-      });
-    } finally {
-      setCheckingAvailability(false);
-    }
-  };
 
   return (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cleaning and Restoration, provided by United Shine" accessibilityState={{ busy: checkingAvailability, disabled: checkingAvailability }} activeOpacity={0.85} disabled={checkingAvailability} onPress={openCleaningRestoration} style={[styles.card, { width }, isDark && { borderColor: colors.border }]}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cleaning and Restoration" activeOpacity={0.85} onPress={() => navigation.navigate('CleaningRestorationHome')} style={[styles.card, { width }, isDark && { borderColor: colors.border }]}>
       <LinearGradient colors={isDark ? [colors.surfaceAlt, colors.surface] : ['#FFF5D8', '#FFF9EA']} style={StyleSheet.absoluteFill} />
-      <Text style={[styles.title, isDark && { color: colors.text }]}>{checkingAvailability ? 'Checking availability…' : 'Cleaning & Restoration'}</Text>
-      {checkingAvailability
-        ? <ActivityIndicator style={styles.artwork} color="#A27612" />
-        : <View style={styles.artwork}><CleaningRestorationArtwork item={{ code: 'SPORTS_SHOE' }} size={58} /></View>}
+      <Text style={[styles.title, isDark && { color: colors.text }]}>Cleaning & Restoration</Text>
+      <View style={styles.artwork}><MaterialCommunityIcons name="shimmer" size={40} color={isDark ? colors.text : '#7A5A00'} /></View>
     </TouchableOpacity>
   );
 }

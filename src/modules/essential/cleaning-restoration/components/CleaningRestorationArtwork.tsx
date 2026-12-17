@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { normalizeLocalCmsImageUrl } from '../../../../config/apiConfig';
 import type { CatalogueItem } from '../api/cleaningRestorationAPI';
 import { lightPalette } from '../theme/cleaningRestorationTokens';
 
@@ -44,13 +45,14 @@ export default function CleaningRestorationArtwork({
   color,
   backgroundColor,
 }: {
-  item: Pick<CatalogueItem, 'code' | 'iconKey'>;
+  item: Pick<CatalogueItem, 'code' | 'iconKey' | 'imageUrl' | 'image_url'>;
   size?: number;
   color?: string;
   backgroundColor?: string;
 }) {
   const tileSize = Math.max(size, 44);
   const key = iconKeyFor(item);
+  const imageUri = normalizeLocalCmsImageUrl(item.imageUrl || item.image_url);
   const tint = key === 'sports-shoe' ? lightPalette.shoes : key === 'leather-shoe' ? lightPalette.leather : lightPalette[key as keyof Pick<typeof lightPalette, 'bag' | 'jacket' | 'sofa' | 'helmet' | 'trolley' | 'toy' | 'accessory'>] || lightPalette.neutral;
   return (
     <View
@@ -58,11 +60,14 @@ export default function CleaningRestorationArtwork({
       importantForAccessibility="no-hide-descendants"
       style={[styles.tile, { width: tileSize, height: tileSize, backgroundColor: backgroundColor ?? tint.background, borderRadius: Math.round(tileSize * 0.3) }]}
     >
-      <MaterialCommunityIcons name={iconNameFor(item)} size={Math.round(tileSize * 0.48)} color={color ?? tint.icon} />
+      {imageUri
+        ? <Image source={{ uri: imageUri }} style={[styles.image, { width: tileSize, height: tileSize, borderRadius: Math.round(tileSize * 0.3) }]} resizeMode="cover" />
+        : <MaterialCommunityIcons name={iconNameFor(item)} size={Math.round(tileSize * 0.48)} color={color ?? tint.icon} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   tile: { alignItems: 'center', justifyContent: 'center' },
+  image: { position: 'absolute' },
 });

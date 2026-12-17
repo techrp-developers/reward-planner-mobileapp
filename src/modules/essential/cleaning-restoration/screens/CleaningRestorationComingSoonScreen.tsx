@@ -4,35 +4,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { HomeStackParamList } from '../../../services/navigation/type';
-import { getCleaningRestorationProvider, getCleaningRestorationError, getProviders } from '../api/cleaningRestorationAPI';
 import { Page, PrimaryButton } from '../components/CleaningRestorationShared';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationComingSoon'>;
 
 export default function CleaningRestorationComingSoonScreen({ navigation, route }: Props) {
   const { styles, visualColors } = useStyles();
-  const providerName = route.params?.providerName || 'United Shine';
-  const [checking, setChecking] = React.useState(false);
-  const [availability, setAvailability] = React.useState(route.params?.availability || 'unavailable');
-
-  const retry = async () => {
-    if (checking) return;
-    setChecking(true);
-    try {
-      const providers = await getProviders();
-      const provider = getCleaningRestorationProvider(providers);
-      if (!provider || provider.isAcceptingEnquiries === false) {
-        setAvailability('unavailable');
-        return;
-      }
-      navigation.replace('CleaningRestorationCategories', { providerId: String(provider.id), providerName: provider.name || providerName });
-    } catch (error) {
-      const serviceError = getCleaningRestorationError(error);
-      setAvailability(serviceError.status === 503 && serviceError.code === 'EXTERNAL_SERVICES_NOT_CONFIGURED' ? 'unavailable' : 'could-not-check');
-    } finally {
-      setChecking(false);
-    }
-  };
+  const availability = route.params?.availability || 'unavailable';
+  const retry = () => navigation.replace('CleaningRestorationHome');
 
   return (
     <Page title="Cleaning & Restoration" back={() => navigation.popToTop()}>
@@ -43,11 +22,11 @@ export default function CleaningRestorationComingSoonScreen({ navigation, route 
         </Text>
         <Text style={styles.body}>
           {availability === 'unavailable'
-            ? `${providerName} is preparing this service. Please check back soon.`
-            : 'Please check your connection and try again.'}
+            ? 'No service providers are accepting enquiries right now. Please check back soon.'
+            : 'Please check your connection and browse the available providers again.'}
         </Text>
         <View style={styles.action}>
-          <PrimaryButton label="Try again" loading={checking} onPress={retry} />
+          <PrimaryButton label="Browse providers" onPress={retry} />
         </View>
       </View>
     </Page>
