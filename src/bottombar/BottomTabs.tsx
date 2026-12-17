@@ -113,48 +113,6 @@ const DASHBOARD_TABS: TabConfig[] = [
 ];
 
 const INACTIVE_COLOR = "#9CA3AF";
-const TAB_ICON_THEME: Record<AppMode, { activeIcon: string; activeLabel: string }> = {
-  Product: {
-    activeIcon: "#C58A16",
-    activeLabel: "#111827",
-  },
-  Services: {
-    activeIcon: "#2563EB",
-    activeLabel: "#06111F",
-  },
-  Payments: {
-    activeIcon: "#9333EA",
-    activeLabel: "#120A24",
-  },
-  DineOut: {
-    activeIcon: "#E91E63",
-    activeLabel: "#1F0A13",
-  },
-  Fitness: { activeIcon: "#8052FF", activeLabel: "#311B75" },
-};
-const CENTER_BUTTON_THEME: Record<AppMode, { background: string; border: string; shadow: string }> = {
-  Product: {
-    background: "#C58A16",
-    border: "#FFF4C2",
-    shadow: "#C58A16",
-  },
-  Services: {
-    background: "#2563EB",
-    border: "#DBEAFE",
-    shadow: "#2563EB",
-  },
-  Payments: {
-    background: "#9333EA",
-    border: "#F3E8FF",
-    shadow: "#9333EA",
-  },
-  DineOut: {
-    background: "#E91E63",
-    border: "#FFE4F0",
-    shadow: "#E91E63",
-  },
-  Fitness: { background: "#8052FF", border: "#EEE6FF", shadow: "#8052FF" },
-};
 
 // Icon "pop" when a tab becomes active — spring overshoots past ACTIVE_ICON_SCALE
 // then settles, giving a bouncy feel without a background pill.
@@ -198,7 +156,7 @@ const TabItem = React.memo(({
           <Icon width={22} height={22} color={iconColor} />
         </Animated.View>
         {(badgeCount ?? 0) > 0 && (
-          <View style={styles.tabBadge}>
+          <View style={[styles.tabBadge, { borderColor: badgeBorderColor }]}>
             <Text style={styles.tabBadgeText}>{badgeCount! > 99 ? "99+" : badgeCount}</Text>
           </View>
         )}
@@ -221,44 +179,6 @@ const TabItem = React.memo(({
 });
 
 TabItem.displayName = "TabItem";
-
-const CenterButton = React.memo(function CenterButton({
-  onPress,
-  isDark,
-}: {
-  onPress: () => void;
-  isDark: boolean;
-}) {
-  return (
-    <TouchableOpacity
-      activeOpacity={0.9}
-      onPress={onPress}
-      style={styles.fabWrap}
-      hitSlop={HIT_SLOP}
-    >
-      <View
-        style={[
-          styles.centerDiamondButton,
-          {
-            backgroundColor: "#FFFFFF",
-            borderColor: "#000000",
-            shadowColor: "#000000",
-          },
-        ]}
-      >
-        <View style={styles.centerLogoPlate}>
-          <Image
-            source={RewardIcon}
-            style={styles.centerLogo}
-            resizeMode="contain"
-          />
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
-});
-
-CenterButton.displayName = "CenterButton";
 
 function BottomTabs({
   activeMode = "Product",
@@ -298,12 +218,11 @@ function BottomTabs({
     : fitness ? FITNESS_TABS : activeMode === "Payments"
       ? PAYMENT_TABS
       : TABS;
-  const tabTheme = TAB_ICON_THEME[activeMode] ?? TAB_ICON_THEME.Product;
   // Monochrome bar: black on light, white on dark. Active tab is full-strength + dot.
-  const strongColor = "#000000";
-  const inactiveColor = "#5B5B60";
-  const barBackgroundColor = "#FFFFFF";
-  const barBorderColor = "rgba(17,24,39,0.08)";
+  const strongColor = isDark ? "#FFFFFF" : "#000000";
+  const inactiveColor = isDark ? "#A3A3A3" : "#5B5B60";
+  const barBackgroundColor = isDark ? "#181818" : "#FFFFFF";
+  const barBorderColor = isDark ? "#333333" : "rgba(17,24,39,0.08)";
   const activeLabelColor = strongColor;
   const dashboardPillBackground = isDark ? "rgba(11,0,24,0.82)" : "rgba(255,255,255,0.82)";
   const dashboardPillBorder = isDark ? "rgba(255,255,255,0.12)" : "rgba(75,0,130,0.1)";
@@ -420,26 +339,19 @@ function BottomTabs({
           },
         ]}
       >
-        {/* LEFT SIDE */}
-        {tabs.slice(0, 2).map((tab) => (
-          <TabItem
-            key={tab.key}
-            label={translateUi(tab.label)}
-            active={activeTab === tab.key}
-            onPress={pressHandlers[tab.key]}
-            Icon={tab.Icon}
-            activeIconColor={strongColor}
-            activeLabelColor={activeLabelColor}
-            inactiveColor={inactiveColor}
-            compactLabel={fitness}
-            badgeBorderColor={barBackgroundColor}
-          />
-        ))}
-
-        <View style={styles.centerSpacer} />
-
-        {/* RIGHT SIDE */}
-        {tabs.slice(2).map((tab) => (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={translateUi('common:dashboard')}
+          onPress={onCenterPress ?? NOOP}
+          style={styles.dashboardShortcut}
+        >
+          <View style={[styles.dashboardShortcutIcon, { backgroundColor: strongColor }]}>
+            <MaterialCommunityIcons name="view-dashboard-outline" size={23} color={barBackgroundColor} />
+          </View>
+          <Text numberOfLines={1} style={[styles.dashboardShortcutLabel, { color: strongColor }]}>{translateUi('common:dashboard')}</Text>
+        </TouchableOpacity>
+        <View style={[styles.shortcutDivider, { backgroundColor: barBorderColor }]} />
+        {tabs.map((tab) => (
           <TabItem
             key={tab.key}
             label={translateUi(tab.label)}
@@ -455,12 +367,6 @@ function BottomTabs({
           />
         ))}
 
-        {/* CENTER BUTTON — onCenterPress is supplied by the parent so this
-            component works within the parent's navigation scope. */}
-        <CenterButton
-          isDark={isDark}
-          onPress={onCenterPress ?? NOOP}
-        />
       </View>
     </View>
   );
@@ -469,6 +375,11 @@ function BottomTabs({
 export default React.memo(BottomTabs);
 
 const styles = StyleSheet.create({
+  dashboardShortcut: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  dashboardShortcutIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  dashboardShortcutLabel: { fontSize: 9, fontWeight: '600', marginTop: 2 },
+  shortcutDivider: { width: 1, height: 28, marginHorizontal: 3 },
+
   referenceBar: { width: "88%", height: 56, borderRadius: 28, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", shadowColor: "#111827", shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 10 },
   referenceSide: { flex: 1, height: 52, alignItems: "center", justifyContent: "center" },
   referenceLabel: { fontSize: 10.5, fontWeight: "600", marginTop: 2, textAlign: 'center' },
