@@ -137,6 +137,12 @@ const shouldShowBottomTabs = (activeMode: AppMode, routeChain: string[]): boolea
     (activeMode === "Services" &&
       (leafRoute === "CartScreen" ||
         leafRoute === "ServiceCheckoutScreen" ||
+        leafRoute === "CleaningRestorationCategories" ||
+        leafRoute === "CleaningRestorationComingSoon" ||
+        leafRoute === "CleaningRestorationEnquiry" ||
+        leafRoute === "CleaningRestorationConfirmation" ||
+        leafRoute === "CleaningRestorationEnquiries" ||
+        leafRoute === "CleaningRestorationEnquiryDetail" ||
         leafRoute === "DocumentUpload"))
   ) {
     return false;

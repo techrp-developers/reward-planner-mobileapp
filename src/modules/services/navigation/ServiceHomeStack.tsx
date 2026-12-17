@@ -16,6 +16,12 @@ export default function ServiceHomeStack() {
             }}
         >
             <Stack.Screen name="Home" getComponent={() => require("../component/screens/HomeScreen").default} />
+            <Stack.Screen name="CleaningRestorationComingSoon" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationComingSoonScreen").default} />
+            <Stack.Screen name="CleaningRestorationCategories" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationCategoriesScreen").default} />
+            <Stack.Screen name="CleaningRestorationEnquiry" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationEnquiryScreen").default} />
+            <Stack.Screen name="CleaningRestorationConfirmation" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationConfirmationScreen").default} />
+            <Stack.Screen name="CleaningRestorationEnquiries" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationEnquiriesScreen").default} />
+            <Stack.Screen name="CleaningRestorationEnquiryDetail" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationEnquiryDetailScreen").default} />
             <Stack.Screen name="ServiceCampaign" getComponent={() => require("../component/screens/ServiceCampaignScreen").default} />
             <Stack.Screen name="ServiceSearch" getComponent={() => require("../component/screens/ServiceSearchScreen").default} />
             <Stack.Screen name="ServiceHomeSection" getComponent={() => require("../component/screens/ServiceHomeSectionScreen").default} />
