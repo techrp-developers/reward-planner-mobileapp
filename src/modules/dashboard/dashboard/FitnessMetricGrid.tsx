@@ -62,7 +62,7 @@ function MetricCard({ item }: { item: CardConfig }) {
           <Text style={[styles.valueText, { color: valueColor }]} numberOfLines={1}>
             {item.value}
           </Text>
-          <Text style={[styles.unitText, { color: suffixColor }]} numberOfLines={1}>
+          <Text adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.unitText, { color: suffixColor }]} numberOfLines={1}>
             {item.unitSuffix}
           </Text>
         </View>
@@ -197,12 +197,12 @@ const styles = StyleSheet.create({
     gap: rs(3),
   },
   valueText: {
-    fontSize: fs(20),
+    fontSize: fs(17),
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   unitText: {
-    fontSize: fs(12),
+    fontSize: fs(13),
     fontWeight: '500',
     flexShrink: 1,
   },

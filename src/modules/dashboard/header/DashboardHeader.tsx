@@ -107,15 +107,15 @@ function DashboardHeader({
       greeting: isDark ? '#BDBDBD' : '#525252',
       name: isDark ? '#FFFFFF' : '#171717',
       pillBg: '#FFFFFF',
-      pillBorder: isDark ? 'rgba(255,255,255,0.12)' : '#E5E7EB',
-      pillDivider: '#E5E7EB',
-      pointsLabel: '#6B7280',
-      pointsValue: '#111827',
+      pillBorder: isDark ? 'rgba(255,255,255,0.12)' : '#E5E5E5',
+      pillDivider: '#E5E5E5',
+      pointsLabel: '#525252',
+      pointsValue: '#171717',
       bellBg: isDark ? '#FFFFFF' : '#F5F5F5',
       bellIcon: '#171717',
       avatarFallbackBg: isDark ? '#262626' : '#F0F0F0',
       avatarFallbackText: isDark ? '#FFFFFF' : '#171717',
-      logoPlaceholderBg: '#F8FAFC',
+      logoPlaceholderBg: '#F5F5F5',
     }),
     [isDark],
   );
@@ -146,7 +146,7 @@ function DashboardHeader({
         )}
 
         <View style={styles.greetingWrap}>
-          <Text style={[styles.greetingText, { color: colors.greeting }]} numberOfLines={1}>
+          <Text adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.greetingText, { color: colors.greeting }]} numberOfLines={1}>
             {greeting}
           </Text>
           <Text style={[styles.nameText, { color: colors.name }]} numberOfLines={1}>
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
     lineHeight: fs(16),
   },
   nameText: {
-    fontSize: fs(15),
+    fontSize: fs(16),
     fontWeight: '700',
     lineHeight: fs(20),
     marginTop: 1,
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
     paddingVertical: rs(5),
     ...Platform.select({
       ios: {
-        shadowColor: '#0F172A',
+        shadowColor: '#000000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.06,
         shadowRadius: 6,
@@ -314,14 +314,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pointsLabel: {
-    fontSize: fs(9.5),
-    fontWeight: '500',
-    lineHeight: rs(12),
+    fontSize: fs(11),
+    fontWeight: '600',
+    lineHeight: fs(14),
   },
   pointsValue: {
-    fontSize: fs(11.5),
-    fontWeight: '800',
-    lineHeight: rs(14),
+    fontSize: fs(13),
+    fontWeight: '700',
+    lineHeight: fs(16),
   },
   pillDivider: {
     width: 1,

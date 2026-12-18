@@ -30,7 +30,6 @@ import {
   TRAVEL_PLAY_TILES,
   TWO_COL_GAP,
   TravelPlayRow,
-  type HealthTileId,
   type ProductTileId,
   type ServiceTileId,
   type TileDef,
@@ -158,7 +157,7 @@ const ExploreModule = () => {
     navigation.navigate('Dashboard');
   }, [navigation]);
 
-  const handleStartEarning = useCallback(() => {
+  const handleViewAllProducts = useCallback(() => {
     navigateToProductModule(navigation);
   }, [navigation]);
 
@@ -166,8 +165,8 @@ const ExploreModule = () => {
     navigateToServiceModule(navigation);
   }, [navigation]);
 
-  const handleViewAllProducts = useCallback(() => {
-    navigateToProductModule(navigation, 'CategoriesScreen');
+  const handleViewAllHealth = useCallback(() => {
+    navigation.navigate('HealthStack', { screen: 'Home' });
   }, [navigation]);
 
   const handleServicePress = useCallback(
@@ -197,15 +196,6 @@ const ExploreModule = () => {
     [navigation, productCategories],
   );
 
-  const handleHealthPress = useCallback(
-    (tile: TileDef<HealthTileId>) => {
-      if (tile.id === 'wellness') {
-        navigation.navigate('WellnessStack', { screen: 'WellnessHome' });
-      }
-    },
-    [navigation],
-  );
-
   const handleTravelPress = useCallback(
     (tile: TileDef<TravelTileId>) => {
       if (tile.id === 'bus_booking') {
@@ -220,7 +210,7 @@ const ExploreModule = () => {
   );
 
   const screenBg = isDark ? '#000000' : '#FFFFFF';
-  const dividerColor = isDark ? '#1A1A1F' : '#ECEEF2';
+  const dividerColor = isDark ? '#303030' : '#E5E5E5';
   const bottomPad = Math.max(insets.bottom, rs(12)) + rs(24);
 
   return (
@@ -241,7 +231,7 @@ const ExploreModule = () => {
           width={screenWidth}
           topInset={insets.top}
           onBack={handleBack}
-          onStartEarning={handleStartEarning}
+          onStartEarning={handleViewAllProducts}
         />
 
         {/* Discover Services */}
@@ -265,7 +255,7 @@ const ExploreModule = () => {
           <SectionHeader
             title="Essentials"
             isDark={isDark}
-            showStaticViewAll
+            onViewAll={handleViewAllServices}
           />
           <ServiceCardRow
             tiles={ESSENTIALS_TILES}
@@ -295,13 +285,11 @@ const ExploreModule = () => {
 
         {/* Discover Health */}
         <View style={styles.sectionHealth}>
-          <SectionHeader title="Discover Health" isDark={isDark} />
+          <SectionHeader title="Discover Health" isDark={isDark} onViewAll={handleViewAllHealth} />
           <HealthCardRow
             tiles={DISCOVER_HEALTH_TILES}
             cardWidth={fourColCardWidth}
             isDark={isDark}
-            navigableIds={['wellness']}
-            onPressTile={handleHealthPress}
           />
         </View>
 
@@ -332,7 +320,7 @@ const styles = StyleSheet.create({
     marginTop: rs(18),
   },
   sectionBlock: {
-    marginTop: rs(20),
+    marginTop: rs(24),
   },
   divider: {
     height: 1,
@@ -344,10 +332,10 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   sectionHealth: {
-    marginTop: rs(20),
+    marginTop: rs(24),
   },
   sectionTravel: {
-    marginTop: rs(22),
+    marginTop: rs(24),
   },
 });
 
