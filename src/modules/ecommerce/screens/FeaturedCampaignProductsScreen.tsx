@@ -173,8 +173,8 @@ export default function FeaturedCampaignProductsScreen() {
             <RefreshControl
               refreshing={isFetching && !isFetchingNextPage && !isLoading}
               onRefresh={handleRefresh}
-              tintColor={theme.primary}
-              colors={[theme.primary]}
+              tintColor={theme.text}
+              colors={[theme.text]}
             />
           }
           renderItem={({ item }) => (
@@ -195,7 +195,7 @@ export default function FeaturedCampaignProductsScreen() {
           ListFooterComponent={
             isFetchingNextPage ? (
               <View style={styles.footerLoader}>
-                <ActivityIndicator size="small" color={theme.primary} />
+                <ActivityIndicator size="small" color={theme.text} />
               </View>
             ) : isFetchNextPageError ? (
               <Pressable

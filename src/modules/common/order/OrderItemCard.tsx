@@ -1,5 +1,8 @@
 import React from "react";
 import {
+  Alert,
+  TurboModuleRegistry,
+  type TurboModule,
   View,
   Text,
   StyleSheet,
@@ -25,10 +28,34 @@ export default function OrderItemCard({
   onPress,
 }: Props) {
   const { theme } = useAppTheme();
+  const [copied, setCopied] = React.useState(false);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    setCopied(false);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [orderId]);
+
+  const copyOrderId = () => {
+    try {
+      const clipboard = TurboModuleRegistry.getEnforcing<TurboModule & {
+        setString(value: string): void;
+      }>("Clipboard");
+      clipboard.setString(String(orderId));
+      setCopied(true);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 1600);
+    } catch {
+      Alert.alert("Copy failed", "Could not copy the order ID.");
+    }
+  };
 
   return (
     <TouchableOpacity
       activeOpacity={onPress ? 0.85 : 1}
+      accessible={false}
       disabled={!onPress}
       onPress={onPress}
       style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
@@ -44,18 +71,19 @@ export default function OrderItemCard({
 
         <Text style={[styles.weight, { color: theme.secondaryText }]}>{weight}</Text>
 
-        <View style={styles.orderRow}>
+        <TouchableOpacity
+          style={styles.orderRow}
+          accessibilityRole="button"
+          accessibilityLabel={copied ? "Order ID copied" : "Copy order ID " + orderId}
+          onPress={event => {
+            event.stopPropagation();
+            copyOrderId();
+          }}
+          hitSlop={6}
+        >
           <Text style={[styles.orderText, { color: theme.secondaryText }]}>Order ID - #{orderId}</Text>
-
-          {/* UI-only copy icon */}
-          <TouchableOpacity style={styles.copyBtn} activeOpacity={0.7}>
-            <MaterialCommunityIcons
-              name="content-copy"
-              size={16}
-              color={theme.text}
-            />
-          </TouchableOpacity>
-        </View>
+          <MaterialCommunityIcons name={copied ? "check" : "content-copy"} size={16} color={theme.text} />
+        </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
@@ -103,17 +131,19 @@ const styles = StyleSheet.create({
   },
 
   orderRow: {
+    minHeight: 32,
+    alignSelf: "flex-start",
+    maxWidth: "100%",
     flexDirection: "row",
     alignItems: "center",
   },
 
   orderText: {
+    flexShrink: 1,
     fontSize: 12,
     color: "#6B7280",
     marginRight: 6,
   },
 
-  copyBtn: {
-    padding: 4,
-  },
+
 });

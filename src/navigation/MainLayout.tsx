@@ -134,7 +134,7 @@ const shouldShowBottomTabs = (activeMode: AppMode, routeChain: string[]): boolea
   if (["OrderConfirmedScreen", "MyOrder", "WishList", "AddressSelect", "AddressDetails"].includes(leafRoute)) return false;
   if (
     (activeMode === "Product" &&
-      (leafRoute === "Cart" || leafRoute === "OrderStepUI" || leafRoute === "ProductDescription")) ||
+      (leafRoute === "Cart" || leafRoute === "OrderStepUI" || leafRoute === "ProductDescription" || leafRoute === "ItemReturnRequest")) ||
     (activeMode === "Services" &&
       (leafRoute === "CartScreen" ||
         leafRoute === "ServiceCheckoutScreen" ||
