@@ -118,6 +118,9 @@ export default function CleaningRestorationCategoriesScreen({ navigation, route 
       : 'What needs care?';
   // A lone card in the last row takes the full width.
   const lastIsAlone = categories.length % columns === 1;
+  // Priced tiles add a price pill under the title and artwork.
+  const priced = categories.some(item => !!item.pricing?.displayText);
+  const tileHeight = priced ? Math.round(Math.min(160, Math.max(134, columnWidth * 0.78))) : cardHeight;
 
   const toggleHow = () => {
     if (!reducedMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -199,7 +202,7 @@ export default function CleaningRestorationCategoriesScreen({ navigation, route 
                     serviceKind={serviceKind}
                     width={fullWidth ? contentWidth : columnWidth}
                     columnWidth={columnWidth}
-                    height={cardHeight}
+                    height={tileHeight}
                     unavailable={!isAcceptingEnquiries(item)}
                     onPress={openCategory}
                   />

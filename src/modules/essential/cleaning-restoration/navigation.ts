@@ -1,4 +1,4 @@
-import type { CatalogueItem } from './api/cleaningRestorationAPI';
+import type { CatalogueItem, PricingSummary } from './api/cleaningRestorationAPI';
 
 export type CleaningRestorationParamList = {
   // Entry screen. Without a provider it uses the first one accepting enquiries.
@@ -23,6 +23,8 @@ export type CleaningRestorationParamList = {
     enquiryId?: string;
     status?: string;
     providerName?: string;
+    /** The estimate saved with the enquiry (never a charge). */
+    pricing?: PricingSummary | null;
   };
   CleaningRestorationEnquiries: undefined;
   CleaningRestorationEnquiryDetail: { enquiryId: string };

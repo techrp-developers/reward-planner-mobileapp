@@ -16,6 +16,8 @@ import type { HomeStackParamList } from '../../../services/navigation/type';
 import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
 import { Page, PrimaryButton, useCommonStyles } from '../components/CleaningRestorationShared';
 import { lightPalette } from '../theme/cleaningRestorationTokens';
+import { PricingBreakdown } from '../components/CleaningRestorationPricing';
+import { estimateHeadline, summaryRows } from '../utils/cleaningRestorationPricing';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationConfirmation'>;
 
@@ -28,7 +30,8 @@ const TIMELINE = [
 export default function CleaningRestorationConfirmationScreen({ navigation, route }: Props) {
   const { styles, CARE } = useStyles();
   const { styles: common } = useCommonStyles();
-  const { enquiryNo, serviceType, categories, category, enquiryId, status } = route.params;
+  const { enquiryNo, serviceType, categories, category, enquiryId, status, pricing } = route.params;
+  const headline = pricing ? estimateHeadline(pricing) : undefined;
   const selectedCategories = categories?.length ? categories : category ? [category] : [];
   const [copied, setCopied] = React.useState(false);
   const [reduceMotion, setReduceMotion] = React.useState<boolean | null>(null);
@@ -85,6 +88,24 @@ export default function CleaningRestorationConfirmationScreen({ navigation, rout
             <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
           </TouchableOpacity>
         </View>
+        {!!pricing && (
+          <View style={styles.estimateCard}>
+            <Text style={styles.referenceLabel}>ESTIMATED PRICING</Text>
+            {headline?.amount ? (
+              <View style={styles.estimateRow}>
+                <Text style={styles.estimateLabel}>{headline.amountNote ? `Estimated price (${headline.amountNote})` : 'Estimated you pay'}</Text>
+                <Text style={styles.estimateAmount}>{headline.amount}</Text>
+              </View>
+            ) : (
+              <Text style={styles.estimateLabel}>Price on enquiry</Text>
+            )}
+            <PricingBreakdown
+              rows={summaryRows(pricing).filter(row => row.tone !== 'total')}
+              notes={pricing.completenessNotes}
+              disclaimer="Estimated pricing only. No reward coins have been deducted."
+            />
+          </View>
+        )}
         <Text style={styles.nextTitle}>What happens next</Text>
         <View style={styles.timeline}>
           {TIMELINE.map((entry, index) => (
@@ -131,6 +152,10 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
   reference: { color: CARE.text, fontSize: 17, fontWeight: '700' },
   copy: { minWidth: 68, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   copyText: { color: CARE.text, fontSize: 12, fontWeight: '600', marginTop: 2 },
+  estimateCard: { borderWidth: 1, borderColor: CARE.border, borderRadius: 16, padding: 14, marginTop: 12, gap: 6 },
+  estimateRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  estimateLabel: { flex: 1, color: CARE.text, fontSize: 15, fontWeight: '600' },
+  estimateAmount: { color: CARE.text, fontSize: 22, fontWeight: '800' },
   nextTitle: { color: CARE.text, fontSize: 18, fontWeight: '700', marginTop: 24, marginBottom: 14 },
   timeline: { marginBottom: 24 },
   timelineRow: { minHeight: 62, flexDirection: 'row' },

@@ -11,6 +11,7 @@ import { getCustomerEnquiries, getCleaningRestorationError, type CustomerEnquiry
 import { serviceKindOf } from '../assets/cleaningRestorationAssets';
 import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
 import { EnquiryStatusBadge, Page, PrimaryButton, useCommonStyles } from '../components/CleaningRestorationShared';
+import { enquiryPriceText } from '../utils/cleaningRestorationPricing';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiries'>;
 type Filter = 'all' | 'active' | 'closed';
@@ -61,10 +62,12 @@ const EnquiryCard = React.memo(function EnquiryCard({ item, onOpen }: { item: Cu
   const title = first?.itemName?.trim() || 'Care request';
   const subtitle = item.serviceTypeName || first?.categoryName || '';
   const status = friendlyStatus(item.status, item.statusLabel);
+  // The estimate saved at submission (never re-priced); older enquiries say "Price on enquiry".
+  const price = enquiryPriceText(item.pricingSummary, item.pricingDisplayText);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, enquiry ${item.enquiryNo}, ${formatEnquiryDate(item.createdAt)}, ${status}${extra ? `, and ${extra} more item${extra === 1 ? '' : 's'}` : ''}`}
+      accessibilityLabel={`${title}, enquiry ${item.enquiryNo}, ${formatEnquiryDate(item.createdAt)}, ${status}${price ? `, ${price}` : ''}${extra ? `, and ${extra} more item${extra === 1 ? '' : 's'}` : ''}`}
       onPress={() => onOpen(item.id)}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
     >
@@ -84,6 +87,11 @@ const EnquiryCard = React.memo(function EnquiryCard({ item, onOpen }: { item: Cu
         {!!subtitle && <Text style={styles.cardSubtitle} numberOfLines={1}>{subtitle}{extra ? ` · +${extra} more` : ''}</Text>}
         <Text style={styles.referenceLabel}>REFERENCE</Text>
         <Text style={styles.referenceValue} numberOfLines={1}>{item.enquiryNo}</Text>
+        {!!price && (
+          <Text style={[styles.price, !item.pricingSummary && styles.priceMuted]} numberOfLines={1}>
+            {itemCount > 0 ? `${itemCount} item${itemCount === 1 ? '' : 's'} · ` : ''}{price}
+          </Text>
+        )}
         <View style={styles.meta}>
           <Text style={styles.date}>{formatEnquiryDate(item.createdAt)}</Text>
           <View style={styles.badgeWrap}><EnquiryStatus status={item.status} statusLabel={item.statusLabel} compact /></View>
@@ -222,6 +230,8 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   cardSubtitle: { color: CARE.muted, fontSize: 14, lineHeight: 19, marginTop: 1 },
   referenceLabel: { color: CARE.muted, fontSize: 10.5, letterSpacing: 1, fontWeight: '700', marginTop: 8 },
   referenceValue: { color: CARE.text, fontSize: 16, lineHeight: 21, fontWeight: '700', marginTop: 1 },
+  price: { color: CARE.text, fontSize: 13.5, fontWeight: '700', marginTop: 4 },
+  priceMuted: { color: CARE.muted, fontWeight: '600' },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   date: { color: CARE.muted, fontSize: 13.5 },
   badgeWrap: { flexShrink: 1 },

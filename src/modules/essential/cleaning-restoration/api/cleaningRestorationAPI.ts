@@ -18,6 +18,155 @@ export type CatalogueItem = {
   short_description?: string | null;
   icon_key?: string | null;
   sort_order?: number;
+  /** Added by the pricing API: a ready-made summary for the category card. */
+  pricing?: CategoryPricing | null;
+  /** Added by the pricing API: every published service option and add-on. */
+  pricingOptions?: PricingOption[] | null;
+};
+
+export type WalletAvailability = 'AVAILABLE' | 'NOT_SIGNED_IN' | 'UNAVAILABLE';
+
+/**
+ * One published service option or add-on. Every amount is computed by the
+ * server; the app only displays it. RANGE options carry the *Min/*Max fields
+ * instead of the single amounts.
+ */
+export type PricingOption = {
+  available?: boolean;
+  optionId?: string;
+  serviceCode: string;
+  serviceName: string;
+  priceRole: 'BASE' | 'ADD_ON' | 'FEE' | string;
+  pricingType: string;
+  unit?: string | null;
+  currency?: string;
+  standardPrice?: number | null;
+  rpPrice?: number | null;
+  directSavings?: number | null;
+  standardMin?: number | null;
+  standardMax?: number | null;
+  rpMin?: number | null;
+  rpMax?: number | null;
+  canRedeemReward?: boolean;
+  /** 'percentage' (redemptionValue is the share, e.g. 12) or 'fixed' coins per unit. */
+  redemptionType?: string;
+  redemptionValue?: number;
+  maxRedemption?: number | null;
+  maxRedemptionMin?: number | null;
+  maxRedemptionMax?: number | null;
+  applicableCoins?: number | null;
+  applicableCoinsMin?: number | null;
+  applicableCoinsMax?: number | null;
+  employeePays?: number | null;
+  employeePaysMin?: number | null;
+  employeePaysMax?: number | null;
+  employeePaysAtMaxRedemption?: number | null;
+  walletAvailability?: WalletAvailability | string;
+  requiresInspection?: boolean;
+  isEstimate?: boolean;
+  pricingVersion?: number | null;
+  displayText?: string;
+  remarks?: string | null;
+  treatmentCode?: string | null;
+  isDefault?: boolean;
+};
+
+export type CategoryPricing = Partial<PricingOption> & {
+  displayText?: string;
+  isStartingFrom?: boolean;
+  selectionRequired?: boolean;
+  optionCount?: number;
+};
+
+/** A priced line of an estimate: an option at the requested quantity. */
+export type PricingLine = PricingOption & {
+  quantity?: number;
+  units?: number;
+  standardSubtotal?: number | null;
+  rpSubtotal?: number | null;
+  rpSubtotalMin?: number | null;
+  rpSubtotalMax?: number | null;
+};
+
+export type PricingRange = {
+  standardSubtotalMin?: number | null;
+  standardSubtotalMax?: number | null;
+  rpSubtotalMin?: number | null;
+  rpSubtotalMax?: number | null;
+  maxRedemptionMin?: number | null;
+  maxRedemptionMax?: number | null;
+  applicableCoinsMin?: number | null;
+  applicableCoinsMax?: number | null;
+  estimatedEmployeePayableMin?: number | null;
+  estimatedEmployeePayableMax?: number | null;
+};
+
+/** Totals of an estimate, or the snapshot saved with an enquiry. */
+export type PricingSummary = {
+  currency?: string;
+  standardSubtotal?: number | null;
+  rpSubtotal?: number | null;
+  directSavings?: number | null;
+  maxRedemption?: number | null;
+  applicableCoins?: number | null;
+  applicableRedemptionAmount?: number | null;
+  pickupFee?: number | null;
+  pickupFeeStatus?: 'NOT_REQUESTED' | 'PENDING' | 'INCLUDED' | string;
+  estimatedEmployeePayable?: number | null;
+  employeePayableAtMaxRedemption?: number | null;
+  totalEstimatedSavings?: number | null;
+  range?: PricingRange | null;
+  pricedItemCount?: number;
+  unpricedItemCount?: number;
+  requiresInspection?: boolean;
+  isComplete?: boolean;
+  completenessNotes?: string[];
+  walletAvailability?: WalletAvailability | string;
+  isEstimate?: boolean;
+  coinsDeducted?: boolean;
+};
+
+export type ItemPricing = {
+  index?: number;
+  categoryId?: string;
+  quantity?: number;
+  seatCount?: number | null;
+  pricingAvailable?: boolean;
+  pricingStatus?: 'PRICED' | 'PENDING_SELECTION' | 'ENQUIRY_ONLY' | string;
+  reason?: string | null;
+  displayText?: string;
+  lines?: PricingLine[];
+  totals?: PricingSummary | null;
+};
+
+export type PricingEstimate = PricingSummary & {
+  providerId?: string;
+  pricingAvailable?: boolean;
+  displayText?: string;
+  items: ItemPricing[];
+  changedItems?: string[];
+};
+
+export type EstimateRequestItem = {
+  categoryId: string;
+  quantity: number;
+  seatCount?: number;
+  treatmentCodes?: string[];
+  serviceCode?: string;
+  addOnServiceCodes?: string[];
+};
+
+export type EstimateRequest = {
+  providerId?: string;
+  serviceTypeId?: string;
+  pickupRequired: boolean;
+  items: EstimateRequestItem[];
+};
+
+export type CategoryFormWithPricing = {
+  fields: FormField[];
+  pricing: CategoryPricing | null;
+  pricingOptions: PricingOption[];
 };
 
 export type FormField = {
@@ -52,6 +201,11 @@ export type EnquiryPayload = {
     answers: Record<string, Answer>;
     itemNotes?: string;
     photos?: string[];
+    /** The service option the customer picked. Prices are never sent. */
+    serviceCode?: string;
+    addOnServiceCodes?: string[];
+    /** The version of the price that was displayed (409 PRICE_CHANGED if outdated). */
+    pricingVersion?: number;
   }[];
 };
 
@@ -62,6 +216,9 @@ export type EnquiryResult = {
   createdAt?: string;
   providerName?: string;
   serviceTypeName?: string;
+  /** The estimate saved with the enquiry; null before pricing was set up. */
+  pricing?: PricingSummary | null;
+  itemPricing?: ItemPricing[] | null;
 };
 
 export type CustomerEnquiry = {
@@ -74,7 +231,10 @@ export type CustomerEnquiry = {
   providerName?: string;
   itemCount?: number;
   /** The service attaches each enquiry's items to the customer list. */
-  items?: { id?: string; categoryName?: string; itemName?: string; quantity?: number }[];
+  items?: { id?: string; categoryName?: string; itemName?: string; quantity?: number; pricingSnapshot?: ItemPricing | null }[];
+  /** Estimate saved at submission; never re-priced. Null for older enquiries. */
+  pricingSummary?: PricingSummary | null;
+  pricingDisplayText?: string | null;
 };
 
 export type CustomerEnquiriesPage = {
@@ -112,7 +272,10 @@ export type CustomerEnquiryDetail = {
     notes?: string | null;
     answers: Record<string, { label: string; type: string; value: Answer; valueLabels?: string[] }>;
     photos: { url: string }[];
+    pricingSnapshot?: ItemPricing | null;
   }[];
+  pricingSummary?: PricingSummary | null;
+  pricingDisplayText?: string | null;
 };
 
 export type UploadedPhoto = { reference: string; url: string };
@@ -216,11 +379,40 @@ function normalizeFormField(raw: any): FormField {
   };
 }
 
-export const getCategoryForm = async (categoryId: string) =>
-  requireList<any>(
-    await api.get(`${CLEANING_RESTORATION_API_ROOT}/categories/${segment(categoryId)}/form`),
-    'category form',
-  ).map(normalizeFormField);
+/**
+ * A category's form fields and, alongside them, its published prices. The
+ * `data` field array is unchanged; older servers simply omit the pricing.
+ */
+export async function getCategoryFormWithPricing(categoryId: string, providerId?: string): Promise<CategoryFormWithPricing> {
+  const response = await api.get(
+    `${CLEANING_RESTORATION_API_ROOT}/categories/${segment(categoryId)}/form`,
+    providerId ? { params: { providerId } } : undefined,
+  );
+  const fields = requireList<any>(response, 'category form').map(normalizeFormField);
+  const pricingOptions = response.data?.pricingOptions;
+  const pricing = response.data?.pricing;
+  return {
+    fields,
+    pricing: pricing && typeof pricing === 'object' ? pricing as CategoryPricing : null,
+    pricingOptions: Array.isArray(pricingOptions) ? pricingOptions as PricingOption[] : [],
+  };
+}
+
+export const getCategoryForm = async (categoryId: string, providerId?: string) =>
+  (await getCategoryFormWithPricing(categoryId, providerId)).fields;
+
+/**
+ * A live, server-calculated estimate for the items in the enquiry. Nothing
+ * is reserved or deducted. The customer must be signed in.
+ */
+export async function getPricingEstimate(request: EstimateRequest): Promise<PricingEstimate> {
+  const response = await api.post(`${CLEANING_RESTORATION_API_ROOT}/pricing/estimate`, request);
+  const data = response.data?.data;
+  if (response.data?.success !== true || !data || typeof data !== 'object' || !Array.isArray(data.items)) {
+    throw responseError(response, 'The price estimate was not in the expected format.');
+  }
+  return data as PricingEstimate;
+}
 
 export async function getCustomerEnquiries(page = 1, limit = 20): Promise<CustomerEnquiriesPage> {
   const response = await api.get(`${CLEANING_RESTORATION_API_ROOT}/enquiries`, {
@@ -327,9 +519,10 @@ export function getCleaningRestorationError(error: unknown): {
   code?: string;
   message?: string;
   errors?: Record<string, unknown>;
+  data?: any;
 } {
   const candidate = error as {
-    response?: { status?: number; data?: { code?: string; message?: string; errors?: Record<string, unknown> } };
+    response?: { status?: number; data?: { code?: string; message?: string; errors?: Record<string, unknown>; data?: any } };
     code?: string;
     message?: string;
   };
@@ -338,6 +531,7 @@ export function getCleaningRestorationError(error: unknown): {
     code: candidate?.response?.data?.code,
     message: candidate?.response?.data?.message || candidate?.message,
     errors: candidate?.response?.data?.errors,
+    data: candidate?.response?.data?.data,
   };
 }
 

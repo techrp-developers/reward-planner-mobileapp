@@ -13,6 +13,8 @@ import CleaningRestorationArtwork, { artworkBackgroundFor } from '../components/
 import ServiceArtwork from '../components/ServiceArtwork';
 import { Page, useCommonStyles } from '../components/CleaningRestorationShared';
 import { enquiryStages, type EnquiryStage } from '../utils/cleaningRestorationPresentation';
+import { PricingBreakdown, estimateRows } from '../components/CleaningRestorationPricing';
+import { estimateHeadline } from '../utils/cleaningRestorationPricing';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiryDetail'>;
 type Stage = EnquiryStage;
@@ -171,6 +173,34 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
     );
   };
 
+  /** The estimate saved at submission. Later price changes never alter it. */
+  const renderPricing = (data: CustomerEnquiryDetail) => {
+    const summary = data.pricingSummary;
+    const headline = summary ? estimateHeadline(summary, data.items.map(item => item.pricingSnapshot ?? {})) : undefined;
+    return (
+      <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.cardTitle}>Price estimate</Text>
+        {summary ? (
+          <>
+            {!!headline?.amount && (
+              <View style={styles.estimateHead}>
+                <Text style={styles.estimateTitle}>{headline.title}</Text>
+                <Text style={styles.estimateAmount}>{headline.amount}</Text>
+              </View>
+            )}
+            <PricingBreakdown
+              rows={estimateRows(summary, data.items.map(item => item.pricingSnapshot), data.items.map(item => item.itemName || item.categoryName))}
+              notes={summary.completenessNotes}
+              disclaimer="Saved when you submitted. Our team confirms the final quote. No reward coins have been deducted."
+            />
+          </>
+        ) : (
+          <Text style={common.muted}>{data.pricingDisplayText || 'Price on enquiry'}. Our team will share a quote.</Text>
+        )}
+      </View>
+    );
+  };
+
   return (
     <Page title="Enquiry details" back={() => navigation.goBack()}>
       <ScrollView contentContainerStyle={[common.body, styles.content, { width: contentWidth }]} refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} />}>
@@ -192,6 +222,7 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
             {renderSummary(query.data)}
             {renderProgress(query.data)}
             {renderService(query.data)}
+            {(query.data.pricingSummary !== undefined || !!query.data.pricingDisplayText) && renderPricing(query.data)}
             <View style={styles.card}>
               <Text accessibilityRole="header" style={styles.cardTitle}>Contact & pickup</Text>
               {detailRow('account-outline', query.data.customerName)}
@@ -243,6 +274,9 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   stageTitleUpcoming: { color: CARE.muted },
   stageDate: { color: CARE.muted, fontSize: 12 },
 
+  estimateHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 6 },
+  estimateTitle: { flex: 1, color: CARE.muted, fontSize: 13.5 },
+  estimateAmount: { color: CARE.text, fontSize: 22, fontWeight: '800' },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingVertical: 3 },
   detailIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center' },
   detailText: { flex: 1, color: CARE.text, fontSize: 15, lineHeight: 20 },

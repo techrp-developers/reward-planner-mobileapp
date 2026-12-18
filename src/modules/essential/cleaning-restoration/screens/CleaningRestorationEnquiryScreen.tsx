@@ -16,7 +16,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { launchCamera, launchImageLibrary, type Asset } from 'react-native-image-picker';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -25,7 +25,9 @@ import api from '../../../common/auth/api/axios';
 import type { HomeStackParamList } from '../../../services/navigation/type';
 import {
   getCategoryForm,
+  getCategoryFormWithPricing,
   getCustomerEnquiries,
+  getPricingEstimate,
   getCleaningRestorationError,
   submitEnquiry,
   uploadEnquiryPhoto,
@@ -34,12 +36,29 @@ import {
   normalizePhotoFile,
   type Answer,
   type CatalogueItem,
+  type EstimateRequest,
   type FormField,
+  type PricingEstimate,
+  type PricingOption,
 } from '../api/cleaningRestorationAPI';
 import { ARTWORK, serviceKindOf, treatmentArtwork } from '../assets/cleaningRestorationAssets';
 import CleaningRestorationArtwork, { artworkBackgroundFor, iconNameFor } from '../components/CleaningRestorationArtwork';
 import { EditButton, ErrorBanner, Page, PrimaryButton, SectionHeading, useCommonStyles } from '../components/CleaningRestorationShared';
 import ServiceArtwork from '../components/ServiceArtwork';
+import { AddOnRow, EstimateBar, EstimateHeroCard, PriceNote, PricingBreakdown, ServiceOptionCard, estimateRows } from '../components/CleaningRestorationPricing';
+import {
+  applicableOptions,
+  estimateHeadline,
+  estimateRequestItems,
+  itemPriceText,
+  pickupFeeText,
+  priceChangeMessage,
+  reconcileSelection,
+  selectionSummary,
+  serviceChoiceRequired,
+  splitOptions,
+  treatmentCodesFrom,
+} from '../utils/cleaningRestorationPricing';
 import { footerContentPadding, lightPalette } from '../theme/cleaningRestorationTokens';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiry'>;
@@ -67,14 +86,39 @@ type ItemDraft = {
   fields: FormField[];
   notes: string;
   photos: PhotoDraft[];
+  /** The main service picked from the published prices, if any. */
+  serviceCode?: string;
+  addOnServiceCodes: string[];
+  /** The version of the displayed price, sent so the server can detect a change. */
+  pricingVersion?: number;
+  /** The category's published options when the item was edited (labels on review). */
+  pricingOptions: PricingOption[];
 };
 
-const EMPTY_ITEM = (categoryId = ''): ItemDraft => ({ categoryId, itemName: '', quantity: '1', answers: {}, fields: [], notes: '', photos: [] });
+const EMPTY_ITEM = (categoryId = ''): ItemDraft => ({ categoryId, itemName: '', quantity: '1', answers: {}, fields: [], notes: '', photos: [], addOnServiceCodes: [], pricingOptions: [] });
+const NO_OPTIONS: PricingOption[] = [];
+const PICKUP_FEE_PENDING = 'Pickup & delivery fee is confirmed on call and is not included in the estimate.';
+
+/** The value after it has stopped changing for `delay` ms (the estimate waits for the customer to finish). */
+function useDebouncedValue<T>(value: T, delay: number) {
+  const [settled, setSettled] = React.useState(value);
+  React.useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return settled;
+}
 const hasValue = (value: Answer | undefined) =>
   value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0);
 
-const STEP_TITLES = ['Choose treatment', 'Item details', 'Your details', 'Review enquiry'];
-const STEP_LABELS = ['Treatment', 'Item', 'Details', 'Review'];
+// Steps. SERVICE is shown only when the category has published prices.
+const TREATMENT = 0;
+const SERVICE = 1;
+const ITEM = 2;
+const DETAILS = 3;
+const REVIEW = 4;
+const STEP_TITLES = ['Choose treatment', 'Choose service', 'Item details', 'Your details', 'Review enquiry'];
+const STEP_LABELS = ['Treatment', 'Service', 'Item', 'Details', 'Review'];
 const CONTACT_ERROR_KEYS = new Set(['name', 'mobile', 'city', 'pin', 'customerNotes', 'addressId', 'pickupRequired', 'partnerShareConsent']);
 
 const TREATMENT_DESCRIPTIONS: Record<string, string> = {
@@ -162,12 +206,20 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const form = useQuery({
-    queryKey: ['cleaning-restoration', 'form', String(category?.id)],
-    queryFn: () => getCategoryForm(String(category?.id)),
+    queryKey: ['cleaning-restoration', 'form', String(category?.id), providerId],
+    queryFn: () => getCategoryFormWithPricing(String(category?.id), providerId),
     enabled: !!category,
     retry: false,
   });
-  const fields = form.data?.filter(isFormFieldActive);
+  const fields = form.data?.fields.filter(isFormFieldActive);
+  // Published prices: the form's copy (with this customer's coins) once loaded, else the category list's.
+  const categoryOptions = React.useMemo(
+    () => (form.data ? form.data.pricingOptions : category?.pricingOptions) || NO_OPTIONS,
+    [form.data, category],
+  );
+  const categoryPricing = form.data?.pricing ?? category?.pricing ?? null;
+  // The Service step appears only when this category has published prices.
+  const hasServiceStep = categoryOptions.length > 0;
   const treatmentFields = fields?.filter(isTreatmentField) || [];
   const detailFields = fields?.filter(field => !isTreatmentField(field)) || [];
   const addresses = useQuery({
@@ -208,6 +260,59 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [step]);
 
+  const [priceNotice, setPriceNotice] = React.useState('');
+  const currentTreatments = treatmentCodesFrom(currentItem.answers);
+  const treatmentKey = currentTreatments.join('|');
+  const currentOptions = React.useMemo(
+    () => applicableOptions(categoryOptions, treatmentKey ? treatmentKey.split('|') : []),
+    [categoryOptions, treatmentKey],
+  );
+  const { base: baseOptions, addOns: addOnOptions } = splitOptions(currentOptions);
+  // Keep the item's service choice in step with the options on screen: a single
+  // service is preselected, and choices a treatment change ruled out are dropped.
+  React.useEffect(() => {
+    setCurrentItem(previous => {
+      const next = reconcileSelection(previous, currentOptions);
+      if (next === previous && previous.pricingOptions === categoryOptions) return previous;
+      return { ...previous, serviceCode: next.serviceCode, addOnServiceCodes: next.addOnServiceCodes, pricingVersion: next.pricingVersion, pricingOptions: categoryOptions };
+    });
+  }, [currentOptions, categoryOptions]);
+
+  // Live estimate: every item, the shared coin balance and pickup, ~300 ms after the last change.
+  const draftItems = React.useMemo(() => [...savedItems, currentItem], [savedItems, currentItem]);
+  const hasPricing = draftItems.some((item, index) =>
+    (index === draftItems.length - 1 ? categoryOptions : item.pricingOptions).length > 0);
+  const estimateItems = React.useMemo(() => estimateRequestItems(draftItems.map((item, index) => ({
+    ...item,
+    categoryId: item.categoryId || (index === draftItems.length - 1 ? String(category?.id || '') : ''),
+  }))), [draftItems, category]);
+  const estimateKey = hasPricing && estimateItems
+    ? JSON.stringify({ providerId, pickupRequired: pickup, items: estimateItems } satisfies EstimateRequest)
+    : '';
+  const settledEstimateKey = useDebouncedValue(estimateKey, 300);
+  const estimateQuery = useQuery({
+    queryKey: ['cleaning-restoration', 'estimate', settledEstimateKey],
+    queryFn: () => getPricingEstimate(JSON.parse(settledEstimateKey) as EstimateRequest),
+    enabled: !!settledEstimateKey,
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 15 * 1000,
+  });
+  const estimate: PricingEstimate | undefined = hasPricing ? estimateQuery.data : undefined;
+  const estimateUpdating = hasPricing && (estimateQuery.isFetching || estimateKey !== settledEstimateKey);
+  const itemLabels = draftItems.map(item =>
+    item.itemName.trim() || availableCategories.find(entry => String(entry.id) === item.categoryId)?.name || 'Item');
+  const selectService = (option: PricingOption) => {
+    setCurrentItem(previous => ({ ...previous, serviceCode: option.serviceCode, pricingVersion: option.pricingVersion ?? undefined }));
+    setErrors(previous => { const next = { ...previous }; delete next.serviceCode; return next; });
+  };
+  const toggleAddOn = (option: PricingOption) => setCurrentItem(previous => ({
+    ...previous,
+    addOnServiceCodes: previous.addOnServiceCodes.includes(option.serviceCode)
+      ? previous.addOnServiceCodes.filter(code => code !== option.serviceCode)
+      : [...previous.addOnServiceCodes, option.serviceCode],
+  }));
+
   const setItemValue = (key: keyof ItemDraft, value: ItemDraft[keyof ItemDraft]) =>
     setCurrentItem(previous => ({ ...previous, [key]: value }));
   const selectCategory = (nextCategory: CatalogueItem) => {
@@ -217,6 +322,9 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
       categoryId: String(nextCategory.id),
       answers: {},
       fields: [],
+      serviceCode: undefined,
+      addOnServiceCodes: [],
+      pricingVersion: undefined,
     }));
     setErrors({});
   };
@@ -256,6 +364,15 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
       const error = validateAnswer(field, currentItem.answers[field.fieldKey]);
       if (error) next[field.fieldKey] = error;
     });
+    setErrors(next);
+    if (Object.keys(next).length) revealFirstError(next);
+    return Object.keys(next).length === 0;
+  };
+  const validateService = () => {
+    const next: Record<string, string> = {};
+    if (serviceChoiceRequired(baseOptions) && !baseOptions.some(option => option.serviceCode === currentItem.serviceCode)) {
+      next.serviceCode = 'Choose a service option to continue.';
+    }
     setErrors(next);
     if (Object.keys(next).length) revealFirstError(next);
     return Object.keys(next).length === 0;
@@ -300,7 +417,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
     setActiveCategoryId(firstCategoryId);
     setCurrentItem(EMPTY_ITEM(firstCategoryId));
     setErrors({});
-    setStep(0);
+    setStep(TREATMENT);
   };
   const editSavedItem = (index: number) => {
     const item = savedItems[index];
@@ -308,7 +425,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
     setActiveCategoryId(item.categoryId);
     setCurrentItem(item);
     setSavedItems(previous => previous.filter((_, itemIndex) => itemIndex !== index));
-    setStep(0);
+    setStep(TREATMENT);
     setErrors({});
     setMessage('');
   };
@@ -407,11 +524,29 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
     }
   };
 
+  /** After a price change: reload each category's prices and adopt the new versions. */
+  const refreshPrices = async (items: ItemDraft[]) => {
+    try {
+      const ids = [...new Set(items.map(item => item.categoryId).filter(Boolean))];
+      const fresh = new Map(await Promise.all(ids.map(async id => [id, (await getCategoryFormWithPricing(id, providerId)).pricingOptions] as const)));
+      const refresh = (item: ItemDraft): ItemDraft => {
+        const options = fresh.get(item.categoryId) ?? item.pricingOptions;
+        const next = reconcileSelection(item, applicableOptions(options, treatmentCodesFrom(item.answers)));
+        return { ...item, serviceCode: next.serviceCode, addOnServiceCodes: next.addOnServiceCodes, pricingVersion: next.pricingVersion, pricingOptions: options };
+      };
+      setSavedItems(previous => previous.map(refresh));
+      setCurrentItem(previous => refresh(previous));
+      queryClient.invalidateQueries({ queryKey: ['cleaning-restoration', 'form'] });
+    } catch {
+      setMessage('Prices changed, and the new prices could not be loaded. Go back a step and try again.');
+    }
+  };
+
   const submit = async () => {
     if (pendingRef.current || !fields || form.isFetching || form.isError || (uncertain && !checked) ||
       [...savedItems, currentItem].some(item => item.photos.some(photo => photo.status === 'uploading'))) return;
     if (!validateContact()) {
-      setStep(2);
+      setStep(DETAILS);
       return;
     }
     const allItems = [...savedItems, currentItem];
@@ -426,6 +561,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
     pendingRef.current = true;
     setPending(true);
     setMessage('');
+    setPriceNotice('');
     let sent = false;
     try {
       const uniqueCategoryIds = [...new Set(allItems.map(item => item.categoryId))];
@@ -449,6 +585,10 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
             ? { photos: item.photos.map(photo => photo.reference as string) }
             : {}),
           ...(item.notes.trim() ? { itemNotes: item.notes.trim() } : {}),
+          // Only the customer's choice is sent; the server prices it.
+          ...(item.serviceCode ? { serviceCode: item.serviceCode } : {}),
+          ...(item.addOnServiceCodes.length ? { addOnServiceCodes: item.addOnServiceCodes } : {}),
+          ...(item.serviceCode && item.pricingVersion ? { pricingVersion: item.pricingVersion } : {}),
         };
       });
       sent = true;
@@ -471,12 +611,19 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
         enquiryNo: result.enquiryNo,
         enquiryId: result.enquiryId,
         status: result.status,
+        pricing: result.pricing ?? null,
         serviceType,
         categories: availableCategories.filter(entry => allItems.some(item => item.categoryId === String(entry.id))),
       });
     } catch (error) {
       const serviceError = getCleaningRestorationError(error);
-      if (serviceError.status === 503 && serviceError.code === 'EXTERNAL_SERVICES_NOT_CONFIGURED') {
+      if (serviceError.status === 409 && serviceError.code === 'PRICE_CHANGED') {
+        const updated = serviceError.data?.estimate as PricingEstimate | undefined;
+        setPriceNotice(priceChangeMessage(estimate, updated));
+        if (updated && Array.isArray(updated.items)) queryClient.setQueryData(['cleaning-restoration', 'estimate', settledEstimateKey], updated);
+        await refreshPrices(allItems);
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+      } else if (serviceError.status === 503 && serviceError.code === 'EXTERNAL_SERVICES_NOT_CONFIGURED') {
         setMessage('This service is temporarily unavailable. Your details are still saved on this screen.');
       } else if (serviceError.status === 400 && serviceError.errors) {
         const aliases: Record<string, string> = {
@@ -490,14 +637,16 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
         };
         const mapped: Record<string, string> = {};
         Object.entries(serviceError.errors).forEach(([key, value]) => {
-          const field = aliases[key] || key.replace(/^items\.\d+\.answers\./, '');
+          const field = aliases[key] ||
+            (/^items\.\d+\.(serviceCode|addOnServiceCodes|pricingVersion)/.test(key) ? 'serviceCode' : key.replace(/^items\.\d+\.answers\./, ''));
           mapped[field] = String(value);
         });
         setErrors(previous => ({ ...previous, ...mapped }));
         // Send the customer to the step that shows the highlighted field.
         const keys = Object.keys(mapped);
-        if (keys.some(key => CONTACT_ERROR_KEYS.has(key))) setStep(2);
-        else if (keys.length) setStep(1);
+        if (keys.some(key => CONTACT_ERROR_KEYS.has(key))) setStep(DETAILS);
+        else if (keys.includes('serviceCode')) setStep(hasServiceStep ? SERVICE : TREATMENT);
+        else if (keys.length) setStep(ITEM);
         else revealFirstError(mapped);
         setMessage(serviceError.message || 'Please check the highlighted details and try again.');
       } else if (sent && !serviceError.status) {
@@ -640,6 +789,111 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
         {!!field.helpText && <Text style={[common.muted, styles.helpText]}>{field.helpText}</Text>}
         {errorText(field.fieldKey)}
       </View>
+    );
+  };
+
+  const renderServiceOptions = () => {
+    const anyBase = categoryOptions.some(option => option.priceRole === 'BASE' && option.available !== false);
+    if (!baseOptions.length && !addOnOptions.length) {
+      // Pricing exists for this provider but not for this item: say so, without a ₹0.
+      if (!categoryPricing && !categoryOptions.length) return null;
+      return (
+        <View style={styles.priceSection}>
+          <View style={styles.onEnquiryCard}>
+            <MaterialCommunityIcons name="tag-outline" size={20} color={CARE.muted} />
+            <Text style={styles.onEnquiryText}>
+              {anyBase ? 'Select a treatment to see the matching service and price.' : 'Price on enquiry. Our team will share a quote after reviewing your item.'}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+    return (
+      <View style={styles.priceSection}>
+        {!!baseOptions.length && (
+          <View onLayout={event => setFieldPosition('serviceCode', event.nativeEvent.layout.y)}>
+            <Text accessibilityRole="header" style={styles.stepTitle}>Services</Text>
+            <Text style={styles.stepSubtitle}>{baseOptions.length > 1 ? 'Select one. Prices are estimates.' : 'Prices are estimates.'}</Text>
+            <View accessibilityRole="radiogroup" style={styles.serviceOptions}>
+              {baseOptions.map(option => (
+                <ServiceOptionCard
+                  key={option.optionId || option.serviceCode}
+                  option={option}
+                  selected={currentItem.serviceCode === option.serviceCode}
+                  onSelect={selectService}
+                />
+              ))}
+            </View>
+            {errorText('serviceCode')}
+          </View>
+        )}
+        {!baseOptions.length && (
+          <View style={styles.onEnquiryCard}>
+            <MaterialCommunityIcons name="tag-outline" size={20} color={CARE.muted} />
+            <Text style={styles.onEnquiryText}>Price on enquiry for this item. Add-ons below are priced separately.</Text>
+          </View>
+        )}
+        {!!addOnOptions.length && (
+          <>
+            <Text style={styles.addOnHeading}>Add-ons <Text style={styles.optional}>(optional)</Text></Text>
+            <View style={styles.serviceOptions}>
+              {addOnOptions.map(option => (
+                <AddOnRow
+                  key={option.optionId || option.serviceCode}
+                  option={option}
+                  selected={currentItem.addOnServiceCodes.includes(option.serviceCode)}
+                  onToggle={toggleAddOn}
+                />
+              ))}
+            </View>
+          </>
+        )}
+        <PriceNote text="Estimated prices. No reward coins are deducted now." />
+      </View>
+    );
+  };
+
+  /** Step 2: the estimate up top, then the services, add-ons and the chosen treatment. */
+  const renderServiceStep = () => {
+    if (!category) return null;
+    const selectedTreatments = treatmentFields
+      .map(field => displayAnswer(field, currentItem.answers[field.fieldKey]))
+      .filter(Boolean)
+      .join(', ');
+    return (
+      <>
+        <EstimateHeroCard
+          estimate={estimate}
+          items={estimate?.items}
+          labels={itemLabels}
+          loading={estimateUpdating}
+          failed={estimateQuery.isError}
+          onRetry={() => estimateQuery.refetch()}
+          title={category.name}
+          subtitle={draftItems.length > 1 ? `${draftItems.length} items in this enquiry` : serviceType.name}
+          background={artworkBackgroundFor(category, serviceKind)}
+          artwork={(
+            <ServiceArtwork
+              category={category}
+              serviceType={serviceKind}
+              width={Math.round(contentWidth * 0.3)}
+              height={84}
+              fallbackIcon={iconNameFor({ code: category.code || '', iconKey: category.iconKey })}
+            />
+          )}
+        />
+        {renderServiceOptions()}
+        {!!treatmentFields.length && (
+          <View style={styles.treatmentSummary}>
+            <View style={styles.treatmentSummaryIcon}><MaterialCommunityIcons name="shimmer" size={20} color={lightPalette.ink} /></View>
+            <View style={styles.treatmentSummaryCopy}>
+              <Text style={styles.treatmentSummaryLabel}>Your treatment</Text>
+              <Text style={styles.treatmentSummaryValue}>{selectedTreatments || 'None selected'}</Text>
+            </View>
+            <EditButton label="treatment" onPress={() => setStep(TREATMENT)} />
+          </View>
+        )}
+      </>
     );
   };
 
@@ -978,6 +1232,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
           </TouchableOpacity>
         ))}
       </View>
+      {pickup && hasPricing && <PriceNote text={pickupFeeText(estimate) ?? PICKUP_FEE_PENDING} />}
       <Text style={common.label}>Customer notes <Text style={styles.optional}>(optional)</Text></Text>
       <TextInput
         accessibilityLabel="Customer notes"
@@ -1022,11 +1277,17 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
       {onEdit ? <EditButton label={label} onPress={onEdit} /> : null}
     </View>
   );
-  const allDraftItems = [...savedItems, currentItem];
+  const allDraftItems = draftItems;
   const singleItem = allDraftItems.length === 1;
   /** One item's treatment and detail answers. Steps 1 and 2 edit the item in progress, so only it gets edit links. */
   const itemAnswerRows = (item: ItemDraft, editable: boolean) => (
     <>
+      {item.pricingOptions.length > 0 && reviewRow(
+        'tag-outline',
+        'Service',
+        selectionSummary(item, item.pricingOptions) || 'Price on enquiry',
+        editable ? () => setStep(hasServiceStep ? SERVICE : TREATMENT) : undefined,
+      )}
       {item.fields.map(field => {
         const value = displayAnswer(field, item.answers[field.fieldKey]);
         if (!value) return null;
@@ -1037,12 +1298,12 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
               treatment ? 'shimmer' : 'clipboard-text-outline',
               treatment ? 'Treatment' : field.label,
               value,
-              editable ? () => setStep(treatment ? 0 : 1) : undefined,
+              editable ? () => setStep(treatment ? TREATMENT : ITEM) : undefined,
             )}
           </React.Fragment>
         );
       })}
-      {!!item.notes.trim() && reviewRow('note-text-outline', 'Notes', item.notes.trim(), editable ? () => setStep(1) : undefined)}
+      {!!item.notes.trim() && reviewRow('note-text-outline', 'Notes', item.notes.trim(), editable ? () => setStep(ITEM) : undefined)}
       {!!item.photos.length && (
         <View style={styles.reviewPhotos}>
           {item.photos.map((photo, photoIndex) => (
@@ -1055,6 +1316,12 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
 
   const renderReviewStep = () => (
     <>
+      {!!priceNotice && (
+        <View accessibilityRole="alert" style={styles.priceNotice}>
+          <MaterialCommunityIcons name="tag-arrow-up-outline" size={22} color={CARE.text} />
+          <Text style={styles.priceNoticeText}>{priceNotice}</Text>
+        </View>
+      )}
       {allDraftItems.map((item, index) => {
         const itemCategory = availableCategories.find(entry => String(entry.id) === item.categoryId);
         const isCurrent = index === allDraftItems.length - 1;
@@ -1071,8 +1338,12 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
                   {!!serviceKind && <Image source={ARTWORK[serviceKind]} style={styles.serviceBadgeIcon} resizeMode="contain" />}
                   <Text style={styles.serviceBadgeText}>{serviceType.name}</Text>
                 </View>
+                {(() => {
+                  const price = hasPricing ? itemPriceText(estimate?.items[index]) : undefined;
+                  return price ? <Text style={[styles.reviewItemPrice, price.tone === 'pending' && styles.reviewItemPricePending, price.tone === 'muted' && styles.reviewItemPriceMuted]}>{price.text}</Text> : null;
+                })()}
               </View>
-              <EditButton label={item.itemName || 'item'} onPress={() => setStep(1)} />
+              <EditButton label={item.itemName || 'item'} onPress={() => setStep(ITEM)} />
             </View>
             {!singleItem && <View style={styles.reviewItemAnswers}>{itemAnswerRows(item, isCurrent)}</View>}
           </View>
@@ -1081,21 +1352,36 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
 
       <View style={styles.sectionCard}>
         {singleItem && itemAnswerRows(currentItem, true)}
-        {reviewRow(pickup ? 'truck-outline' : 'store-outline', 'Handover', pickup ? 'Pickup requested' : 'I’ll drop it off', () => setStep(2))}
-        {reviewRow('account-check-outline', 'Partner contact', consent ? 'Allowed' : 'Off', () => setStep(2))}
+        {reviewRow(pickup ? 'truck-outline' : 'store-outline', 'Handover', pickup ? 'Pickup requested' : 'I’ll drop it off', () => setStep(DETAILS))}
+        {reviewRow('account-check-outline', 'Partner contact', consent ? 'Allowed' : 'Off', () => setStep(DETAILS))}
       </View>
 
       <View style={styles.sectionCard}>
-        <SectionHeading icon="account-outline" title="Your details" onEdit={() => setStep(2)} />
+        <SectionHeading icon="account-outline" title="Your details" onEdit={() => setStep(DETAILS)} />
         {reviewRow('account-outline', 'Name', name.trim())}
         {reviewRow('phone-outline', 'Mobile', `+91 ${mobile}`)}
         {reviewRow('map-marker-outline', 'Address', `${city.trim()} - ${pin}`)}
         {!!customerNotes.trim() && reviewRow('note-text-outline', 'Notes', customerNotes.trim())}
       </View>
 
+      {hasPricing && (
+        <View style={styles.sectionCard}>
+          <SectionHeading icon="tag-outline" title="Price estimate" />
+          {estimate ? (
+            <PricingBreakdown rows={estimateRows(estimate, estimate.items, itemLabels)} notes={estimate.completenessNotes} disclaimer={null} />
+          ) : (
+            <Text style={common.muted}>{estimateUpdating ? 'Updating estimate…' : estimateHeadline(null).placeholder}</Text>
+          )}
+        </View>
+      )}
+
       <View style={styles.infoStrip}>
         <MaterialCommunityIcons name="information-outline" size={22} color={lightPalette.selectedBorder} />
-        <Text style={styles.infoText}>We’ll contact you with a quote.</Text>
+        <Text style={styles.infoText}>
+          {hasPricing
+            ? 'Prices are estimates. Our team confirms the final quote on call. No reward coins are deducted now.'
+            : 'We’ll contact you with a quote.'}
+        </Text>
       </View>
 
       {uncertain && (
@@ -1121,7 +1407,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
 
   const continueStep = () => {
     setMessage('');
-    if (step === 0 && validateTreatments()) {
+    if (step === TREATMENT && validateTreatments()) {
       if (!category || !fields) return;
       setErrors({});
       setCurrentItem(previous => ({
@@ -1129,18 +1415,26 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
         categoryId: String(category.id),
         fields,
       }));
-      setStep(1);
-    } else if (step === 1 && validateItem()) {
+      setStep(hasServiceStep ? SERVICE : ITEM);
+    } else if (step === SERVICE && validateService()) {
       setErrors({});
-      setStep(2);
-    } else if (step === 2 && validateContact()) {
+      setStep(ITEM);
+    } else if (step === ITEM && validateItem()) {
       setErrors({});
-      setStep(3);
-    } else if (step === 3) {
+      setStep(DETAILS);
+    } else if (step === DETAILS && validateContact()) {
+      setErrors({});
+      setStep(REVIEW);
+    } else if (step === REVIEW) {
       submit();
     }
   };
-  const footerLabel = step === 3 ? 'Submit enquiry' : step === 2 ? 'Review enquiry' : 'Continue';
+  const goBack = () => {
+    if (step === TREATMENT) navigation.goBack();
+    else if (step === ITEM && !hasServiceStep) setStep(TREATMENT);
+    else setStep(current => current - 1);
+  };
+  const footerLabel = step === REVIEW ? 'Submit enquiry' : step === DETAILS ? 'Review enquiry' : 'Continue';
   const isFormLoading = !!category && form.isLoading;
   const uploadsInProgress = [...savedItems, currentItem].some(item => item.photos.some(photo => photo.status === 'uploading'));
   const footerDisabled = pending || isFormLoading || !category || !!form.isError || uploadsInProgress || (uncertain && !checked);
@@ -1148,9 +1442,9 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
   return (
     <Page
       title={STEP_TITLES[step]}
-      steps={STEP_LABELS}
-      currentStep={step}
-      back={() => step === 0 ? navigation.goBack() : setStep(current => current - 1)}
+      steps={hasServiceStep ? STEP_LABELS : STEP_LABELS.filter((_, index) => index !== SERVICE)}
+      currentStep={hasServiceStep || step < SERVICE ? step : step - 1}
+      back={goBack}
     >
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
         <ScrollView
@@ -1163,13 +1457,26 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
             ? <View accessibilityLabel="Loading enquiry form" style={styles.formSkeleton}><ActivityIndicator color={visualColors.c8A6A1C} /><View style={styles.skeletonBlock} /><View style={styles.skeletonBlock} /></View>
             : form.isError
               ? <View style={styles.formError}><Text style={common.text}>We couldn’t load the item details.</Text><TouchableOpacity accessibilityRole="button" onPress={() => form.refetch()} style={styles.checkButton}><Text style={styles.addItemText}>Try again</Text></TouchableOpacity></View>
-              : step === 0 ? renderTreatmentStep() : step === 1 ? renderItemStep() : step === 2 ? renderContactStep() : renderReviewStep()}
+              : step === TREATMENT ? renderTreatmentStep()
+                : step === SERVICE ? renderServiceStep()
+                  : step === ITEM ? renderItemStep()
+                    : step === DETAILS ? renderContactStep() : renderReviewStep()}
         </ScrollView>
         <View onLayout={event => setFooterHeight(event.nativeEvent.layout.height)} style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           <View style={[styles.footerInner, { width: contentWidth }]}>
             {message ? <ErrorBanner message={message} /> : null}
-            {step === 3 && allDraftItems.length > 1 && <Text style={styles.footerSummary}>{allDraftItems.length} items · {pickup ? 'Pickup requested' : 'Drop-off'}</Text>}
-            {step === 3 ? (
+            {hasPricing && !form.isError && step !== SERVICE && (
+              <EstimateBar
+                estimate={estimate}
+                items={estimate?.items}
+                labels={itemLabels}
+                loading={estimateUpdating}
+                failed={estimateQuery.isError}
+                onRetry={() => estimateQuery.refetch()}
+              />
+            )}
+            {step === REVIEW && allDraftItems.length > 1 && <Text style={styles.footerSummary}>{allDraftItems.length} items · {pickup ? 'Pickup requested' : 'Drop-off'}</Text>}
+            {step === REVIEW ? (
               <PrimaryButton testID="submit-enquiry" label={footerLabel} loading={pending} disabled={footerDisabled} onPress={continueStep} />
             ) : (
               <PrimaryButton label={footerLabel} disabled={footerDisabled} onPress={continueStep} />
@@ -1205,6 +1512,21 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
   stepTitle: { color: CARE.text, fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.4 },
   stepSubtitle: { color: CARE.muted, fontSize: 14.5, lineHeight: 20, marginTop: 4 },
   noOptions: { marginTop: 16 },
+  priceSection: { marginTop: 0 },
+  treatmentSummary: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 18, borderRadius: 16, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card },
+  treatmentSummaryIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: CARE.accent, alignItems: 'center', justifyContent: 'center' },
+  treatmentSummaryCopy: { flex: 1 },
+  treatmentSummaryLabel: { color: CARE.muted, fontSize: 12.5, fontWeight: '600' },
+  treatmentSummaryValue: { color: CARE.text, fontSize: 15, lineHeight: 20, fontWeight: '700', marginTop: 2 },
+  serviceOptions: { gap: 10, marginTop: 14 },
+  addOnHeading: { color: CARE.text, fontSize: 17, fontWeight: '700', marginTop: 22 },
+  onEnquiryCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, backgroundColor: CARE.surfaceSoft },
+  onEnquiryText: { flex: 1, color: CARE.muted, fontSize: 13.5, lineHeight: 19 },
+  priceNotice: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: CARE.info, borderWidth: 1, borderColor: CARE.selectedBorder, marginBottom: 12 },
+  priceNoticeText: { flex: 1, color: CARE.text, fontSize: 14.5, lineHeight: 20, fontWeight: '600' },
+  reviewItemPrice: { color: CARE.text, fontSize: 14.5, fontWeight: '800', marginTop: 2 },
+  reviewItemPricePending: { color: '#B7791F', fontWeight: '600' },
+  reviewItemPriceMuted: { color: CARE.muted, fontWeight: '600' },
 
   treatmentOptions: { gap: 10, marginTop: 16, marginBottom: 8 },
   treatmentCard: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 88, paddingVertical: 12, paddingLeft: 12, paddingRight: 14, borderRadius: 18, borderWidth: 1.5, borderColor: CARE.border, backgroundColor: CARE.card },
