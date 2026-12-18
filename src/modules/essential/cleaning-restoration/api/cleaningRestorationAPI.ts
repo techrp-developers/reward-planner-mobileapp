@@ -276,7 +276,42 @@ export type CustomerEnquiryDetail = {
   }[];
   pricingSummary?: PricingSummary | null;
   pricingDisplayText?: string | null;
+  /** The final bill staff entered after the service (null until then). */
+  finalBill?: EnquiryBill | null;
+  /** True while the bill is waiting for the customer's payment. */
+  canPay?: boolean;
 };
+
+/** The final bill. Every amount is set by the server; 1 coin = ₹1. */
+export type EnquiryBill = {
+  enquiryId: string;
+  enquiryNo?: string;
+  status: string;
+  billAvailable: boolean;
+  message?: string;
+  canPay?: boolean;
+  billVersion?: number;
+  currency?: string;
+  items?: { id: string; categoryName?: string; itemName?: string; quantity?: number; finalPrice: number; maxCoins?: number }[];
+  pickupFee?: number;
+  totalAmount?: number;
+  /** The most coins this bill accepts. */
+  maxCoins?: number;
+  walletBalance?: number;
+  /** The coins this customer can actually use now (bill limit and balance). */
+  applicableCoins?: number;
+  payableWithMaxCoins?: number;
+  note?: string | null;
+  billedAt?: string | null;
+  paidAt?: string | null;
+  payment?: { id: string; coinsUsed: number; payableAmount: number; paymentId?: string | null; paidAt?: string | null; method?: string } | null;
+};
+
+export type EnquiryPaymentOrder =
+  | { paymentRequired: true; key: string; orderId: string; amount: number; currency?: string; coinsUsed: number; enquiryId: string }
+  | { paymentRequired: false; status: string; coinsUsed: number; amount: 0; enquiryId: string };
+
+export type RazorpaySuccess = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 
 export type UploadedPhoto = { reference: string; url: string };
 
@@ -533,6 +568,45 @@ export function getCleaningRestorationError(error: unknown): {
     errors: candidate?.response?.data?.errors,
     data: candidate?.response?.data?.data,
   };
+}
+
+/** The final bill, wallet balance and the coins this customer can use. */
+export async function getEnquiryBill(enquiryId: string): Promise<EnquiryBill> {
+  const response = await api.get(`${CLEANING_RESTORATION_API_ROOT}/enquiries/${segment(enquiryId)}/bill`);
+  const data = response.data?.data;
+  if (response.data?.success !== true || !data || typeof data !== 'object') {
+    throw responseError(response, 'The bill could not be loaded.');
+  }
+  return data as EnquiryBill;
+}
+
+/**
+ * Starts a payment. Only the coins to use and the bill version are sent: the
+ * server works out the amount. With coins covering the whole bill it is paid
+ * at once and no Razorpay order is returned.
+ */
+export async function createEnquiryPaymentOrder(
+  enquiryId: string,
+  body: { coinsToUse: number; billVersion?: number },
+): Promise<EnquiryPaymentOrder> {
+  const response = await api.post(`${CLEANING_RESTORATION_API_ROOT}/enquiries/${segment(enquiryId)}/payment/order`, body);
+  const data = response.data?.data;
+  const valid = response.data?.success === true && data && typeof data === 'object' && (
+    data.paymentRequired === false ||
+    (data.paymentRequired === true && typeof data.key === 'string' && !!data.key && typeof data.orderId === 'string' && !!data.orderId && Number(data.amount) > 0)
+  );
+  if (!valid) throw responseError(response, 'The payment could not be started.');
+  return data as EnquiryPaymentOrder;
+}
+
+/** Sends Razorpay's signed result to the server, which checks it and marks the enquiry paid. */
+export async function verifyEnquiryPayment(enquiryId: string, body: RazorpaySuccess): Promise<{ status: string; paymentId?: string }> {
+  const response = await api.post(`${CLEANING_RESTORATION_API_ROOT}/enquiries/${segment(enquiryId)}/payment/verify`, body);
+  const data = response.data?.data;
+  if (response.data?.success !== true || data?.status !== 'PAID') {
+    throw responseError(response, 'The payment could not be confirmed.');
+  }
+  return data;
 }
 
 export async function submitEnquiry(payload: EnquiryPayload): Promise<EnquiryResult> {

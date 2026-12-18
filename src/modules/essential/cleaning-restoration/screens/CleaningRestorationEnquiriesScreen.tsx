@@ -32,6 +32,8 @@ export function friendlyStatus(status: string, statusLabel?: string) {
     NEW: 'Received',
     CONTACTED: 'Our team has contacted you',
     FOLLOW_UP: 'Follow-up scheduled',
+    PAYMENT_PENDING: 'Service complete - payment pending',
+    PAID: 'Paid',
     CLOSED: 'Closed',
     CANCELLED: 'Cancelled',
   };
@@ -40,7 +42,7 @@ export function friendlyStatus(status: string, statusLabel?: string) {
 
 /** A short badge label; the service's long CONTACTED label does not fit a card. */
 export function shortStatus(status: string, statusLabel?: string) {
-  const short: Record<string, string> = { CONTACTED: 'Contacted', FOLLOW_UP: 'Follow-up' };
+  const short: Record<string, string> = { CONTACTED: 'Contacted', FOLLOW_UP: 'Follow-up', PAYMENT_PENDING: 'Payment due', PAID: 'Paid' };
   return short[status.trim().toUpperCase()] || friendlyStatus(status, statusLabel);
 }
 
@@ -54,7 +56,7 @@ export function EnquiryStatus({ status, statusLabel, compact = false }: { status
   return <EnquiryStatusBadge status={status} label={compact ? shortStatus(status, statusLabel) : friendlyStatus(status, statusLabel)} />;
 }
 
-const EnquiryCard = React.memo(function EnquiryCard({ item, onOpen }: { item: CustomerEnquiry; onOpen: (id: string) => void }) {
+const EnquiryCard = React.memo(function EnquiryCard({ item, onOpen, onPay }: { item: CustomerEnquiry; onOpen: (id: string) => void; onPay: (id: string) => void }) {
   const { styles, CARE } = useStyles();
   const first = item.items?.[0];
   const itemCount = typeof item.itemCount === 'number' ? item.itemCount : item.items?.length ?? 0;
@@ -96,6 +98,12 @@ const EnquiryCard = React.memo(function EnquiryCard({ item, onOpen }: { item: Cu
           <Text style={styles.date}>{formatEnquiryDate(item.createdAt)}</Text>
           <View style={styles.badgeWrap}><EnquiryStatus status={item.status} statusLabel={item.statusLabel} compact /></View>
         </View>
+        {String(item.status).toUpperCase() === 'PAYMENT_PENDING' && (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Pay for enquiry ${item.enquiryNo}`} onPress={() => onPay(item.id)} style={({ pressed }) => [styles.payPill, pressed && styles.cardPressed]}>
+            <MaterialCommunityIcons name="lock-outline" size={15} color="#FFFFFF" />
+            <Text style={styles.payPillText}>Pay now</Text>
+          </Pressable>
+        )}
       </View>
     </Pressable>
   );
@@ -138,6 +146,7 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
   );
   const loadError = query.error ? getCleaningRestorationError(query.error).message : undefined;
   const openEnquiry = React.useCallback((enquiryId: string) => navigation.navigate('CleaningRestorationEnquiryDetail', { enquiryId }), [navigation]);
+  const openPayment = React.useCallback((enquiryId: string) => navigation.navigate('CleaningRestorationPayment', { enquiryId }), [navigation]);
 
   return (
     <Page title="My enquiries" back={() => navigation.goBack()}>
@@ -175,7 +184,7 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
           </View>
         ) : visible.length ? (
           <>
-            {visible.map(item => <EnquiryCard key={item.id} item={item} onOpen={openEnquiry} />)}
+            {visible.map(item => <EnquiryCard key={item.id} item={item} onOpen={openEnquiry} onPay={openPayment} />)}
             {query.hasNextPage && (
               <TouchableOpacity accessibilityRole="button" accessibilityState={{ busy: query.isFetchingNextPage }} disabled={query.isFetchingNextPage} onPress={() => query.fetchNextPage()} style={styles.loadMore}>
                 {query.isFetchingNextPage ? <ActivityIndicator color={CARE.text} /> : <Text style={styles.retryText}>Load more enquiries</Text>}
@@ -231,6 +240,8 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   referenceLabel: { color: CARE.muted, fontSize: 10.5, letterSpacing: 1, fontWeight: '700', marginTop: 8 },
   referenceValue: { color: CARE.text, fontSize: 16, lineHeight: 21, fontWeight: '700', marginTop: 1 },
   price: { color: CARE.text, fontSize: 13.5, fontWeight: '700', marginTop: 4 },
+  payPill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 36, marginTop: 10, paddingHorizontal: 14, borderRadius: 999, backgroundColor: '#111111' },
+  payPillText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
   priceMuted: { color: CARE.muted, fontWeight: '600' },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   date: { color: CARE.muted, fontSize: 13.5 },

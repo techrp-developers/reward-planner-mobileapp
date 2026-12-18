@@ -5,12 +5,22 @@ export type EnquiryStage = { title: string; state: 'done' | 'current' | 'upcomin
 /**
  * An enquiry's progress, from its status alone (the customer view has no
  * activity log). The service's statuses are NEW, CONTACTED, FOLLOW_UP,
- * CLOSED and CANCELLED. A stage is done only once the status has passed it.
+ * PAYMENT_PENDING, PAID, CLOSED and CANCELLED. A stage is done only once the status has passed it.
  */
 export function enquiryStages(status: string, statusLabel?: string): EnquiryStage[] {
   const code = status.trim().toUpperCase();
   const received: EnquiryStage = { title: 'Enquiry received', state: 'done' };
   if (code === 'CANCELLED') return [received, { title: 'Enquiry cancelled', state: 'done', tone: 'error' }];
+  if (code === 'PAYMENT_PENDING' || code === 'PAID') {
+    const paid = code === 'PAID';
+    return [
+      received,
+      { title: 'Our team contacted you', state: 'done' },
+      { title: 'Service completed', state: 'done' },
+      { title: paid ? 'Payment received' : 'Payment pending', state: paid ? 'done' : 'current' },
+      { title: paid ? 'Delivery and closure' : 'Enquiry closed', state: paid ? 'current' : 'upcoming' },
+    ];
+  }
   if (!['NEW', 'CONTACTED', 'FOLLOW_UP', 'CLOSED'].includes(code)) {
     return [received, { title: `Current status: ${statusLabel || code.replace(/_/g, ' ').toLowerCase()}`, state: 'current' }];
   }

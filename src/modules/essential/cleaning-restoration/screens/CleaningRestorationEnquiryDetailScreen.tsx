@@ -1,6 +1,6 @@
 import { createCareStyles, isFinalStatus, lightPalette } from '../theme/cleaningRestorationTokens';
 import React from 'react';
-import { ActivityIndicator, Clipboard, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Clipboard, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -14,7 +14,8 @@ import ServiceArtwork from '../components/ServiceArtwork';
 import { Page, useCommonStyles } from '../components/CleaningRestorationShared';
 import { enquiryStages, type EnquiryStage } from '../utils/cleaningRestorationPresentation';
 import { PricingBreakdown, estimateRows } from '../components/CleaningRestorationPricing';
-import { estimateHeadline } from '../utils/cleaningRestorationPricing';
+import { estimateHeadline, formatRupees } from '../utils/cleaningRestorationPricing';
+import { isBillPaid } from '../utils/cleaningRestorationPayment';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiryDetail'>;
 type Stage = EnquiryStage;
@@ -201,6 +202,38 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
     );
   };
 
+  const renderPayment = (data: CustomerEnquiryDetail) => {
+    const bill = data.finalBill;
+    const status = String(data.status || '').toUpperCase();
+    const openPayment = () => navigation.navigate('CleaningRestorationPayment', { enquiryId: String(data.id || route.params.enquiryId) });
+    if (isBillPaid(bill) || status === 'PAID') {
+      return (
+        <Pressable accessibilityRole="button" accessibilityLabel="Payment received. View receipt" onPress={openPayment} style={({ pressed }) => [styles.payCard, styles.paidCard, pressed && styles.pressed]}>
+          <View style={[styles.payIcon, styles.paidIcon]}><MaterialCommunityIcons name="check-decagram" size={22} color="#FFFFFF" /></View>
+          <View style={styles.payCopy}>
+            <Text style={styles.payTitle}>Payment received</Text>
+            <Text style={styles.payText}>{bill?.payment ? `${formatRupees(bill.payment.payableAmount)} paid${bill.payment.coinsUsed ? ` + ${bill.payment.coinsUsed} coins` : ''}` : 'Thank you for your payment'}</Text>
+          </View>
+          <Text style={styles.payLink}>Receipt</Text>
+        </Pressable>
+      );
+    }
+    if (!data.canPay && status !== 'PAYMENT_PENDING') return null;
+    const amount = bill?.payableWithMaxCoins ?? bill?.totalAmount;
+    return (
+      <View style={[styles.payCard, styles.dueCard]}>
+        <View style={styles.payIcon}><MaterialCommunityIcons name="receipt-text-check-outline" size={22} color="#111111" /></View>
+        <View style={styles.payCopy}>
+          <Text style={styles.payTitle}>Service complete</Text>
+          <Text style={styles.payText}>{typeof bill?.totalAmount === 'number' ? `Final bill ${formatRupees(bill.totalAmount)}${amount !== undefined && amount < bill.totalAmount ? ` · pay ${formatRupees(amount)} with coins` : ''}` : 'Your final bill is ready'}</Text>
+        </View>
+        <Pressable testID="open-payment" accessibilityRole="button" accessibilityLabel="Pay now" onPress={openPayment} style={({ pressed }) => [styles.payButton, pressed && styles.pressed]}>
+          <Text style={styles.payButtonText}>Pay now</Text>
+        </Pressable>
+      </View>
+    );
+  };
+
   return (
     <Page title="Enquiry details" back={() => navigation.goBack()}>
       <ScrollView contentContainerStyle={[common.body, styles.content, { width: contentWidth }]} refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} />}>
@@ -220,6 +253,7 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
         ) : query.data ? (
           <>
             {renderSummary(query.data)}
+            {renderPayment(query.data)}
             {renderProgress(query.data)}
             {renderService(query.data)}
             {(query.data.pricingSummary !== undefined || !!query.data.pricingDisplayText) && renderPricing(query.data)}
@@ -258,6 +292,18 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
 
   card: { padding: 16, marginBottom: 12, borderRadius: 18, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card },
   cardTitle: { color: CARE.text, fontSize: 18, lineHeight: 24, fontWeight: '700', marginBottom: 10 },
+  payCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 12, borderRadius: 18 },
+  dueCard: { backgroundColor: '#FFF3CF' },
+  paidCard: { backgroundColor: '#DDF3EE' },
+  pressed: { opacity: 0.85 },
+  payIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: CARE.accent, alignItems: 'center', justifyContent: 'center' },
+  paidIcon: { backgroundColor: '#0F7560' },
+  payCopy: { flex: 1 },
+  payTitle: { color: '#111111', fontSize: 16, fontWeight: '800' },
+  payText: { color: '#4B4F58', fontSize: 13, lineHeight: 18, marginTop: 2 },
+  payLink: { color: '#0F7560', fontSize: 14, fontWeight: '700' },
+  payButton: { minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#111111', alignItems: 'center', justifyContent: 'center' },
+  payButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
 
   stage: { flexDirection: 'row', gap: 12 },
   stageRail: { width: 24, alignItems: 'center' },

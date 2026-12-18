@@ -49,6 +49,22 @@ describe('resolveNotificationTarget', () => {
       .toEqual({ screen: 'ServiceOrderDetail', params: { parent_order_id: 'SO-7' } });
   });
 
+  it('opens the Cleaning & Restoration bill for a payment request, otherwise the enquiry', () => {
+    const payment = resolveNotificationTarget({
+      ...base, type: 'clean_restoration_payment_requested', referenceType: 'clean_restoration_enquiry', referenceId: '31',
+      actionUrl: '/essential/clean-and-restoration/enquiries/31',
+    });
+    expect(payment).toEqual(expect.objectContaining({
+      route: 'ServiceStack', destinationType: 'clean_restoration_enquiry', isFallback: false,
+      params: { screen: 'CleaningRestorationPayment', params: { enquiryId: '31' } },
+    }));
+    expect(resolveNotificationTarget({ ...base, type: 'clean_restoration_paid', referenceType: 'clean_restoration_enquiry', referenceId: '31' }).params)
+      .toEqual({ screen: 'CleaningRestorationEnquiryDetail', params: { enquiryId: '31' } });
+    expect(resolveNotificationTarget({ ...base, actionUrl: '/essential/clean-and-restoration/enquiries/8' }).params)
+      .toEqual({ screen: 'CleaningRestorationEnquiryDetail', params: { enquiryId: '8' } });
+    expect(resolveNotificationTarget({ ...base, referenceType: 'clean_restoration_enquiry', referenceId: 'abc' }).isFallback).toBe(true);
+  });
+
   it('maps backend screen hints and exact action urls', () => {
     expect(resolveNotificationTarget({ ...base, actionUrl: '/wallet' }).route).toBe('WalletHistory');
     expect(resolveNotificationTarget({ ...base, screen: 'BbpsHome' }).route).toBe('BBPSHomeStack');

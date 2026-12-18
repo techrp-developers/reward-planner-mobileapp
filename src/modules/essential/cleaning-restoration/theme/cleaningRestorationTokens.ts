@@ -21,6 +21,8 @@ export const statusColors = {
   NEW: { background: '#FFF1C7', text: '#7A5A00' },
   CONTACTED: { background: '#E3F0FC', text: '#1F5F99' },
   FOLLOW_UP: { background: '#EEE8F8', text: '#5B3F8C' },
+  PAYMENT_PENDING: { background: '#FFE9D6', text: '#A04B00' },
+  PAID: { background: '#DDF3EE', text: '#0F7560' },
   CLOSED: { background: '#E6F4EA', text: '#23864B' },
   CANCELLED: { background: '#FDECEA', text: '#B42318' },
 };

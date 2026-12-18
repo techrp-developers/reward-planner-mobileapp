@@ -214,6 +214,19 @@ export function resolveNotificationTarget(item: RoutableNotification): Notificat
     });
   }
 
+  // Cleaning & Restoration enquiries: reference_id is the enquiry id. A
+  // payment request opens the bill; any other update opens the enquiry.
+  const cleanRestorationMatch = actionUrl.match(/\/clean-and-restoration\/enquiries\/(\d+)/);
+  const cleanRestorationId = positiveId(
+    cleanRestorationMatch?.[1] || (item.referenceType === "clean_restoration_enquiry" ? referenceId : ""),
+  );
+  if (cleanRestorationId) {
+    const enquiryId = String(cleanRestorationId);
+    return target("ServiceStack", "clean_restoration_enquiry", item.type === "clean_restoration_payment_requested"
+      ? { screen: "CleaningRestorationPayment", params: { enquiryId } }
+      : { screen: "CleaningRestorationEnquiryDetail", params: { enquiryId } });
+  }
+
   const ecommerceOrderMatch = actionUrl.match(/^\/orders\/order-details\/(\d+)$/);
   if (ecommerceOrderMatch?.[1]) {
     return target("OrderConfirmedScreen", "order", { order_id: Number(ecommerceOrderMatch[1]) });

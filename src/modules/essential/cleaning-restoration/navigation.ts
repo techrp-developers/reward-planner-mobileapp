@@ -28,4 +28,6 @@ export type CleaningRestorationParamList = {
   };
   CleaningRestorationEnquiries: undefined;
   CleaningRestorationEnquiryDetail: { enquiryId: string };
+  /** Pay the final bill once the service is complete. */
+  CleaningRestorationPayment: { enquiryId: string };
 };
