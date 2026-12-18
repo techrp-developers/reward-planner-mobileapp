@@ -56,7 +56,7 @@ export type HomeStackParamList = {
     content_id?: number;
   };
 
-  OrderConfirm: { order_id?: number; items?: any[]; total?: number; preview?: boolean; previewImage?: string };
+  OrderConfirm: { order_id?: number; items?: any[]; total?: number };
   MyOrder: undefined;
   BuyNow: undefined;
   PrivacyPolicy: undefined;

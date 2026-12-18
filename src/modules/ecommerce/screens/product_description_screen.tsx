@@ -544,15 +544,7 @@ export default function
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ProductHead />
 
-      {__DEV__ && (
-        <TouchableOpacity
-          accessibilityRole="button"
-          onPress={() => navigation.navigate('OrderConfirm', { preview: true, previewImage: images[0] })}
-          style={[styles.previewButton, { backgroundColor: theme.card, borderColor: theme.border }]}
-        >
-          <Text style={[styles.previewButtonText, { color: theme.text }]}>Preview order summary · Sample data</Text>
-        </TouchableOpacity>
-      )}
+
 
       <ScrollView contentContainerStyle={[styles.content, { backgroundColor: theme.background, paddingBottom: stickyCTA.scrollContentPaddingBottom }]}>
 
@@ -672,8 +664,6 @@ export default function
 }
 
 const styles = StyleSheet.create({
-  previewButton: { marginHorizontal: 16, marginVertical: 8, padding: 12, borderRadius: 24, borderWidth: 1, alignItems: 'center' },
-  previewButtonText: { fontSize: 13, fontWeight: '600' },
   container: {
     flex: 1,
     backgroundColor: "#FFFFFF",

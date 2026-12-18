@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useRoute } from "@react-navigation/native";
 import OrderReceipt from "./OrderReceipt";
 import { useAppTheme } from "../../../theme/ThemeContext";
 import ReturnHomeButton from './ReturnHomeButton';
@@ -19,25 +19,10 @@ import { fetchOrderReceipt } from "../../ecommerce/api/OrderApi";
 
 const { height } = Dimensions.get("window");
 
-// Local UI fixture only; never sent to checkout or payment APIs.
-const PREVIEW_RECEIPT = {
-  orderId: 'DEMO-1001',
-  status: 'confirmed',
-  orderDate: '17 Dec 2026',
-  expectedDeliveryDate: '22 Dec 2026',
-  username: 'Sample Customer',
-  address: { line1: 'Flat 12, Sample Residency', line2: 'Sample Road', city: 'Pune', state: 'Maharashtra', zipcode: '411048' },
-  items: [{ product_name: 'Sample Product', image: '', quantity: 1, price: 1299, final_price: 1299 }],
-  bill: { item_total: 1299, delivery_fee: 50, reward_discount: 0, order_total: 1349 },
-  rewards: { earned: 65, used: 0 },
-};
-
 export default function OrderConfirmScreen() {
-  const navigation = useNavigation();
   const { theme, isDark } = useAppTheme();
   const route = useRoute<any>();
-  const { order_id, previewImage } = route.params ?? {};
-  const isPreview = __DEV__ && route.params?.preview === true;
+  const { order_id } = route.params ?? {};
 
   const [showReceipt, setShowReceipt] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -47,11 +32,6 @@ export default function OrderConfirmScreen() {
 
   /* ---------------- LOAD RECEIPT ---------------- */
   const loadReceipt = useCallback(async () => {
-    if (isPreview) {
-      setReceipt({ ...PREVIEW_RECEIPT, items: [{ ...PREVIEW_RECEIPT.items[0], image: previewImage || '' }] });
-      setLoading(false);
-      return;
-    }
     try {
       const res = await fetchOrderReceipt(order_id);
       if (res?.success) {
@@ -62,7 +42,7 @@ export default function OrderConfirmScreen() {
     } finally {
       setLoading(false);
     }
-  }, [isPreview, order_id, previewImage]);
+  }, [order_id]);
 
   useEffect(() => {
     loadReceipt();
@@ -91,15 +71,10 @@ export default function OrderConfirmScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
       <View style={[styles.header, { borderBottomColor: theme.border }]}>
-        <View style={styles.headerSide}>
-          {isPreview && <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
-            <MaterialCommunityIcons name="chevron-left" size={26} color={theme.text} />
-          </Pressable>}
-        </View>
+        <View style={styles.headerSide} />
         <Text style={[styles.headerTitle, { color: theme.text }]}>Order summary</Text>
         <ReturnHomeButton />
       </View>
-      {isPreview && <Text style={[styles.previewLabel, { color: theme.secondaryText }]}>Sample order preview</Text>}
       {loading ? (
         <View style={styles.center}><ActivityIndicator color={theme.text} /></View>
       ) : !receipt ? (
@@ -140,9 +115,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   headerSide: { width: 44 },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700' },
-  previewLabel: { textAlign: 'center', fontSize: 11, paddingTop: 6 },
   body: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
   confirmation: { alignItems: 'center', paddingHorizontal: 20, paddingVertical: 18, gap: 8 },
