@@ -1,3 +1,4 @@
+import { orderSavings } from '../../utils/orderSavings'
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../utils/formatMoney';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -376,7 +377,6 @@ export default function WithoutAddress() {
         <BillDetailsCard
           cartTotal={cartSummary.cartTotal}
           finalPayable={cartSummary.finalPayable}
-          totalRewardEarn={cartSummary.totalRewardEarn}
           totalRedeemed={cartSummary.totalRedeemed}
           useRewards={rewardsEnabled}
           onUseRewardsChange={setUseRewards}
@@ -393,10 +393,17 @@ export default function WithoutAddress() {
     cartSummary.cartTotal,
     cartSummary.finalPayable,
     cartSummary.totalRedeemed,
-    cartSummary.totalRewardEarn,
     rewardCoinsAvailable,
     rewardsEnabled,
   ])
+
+  const totalSavings = orderSavings(items, rewardsEnabled ? cartSummary.totalRedeemed : 0)
+
+  const savedPill = totalSavings > 0 ? (
+    <View style={styles.savedPill}>
+      <Text style={styles.savedText}>You saved {formatMoney(totalSavings)}</Text>
+    </View>
+  ) : null
 
   if (!loading && items.length === 0) {
     return (
@@ -423,7 +430,7 @@ export default function WithoutAddress() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ProductHeadColor title="Review Order" showSearch={false} onBackPress={() => navigation.goBack()} />
+      <ProductHeadColor title="Review Order" showSearch={false} rightContent={savedPill} onBackPress={() => navigation.goBack()} />
 
       <FlatList
         data={items}
@@ -441,6 +448,11 @@ export default function WithoutAddress() {
       />
 
       <StickyBottomCTA bottomOffset={0} onLayout={stickyCTA.onCtaLayout}>
+        {cartSummary.totalRewardEarn > 0 && (
+          <Text style={{ color: theme.text, backgroundColor: theme.card, fontSize: 13, textAlign: 'center', paddingVertical: 6 }}>
+            You'll earn {cartSummary.totalRewardEarn} Reward Points (1 RP = ₹1)
+          </Text>
+        )}
       <View style={[styles.bottomBar, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.navigate('AddressSelect')}>
           <LinearGradient colors={['#8665FF', '#5B47A3']} style={styles.button}>
@@ -468,6 +480,8 @@ export default function WithoutAddress() {
 }
 
 const styles = StyleSheet.create({
+  savedPill: { backgroundColor: '#D7F5DE', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 },
+  savedText: { color: '#15803D', fontSize: 11, fontWeight: '800' },
   container: {
     flex: 1, backgroundColor: '#F9FAFB',
   },

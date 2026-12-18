@@ -1,3 +1,4 @@
+import { orderSavings } from '../../utils/orderSavings'
 import { useTranslation } from 'react-i18next';
 import React, {
   useState,
@@ -1398,11 +1399,7 @@ export default function OrderStepUI() {
     );
   }
 
-  const totalSavings = items.reduce((sum: number, it: any) => {
-    const mrp = Number(String(it?.mrp ?? 0).replace(/[^\d.]/g, '')) || 0;
-    const price = Number(String(it?.price ?? it?.sale_price ?? 0).replace(/[^\d.]/g, '')) || 0;
-    return sum + (mrp > price ? (mrp - price) * Number(it?.quantity || 1) : 0);
-  }, 0);
+  const totalSavings = orderSavings(items, useRewards ? cartSummary.reward.redeemCoins : 0);
 
   if (isEmptyCheckoutState) {
     return (
@@ -1555,7 +1552,6 @@ export default function OrderStepUI() {
             cartTotal={cartSummary.productTotal}
             finalPayable={cartSummary.payableAmount}
             totalRedeemed={cartSummary.reward.redeemCoins}
-            totalRewardEarn={cartSummary.reward.earnCoins}
             shippingCharges={cartSummary.shippingTotal}
             shippingLabel="Shipping Fee"
             handlingFees={0}

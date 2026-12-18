@@ -1,3 +1,4 @@
+import { orderSavings } from '../../utils/orderSavings'
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../utils/formatMoney';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -385,14 +386,7 @@ export default function WithAddress() {
     return String(item?.cart_item_id ?? item?.id ?? index)
   }, [])
 
-  const totalSavings = useMemo(
-    () =>
-      items.reduce((sum: number, it: any) => {
-        const diff = Number(it?.mrp || 0) - Number(it?.sale_price || 0)
-        return sum + (diff > 0 ? diff * Number(it?.quantity || 1) : 0)
-      }, 0),
-    [items]
-  )
+  const totalSavings = orderSavings(items, rewardsEnabled ? cartSummary.totalRedeemed : 0)
 
   const savedPill = totalSavings > 0 ? (
     <View style={styles.savedPill}>
@@ -445,7 +439,6 @@ export default function WithAddress() {
         <BillDetailsCard
           cartTotal={cartSummary.cartTotal}
           finalPayable={cartSummary.finalPayable}
-          totalRewardEarn={cartSummary.totalRewardEarn}
           totalRedeemed={cartSummary.totalRedeemed}
           useRewards={rewardsEnabled}
           onUseRewardsChange={setUseRewards}
@@ -462,7 +455,6 @@ export default function WithAddress() {
     cartSummary.cartTotal,
     cartSummary.finalPayable,
     cartSummary.totalRedeemed,
-    cartSummary.totalRewardEarn,
     // showAllCoupons,
     rewardCoinsAvailable,
     rewardsEnabled,
