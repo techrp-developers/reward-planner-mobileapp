@@ -15,7 +15,7 @@ import { Page, useCommonStyles } from '../components/CleaningRestorationShared';
 import { enquiryStages, type EnquiryStage } from '../utils/cleaningRestorationPresentation';
 import { PricingBreakdown, estimateRows } from '../components/CleaningRestorationPricing';
 import { estimateHeadline, formatRupees } from '../utils/cleaningRestorationPricing';
-import { isBillPaid } from '../utils/cleaningRestorationPayment';
+import { canShowPayNow, isBillPaid, isEnquiryPaid } from '../utils/cleaningRestorationPayment';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiryDetail'>;
 type Stage = EnquiryStage;
@@ -204,9 +204,8 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
 
   const renderPayment = (data: CustomerEnquiryDetail) => {
     const bill = data.finalBill;
-    const status = String(data.status || '').toUpperCase();
     const openPayment = () => navigation.navigate('CleaningRestorationPayment', { enquiryId: String(data.id || route.params.enquiryId) });
-    if (isBillPaid(bill) || status === 'PAID') {
+    if (isEnquiryPaid(data) || isBillPaid(bill)) {
       return (
         <Pressable accessibilityRole="button" accessibilityLabel="Payment received. View receipt" onPress={openPayment} style={({ pressed }) => [styles.payCard, styles.paidCard, pressed && styles.pressed]}>
           <View style={[styles.payIcon, styles.paidIcon]}><MaterialCommunityIcons name="check-decagram" size={22} color="#FFFFFF" /></View>
@@ -218,7 +217,8 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
         </Pressable>
       );
     }
-    if (!data.canPay && status !== 'PAYMENT_PENDING') return null;
+    // Pay Now only for a saved bill the server says is open for payment, never from the status alone.
+    if (!bill || !canShowPayNow(data)) return null;
     const amount = bill?.payableWithMaxCoins ?? bill?.totalAmount;
     return (
       <View style={[styles.payCard, styles.dueCard]}>

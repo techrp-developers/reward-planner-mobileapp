@@ -4,7 +4,7 @@
  * (`applicableCoins`) and using none, and reads the matching amount the
  * server already returned. Nothing here calculates a price.
  */
-import type { EnquiryBill } from '../api/cleaningRestorationAPI';
+import type { EnquiryBill, PaymentState } from '../api/cleaningRestorationAPI';
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
@@ -24,9 +24,22 @@ export function paymentChoice(bill: EnquiryBill | null | undefined, useCoins: bo
   return { coins, payable: coins ? (bill.payableWithMaxCoins as number) : bill.totalAmount, total: bill.totalAmount };
 }
 
-/** Whether the bill has been paid: a PAID status or a recorded payment (a CLOSED enquiry keeps its payment). */
+/** Whether the bill has been paid: the server's PAID payment state, a PAID status or a recorded payment. A CLOSED enquiry alone is never paid. */
 export const isBillPaid = (bill: EnquiryBill | null | undefined) =>
-  !!bill && (bill.status === 'PAID' || !!bill.payment);
+  !!bill && (bill.paymentState === 'PAID' || bill.status === 'PAID' || !!bill.payment);
+
+type PaymentFlags = { canPay?: boolean; paymentState?: PaymentState; status?: string };
+
+/**
+ * Pay Now follows the server: it needs canPay (a saved bill open for payment) and, when the
+ * server sends it, the PAYMENT_PENDING payment state. The service status alone never shows it.
+ */
+export const canShowPayNow = (enquiry: PaymentFlags | null | undefined) =>
+  enquiry?.canPay === true && (enquiry.paymentState === undefined || enquiry.paymentState === 'PAYMENT_PENDING');
+
+/** Paid per the server (payment state or PAID status), never inferred from CLOSED. */
+export const isEnquiryPaid = (enquiry: PaymentFlags | null | undefined) =>
+  enquiry?.paymentState === 'PAID' || String(enquiry?.status || '').toUpperCase() === 'PAID';
 
 /** Razorpay's checkout rejects with code 0 or a cancel/dismiss description when the customer closes it. */
 export function isCheckoutCancelled(error: any) {

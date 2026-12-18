@@ -9,7 +9,7 @@ import {
   verifyEnquiryPayment,
   type EnquiryBill,
 } from '../api/cleaningRestorationAPI';
-import { isBillPaid, isCheckoutCancelled, paymentChoice, paymentErrorMessage } from '../utils/cleaningRestorationPayment';
+import { canShowPayNow, isBillPaid, isCheckoutCancelled, isEnquiryPaid, paymentChoice, paymentErrorMessage } from '../utils/cleaningRestorationPayment';
 import { enquiryStages } from '../utils/cleaningRestorationPresentation';
 
 jest.mock('../../../common/auth/api/axios', () => ({
@@ -71,6 +71,28 @@ describe('payment helpers', () => {
     expect(paymentErrorMessage('BILL_CHANGED')).toMatch(/bill was updated/);
     expect(paymentErrorMessage('RAZORPAY_LIVE_BLOCKED')).toMatch(/not available/);
     expect(paymentErrorMessage('SOMETHING', 'Server said no')).toBe('Server said no');
+  });
+});
+
+describe('Pay Now visibility (server state, not the service status)', () => {
+  it.each([
+    ['submitted', { status: 'NEW', canPay: false, paymentState: 'NOT_BILLED' }, false],
+    ['under review', { status: 'CONTACTED', canPay: false, paymentState: 'NOT_BILLED' }, false],
+    ['in progress', { status: 'FOLLOW_UP', canPay: false, paymentState: 'NOT_BILLED' }, false],
+    ['PAYMENT_PENDING status but no saved bill', { status: 'PAYMENT_PENDING', canPay: false, paymentState: 'NOT_BILLED' }, false],
+    ['PAYMENT_PENDING status with no canPay field', { status: 'PAYMENT_PENDING' }, false],
+    ['bill saved, payment pending', { status: 'PAYMENT_PENDING', canPay: true, paymentState: 'PAYMENT_PENDING' }, true],
+    ['already paid', { status: 'PAID', canPay: false, paymentState: 'PAID' }, false],
+    ['stale canPay but paid', { status: 'PAYMENT_PENDING', canPay: true, paymentState: 'PAID' }, false],
+    ['older closed enquiry', { status: 'CLOSED', canPay: false, paymentState: 'NOT_BILLED' }, false],
+  ] as const)('%s', (_label, enquiry, expected) => {
+    expect(canShowPayNow(enquiry)).toBe(expected);
+  });
+
+  it('never treats a closed enquiry as paid without the server saying so', () => {
+    expect(isEnquiryPaid({ status: 'CLOSED', paymentState: 'NOT_BILLED' })).toBe(false);
+    expect(isEnquiryPaid({ status: 'CLOSED', paymentState: 'PAID' })).toBe(true);
+    expect(isBillPaid({ ...bill, paymentState: 'PAID' })).toBe(true);
   });
 });
 

@@ -16,9 +16,10 @@ import {
 import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
 import { ErrorBanner, Page, PrimaryButton, useCommonStyles } from '../components/CleaningRestorationShared';
 import { createCareStyles, footerContentPadding, lightPalette } from '../theme/cleaningRestorationTokens';
-import { formatEnquiryDate } from './CleaningRestorationEnquiriesScreen';
+import { ENQUIRY_REFRESH_MS, formatEnquiryDate } from './CleaningRestorationEnquiriesScreen';
+import { useServiceAutoRefresh } from '../../../services/hooks/useServiceAutoRefresh';
 import { formatRupees } from '../utils/cleaningRestorationPricing';
-import { isBillPaid, isCheckoutCancelled, paymentChoice, paymentErrorMessage } from '../utils/cleaningRestorationPayment';
+import { isBillPaid, isCheckoutCancelled, paymentChoice, paymentErrorMessage, type PaymentChoice } from '../utils/cleaningRestorationPayment';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationPayment'>;
 type Notice = { tone: 'info' | 'error'; text: string };
@@ -55,6 +56,28 @@ export default function CleaningRestorationPaymentScreen({ navigation, route }: 
   const paid = isBillPaid(bill);
   const choice = paymentChoice(bill, useCoins);
   const canPay = !!bill?.canPay && !paid && !!choice;
+  const sameChoice = (a?: PaymentChoice, b?: PaymentChoice) => !!a && !!b && a.coins === b.coins && a.payable === b.payable && a.total === b.total;
+
+  // The team can edit the bill until it is paid. When a newer version arrives, say so and ask
+  // the customer to confirm the new amount (the button reads "Confirm & pay").
+  const seenVersion = React.useRef<number | undefined>(undefined);
+  const [billUpdated, setBillUpdated] = React.useState(false);
+  React.useEffect(() => {
+    const version = bill?.billAvailable ? bill.billVersion : undefined;
+    if (version === undefined) return;
+    if (seenVersion.current !== undefined && version !== seenVersion.current && !isBillPaid(bill)) {
+      setBillUpdated(true);
+      setNotice({ tone: 'info', text: 'Your bill was updated by our team. Please review the new amount before paying.' });
+    }
+    seenVersion.current = version;
+  }, [bill]);
+
+  // Keep the bill current while the screen is open (focus, foreground, every 20 s while payable),
+  // but never while a payment is in progress.
+  useServiceAutoRefresh(() => query.refetch(), {
+    intervalMs: canPay ? ENQUIRY_REFRESH_MS : null,
+    enabled: !query.isLoading && !paying,
+  });
 
   const refreshAll = React.useCallback(async () => {
     queryClient.invalidateQueries({ queryKey: ['cleaning-restoration', 'enquiries'] });
@@ -68,6 +91,15 @@ export default function CleaningRestorationPaymentScreen({ navigation, route }: 
     setPaying(true);
     setNotice(null);
     try {
+      // Fetch the latest bill first: if the amount the customer saw is no longer current, show
+      // the new one and let them confirm it instead of paying.
+      const fresh = (await query.refetch()).data;
+      const freshChoice = paymentChoice(fresh, useCoins);
+      if (!fresh || isBillPaid(fresh) || !fresh.canPay || fresh.billVersion !== bill.billVersion || !sameChoice(freshChoice, choice)) {
+        if (!isBillPaid(fresh)) setNotice({ tone: 'info', text: fresh?.canPay ? 'Your bill was updated. Please review the new amount and tap Pay again.' : paymentErrorMessage('PAYMENT_NOT_OPEN') });
+        return;
+      }
+      setBillUpdated(false);
       const order = await createEnquiryPaymentOrder(enquiryId, { coinsToUse: choice.coins, billVersion: bill.billVersion });
       if (!order.paymentRequired) {
         await refreshAll();
@@ -96,8 +128,8 @@ export default function CleaningRestorationPaymentScreen({ navigation, route }: 
         await verifyEnquiryPayment(enquiryId, result);
       } catch (verifyError) {
         // The webhook may still confirm it: check the bill before reporting a problem.
-        const fresh = await query.refetch();
-        if (!isBillPaid(fresh.data)) {
+        const reconciled = await query.refetch();
+        if (!isBillPaid(reconciled.data)) {
           const { code, message } = getCleaningRestorationError(verifyError);
           setNotice({ tone: 'error', text: code ? paymentErrorMessage(code, message) : 'Your payment is still being confirmed. Pull down to refresh in a moment.' });
           return;
@@ -254,7 +286,7 @@ export default function CleaningRestorationPaymentScreen({ navigation, route }: 
     );
   };
 
-  const payLabel = !choice ? 'Pay' : choice.payable === 0 ? 'Pay with coins' : `Pay ${formatRupees(choice.payable)}`;
+  const payLabel = !choice ? 'Pay' : `${billUpdated ? 'Confirm & pay' : 'Pay'}${choice.payable === 0 ? ' with coins' : ` ${formatRupees(choice.payable)}`}`;
   const showFooter = !!bill?.billAvailable;
 
   return (

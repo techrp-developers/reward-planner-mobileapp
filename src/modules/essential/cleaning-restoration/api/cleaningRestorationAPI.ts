@@ -235,6 +235,12 @@ export type CustomerEnquiry = {
   /** Estimate saved at submission; never re-priced. Null for older enquiries. */
   pricingSummary?: PricingSummary | null;
   pricingDisplayText?: string | null;
+  /** Payment state, separate from the service status (NOT_BILLED, PAYMENT_PENDING or PAID). */
+  paymentState?: PaymentState;
+  /** True only when a final bill is saved and open for payment. */
+  canPay?: boolean;
+  finalAmount?: number | null;
+  billVersion?: number | null;
 };
 
 export type CustomerEnquiriesPage = {
@@ -278,11 +284,16 @@ export type CustomerEnquiryDetail = {
   pricingDisplayText?: string | null;
   /** The final bill staff entered after the service (null until then). */
   finalBill?: EnquiryBill | null;
+  paymentState?: PaymentState;
+  finalAmount?: number | null;
+  billVersion?: number | null;
   /** True while the bill is waiting for the customer's payment. */
   canPay?: boolean;
 };
 
 /** The final bill. Every amount is set by the server; 1 coin = ₹1. */
+export type PaymentState = 'NOT_BILLED' | 'PAYMENT_PENDING' | 'PAID';
+
 export type EnquiryBill = {
   enquiryId: string;
   enquiryNo?: string;
@@ -290,6 +301,7 @@ export type EnquiryBill = {
   billAvailable: boolean;
   message?: string;
   canPay?: boolean;
+  paymentState?: PaymentState;
   billVersion?: number;
   currency?: string;
   items?: { id: string; categoryName?: string; itemName?: string; quantity?: number; finalPrice: number; maxCoins?: number }[];

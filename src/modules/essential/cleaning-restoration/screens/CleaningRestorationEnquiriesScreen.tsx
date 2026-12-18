@@ -11,7 +11,8 @@ import { getCustomerEnquiries, getCleaningRestorationError, type CustomerEnquiry
 import { serviceKindOf } from '../assets/cleaningRestorationAssets';
 import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
 import { EnquiryStatusBadge, Page, PrimaryButton, useCommonStyles } from '../components/CleaningRestorationShared';
-import { enquiryPriceText } from '../utils/cleaningRestorationPricing';
+import { enquiryPriceText, formatRupees } from '../utils/cleaningRestorationPricing';
+import { canShowPayNow } from '../utils/cleaningRestorationPayment';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiries'>;
 type Filter = 'all' | 'active' | 'closed';
@@ -98,10 +99,10 @@ const EnquiryCard = React.memo(function EnquiryCard({ item, onOpen, onPay }: { i
           <Text style={styles.date}>{formatEnquiryDate(item.createdAt)}</Text>
           <View style={styles.badgeWrap}><EnquiryStatus status={item.status} statusLabel={item.statusLabel} compact /></View>
         </View>
-        {String(item.status).toUpperCase() === 'PAYMENT_PENDING' && (
+        {canShowPayNow(item) && (
           <Pressable accessibilityRole="button" accessibilityLabel={`Pay for enquiry ${item.enquiryNo}`} onPress={() => onPay(item.id)} style={({ pressed }) => [styles.payPill, pressed && styles.cardPressed]}>
             <MaterialCommunityIcons name="lock-outline" size={15} color="#FFFFFF" />
-            <Text style={styles.payPillText}>Pay now</Text>
+            <Text style={styles.payPillText}>{typeof item.finalAmount === 'number' ? `Pay now · ${formatRupees(item.finalAmount)}` : 'Pay now'}</Text>
           </Pressable>
         )}
       </View>
