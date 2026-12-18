@@ -5,6 +5,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -12,9 +13,10 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { launchCamera, launchImageLibrary, type Asset } from 'react-native-image-picker';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -29,13 +31,16 @@ import {
   uploadEnquiryPhoto,
   validateEnquiryPhoto,
   isFormFieldActive,
+  normalizePhotoFile,
   type Answer,
   type CatalogueItem,
   type FormField,
 } from '../api/cleaningRestorationAPI';
-import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
-import { ErrorBanner, Page, PrimaryButton, useCommonStyles } from '../components/CleaningRestorationShared';
-import { elevation, footerContentPadding } from '../theme/cleaningRestorationTokens';
+import { ARTWORK, serviceKindOf, treatmentArtwork } from '../assets/cleaningRestorationAssets';
+import CleaningRestorationArtwork, { artworkBackgroundFor, iconNameFor } from '../components/CleaningRestorationArtwork';
+import { EditButton, ErrorBanner, Page, PrimaryButton, SectionHeading, useCommonStyles } from '../components/CleaningRestorationShared';
+import ServiceArtwork from '../components/ServiceArtwork';
+import { footerContentPadding, lightPalette } from '../theme/cleaningRestorationTokens';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiry'>;
 type Address = {
@@ -67,6 +72,36 @@ type ItemDraft = {
 const EMPTY_ITEM = (categoryId = ''): ItemDraft => ({ categoryId, itemName: '', quantity: '1', answers: {}, fields: [], notes: '', photos: [] });
 const hasValue = (value: Answer | undefined) =>
   value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0);
+
+const STEP_TITLES = ['Choose treatment', 'Item details', 'Your details', 'Review enquiry'];
+const STEP_LABELS = ['Treatment', 'Item', 'Details', 'Review'];
+const CONTACT_ERROR_KEYS = new Set(['name', 'mobile', 'city', 'pin', 'customerNotes', 'addressId', 'pickupRequired', 'partnerShareConsent']);
+
+const TREATMENT_DESCRIPTIONS: Record<string, string> = {
+  DEEP_CLEANING: 'A thorough clean, inside and out.',
+  STAIN_REMOVAL: 'Target marks with careful treatment.',
+  ODOUR_REMOVAL: 'Refresh and reduce unwanted odours.',
+  REPAIR: 'Care for wear and damage.',
+  CONDITIONING: 'Nourish and protect the finish.',
+  COLOUR_RESTORATION: 'Refresh faded colour and finish.',
+};
+const OPTION_ICONS: Record<string, string> = {
+  DEEP_CLEANING: 'spray-bottle',
+  STAIN_REMOVAL: 'water-outline',
+  ODOUR_REMOVAL: 'air-filter',
+  REPAIR: 'hammer-wrench',
+  CONDITIONING: 'bottle-tonic-outline',
+  COLOUR_RESTORATION: 'palette-outline',
+  DUST: 'broom',
+  STAINS: 'water-outline',
+  FADED_COLOUR: 'palette-outline',
+  SCRATCHES: 'gesture',
+  CRACKS_DAMAGE: 'image-broken-variant',
+  BAD_SMELL: 'emoticon-sick-outline',
+  WATER_DAMAGE: 'water-alert-outline',
+  GENERAL_MAINTENANCE: 'tools',
+};
+const optionIcon = (code: string, fallback: string) => OPTION_ICONS[code.toUpperCase()] || fallback;
 
 function isTreatmentField(field: FormField) {
   return field.fieldGroup?.toUpperCase() === 'TREATMENT';
@@ -113,7 +148,7 @@ export function validateEnquiry(input: {
 export default function CleaningRestorationEnquiryScreen({ navigation, route }: Props) {
   const { styles, CARE, visualColors } = useStyles();
   const { styles: common } = useCommonStyles();
-  const { providerId, providerName, serviceType } = route.params;
+  const { providerId, serviceType } = route.params;
   const availableCategories = React.useMemo(() => {
     if (route.params.categories?.length) return route.params.categories;
     return route.params.category ? [route.params.category] : [];
@@ -123,7 +158,9 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
   );
   const category = availableCategories.find(item => String(item.id) === activeCategoryId) || availableCategories[0];
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const form = useQuery({
     queryKey: ['cleaning-restoration', 'form', String(category?.id)],
     queryFn: () => getCategoryForm(String(category?.id)),
@@ -298,10 +335,9 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
     updatePhoto(photo.id, { status: 'uploading', error: undefined, progress: 0 });
     try {
       const asset = photo.asset;
-      const mimeType = asset.type || '';
+      const { mimeType, fileName } = normalizePhotoFile(asset.fileName, asset.type, asset.uri);
       const invalid = validateEnquiryPhoto(asset.fileSize, mimeType);
       if (invalid) throw new Error(invalid);
-      const fileName = asset.fileName || `enquiry-photo-${Date.now()}.${mimeType.split('/')[1]}`;
       const uploaded = await uploadEnquiryPhoto(
         asset.uri || '',
         fileName,
@@ -321,9 +357,19 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
     const availableSlots = Math.max(0, 5 - currentItem.photos.length);
     if (!availableSlots) return;
     try {
+      // Resize and re-encode so phone photos stay under the 5 MB limit, and ask
+      // iOS for a JPEG instead of HEIC. Saving camera shots to the gallery is
+      // not needed and fails on older Android without a storage permission.
+      const pickerOptions = {
+        mediaType: 'photo' as const,
+        quality: 0.8 as const,
+        maxWidth: 2048,
+        maxHeight: 2048,
+        assetRepresentationMode: 'compatible' as const,
+      };
       const result = source === 'camera'
-        ? await launchCamera({ mediaType: 'photo', quality: 0.8, saveToPhotos: true })
-        : await launchImageLibrary({ mediaType: 'photo', selectionLimit: availableSlots, quality: 0.8 });
+        ? await launchCamera({ ...pickerOptions, saveToPhotos: false })
+        : await launchImageLibrary({ ...pickerOptions, selectionLimit: availableSlots });
       if (result.didCancel) return;
       if (result.errorCode) {
         setMessage(result.errorMessage || 'Photos could not be opened. Please try again.');
@@ -340,7 +386,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
         setMessage('No readable photo was selected.');
         return;
       }
-      setItemValue('photos', [...currentItem.photos, ...additions]);
+      setCurrentItem(previous => ({ ...previous, photos: [...previous.photos, ...additions] }));
       for (const photo of additions) await uploadPhoto(photo);
     } catch (error) {
       setMessage(getCleaningRestorationError(error).message || 'Photos could not be opened. Please try again.');
@@ -364,7 +410,10 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
   const submit = async () => {
     if (pendingRef.current || !fields || form.isFetching || form.isError || (uncertain && !checked) ||
       [...savedItems, currentItem].some(item => item.photos.some(photo => photo.status === 'uploading'))) return;
-    if (!validateContact()) return;
+    if (!validateContact()) {
+      setStep(2);
+      return;
+    }
     const allItems = [...savedItems, currentItem];
     if (allItems.length < 1 || allItems.length > 10) {
       setMessage('An enquiry must contain between 1 and 10 items.');
@@ -416,11 +465,12 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
         ...(customerNotes.trim() ? { customerNotes: customerNotes.trim() } : {}),
         items: payloadItems,
       });
+      // Show the new enquiry in My enquiries straight away, not after the cache expires.
+      queryClient.invalidateQueries({ queryKey: ['cleaning-restoration', 'enquiries'] });
       navigation.replace('CleaningRestorationConfirmation', {
         enquiryNo: result.enquiryNo,
         enquiryId: result.enquiryId,
         status: result.status,
-        providerName,
         serviceType,
         categories: availableCategories.filter(entry => allItems.some(item => item.categoryId === String(entry.id))),
       });
@@ -444,7 +494,11 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
           mapped[field] = String(value);
         });
         setErrors(previous => ({ ...previous, ...mapped }));
-        revealFirstError(mapped);
+        // Send the customer to the step that shows the highlighted field.
+        const keys = Object.keys(mapped);
+        if (keys.some(key => CONTACT_ERROR_KEYS.has(key))) setStep(2);
+        else if (keys.length) setStep(1);
+        else revealFirstError(mapped);
         setMessage(serviceError.message || 'Please check the highlighted details and try again.');
       } else if (sent && !serviceError.status) {
         setUncertain(true);
@@ -459,6 +513,8 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
     }
   };
 
+  const serviceKind = serviceKindOf(serviceType);
+  const contentWidth = Math.min(windowWidth, 720) - 32;
   const keyboardFields = detailFields.filter(field => field.inputType === 'TEXT' || field.inputType === 'NUMBER');
   const renderField = (field: FormField) => {
     const value = currentItem.answers[field.fieldKey];
@@ -474,7 +530,14 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
         onLayout={event => setFieldPosition(field.fieldKey, event.nativeEvent.layout.y)}
         style={styles.field}
       >
-        {!isTreatment && <Text style={common.label}>{field.label}{field.isRequired ? ' *' : ''}</Text>}
+        {!isTreatment && (
+          <View style={styles.fieldHeader}>
+            <Text style={styles.fieldLabel}>
+              {field.label}{field.isRequired ? <Text style={styles.required}> *</Text> : null}
+            </Text>
+            {isMultiSelect && <Text style={styles.fieldHint}>Select all that apply.</Text>}
+          </View>
+        )}
         {field.inputType === 'TEXT' && (
           <TextInput
             ref={ref => { inputRefs.current[field.fieldKey] = ref; }}
@@ -484,6 +547,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
             onChangeText={text => setAnswer(field.fieldKey, text)}
             onBlur={() => { setFocusedInput(''); validateSingle(field.fieldKey); }}
             maxLength={1000}
+            placeholderTextColor={CARE.muted}
             returnKeyType={nextKeyboardField ? 'next' : 'done'}
             onSubmitEditing={() => nextKeyboardField && inputRefs.current[nextKeyboardField]?.focus()}
             onFocus={() => { setFocusedInput(field.fieldKey); scrollToField(field.fieldKey); }}
@@ -513,30 +577,67 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
               value={value === true}
               onValueChange={selected => setAnswer(field.fieldKey, selected)}
               trackColor={{ false: visualColors.cD5D2C9, true: CARE.accent }}
+              thumbColor={CARE.card}
             />
           </View>
         )}
-        {(isSingleSelect || isMultiSelect) && (
-          <View style={isTreatment ? styles.treatmentOptions : styles.optionList}>
+        {(isSingleSelect || isMultiSelect) && isTreatment && (
+          <View style={styles.treatmentOptions}>
+            {options.map(option => {
+              const selected = Array.isArray(value) ? value.includes(option.code) : value === option.code;
+              const description = TREATMENT_DESCRIPTIONS[option.code.toUpperCase()];
+              const artwork = treatmentArtwork(option.code);
+              return (
+                <Pressable
+                  key={option.code}
+                  accessibilityRole={isMultiSelect ? 'checkbox' : 'radio'}
+                  accessibilityLabel={description ? `${option.label}, ${description}` : option.label}
+                  accessibilityState={isMultiSelect ? { checked: selected } : { selected }}
+                  onPress={() => toggleOption(field, option.code)}
+                  style={({ pressed }) => [styles.treatmentCard, selected && styles.treatmentCardSelected, pressed && styles.pressed]}
+                >
+                  {artwork ? (
+                    <ServiceArtwork artwork={artwork} width={58} height={58} />
+                  ) : (
+                    <View style={styles.treatmentIcon}>
+                      <MaterialCommunityIcons name={optionIcon(option.code, 'shimmer')} size={26} color={CARE.text} />
+                    </View>
+                  )}
+                  <View style={[styles.treatmentDivider, selected && styles.treatmentDividerSelected]} />
+                  <View style={styles.treatmentCopy}>
+                    <Text style={styles.treatmentTitle}>{option.label}</Text>
+                    {!!description && <Text style={styles.treatmentDescription}>{description}</Text>}
+                  </View>
+                  <View style={[isMultiSelect ? styles.checkSquare : styles.checkRound, selected && styles.checkOn]}>
+                    {selected && <MaterialCommunityIcons name="check-bold" size={15} color={lightPalette.ink} />}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+        {(isSingleSelect || isMultiSelect) && !isTreatment && (
+          <View style={styles.chipGrid}>
             {options.map(option => {
               const selected = Array.isArray(value) ? value.includes(option.code) : value === option.code;
               return (
-                <TouchableOpacity
+                <Pressable
                   key={option.code}
                   accessibilityRole={isMultiSelect ? 'checkbox' : 'radio'}
                   accessibilityLabel={option.label}
                   accessibilityState={isMultiSelect ? { checked: selected } : { selected }}
                   onPress={() => toggleOption(field, option.code)}
-                  style={[styles.option, isTreatment && styles.treatmentOption, selected && styles.optionSelected]}
+                  style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
                 >
-                  {isMultiSelect && <MaterialCommunityIcons name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'} size={21} color={selected ? CARE.text : CARE.muted} />}
-                  <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{option.label}</Text>
-                </TouchableOpacity>
+                  <MaterialCommunityIcons name={optionIcon(option.code, 'tag-outline')} size={18} color={CARE.text} />
+                  <Text numberOfLines={2} style={[styles.chipText, selected && styles.chipTextSelected]}>{option.label}</Text>
+                  {selected && <MaterialCommunityIcons name="check" size={18} color={CARE.text} />}
+                </Pressable>
               );
             })}
           </View>
         )}
-        {!!field.helpText && <Text style={common.muted}>{field.helpText}</Text>}
+        {!!field.helpText && <Text style={[common.muted, styles.helpText]}>{field.helpText}</Text>}
         {errorText(field.fieldKey)}
       </View>
     );
@@ -544,11 +645,12 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
 
   const renderTreatmentStep = () => {
     if (!category) return <ErrorBanner message="Select at least one service category to continue." />;
+    const bannerHeight = Math.round(Math.min(170, Math.max(132, contentWidth / 2.3)));
     return (
       <>
       {availableCategories.length > 1 && (
         <>
-          <Text style={common.title}>Choose a category for this item</Text>
+          <Text style={styles.chooserTitle}>Choose a category for this item</Text>
           <View style={styles.categoryChoices}>
             {availableCategories.map(item => {
               const selected = String(item.id) === String(category.id);
@@ -561,7 +663,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
                   onPress={() => selectCategory(item)}
                   style={[styles.categoryChoice, selected && styles.optionSelected]}
                 >
-                  <CleaningRestorationArtwork item={item} size={38} />
+                  <CleaningRestorationArtwork item={item} size={38} serviceKind={serviceKind} />
                   <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{item.name}</Text>
                 </TouchableOpacity>
               );
@@ -569,16 +671,24 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
           </View>
         </>
       )}
-      <View style={styles.categorySummary}>
-        <CleaningRestorationArtwork item={category} size={44} />
-        <View style={styles.categoryCopy}>
-          <Text style={styles.categoryName}>{category.name}</Text>
+      <View style={[styles.categoryBanner, { minHeight: bannerHeight, backgroundColor: artworkBackgroundFor(category, serviceKind) }]}>
+        <View style={styles.categoryBannerCopy}>
+          <Text accessibilityRole="header" style={styles.categoryBannerTitle}>{category.name}</Text>
+          <Text style={styles.categoryBannerSubtitle}>{serviceType.name}</Text>
         </View>
+        <ServiceArtwork
+          category={category}
+          serviceType={serviceKind}
+          width={Math.round(contentWidth * 0.42)}
+          height={Math.round(bannerHeight * 0.84)}
+          fallbackIcon={iconNameFor({ code: category.code || '', iconKey: category.iconKey })}
+        />
       </View>
-      <Text style={common.title}>Tell us what this item needs</Text>
+      <Text accessibilityRole="header" style={styles.stepTitle}>What does it need?</Text>
+      <Text style={styles.stepSubtitle}>Select all that apply.</Text>
       {treatmentFields.length
         ? treatmentFields.map(renderField)
-        : <Text style={common.muted}>No additional service options are required for this category.</Text>}
+        : <Text style={[common.muted, styles.noOptions]}>No additional service options are required for this category.</Text>}
       </>
     );
   };
@@ -588,141 +698,157 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
       {!!savedItems.length && (
         <View style={styles.savedItems}>
           <Text style={styles.savedItemsTitle}>Added items</Text>
-          {savedItems.map((item, index) => (
-            <View key={`${item.itemName}-${index}`} style={styles.savedItemRow}>
-              <MaterialCommunityIcons name="check-circle-outline" size={18} color={CARE.success} />
-              <Text style={styles.savedItemText}>{availableCategories.find(entry => String(entry.id) === item.categoryId)?.name || 'Item'} · {item.itemName} · Qty {item.quantity}</Text>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Edit ${item.itemName}`} onPress={() => editSavedItem(index)} style={styles.savedItemAction}>
-                <MaterialCommunityIcons name="pencil-outline" size={18} color={CARE.text} />
-              </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove ${item.itemName}`} onPress={() => setSavedItems(previous => previous.filter((_, itemIndex) => itemIndex !== index))} style={styles.savedItemAction}>
-                <MaterialCommunityIcons name="close" size={18} color={CARE.muted} />
-              </TouchableOpacity>
+          {savedItems.map((item, index) => {
+            const itemCategory = availableCategories.find(entry => String(entry.id) === item.categoryId);
+            return (
+              <View key={`${item.itemName}-${index}`} style={styles.savedItemRow}>
+                {itemCategory
+                  ? <CleaningRestorationArtwork item={itemCategory} size={44} serviceKind={serviceKind} />
+                  : <MaterialCommunityIcons name="check-circle-outline" size={18} color={CARE.success} />}
+                <Text style={styles.savedItemText} numberOfLines={2}>{itemCategory?.name || 'Item'} · {item.itemName} · Qty {item.quantity}</Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Edit ${item.itemName}`} onPress={() => editSavedItem(index)} style={styles.savedItemAction}>
+                  <MaterialCommunityIcons name="pencil-outline" size={18} color={CARE.text} />
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove ${item.itemName}`} onPress={() => setSavedItems(previous => previous.filter((_, itemIndex) => itemIndex !== index))} style={styles.savedItemAction}>
+                  <MaterialCommunityIcons name="close" size={18} color={CARE.muted} />
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </View>
+      )}
+      <View style={styles.sectionCard}>
+        <SectionHeading icon="tag-outline" title="About your item" />
+        <Text style={styles.inputLabel}>Item name<Text style={styles.required}> *</Text></Text>
+        <TextInput
+          ref={firstItemInput}
+          accessibilityLabel="Item name"
+          testID="item-name"
+          style={[common.input, focusedInput === 'itemName' && styles.inputFocused, !!errors.itemName && styles.inputError]}
+          value={currentItem.itemName}
+          onChangeText={text => setItemValue('itemName', text)}
+          onBlur={() => { setFocusedInput(''); validateSingle('itemName'); }}
+          onLayout={event => setFieldPosition('itemName', event.nativeEvent.layout.y)}
+          onFocus={() => { setFocusedInput('itemName'); scrollToField('itemName'); }}
+          placeholder="For example, leather handbag"
+          placeholderTextColor={CARE.muted}
+          maxLength={150}
+          returnKeyType="next"
+          onSubmitEditing={() => inputRefs.current.quantity?.focus()}
+        />
+        {errorText('itemName')}
+        <Text style={[styles.inputLabel, styles.inputLabelSpaced]}>Quantity<Text style={styles.required}> *</Text></Text>
+        <View style={styles.stepper} onLayout={event => setFieldPosition('quantity', event.nativeEvent.layout.y)}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Decrease quantity" style={styles.stepperButton} onPress={() => setItemValue('quantity', String(Math.max(1, Number(currentItem.quantity || 1) - 1)))}>
+            <MaterialCommunityIcons name="minus" size={22} color={CARE.text} />
+          </TouchableOpacity>
+          <TextInput
+            ref={ref => { inputRefs.current.quantity = ref; }}
+            accessibilityLabel="Quantity"
+            testID="item-quantity"
+            style={[common.input, styles.stepperInput, !!errors.quantity && styles.inputError]}
+            value={currentItem.quantity}
+            keyboardType="number-pad"
+            maxLength={2}
+            onChangeText={text => setItemValue('quantity', text.replace(/[^\d]/g, ''))}
+            onBlur={() => validateSingle('quantity')}
+            onFocus={() => scrollToField('quantity')}
+            returnKeyType="next"
+            onSubmitEditing={() => inputRefs.current[keyboardFields[0]?.fieldKey || '']?.focus()}
+          />
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Increase quantity" style={styles.stepperButton} onPress={() => setItemValue('quantity', String(Math.min(99, Number(currentItem.quantity || 0) + 1)))}>
+            <MaterialCommunityIcons name="plus" size={22} color={CARE.text} />
+          </TouchableOpacity>
+        </View>
+        {errorText('quantity')}
+      </View>
+      <View style={styles.sectionCard}>
+        <SectionHeading icon="clipboard-text-outline" title={detailFields.length ? 'Condition & details' : 'Details'} />
+        {detailFields.map(renderField)}
+        <Text style={[styles.inputLabel, !!detailFields.length && styles.inputLabelSpaced]}>Notes <Text style={styles.optional}>(optional)</Text></Text>
+        <TextInput
+          accessibilityLabel="Item notes"
+          style={[common.input, styles.notes, focusedInput === 'notes' && styles.inputFocused, !!errors.notes && styles.inputError]}
+          value={currentItem.notes}
+          onChangeText={text => setItemValue('notes', text)}
+          onBlur={() => { setFocusedInput(''); if (currentItem.notes.length > 4000) setErrors(previous => ({ ...previous, notes: 'Enter at most 4000 characters.' })); }}
+          onLayout={event => setFieldPosition('notes', event.nativeEvent.layout.y)}
+          onFocus={() => { setFocusedInput('notes'); scrollToField('notes'); }}
+          multiline
+          placeholder="Anything else we should know?"
+          placeholderTextColor={CARE.muted}
+          maxLength={4000}
+        />
+        {errorText('notes')}
+      </View>
+      <View style={styles.sectionCard}>
+        <SectionHeading icon="camera-outline" title="Photos" subtitle="Clear photos help us give an accurate quote." badge={`${currentItem.photos.length}/5`} />
+        {currentItem.photos.length < 5 && (
+          <View style={styles.addPhotoRow}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Take a photo" activeOpacity={0.8} onPress={() => addPhotos('camera')} style={styles.addPhoto}>
+              <View style={styles.addPhotoIcon}><MaterialCommunityIcons name="camera-outline" size={20} color={CARE.text} /></View>
+              <Text style={styles.addPhotoText}>Take photo</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Choose photos from gallery" activeOpacity={0.8} onPress={() => addPhotos('library')} style={styles.addPhoto}>
+              <View style={styles.addPhotoIcon}><MaterialCommunityIcons name="image-multiple-outline" size={20} color={CARE.text} /></View>
+              <Text style={styles.addPhotoText}>From gallery</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        <View style={styles.photoRow}>
+          {currentItem.photos.map((photo, index) => (
+            <View key={photo.id} style={styles.photoItem}>
+              <View style={[styles.photoThumb, photo.status === 'failed' && styles.photoThumbFailed]}>
+                <Image source={{ uri: photo.asset.uri || photo.url }} style={styles.photo} accessibilityLabel={`Selected item photo ${index + 1}`} />
+                {photo.status === 'uploading' && (
+                  <View style={styles.photoProgress}>
+                    <ActivityIndicator accessibilityLabel="Uploading photo" color="#FFFFFF" />
+                    <Text style={styles.photoProgressText}>{photo.progress || 0}%</Text>
+                  </View>
+                )}
+                {photo.status === 'uploaded' && <View style={styles.uploadedBadge}><MaterialCommunityIcons name="check" size={14} color="#FFFFFF" /></View>}
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove photo ${index + 1}`}
+                  style={styles.removePhoto}
+                  hitSlop={8}
+                  onPress={() => setItemValue('photos', currentItem.photos.filter(entry => entry.id !== photo.id))}
+                >
+                  <MaterialCommunityIcons name="close" size={14} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+              {photo.status === 'failed' ? (
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Retry photo ${index + 1} upload`} onPress={() => uploadPhoto(photo)} style={styles.photoRetry}>
+                  <MaterialCommunityIcons name="refresh" size={13} color={CARE.error} />
+                  <Text style={styles.photoRetryText}>Retry</Text>
+                </TouchableOpacity>
+              ) : (
+                <Text style={styles.photoStatus}>{photo.status === 'uploading' ? `Uploading ${photo.progress || 0}%` : 'Uploaded'}</Text>
+              )}
             </View>
           ))}
         </View>
-      )}
-      <Text style={common.title}>About your item</Text>
-      <Text style={common.label}>Item name *</Text>
-      <TextInput
-        ref={firstItemInput}
-        accessibilityLabel="Item name"
-        testID="item-name"
-        style={[common.input, focusedInput === 'itemName' && styles.inputFocused, !!errors.itemName && styles.inputError]}
-        value={currentItem.itemName}
-        onChangeText={text => setItemValue('itemName', text)}
-        onBlur={() => { setFocusedInput(''); validateSingle('itemName'); }}
-        onLayout={event => setFieldPosition('itemName', event.nativeEvent.layout.y)}
-        onFocus={() => { setFocusedInput('itemName'); scrollToField('itemName'); }}
-        placeholder="For example, leather handbag"
-        maxLength={150}
-        returnKeyType="next"
-        onSubmitEditing={() => inputRefs.current.quantity?.focus()}
-      />
-      {errorText('itemName')}
-      <Text style={common.label}>Quantity *</Text>
-      <View style={styles.stepper} onLayout={event => setFieldPosition('quantity', event.nativeEvent.layout.y)}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Decrease quantity" style={styles.stepperButton} onPress={() => setItemValue('quantity', String(Math.max(1, Number(currentItem.quantity || 1) - 1)))}>
-          <MaterialCommunityIcons name="minus" size={20} color={CARE.text} />
-        </TouchableOpacity>
-        <TextInput
-          ref={ref => { inputRefs.current.quantity = ref; }}
-          accessibilityLabel="Quantity"
-          testID="item-quantity"
-          style={[common.input, styles.stepperInput]}
-          value={currentItem.quantity}
-          keyboardType="number-pad"
-          maxLength={2}
-          onChangeText={text => setItemValue('quantity', text.replace(/[^\d]/g, ''))}
-          onBlur={() => validateSingle('quantity')}
-          onFocus={() => scrollToField('quantity')}
-          returnKeyType="next"
-          onSubmitEditing={() => inputRefs.current[keyboardFields[0]?.fieldKey || '']?.focus()}
-        />
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Increase quantity" style={styles.stepperButton} onPress={() => setItemValue('quantity', String(Math.min(99, Number(currentItem.quantity || 0) + 1)))}>
-          <MaterialCommunityIcons name="plus" size={20} color={CARE.text} />
-        </TouchableOpacity>
-      </View>
-      {errorText('quantity')}
-      {!!detailFields.length && <><Text style={common.title}>Details</Text>{detailFields.map(renderField)}</>}
-      <Text style={common.label}>Notes (optional)</Text>
-      <TextInput
-        accessibilityLabel="Item notes"
-        style={[common.input, styles.notes]}
-        value={currentItem.notes}
-        onChangeText={text => setItemValue('notes', text)}
-        onBlur={() => currentItem.notes.length > 4000 && setErrors(previous => ({ ...previous, notes: 'Enter at most 4000 characters.' }))}
-        onLayout={event => setFieldPosition('notes', event.nativeEvent.layout.y)}
-        onFocus={() => scrollToField('notes')}
-        multiline
-        placeholder="Anything else we should know?"
-        maxLength={4000}
-      />
-      {errorText('notes')}
-      <View style={styles.photoHeading}>
-        <Text style={common.label}>Photos (optional)</Text>
-        <Text style={common.muted}>{currentItem.photos.length}/5</Text>
-      </View>
-      <Text style={styles.photoHint}>PNG, JPEG or WebP · up to 5 MB each. Photos upload securely before submission.</Text>
-      <View style={styles.photoRow}>
-        {currentItem.photos.map((photo, index) => (
-          <View key={photo.id} style={styles.photoItem}>
-            <View style={styles.photoThumb}>
-              <Image source={{ uri: photo.url || photo.asset.uri }} style={styles.photo} accessibilityLabel={`Selected item photo ${index + 1}`} />
-              {photo.status === 'uploading' && (
-                <View style={styles.photoProgress}>
-                  <ActivityIndicator accessibilityLabel="Uploading photo" color="#FFFFFF" />
-                  <Text style={styles.photoProgressText}>{photo.progress || 0}%</Text>
-                </View>
-              )}
-              {photo.status === 'uploaded' && <View style={styles.uploadedBadge}><MaterialCommunityIcons name="check" size={14} color={CARE.surface} /></View>}
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={`Remove photo ${index + 1}`}
-                style={styles.removePhoto}
-                hitSlop={8}
-                onPress={() => setItemValue('photos', currentItem.photos.filter(entry => entry.id !== photo.id))}
-              >
-                <MaterialCommunityIcons name="close" size={14} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.photoStatus}>
-              {photo.status === 'uploading' ? `Uploading ${photo.progress || 0}%` : photo.status === 'uploaded' ? 'Uploaded' : photo.error || 'Upload failed'}
-            </Text>
-            {photo.status === 'failed' && (
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Retry photo ${index + 1} upload`} onPress={() => uploadPhoto(photo)} style={styles.photoRetry}>
-                <Text style={styles.photoRetryText}>Retry</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        ))}
-        {currentItem.photos.length < 5 && (
-          <>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Take a photo" onPress={() => addPhotos('camera')} style={styles.addPhoto}>
-              <MaterialCommunityIcons name="camera-outline" size={22} color={CARE.text} />
-              <Text style={styles.addPhotoText}>Take photo</Text>
-            </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Choose photos from gallery" onPress={() => addPhotos('library')} style={styles.addPhoto}>
-              <MaterialCommunityIcons name="image-multiple-outline" size={22} color={CARE.text} />
-              <Text style={styles.addPhotoText}>Choose from gallery</Text>
-            </TouchableOpacity>
-          </>
+        {currentItem.photos.some(photo => photo.status === 'failed') && (
+          <Text style={styles.photoError}>
+            {currentItem.photos.find(photo => photo.status === 'failed')?.error || 'A photo could not be uploaded.'} Retry or remove it.
+          </Text>
         )}
+        <Text style={styles.photoHint}>PNG, JPEG or WebP · up to 5 MB each</Text>
       </View>
       {savedItems.length + 1 < 10 && (
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add another item" onPress={addAnotherItem} style={styles.addItem}>
-        <MaterialCommunityIcons name="plus-circle-outline" size={20} color={CARE.text} />
-        <Text style={styles.addItemText}>Add another item</Text>
-      </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add another item" onPress={addAnotherItem} style={styles.addItem}>
+          <MaterialCommunityIcons name="plus-circle-outline" size={20} color={CARE.text} />
+          <Text style={styles.addItemText}>Add another item</Text>
+        </TouchableOpacity>
       )}
     </>
   );
 
+  const addressLabel = (address: Address) =>
+    `${address.address_type || 'Saved address'}${address.city ? ` · ${address.city}` : ''}${address.zipcode ? ` - ${address.zipcode}` : ''}`;
   const renderContactStep = () => (
     <>
-      <Text style={common.title}>Your details</Text>
-      <Text style={common.muted}>We’ll use these details to follow up about your enquiry.</Text>
-      <Text style={common.label}>Name *</Text>
+      <Text style={[common.label, styles.firstLabel]}>Name<Text style={styles.required}> *</Text></Text>
       <TextInput
         accessibilityLabel="Name"
         testID="customer-name"
@@ -739,7 +865,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
         onSubmitEditing={() => inputRefs.current.mobile?.focus()}
       />
       {errorText('name')}
-      <Text style={common.label}>Mobile number *</Text>
+      <Text style={common.label}>Mobile number<Text style={styles.required}> *</Text></Text>
       <TextInput
         accessibilityLabel="Mobile number"
         testID="customer-mobile"
@@ -760,36 +886,48 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
       {errorText('mobile')}
       {!!addresses.data?.length && (
         <>
-          <Text style={common.label}>Saved address (optional)</Text>
-          <View style={styles.addressList}>
+          <Text style={common.label}>Saved address <Text style={styles.optional}>(optional)</Text></Text>
+          <View style={styles.addressList} accessibilityRole="radiogroup">
+            {addresses.data.map(address => {
+              const selected = addressId === String(address.address_id);
+              return (
+                <TouchableOpacity
+                  key={String(address.address_id)}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${address.address_type || 'Saved address'}${address.address1 ? `, ${address.address1}` : ''}`}
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    setAddressId(String(address.address_id));
+                    setCity(address.city || '');
+                    setPin(address.zipcode || '');
+                  }}
+                  style={[styles.addressCard, selected && styles.optionSelected]}
+                >
+                  <MaterialCommunityIcons name={address.address_type?.toLowerCase() === 'work' ? 'briefcase-outline' : 'home-outline'} size={21} color={CARE.text} />
+                  <View style={styles.addressCopy}>
+                    <Text style={styles.addressText} numberOfLines={1}>{addressLabel(address)}</Text>
+                    {!!address.address1 && <Text style={styles.addressLine} numberOfLines={1}>{address.address1}</Text>}
+                  </View>
+                  <View style={[styles.radio, selected && styles.radioOn]}>{selected && <View style={styles.radioDot} />}</View>
+                </TouchableOpacity>
+              );
+            })}
             <TouchableOpacity
               accessibilityRole="radio"
-              accessibilityLabel="None, enter address manually"
+              accessibilityLabel="Use another address, enter it manually"
               accessibilityState={{ selected: !addressId }}
               onPress={() => setAddressId('')}
               style={[styles.addressCard, !addressId && styles.optionSelected]}
-            ><Text style={styles.optionText}>Use a different address</Text></TouchableOpacity>
-            {addresses.data.map(address => (
-              <TouchableOpacity
-                key={String(address.address_id)}
-                accessibilityRole="radio"
-                accessibilityLabel={`${address.address_type || 'Saved address'}${address.address1 ? `, ${address.address1}` : ''}`}
-                accessibilityState={{ selected: addressId === String(address.address_id) }}
-                onPress={() => {
-                  setAddressId(String(address.address_id));
-                  setCity(address.city || '');
-                  setPin(address.zipcode || '');
-                }}
-                style={[styles.addressCard, addressId === String(address.address_id) && styles.optionSelected]}
-              >
-                <MaterialCommunityIcons name={address.address_type?.toLowerCase() === "work" ? "briefcase-outline" : "home-outline"} size={20} color={CARE.text} /><Text style={styles.addressText}>{address.address_type || 'Saved address'}{address.address1 ? ` · ${address.address1}` : ''}{address.city ? `, ${address.city}` : ''}{address.zipcode ? ` - ${address.zipcode}` : ''}</Text>
-              </TouchableOpacity>
-            ))}
+            >
+              <MaterialCommunityIcons name="map-marker-outline" size={21} color={CARE.text} />
+              <View style={styles.addressCopy}><Text style={styles.addressText}>Use another address</Text></View>
+              <View style={[styles.radio, !addressId && styles.radioOn]}>{!addressId && <View style={styles.radioDot} />}</View>
+            </TouchableOpacity>
           </View>
           {!!addressId && <Text style={styles.prefillHint}>City and PIN were filled from this address. You can edit either field.</Text>}
         </>
       )}
-      <Text style={common.label}>City / area *</Text>
+      <Text style={common.label}>City / area<Text style={styles.required}> *</Text></Text>
       <TextInput
         accessibilityLabel="City or area"
         testID="customer-city"
@@ -806,7 +944,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
         onSubmitEditing={() => inputRefs.current.pin?.focus()}
       />
       {errorText('city')}
-      <Text style={common.label}>PIN code *</Text>
+      <Text style={common.label}>PIN code<Text style={styles.required}> *</Text></Text>
       <TextInput
         accessibilityLabel="PIN code"
         testID="customer-pin"
@@ -824,21 +962,8 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
         returnKeyType="done"
       />
       {errorText('pin')}
-      <Text style={common.label}>Customer notes (optional)</Text>
-      <TextInput
-        accessibilityLabel="Customer notes"
-        style={[common.input, styles.notes, !!errors.customerNotes && styles.inputError]}
-        value={customerNotes}
-        onChangeText={setCustomerNotes}
-        onLayout={event => setFieldPosition('customerNotes', event.nativeEvent.layout.y)}
-        onFocus={() => scrollToField('customerNotes')}
-        multiline
-        placeholder="Anything else we should know?"
-        maxLength={4000}
-      />
-      {errorText('customerNotes')}
-      <Text style={common.label}>Pickup preference</Text>
-      <View style={styles.segmented}>
+      <Text style={common.label}>Handover</Text>
+      <View style={styles.segmented} accessibilityRole="radiogroup">
         {[{ label: 'Pickup needed', value: true }, { label: 'I’ll drop it off', value: false }].map(option => (
           <TouchableOpacity
             key={option.label}
@@ -848,51 +973,131 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
             onPress={() => setPickup(option.value)}
             style={[styles.segment, pickup === option.value && styles.segmentSelected]}
           >
-            <MaterialCommunityIcons name={option.value ? "truck-outline" : "store-outline"} size={20} color={CARE.text} /><Text style={[styles.segmentText, pickup === option.value && styles.segmentTextSelected]}>{option.label}</Text>
+            <MaterialCommunityIcons name={option.value ? 'truck-outline' : 'store-outline'} size={20} color={CARE.text} />
+            <Text style={[styles.segmentText, pickup === option.value && styles.segmentTextSelected]}>{option.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
-      <TouchableOpacity
-        testID="consent"
-        accessibilityRole="checkbox"
-        accessibilityLabel={`Allow ${providerName} to contact me about this enquiry`}
-        accessibilityState={{ checked: consent }}
-        onPress={() => setConsent(previous => !previous)}
-        onLayout={event => setFieldPosition('consent', event.nativeEvent.layout.y)}
-        style={styles.consent}
-      >
-        <View style={[styles.checkbox, consent && styles.checkboxSelected]}>
-          {consent && <MaterialCommunityIcons name="check" size={18} color={CARE.text} />}
-        </View>
-        <Text style={styles.consentText}>Allow {providerName} to contact me about this enquiry.</Text>
-      </TouchableOpacity>
-      <Text style={[common.title, styles.reviewHeading]}>Review your enquiry</Text>
-      <View style={styles.reviewCard}>
-        <Text style={styles.reviewLabel}>{providerName} · {serviceType.name}</Text>
-        <Text style={common.muted}>{name} · {mobile}</Text>
-        <Text style={common.muted}>{city}, {pin}</Text>
-        <Text style={common.muted}>Pickup: {pickup ? 'Requested' : 'Not requested'}</Text>
-        {!!customerNotes.trim() && <Text style={common.muted}>Note: {customerNotes.trim()}</Text>}
-        {[...savedItems, currentItem].map((item, index) => (
-          <View key={`${item.itemName}-${index}`} style={styles.reviewItem}>
-            <Text style={styles.reviewItemName}>
-              {availableCategories.find(entry => String(entry.id) === item.categoryId)?.name || 'Item'} · {item.itemName || 'Your item'} · Qty {item.quantity}
-            </Text>
-            {item.fields.map(field => {
-              const value = displayAnswer(field, item.answers[field.fieldKey]);
-              return value ? <Text key={field.fieldKey} style={common.muted}>{field.label}: {value}</Text> : null;
-            })}
-            {!!item.notes.trim() && <Text style={common.muted}>Notes: {item.notes.trim()}</Text>}
-            {!!item.photos.length && (
-              <View style={styles.reviewPhotos}>
-                {item.photos.map((photo, photoIndex) => (
-                  <Image key={photo.id} source={{ uri: photo.url || photo.asset.uri }} accessibilityLabel={`Uploaded photo ${photoIndex + 1}`} style={styles.reviewPhoto} />
-                ))}
-              </View>
-            )}
+      <Text style={common.label}>Customer notes <Text style={styles.optional}>(optional)</Text></Text>
+      <TextInput
+        accessibilityLabel="Customer notes"
+        style={[common.input, styles.notes, focusedInput === 'customerNotes' && styles.inputFocused, !!errors.customerNotes && styles.inputError]}
+        value={customerNotes}
+        onChangeText={setCustomerNotes}
+        onBlur={() => setFocusedInput('')}
+        onLayout={event => setFieldPosition('customerNotes', event.nativeEvent.layout.y)}
+        onFocus={() => { setFocusedInput('customerNotes'); scrollToField('customerNotes'); }}
+        multiline
+        placeholder="Anything else we should know?"
+        placeholderTextColor={CARE.muted}
+        maxLength={4000}
+      />
+      {errorText('customerNotes')}
+      <View style={styles.consent} onLayout={event => setFieldPosition('consent', event.nativeEvent.layout.y)}>
+        <View style={styles.consentCopy}>
+          <Text style={styles.consentTitle}>Allow partner contact</Text>
+          <View style={styles.consentRow}>
+            <MaterialCommunityIcons name="phone-outline" size={18} color={CARE.muted} />
+            <Text style={styles.consentText}>Allow our care partner to contact me about this enquiry.</Text>
           </View>
-        ))}
+        </View>
+        <Switch
+          testID="consent"
+          accessibilityLabel="Allow our care partner to contact me about this enquiry"
+          value={consent}
+          onValueChange={setConsent}
+          trackColor={{ false: visualColors.cD5D2C9, true: CARE.accent }}
+          thumbColor={CARE.card}
+          ios_backgroundColor={visualColors.cD5D2C9}
+        />
       </View>
+    </>
+  );
+
+  const reviewRow = (icon: string, label: string, value: string, onEdit?: () => void) => (
+    <View style={styles.reviewRow}>
+      <MaterialCommunityIcons name={icon} size={18} color={CARE.muted} style={styles.reviewRowIcon} />
+      <Text style={styles.reviewRowLabel}>{label}</Text>
+      <Text style={styles.reviewRowValue}>{value}</Text>
+      {onEdit ? <EditButton label={label} onPress={onEdit} /> : null}
+    </View>
+  );
+  const allDraftItems = [...savedItems, currentItem];
+  const singleItem = allDraftItems.length === 1;
+  /** One item's treatment and detail answers. Steps 1 and 2 edit the item in progress, so only it gets edit links. */
+  const itemAnswerRows = (item: ItemDraft, editable: boolean) => (
+    <>
+      {item.fields.map(field => {
+        const value = displayAnswer(field, item.answers[field.fieldKey]);
+        if (!value) return null;
+        const treatment = isTreatmentField(field);
+        return (
+          <React.Fragment key={field.fieldKey}>
+            {reviewRow(
+              treatment ? 'shimmer' : 'clipboard-text-outline',
+              treatment ? 'Treatment' : field.label,
+              value,
+              editable ? () => setStep(treatment ? 0 : 1) : undefined,
+            )}
+          </React.Fragment>
+        );
+      })}
+      {!!item.notes.trim() && reviewRow('note-text-outline', 'Notes', item.notes.trim(), editable ? () => setStep(1) : undefined)}
+      {!!item.photos.length && (
+        <View style={styles.reviewPhotos}>
+          {item.photos.map((photo, photoIndex) => (
+            <Image key={photo.id} source={{ uri: photo.asset.uri || photo.url }} accessibilityLabel={`Uploaded photo ${photoIndex + 1}`} style={styles.reviewPhoto} />
+          ))}
+        </View>
+      )}
+    </>
+  );
+
+  const renderReviewStep = () => (
+    <>
+      {allDraftItems.map((item, index) => {
+        const itemCategory = availableCategories.find(entry => String(entry.id) === item.categoryId);
+        const isCurrent = index === allDraftItems.length - 1;
+        return (
+          <View key={`${item.itemName}-${index}`} style={styles.sectionCard}>
+            <View style={styles.reviewItemTop}>
+              {itemCategory
+                ? <CleaningRestorationArtwork item={itemCategory} size={72} serviceKind={serviceKind} />
+                : <View style={styles.treatmentIcon}><MaterialCommunityIcons name="shimmer" size={24} color={CARE.text} /></View>}
+              <View style={styles.reviewItemCopy}>
+                <Text style={styles.reviewItemName} numberOfLines={2}>{item.itemName || 'Your item'} × {item.quantity}</Text>
+                {!!itemCategory && <Text style={styles.reviewItemCategory} numberOfLines={1}>{itemCategory.name}</Text>}
+                <View style={styles.serviceBadge}>
+                  {!!serviceKind && <Image source={ARTWORK[serviceKind]} style={styles.serviceBadgeIcon} resizeMode="contain" />}
+                  <Text style={styles.serviceBadgeText}>{serviceType.name}</Text>
+                </View>
+              </View>
+              <EditButton label={item.itemName || 'item'} onPress={() => setStep(1)} />
+            </View>
+            {!singleItem && <View style={styles.reviewItemAnswers}>{itemAnswerRows(item, isCurrent)}</View>}
+          </View>
+        );
+      })}
+
+      <View style={styles.sectionCard}>
+        {singleItem && itemAnswerRows(currentItem, true)}
+        {reviewRow(pickup ? 'truck-outline' : 'store-outline', 'Handover', pickup ? 'Pickup requested' : 'I’ll drop it off', () => setStep(2))}
+        {reviewRow('account-check-outline', 'Partner contact', consent ? 'Allowed' : 'Off', () => setStep(2))}
+      </View>
+
+      <View style={styles.sectionCard}>
+        <SectionHeading icon="account-outline" title="Your details" onEdit={() => setStep(2)} />
+        {reviewRow('account-outline', 'Name', name.trim())}
+        {reviewRow('phone-outline', 'Mobile', `+91 ${mobile}`)}
+        {reviewRow('map-marker-outline', 'Address', `${city.trim()} - ${pin}`)}
+        {!!customerNotes.trim() && reviewRow('note-text-outline', 'Notes', customerNotes.trim())}
+      </View>
+
+      <View style={styles.infoStrip}>
+        <MaterialCommunityIcons name="information-outline" size={22} color={lightPalette.selectedBorder} />
+        <Text style={styles.infoText}>We’ll contact you with a quote.</Text>
+      </View>
+
       {uncertain && (
         <View style={styles.uncertainCard}>
           <Text style={common.text}>Before trying again, check whether we received your enquiry.</Text>
@@ -928,25 +1133,29 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
     } else if (step === 1 && validateItem()) {
       setErrors({});
       setStep(2);
-    } else if (step === 2) {
+    } else if (step === 2 && validateContact()) {
+      setErrors({});
+      setStep(3);
+    } else if (step === 3) {
       submit();
     }
   };
-  const footerLabel = step < 2 ? 'Next' : 'Submit enquiry';
+  const footerLabel = step === 3 ? 'Submit enquiry' : step === 2 ? 'Review enquiry' : 'Continue';
   const isFormLoading = !!category && form.isLoading;
   const uploadsInProgress = [...savedItems, currentItem].some(item => item.photos.some(photo => photo.status === 'uploading'));
   const footerDisabled = pending || isFormLoading || !category || !!form.isError || uploadsInProgress || (uncertain && !checked);
 
   return (
     <Page
-      title={step === 0 ? 'Choose treatment' : step === 1 ? 'Item details' : 'Your details & review'}
-      progress={`Step ${step + 1} of 3`}
+      title={STEP_TITLES[step]}
+      steps={STEP_LABELS}
+      currentStep={step}
       back={() => step === 0 ? navigation.goBack() : setStep(current => current - 1)}
     >
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={[common.body, styles.formBody, { paddingBottom: footerContentPadding(footerHeight) }]}
+          contentContainerStyle={[common.body, styles.formBody, { width: contentWidth + 32, paddingBottom: footerContentPadding(footerHeight) }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
@@ -954,16 +1163,18 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
             ? <View accessibilityLabel="Loading enquiry form" style={styles.formSkeleton}><ActivityIndicator color={visualColors.c8A6A1C} /><View style={styles.skeletonBlock} /><View style={styles.skeletonBlock} /></View>
             : form.isError
               ? <View style={styles.formError}><Text style={common.text}>We couldn’t load the item details.</Text><TouchableOpacity accessibilityRole="button" onPress={() => form.refetch()} style={styles.checkButton}><Text style={styles.addItemText}>Try again</Text></TouchableOpacity></View>
-              : step === 0 ? renderTreatmentStep() : step === 1 ? renderItemStep() : renderContactStep()}
+              : step === 0 ? renderTreatmentStep() : step === 1 ? renderItemStep() : step === 2 ? renderContactStep() : renderReviewStep()}
         </ScrollView>
         <View onLayout={event => setFooterHeight(event.nativeEvent.layout.height)} style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-          {message ? <ErrorBanner message={message} /> : null}
-          {step === 2 && <Text style={styles.footerSummary}>{savedItems.length + 1} item{savedItems.length ? 's' : ''} · {pickup ? 'Pickup requested' : 'Drop-off'}</Text>}
-          {step === 2 ? (
-            <PrimaryButton testID="submit-enquiry" label={footerLabel} loading={pending} disabled={footerDisabled} onPress={continueStep} />
-          ) : (
-            <PrimaryButton label={footerLabel} disabled={footerDisabled} onPress={continueStep} />
-          )}
+          <View style={[styles.footerInner, { width: contentWidth }]}>
+            {message ? <ErrorBanner message={message} /> : null}
+            {step === 3 && allDraftItems.length > 1 && <Text style={styles.footerSummary}>{allDraftItems.length} items · {pickup ? 'Pickup requested' : 'Drop-off'}</Text>}
+            {step === 3 ? (
+              <PrimaryButton testID="submit-enquiry" label={footerLabel} loading={pending} disabled={footerDisabled} onPress={continueStep} />
+            ) : (
+              <PrimaryButton label={footerLabel} disabled={footerDisabled} onPress={continueStep} />
+            )}
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Page>
@@ -972,77 +1183,132 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
 
 const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create({
   flex: { flex: 1 },
-  inputFocused: { borderWidth: 2, borderColor: CARE.accent },
-  inputError: { borderWidth: 2, borderColor: CARE.error },
-  sectionCard: { backgroundColor: CARE.surfaceSoft, padding: 16, borderRadius: 18, marginBottom: 16 },
+  inputFocused: { borderColor: CARE.accent, backgroundColor: CARE.card },
+  inputError: { borderColor: CARE.error },
+  sectionCard: { backgroundColor: CARE.card, borderWidth: 1, borderColor: CARE.border, borderRadius: 18, padding: 16, marginBottom: 12 },
+  inputLabel: { color: CARE.text, fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  inputLabelSpaced: { marginTop: 16 },
+  firstLabel: { marginTop: 0 },
+  required: { color: CARE.error, fontWeight: '700' },
+  optional: { color: CARE.muted, fontWeight: '400' },
+  fieldHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 4, marginBottom: 10 },
+  fieldLabel: { color: CARE.text, fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  fieldHint: { color: CARE.muted, fontSize: 12 },
+  helpText: { marginTop: 8 },
+  pressed: { transform: [{ scale: 0.985 }], opacity: 0.94 },
+
+  categoryBanner: { flexDirection: 'row', alignItems: 'center', borderRadius: 22, paddingLeft: 18, paddingRight: 10, marginBottom: 22, overflow: 'hidden' },
+  categoryBannerCopy: { flex: 1, paddingVertical: 16, paddingRight: 6 },
+  categoryBannerTitle: { color: lightPalette.ink, fontSize: 23, lineHeight: 28, fontWeight: '800', letterSpacing: -0.4 },
+  categoryBannerSubtitle: { color: '#4B4F58', fontSize: 15, lineHeight: 20, marginTop: 6, fontWeight: '500' },
+  chooserTitle: { color: CARE.text, fontSize: 16, fontWeight: '700', marginBottom: 10 },
+  stepTitle: { color: CARE.text, fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.4 },
+  stepSubtitle: { color: CARE.muted, fontSize: 14.5, lineHeight: 20, marginTop: 4 },
+  noOptions: { marginTop: 16 },
+
+  treatmentOptions: { gap: 10, marginTop: 16, marginBottom: 8 },
+  treatmentCard: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 88, paddingVertical: 12, paddingLeft: 12, paddingRight: 14, borderRadius: 18, borderWidth: 1.5, borderColor: CARE.border, backgroundColor: CARE.card },
+  treatmentCardSelected: { borderColor: CARE.selectedBorder, backgroundColor: CARE.accentSoft },
+  treatmentIcon: { width: 58, height: 58, borderRadius: 16, backgroundColor: CARE.surfaceSoft, alignItems: 'center', justifyContent: 'center' },
+  treatmentDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: CARE.border },
+  treatmentDividerSelected: { backgroundColor: '#F1DFA8' },
+  treatmentCopy: { flex: 1 },
+  treatmentTitle: { color: CARE.text, fontSize: 16, lineHeight: 21, fontWeight: '700' },
+  treatmentDescription: { color: CARE.muted, fontSize: 13, lineHeight: 18, marginTop: 3 },
+  checkSquare: { width: 26, height: 26, borderRadius: 7, borderWidth: 1.5, borderColor: '#B9BDC6', alignItems: 'center', justifyContent: 'center', backgroundColor: CARE.card },
+  checkRound: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: '#B9BDC6', alignItems: 'center', justifyContent: 'center', backgroundColor: CARE.card },
+  checkOn: { backgroundColor: CARE.accent, borderColor: CARE.accent },
+
+  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
+  chip: { width: '48.8%', minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1.5, borderColor: CARE.border, backgroundColor: CARE.card },
+  chipSelected: { borderColor: CARE.selectedBorder, backgroundColor: CARE.accentSoft },
+  chipText: { flex: 1, color: CARE.text, fontSize: 14, lineHeight: 18, fontWeight: '500' },
+  chipTextSelected: { fontWeight: '700' },
   inlineError: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  formBody: { paddingTop: 16, paddingBottom: 32 },
-  categorySummary: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: CARE.accentSoft, borderRadius: 999, padding: 4, paddingRight: 16, marginBottom: 24 },
-  categoryCopy: { flexShrink: 1, marginLeft: 10 },
-  categoryName: { color: CARE.text, fontSize: 17, fontWeight: '700', marginBottom: 3 },
+  formBody: { alignSelf: 'center', paddingTop: 12, paddingBottom: 32 },
+
   categoryChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 18 },
-  categoryChoice: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 10, borderWidth: 1, borderColor: CARE.border, borderRadius: 16, backgroundColor: CARE.surface },
+  categoryChoice: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 10, borderWidth: 1.5, borderColor: CARE.border, borderRadius: 16, backgroundColor: CARE.card },
   field: { marginTop: 4 },
-  optionList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
-  option: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.surface, paddingHorizontal: 14, paddingVertical: 9 },
-  optionSelected: { backgroundColor: CARE.accentSoft, borderColor: visualColors.cFFCC43 },
+  optionSelected: { backgroundColor: CARE.accentSoft, borderColor: CARE.selectedBorder },
   optionText: { color: CARE.text, fontSize: 14 },
   optionTextSelected: { fontWeight: '700' },
-  treatmentOptions: { gap: 10, marginTop: 16, marginBottom: 16 },
-  treatmentOption: { width: '100%', minHeight: 60, flexDirection: 'row', alignItems: 'center', borderRadius: 16, paddingHorizontal: 16 },
+
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  stepperButton: { width: 48, height: 48, borderRadius: 14, borderWidth: 1, borderColor: CARE.border, alignItems: 'center', justifyContent: 'center' },
-  stepperInput: { flex: 1, textAlign: 'center' },
-  switchRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
-  notes: { minHeight: 88, textAlignVertical: 'top', paddingTop: 14 },
-  photoHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
-  photoHint: { color: CARE.muted, fontSize: 13, marginTop: -4, marginBottom: 10 },
+  stepperButton: { width: 60, height: 50, borderRadius: 14, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  stepperInput: { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '700' },
+  switchRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
+  notes: { minHeight: 50, maxHeight: 140, textAlignVertical: 'top', paddingTop: 14, paddingBottom: 12 },
+
+  photoHint: { color: CARE.muted, fontSize: 12, marginTop: 12 },
+  photoError: { color: CARE.error, fontSize: 12.5, lineHeight: 17, marginTop: 10 },
+  addPhotoRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  addPhotoIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  photoThumbFailed: { borderWidth: 2, borderColor: CARE.error },
   photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  photoItem: { width: 76, alignItems: 'center' },
-  photoThumb: { width: 76, height: 76, borderRadius: 14, overflow: 'visible' },
-  photo: { width: 76, height: 76, borderRadius: 14, backgroundColor: CARE.surfaceSoft },
+  photoItem: { width: 84, alignItems: 'center' },
+  photoThumb: { width: 84, height: 84, borderRadius: 16, overflow: 'hidden' },
+  photo: { width: '100%', height: '100%', backgroundColor: CARE.surfaceSoft },
   uploadedBadge: { position: 'absolute', bottom: 4, left: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: CARE.success, alignItems: 'center', justifyContent: 'center' },
   photoProgress: { position: 'absolute', bottom: 8, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: visualColors.c333333AA, borderRadius: 14, padding: 6 },
   photoProgressText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  removePhoto: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: visualColors.c333333, alignItems: 'center', justifyContent: 'center' },
-  photoStatus: { color: CARE.muted, fontSize: 10, textAlign: 'center', marginTop: 4 },
-  photoRetry: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  photoRetryText: { color: CARE.text, fontSize: 12, fontWeight: '700' },
-  addPhoto: { minWidth: 150, minHeight: 76, borderWidth: 1, borderStyle: 'dashed', borderColor: visualColors.cAAA69C, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  addPhotoText: { color: CARE.text, fontSize: 11, fontWeight: '600' },
-  addItem: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 },
+  removePhoto: { position: 'absolute', top: 5, right: 5, width: 24, height: 24, borderRadius: 12, backgroundColor: visualColors.c333333AA, alignItems: 'center', justifyContent: 'center' },
+  photoStatus: { color: CARE.muted, fontSize: 11, textAlign: 'center', marginTop: 6 },
+  photoRetry: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  photoRetryText: { color: CARE.error, fontSize: 12, fontWeight: '700' },
+  addPhoto: { flex: 1, minHeight: 84, borderWidth: 1.5, borderStyle: 'dashed', borderColor: visualColors.cD5D2C9, borderRadius: 16, backgroundColor: CARE.surfaceSoft, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  addPhotoText: { color: CARE.text, fontSize: 13, fontWeight: '700' },
+  addItem: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 2, borderRadius: 16, borderWidth: 1.5, borderColor: CARE.border, borderStyle: 'dashed' },
   addItemText: { color: CARE.text, fontWeight: '700', fontSize: 14 },
-  savedItems: { padding: 12, borderRadius: 14, backgroundColor: CARE.surfaceSoft, marginBottom: 12 },
+  savedItems: { padding: 12, borderRadius: 16, backgroundColor: CARE.surfaceSoft, marginBottom: 12 },
   savedItemsTitle: { color: CARE.text, fontSize: 13, fontWeight: '700', marginBottom: 8 },
-  savedItemRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
-  savedItemText: { color: CARE.text, fontSize: 13 },
-  savedItemAction: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  segmented: { flexDirection: 'row', gap: 8, marginTop: 2 },
-  segment: { flex: 1, minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: CARE.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  segmentSelected: { backgroundColor: CARE.accentSoft, borderColor: visualColors.cFFCC43 },
-  segmentText: { color: CARE.muted, fontSize: 13, textAlign: 'center' },
+  savedItemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 },
+  savedItemText: { flex: 1, color: CARE.text, fontSize: 13 },
+  savedItemAction: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+
+  segmented: { flexDirection: 'row', gap: 8 },
+  segment: { flex: 1, minHeight: 48, flexDirection: 'row', gap: 6, borderRadius: 14, borderWidth: 1.5, borderColor: CARE.border, backgroundColor: CARE.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  segmentSelected: { backgroundColor: CARE.accentSoft, borderColor: CARE.selectedBorder },
+  segmentText: { color: CARE.muted, fontSize: 13.5, textAlign: 'center', flexShrink: 1 },
   segmentTextSelected: { color: CARE.text, fontWeight: '700' },
-  addressText: { flex: 1, color: CARE.text, fontSize: 14 },
   addressList: { gap: 8 },
-  addressCard: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.surface },
+  addressCard: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: CARE.border, backgroundColor: CARE.card },
+  addressCopy: { flex: 1 },
+  addressText: { color: CARE.text, fontSize: 14.5, fontWeight: '500' },
+  addressLine: { color: CARE.muted, fontSize: 12.5, marginTop: 2 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#B9BDC6', alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: lightPalette.ink, backgroundColor: CARE.accent },
+  radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: lightPalette.ink },
   prefillHint: { color: visualColors.c596C51, fontSize: 13, marginTop: 8 },
-  consent: { flexDirection: 'row', alignItems: 'center', marginTop: 20, minHeight: 48 },
-  checkbox: { width: 26, height: 26, borderWidth: 1.5, borderColor: visualColors.c8D8981, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  checkboxSelected: { backgroundColor: CARE.accent, borderColor: CARE.accent },
-  consentText: { flex: 1, color: CARE.text, fontSize: 14, lineHeight: 20, marginLeft: 12 },
-  reviewHeading: { marginTop: 24 },
-  reviewCard: { padding: 16, borderRadius: 18, backgroundColor: CARE.surfaceSoft, gap: 8 },
-  reviewPhotos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
-  reviewPhoto: { width: 64, height: 64, borderRadius: 10, backgroundColor: CARE.border },
-  reviewDivider: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: CARE.border, marginVertical: 6 },
-  reviewLabel: { color: CARE.text, fontSize: 15, fontWeight: '700' },
-  reviewItem: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARE.border, paddingTop: 8, gap: 2 },
-  reviewItemName: { color: CARE.text, fontWeight: '600' },
+  consent: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, minHeight: 56 },
+  consentCopy: { flex: 1 },
+  consentTitle: { color: CARE.text, fontSize: 15.5, fontWeight: '700' },
+  consentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 6 },
+  consentText: { flex: 1, color: CARE.muted, fontSize: 13, lineHeight: 18 },
+
+  reviewItemTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  reviewItemCopy: { flex: 1, gap: 4 },
+  reviewItemName: { color: CARE.text, fontSize: 16.5, lineHeight: 22, fontWeight: '700' },
+  reviewItemCategory: { color: CARE.muted, fontSize: 12.5 },
+  reviewItemAnswers: { marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARE.border, paddingTop: 4 },
+  serviceBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: CARE.info },
+  serviceBadgeIcon: { width: 16, height: 16 },
+  serviceBadgeText: { color: CARE.text, fontSize: 13, fontWeight: '600' },
+  reviewPhotos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  reviewPhoto: { width: 60, height: 60, borderRadius: 12, backgroundColor: CARE.border },
+  reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, paddingVertical: 5 },
+  reviewRowIcon: { width: 22 },
+  reviewRowLabel: { width: 98, color: CARE.muted, fontSize: 13.5, lineHeight: 19 },
+  reviewRowValue: { flex: 1, color: CARE.text, fontSize: 14, lineHeight: 19, fontWeight: '600' },
+  infoStrip: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16, backgroundColor: CARE.info, marginTop: 2 },
+  infoText: { flex: 1, color: CARE.text, fontSize: 15, fontWeight: '500' },
+
   uncertainCard: { marginTop: 16, borderRadius: 16, padding: 14, backgroundColor: CARE.accentSoft, gap: 8 },
   recentList: { gap: 8 },
   recentLine: { color: CARE.text, fontSize: 13, lineHeight: 19 },
   checkButton: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: 8 },
-  footer: { paddingTop: 12, paddingHorizontal: 20, backgroundColor: CARE.surface, ...elevation.footer },
+  footer: { paddingTop: 12, paddingHorizontal: 16, backgroundColor: CARE.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARE.border },
+  footerInner: { alignSelf: 'center' },
   footerSummary: { color: CARE.muted, textAlign: 'center', marginBottom: 8, fontSize: 12 },
   formSkeleton: { minHeight: 280, justifyContent: 'center', gap: 16 },
   skeletonBlock: { height: 80, borderRadius: 16, backgroundColor: visualColors.cF1F0EC },

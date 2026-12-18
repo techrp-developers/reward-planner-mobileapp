@@ -12,7 +12,7 @@ export default function CleaningRestorationCard({ width }: { width: number }) {
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
 
   return (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cleaning and Restoration" activeOpacity={0.85} onPress={() => navigation.navigate('CleaningRestorationHome')} style={[styles.card, { width }, isDark && { borderColor: colors.border }]}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cleaning and Restoration" activeOpacity={0.85} onPress={() => navigation.navigate('CleaningRestorationCategories')} style={[styles.card, { width }, isDark && { borderColor: colors.border }]}>
       <LinearGradient colors={isDark ? [colors.surfaceAlt, colors.surface] : ['#FFF5D8', '#FFF9EA']} style={StyleSheet.absoluteFill} />
       <Text style={[styles.title, isDark && { color: colors.text }]}>Cleaning & Restoration</Text>
       <View style={styles.artwork}><MaterialCommunityIcons name="shimmer" size={40} color={isDark ? colors.text : '#7A5A00'} /></View>

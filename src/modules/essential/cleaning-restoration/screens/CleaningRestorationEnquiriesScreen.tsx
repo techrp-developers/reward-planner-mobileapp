@@ -1,21 +1,34 @@
-import { createCareStyles } from '../theme/cleaningRestorationTokens';
+import { createCareStyles, isFinalStatus } from '../theme/cleaningRestorationTokens';
 import React from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { HomeStackParamList } from '../../../services/navigation/type';
+import { useServiceAutoRefresh } from '../../../services/hooks/useServiceAutoRefresh';
 import { getCustomerEnquiries, getCleaningRestorationError, type CustomerEnquiry } from '../api/cleaningRestorationAPI';
-import { Page, useCommonStyles } from '../components/CleaningRestorationShared';
-import { lightPalette, statusColorFor, elevation } from '../theme/cleaningRestorationTokens';
+import { serviceKindOf } from '../assets/cleaningRestorationAssets';
+import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
+import { EnquiryStatusBadge, Page, PrimaryButton, useCommonStyles } from '../components/CleaningRestorationShared';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiries'>;
+type Filter = 'all' | 'active' | 'closed';
+
+/** How often an open enquiry list or detail checks for status updates. */
+export const ENQUIRY_REFRESH_MS = 20 * 1000;
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'active', label: 'Active' },
+  { key: 'closed', label: 'Closed' },
+];
 
 export function friendlyStatus(status: string, statusLabel?: string) {
   if (statusLabel?.trim()) return statusLabel.trim();
   const normalized = status.trim().toUpperCase();
   const known: Record<string, string> = {
-    NEW: 'New',
+    NEW: 'Received',
     CONTACTED: 'Our team has contacted you',
     FOLLOW_UP: 'Follow-up scheduled',
     CLOSED: 'Closed',
@@ -24,72 +37,137 @@ export function friendlyStatus(status: string, statusLabel?: string) {
   return known[normalized] || normalized.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, value => value.toUpperCase()) || 'Received';
 }
 
+/** A short badge label; the service's long CONTACTED label does not fit a card. */
+export function shortStatus(status: string, statusLabel?: string) {
+  const short: Record<string, string> = { CONTACTED: 'Contacted', FOLLOW_UP: 'Follow-up' };
+  return short[status.trim().toUpperCase()] || friendlyStatus(status, statusLabel);
+}
+
 export function formatEnquiryDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Date unavailable';
-  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
 }
 
-export function EnquiryStatus({ status, statusLabel }: { status: string; statusLabel?: string }) {
-  const { styles } = useStyles();
-  const label = friendlyStatus(status, statusLabel);
-  const colors = statusColorFor(status);
-  return <View accessibilityLabel={`Status: ${label}`} style={[styles.status, { backgroundColor: colors.background }]}><View style={[styles.statusDot, { backgroundColor: colors.text }]} /><Text style={[styles.statusText, { color: colors.text }]}>{label}</Text></View>;
+export function EnquiryStatus({ status, statusLabel, compact = false }: { status: string; statusLabel?: string; compact?: boolean }) {
+  return <EnquiryStatusBadge status={status} label={compact ? shortStatus(status, statusLabel) : friendlyStatus(status, statusLabel)} />;
 }
+
+const EnquiryCard = React.memo(function EnquiryCard({ item, onOpen }: { item: CustomerEnquiry; onOpen: (id: string) => void }) {
+  const { styles, CARE } = useStyles();
+  const first = item.items?.[0];
+  const itemCount = typeof item.itemCount === 'number' ? item.itemCount : item.items?.length ?? 0;
+  const extra = itemCount > 1 ? itemCount - 1 : 0;
+  const title = first?.itemName?.trim() || 'Care request';
+  const subtitle = item.serviceTypeName || first?.categoryName || '';
+  const status = friendlyStatus(item.status, item.statusLabel);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, enquiry ${item.enquiryNo}, ${formatEnquiryDate(item.createdAt)}, ${status}${extra ? `, and ${extra} more item${extra === 1 ? '' : 's'}` : ''}`}
+      onPress={() => onOpen(item.id)}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+    >
+      <View>
+        <CleaningRestorationArtwork
+          item={{ code: '', name: first?.categoryName || '' }}
+          serviceKind={serviceKindOf(item.serviceTypeName)}
+          size={92}
+        />
+        {extra > 0 && <View style={styles.moreBadge}><Text style={styles.moreText}>+{extra}</Text></View>}
+      </View>
+      <View style={styles.cardCopy}>
+        <View style={styles.titleRow}>
+          <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
+          <MaterialCommunityIcons name="chevron-right" size={22} color={CARE.muted} />
+        </View>
+        {!!subtitle && <Text style={styles.cardSubtitle} numberOfLines={1}>{subtitle}{extra ? ` · +${extra} more` : ''}</Text>}
+        <Text style={styles.referenceLabel}>REFERENCE</Text>
+        <Text style={styles.referenceValue} numberOfLines={1}>{item.enquiryNo}</Text>
+        <View style={styles.meta}>
+          <Text style={styles.date}>{formatEnquiryDate(item.createdAt)}</Text>
+          <View style={styles.badgeWrap}><EnquiryStatus status={item.status} statusLabel={item.statusLabel} compact /></View>
+        </View>
+      </View>
+    </Pressable>
+  );
+});
 
 export default function CleaningRestorationEnquiriesScreen({ navigation }: Props) {
-  const { styles, CARE, visualColors } = useStyles();
+  const { styles, CARE } = useStyles();
   const { styles: common } = useCommonStyles();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const contentWidth = Math.min(width, 720);
+  const [filter, setFilter] = React.useState<Filter>('all');
+  const [footerHeight, setFooterHeight] = React.useState(0);
   const query = useInfiniteQuery({
     queryKey: ['cleaning-restoration', 'enquiries'],
     queryFn: ({ pageParam }) => getCustomerEnquiries(pageParam, 20),
     initialPageParam: 1,
     getNextPageParam: lastPage => lastPage.hasMore ? lastPage.page + 1 : undefined,
     retry: false,
+    // The app caches queries for 5 minutes and skips refetch on mount; enquiry
+    // status changes on the dashboard, so always load fresh data here.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
-  const enquiries = query.data?.pages.flatMap(page => page.items) || [];
-  const loadError = query.error ? getCleaningRestorationError(query.error).message : undefined;
-  const renderEnquiry = (item: CustomerEnquiry) => (
-    <TouchableOpacity
-      key={item.id}
-      accessibilityRole="button"
-      accessibilityLabel={`Enquiry ${item.enquiryNo}, ${friendlyStatus(item.status, item.statusLabel)}`}
-      onPress={() => navigation.navigate('CleaningRestorationEnquiryDetail', { enquiryId: item.id })}
-      style={styles.card}
-    >
-      <View style={styles.cardTop}>
-        <View style={styles.categoryIcon}><MaterialCommunityIcons name="bag-personal-outline" size={24} color={lightPalette.bag.icon} /></View>
-        <View style={styles.reference}>
-          <Text style={styles.categoryName}>{item.serviceTypeName || 'Care request'}</Text>
-          {!!item.providerName && <Text style={styles.providerName}>{item.providerName}</Text>}
-          <Text style={styles.referenceLabel}>REFERENCE</Text>
-          <Text style={styles.referenceValue}>{item.enquiryNo}</Text>
-        </View>
-        <MaterialCommunityIcons name="chevron-right" size={22} color={CARE.muted} />
-      </View>
-      <View style={styles.meta}>
-        <Text style={common.muted}>{formatEnquiryDate(item.createdAt)}</Text>
-        <EnquiryStatus status={item.status} statusLabel={item.statusLabel} />
-      </View>
-      {typeof item.itemCount === 'number' && <Text style={styles.itemCount}>{item.itemCount} item{item.itemCount === 1 ? '' : 's'}</Text>}
-    </TouchableOpacity>
+  // Silent refresh while visible: on focus, app foreground, reconnect and every 20 s.
+  useServiceAutoRefresh(() => query.refetch(), {
+    intervalMs: ENQUIRY_REFRESH_MS,
+    enabled: !query.isLoading && !query.isFetchingNextPage,
+  });
+  const [pulling, setPulling] = React.useState(false);
+  const pullToRefresh = async () => {
+    setPulling(true);
+    try { await query.refetch(); } finally { setPulling(false); }
+  };
+  const enquiries = React.useMemo(() => query.data?.pages.flatMap(page => page.items) || [], [query.data]);
+  // Closed and cancelled are the service's final statuses; every other status is still active.
+  const visible = React.useMemo(
+    () => filter === 'all' ? enquiries : enquiries.filter(item => isFinalStatus(item.status) === (filter === 'closed')),
+    [enquiries, filter],
   );
+  const loadError = query.error ? getCleaningRestorationError(query.error).message : undefined;
+  const openEnquiry = React.useCallback((enquiryId: string) => navigation.navigate('CleaningRestorationEnquiryDetail', { enquiryId }), [navigation]);
+
   return (
     <Page title="My enquiries" back={() => navigation.goBack()}>
-      <ScrollView contentContainerStyle={[common.body, styles.content]} refreshControl={<RefreshControl refreshing={query.isRefetching && !query.isFetchingNextPage} onRefresh={() => query.refetch()} />}>
-        <Text style={styles.intro}>Keep track of your care requests in one place.</Text>
+      <ScrollView
+        contentContainerStyle={[common.body, styles.content, { width: contentWidth, paddingBottom: footerHeight + 16 }]}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} />}
+      >
+        <View accessibilityRole="tablist" style={styles.filters}>
+          {FILTERS.map((entry, index) => {
+            const selected = filter === entry.key;
+            return (
+              <TouchableOpacity
+                key={entry.key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${entry.label} enquiries`}
+                activeOpacity={0.8}
+                onPress={() => setFilter(entry.key)}
+                style={[styles.filter, index > 0 && styles.filterDivider, selected && styles.filterSelected]}
+              >
+                <Text style={[styles.filterText, selected && styles.filterTextSelected]}>{entry.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         {query.isLoading ? (
-          <View accessibilityLabel="Loading your enquiries">{[0, 1, 2].map(index => <View key={index} style={styles.skeleton}><View style={styles.skeletonIcon} /><View style={styles.skeletonLines}><View style={styles.skeletonLine} /><View style={styles.skeletonLineShort} /></View></View>)}</View>
+          <View accessibilityLabel="Loading your enquiries">{[0, 1, 2].map(index => <View key={index} style={styles.skeleton}><View style={styles.skeletonIcon} /><View style={styles.skeletonLines}><View style={styles.skeletonLine} /><View style={styles.skeletonLineShort} /><View style={styles.skeletonLine} /></View></View>)}</View>
         ) : query.isError ? (
           <View style={styles.empty}>
             <MaterialCommunityIcons name="wifi-alert" size={36} color={CARE.muted} />
             <Text style={styles.emptyTitle}>We couldn’t load your enquiries</Text>
-            <Text style={common.muted}>{loadError || 'Check your connection and try again.'}</Text>
+            <Text style={[common.muted, styles.center]}>{loadError || 'Check your connection and try again.'}</Text>
             <TouchableOpacity accessibilityRole="button" onPress={() => query.refetch()} style={styles.retry}><Text style={styles.retryText}>Try again</Text></TouchableOpacity>
           </View>
-        ) : enquiries.length ? (
+        ) : visible.length ? (
           <>
-            {enquiries.map(renderEnquiry)}
+            {visible.map(item => <EnquiryCard key={item.id} item={item} onOpen={openEnquiry} />)}
             {query.hasNextPage && (
               <TouchableOpacity accessibilityRole="button" accessibilityState={{ busy: query.isFetchingNextPage }} disabled={query.isFetchingNextPage} onPress={() => query.fetchNextPage()} style={styles.loadMore}>
                 {query.isFetchingNextPage ? <ActivityIndicator color={CARE.text} /> : <Text style={styles.retryText}>Load more enquiries</Text>}
@@ -98,38 +176,58 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
           </>
         ) : (
           <View style={styles.empty}>
-            <View style={styles.emptyIllustration}><View style={styles.emptyDisc} /><View style={styles.emptyPaper}><MaterialCommunityIcons name="clipboard-text-outline" size={38} color={visualColors.c7B6A3C} /></View></View>
-            <Text style={styles.emptyTitle}>No enquiries yet</Text>
-            <Text style={common.muted}>Your care requests and updates will appear here.</Text>
+            <View style={styles.emptyIllustration}><View style={styles.emptyDisc} /><View style={styles.emptyPaper}><MaterialCommunityIcons name="clipboard-text-outline" size={38} color={CARE.text} /></View></View>
+            <Text style={styles.emptyTitle}>{enquiries.length ? `No ${filter} enquiries` : 'No enquiries yet'}</Text>
+            <Text style={[common.muted, styles.center]}>
+              {enquiries.length ? 'Enquiries with this status will appear here.' : 'Your care requests and updates will appear here.'}
+            </Text>
+            {query.hasNextPage && (
+              <TouchableOpacity accessibilityRole="button" disabled={query.isFetchingNextPage} onPress={() => query.fetchNextPage()} style={styles.retry}>
+                {query.isFetchingNextPage ? <ActivityIndicator color={CARE.text} /> : <Text style={styles.retryText}>Load older enquiries</Text>}
+              </TouchableOpacity>
+            )}
           </View>
         )}
       </ScrollView>
+      <View onLayout={event => setFooterHeight(event.nativeEvent.layout.height)} style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        <View style={{ width: contentWidth - 32 }}>
+          <PrimaryButton label="New enquiry" icon="plus" arrow={false} onPress={() => navigation.navigate('CleaningRestorationCategories')} />
+        </View>
+      </View>
     </Page>
   );
 }
 
-const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create({
-  content: { paddingTop: 16 },
-  skeleton: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 18, backgroundColor: CARE.surfaceSoft, marginBottom: 12 },
-  skeletonIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: CARE.border },
-  skeletonLines: { flex: 1, justifyContent: 'center', gap: 8 },
+const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
+  content: { alignSelf: 'center', paddingTop: 8 },
+  center: { textAlign: 'center' },
+  filters: { flexDirection: 'row', borderRadius: 14, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, padding: 3, marginBottom: 16 },
+  filter: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
+  filterDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: CARE.border },
+  filterSelected: { backgroundColor: CARE.accent, borderLeftColor: 'transparent' },
+  filterText: { color: CARE.text, fontSize: 15, fontWeight: '500' },
+  filterTextSelected: { color: '#111111', fontWeight: '700' },
+
+  skeleton: { flexDirection: 'row', gap: 14, padding: 14, borderRadius: 18, backgroundColor: CARE.surfaceSoft, marginBottom: 12 },
+  skeletonIcon: { width: 92, height: 92, borderRadius: 24, backgroundColor: CARE.border },
+  skeletonLines: { flex: 1, justifyContent: 'center', gap: 10 },
   skeletonLine: { height: 12, width: '70%', borderRadius: 6, backgroundColor: CARE.border },
   skeletonLineShort: { height: 10, width: '40%', borderRadius: 5, backgroundColor: CARE.border },
-  intro: { color: CARE.muted, fontSize: 15, marginBottom: 16 },
-  card: { ...elevation.card, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: CARE.border, backgroundColor: visualColors.cFFFFFF, marginBottom: 12 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  categoryIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: lightPalette.bag.background, alignItems: 'center', justifyContent: 'center' },
-  categoryName: { color: CARE.text, fontSize: 15, fontWeight: '700' },
-  providerName: { color: CARE.muted, fontSize: 12, marginTop: 2 },
-  statusDot: { width: 6, height: 6, borderRadius: 3 },
-  reference: { flex: 1, gap: 4 },
-  referenceLabel: { color: CARE.muted, fontSize: 10, letterSpacing: 0.9, fontWeight: '700' },
-  referenceValue: { color: CARE.text, fontSize: 16, fontWeight: '700' },
-  meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
-  status: { minHeight: 28, borderRadius: 14, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 5, justifyContent: 'center', backgroundColor: CARE.accentSoft },
-  statusText: { color: visualColors.c5D4915, fontSize: 12, fontWeight: '700' },
-  itemCount: { color: CARE.muted, marginTop: 12, fontSize: 14 },
-  center: { minHeight: 200, justifyContent: 'center', alignItems: 'center', gap: 12 },
+
+  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, marginBottom: 12 },
+  cardPressed: { transform: [{ scale: 0.985 }], opacity: 0.94 },
+  cardCopy: { flex: 1, minWidth: 0 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cardTitle: { flex: 1, color: CARE.text, fontSize: 16.5, lineHeight: 22, fontWeight: '700' },
+  cardSubtitle: { color: CARE.muted, fontSize: 14, lineHeight: 19, marginTop: 1 },
+  referenceLabel: { color: CARE.muted, fontSize: 10.5, letterSpacing: 1, fontWeight: '700', marginTop: 8 },
+  referenceValue: { color: CARE.text, fontSize: 16, lineHeight: 21, fontWeight: '700', marginTop: 1 },
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  date: { color: CARE.muted, fontSize: 13.5 },
+  badgeWrap: { flexShrink: 1 },
+  moreBadge: { position: 'absolute', right: -4, bottom: -4, minWidth: 28, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: CARE.ink, borderWidth: 2, borderColor: CARE.card, alignItems: 'center', justifyContent: 'center' },
+  moreText: { color: CARE.onInk, fontSize: 11.5, fontWeight: '700' },
+
   empty: { minHeight: 250, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, backgroundColor: CARE.surfaceSoft, borderRadius: 18 },
   emptyIllustration: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   emptyDisc: { position: 'absolute', width: 84, height: 84, borderRadius: 42, backgroundColor: CARE.accentSoft },
@@ -138,4 +236,5 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
   retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   loadMore: { minHeight: 50, alignItems: 'center', justifyContent: 'center', marginTop: 4, borderRadius: 14, backgroundColor: CARE.surfaceSoft },
   retryText: { color: CARE.text, fontWeight: '700' },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingTop: 12, backgroundColor: CARE.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARE.border },
 }));

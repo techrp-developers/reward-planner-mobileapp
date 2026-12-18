@@ -19,6 +19,7 @@ import {
   submitEnquiry,
   uploadEnquiryPhoto,
   validateEnquiryPhoto,
+  normalizePhotoFile,
   type EnquiryPayload,
 } from '../cleaningRestorationAPI';
 
@@ -129,5 +130,13 @@ describe('CleaningRestorationAPI', () => {
     mockedGet.mockResolvedValueOnce({ status: 503, data: { success: false, message: 'Catalogue unavailable' } });
 
     await expect(getProviderCategories('5', '4')).rejects.toThrow('Catalogue unavailable');
+  });
+
+  it("normalizes picker file types so the server accepts the upload", () => {
+    expect(normalizePhotoFile("IMG_1.jpg", "image/jpg")).toEqual({ mimeType: "image/jpeg", fileName: "IMG_1.jpg" });
+    expect(normalizePhotoFile("IMG_2.HEIC", "image/jpeg")).toEqual({ mimeType: "image/jpeg", fileName: "IMG_2.jpg" });
+    expect(normalizePhotoFile(undefined, undefined, "file:///tmp/photo.png")).toMatchObject({ mimeType: "image/png" });
+    expect(normalizePhotoFile("x.webp", "")).toEqual({ mimeType: "image/webp", fileName: "x.webp" });
+    expect(validateEnquiryPhoto(10, normalizePhotoFile("a.gif", "image/gif").mimeType)).toMatch(/PNG, JPEG, or WebP/);
   });
 });

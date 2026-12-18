@@ -1,13 +1,12 @@
 import type { CatalogueItem } from './api/cleaningRestorationAPI';
 
 export type CleaningRestorationParamList = {
-  CleaningRestorationHome: undefined;
+  // Entry screen. Without a provider it uses the first one accepting enquiries.
   CleaningRestorationCategories: {
-    providerId: string;
-    providerName: string;
+    providerId?: string;
+    providerName?: string;
     serviceType?: CatalogueItem;
-    selectedCategoryIds?: string[];
-  };
+  } | undefined;
   CleaningRestorationComingSoon: { providerName: string; availability: 'unavailable' | 'could-not-check' } | undefined;
   CleaningRestorationEnquiry: {
     providerId: string;

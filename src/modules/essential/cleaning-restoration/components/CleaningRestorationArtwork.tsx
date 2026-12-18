@@ -1,9 +1,14 @@
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { normalizeLocalCmsImageUrl } from '../../../../config/apiConfig';
 import type { CatalogueItem } from '../api/cleaningRestorationAPI';
-import { lightPalette } from '../theme/cleaningRestorationTokens';
+import {
+  CATEGORY_ART,
+  NEUTRAL_ART_BACKGROUND,
+  categoryArtworkKey,
+  type ServiceKind,
+} from '../assets/cleaningRestorationAssets';
+import ServiceArtwork from './ServiceArtwork';
 
 const ICONS: Record<string, string> = {
   'sports-shoe': 'shoe-sneaker',
@@ -39,35 +44,56 @@ export function iconNameFor(item: Pick<CatalogueItem, 'code' | 'iconKey'>): stri
   return key ? ICONS[key] : 'shimmer';
 }
 
+/** The pastel background that goes with a category's artwork. */
+export function artworkBackgroundFor(
+  item: Pick<CatalogueItem, 'code' | 'name'> & Partial<Pick<CatalogueItem, 'iconKey' | 'imageKey'>>,
+  serviceKind?: ServiceKind,
+) {
+  const key = categoryArtworkKey(item, serviceKind);
+  return key ? CATEGORY_ART[key].background : NEUTRAL_ART_BACKGROUND;
+}
+
+/**
+ * A category's artwork on its pastel tile. A CMS image from the service wins;
+ * otherwise the bundled artwork; otherwise a matching icon.
+ */
 export default function CleaningRestorationArtwork({
   item,
   size = 56,
-  color,
   backgroundColor,
+  serviceKind,
 }: {
-  item: Pick<CatalogueItem, 'code' | 'iconKey' | 'imageUrl' | 'image_url'>;
+  item: Pick<CatalogueItem, 'code' | 'name'> & Partial<Pick<CatalogueItem, 'iconKey' | 'imageKey' | 'imageUrl' | 'image_url'>>;
   size?: number;
   color?: string;
   backgroundColor?: string;
+  serviceKind?: ServiceKind;
 }) {
   const tileSize = Math.max(size, 44);
-  const key = iconKeyFor(item);
+  const radius = Math.round(tileSize * 0.26);
   const imageUri = normalizeLocalCmsImageUrl(item.imageUrl || item.image_url);
-  const tint = key === 'sports-shoe' ? lightPalette.shoes : key === 'leather-shoe' ? lightPalette.leather : lightPalette[key as keyof Pick<typeof lightPalette, 'bag' | 'jacket' | 'sofa' | 'helmet' | 'trolley' | 'toy' | 'accessory'>] || lightPalette.neutral;
+  const inset = Math.round(tileSize * 0.12);
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.tile, { width: tileSize, height: tileSize, backgroundColor: backgroundColor ?? tint.background, borderRadius: Math.round(tileSize * 0.3) }]}
+      style={[styles.tile, { width: tileSize, height: tileSize, borderRadius: radius, backgroundColor: backgroundColor ?? artworkBackgroundFor(item, serviceKind) }]}
     >
-      {imageUri
-        ? <Image source={{ uri: imageUri }} style={[styles.image, { width: tileSize, height: tileSize, borderRadius: Math.round(tileSize * 0.3) }]} resizeMode="cover" />
-        : <MaterialCommunityIcons name={iconNameFor(item)} size={Math.round(tileSize * 0.48)} color={color ?? tint.icon} />}
+      {imageUri ? (
+        <Image source={{ uri: imageUri }} style={{ width: tileSize, height: tileSize, borderRadius: radius }} resizeMode="cover" />
+      ) : (
+        <ServiceArtwork
+          category={item}
+          serviceType={serviceKind}
+          width={tileSize - inset * 2}
+          height={tileSize - inset * 2}
+          fallbackIcon={iconNameFor({ code: item.code || '', iconKey: item.iconKey })}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  tile: { alignItems: 'center', justifyContent: 'center' },
-  image: { position: 'absolute' },
+  tile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

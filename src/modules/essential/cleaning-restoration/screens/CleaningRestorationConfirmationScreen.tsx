@@ -28,7 +28,7 @@ const TIMELINE = [
 export default function CleaningRestorationConfirmationScreen({ navigation, route }: Props) {
   const { styles, CARE } = useStyles();
   const { styles: common } = useCommonStyles();
-  const { enquiryNo, serviceType, categories, category, enquiryId, status, providerName } = route.params;
+  const { enquiryNo, serviceType, categories, category, enquiryId, status } = route.params;
   const selectedCategories = categories?.length ? categories : category ? [category] : [];
   const [copied, setCopied] = React.useState(false);
   const [reduceMotion, setReduceMotion] = React.useState<boolean | null>(null);
@@ -70,7 +70,6 @@ export default function CleaningRestorationConfirmationScreen({ navigation, rout
             : <MaterialCommunityIcons name="shimmer" size={40} color={CARE.text} />}
           <View style={styles.summaryText}>
             <Text style={styles.category}>{serviceType.name}</Text>
-            {!!providerName && <Text style={styles.summaryMeta}>Provider: {providerName}</Text>}
             <Text style={styles.summaryMeta}>{selectedCategories.map(item => item.name).join(', ')}</Text>
           </View>
         </View>

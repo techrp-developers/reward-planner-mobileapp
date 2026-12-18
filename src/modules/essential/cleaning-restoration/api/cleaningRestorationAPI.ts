@@ -73,6 +73,8 @@ export type CustomerEnquiry = {
   serviceTypeName?: string;
   providerName?: string;
   itemCount?: number;
+  /** The service attaches each enquiry's items to the customer list. */
+  items?: { id?: string; categoryName?: string; itemName?: string; quantity?: number }[];
 };
 
 export type CustomerEnquiriesPage = {
@@ -255,6 +257,27 @@ export async function getCustomerEnquiry(id: string): Promise<CustomerEnquiryDet
   return data as CustomerEnquiryDetail;
 }
 
+const PHOTO_EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+/**
+ * Pickers report types inconsistently: Android may send `image/jpg` or no type,
+ * and iOS file names may not match the converted file. The server checks both
+ * the MIME type and the file-name extension, so send a matching pair.
+ */
+export function normalizePhotoFile(fileName: string | undefined, mimeType: string | undefined, uri = '') {
+  const source = `${fileName || ''} ${uri}`.toLowerCase();
+  let type = (mimeType || '').trim().toLowerCase();
+  if (type === 'image/jpg' || type === 'image/pjpeg') type = 'image/jpeg';
+  if (!type) {
+    if (/\.jpe?g\b/.test(source)) type = 'image/jpeg';
+    else if (/\.png\b/.test(source)) type = 'image/png';
+    else if (/\.webp\b/.test(source)) type = 'image/webp';
+  }
+  const extension = PHOTO_EXTENSIONS[type];
+  const base = (fileName || `enquiry-photo-${Date.now()}`).replace(/\.[^./\\]+$/, '') || 'enquiry-photo';
+  return { mimeType: type, fileName: extension ? `${base}.${extension}` : fileName || base };
+}
+
 export function validateEnquiryPhoto(fileSize: number | undefined, mimeType: string | undefined): string | undefined {
   if (fileSize !== undefined && fileSize > 5 * 1024 * 1024) return 'Choose a photo under 5 MB.';
   if (!mimeType || !['image/jpeg', 'image/png', 'image/webp'].includes(mimeType.toLowerCase())) {
@@ -283,6 +306,8 @@ export async function uploadEnquiryPhoto(
     form,
     {
       headers: { 'Content-Type': 'multipart/form-data' },
+      // The shared client's 20 s limit is too short for a photo on mobile data.
+      timeout: 90000,
       onUploadProgress: event => {
         if (event.total && onUploadProgress) {
           onUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));

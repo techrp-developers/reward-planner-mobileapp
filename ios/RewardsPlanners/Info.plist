@@ -44,6 +44,10 @@
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>We need location access for address selection.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Reward Planners uses the camera so you can add photos of items to your enquiries.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Reward Planners lets you choose photos of items to add to your enquiries.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Reward Planners saves your visiting card image to your photo library.</string>
 	<key>RCTNewArchEnabled</key>

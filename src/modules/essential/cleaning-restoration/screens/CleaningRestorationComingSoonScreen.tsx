@@ -11,7 +11,7 @@ type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationComi
 export default function CleaningRestorationComingSoonScreen({ navigation, route }: Props) {
   const { styles, visualColors } = useStyles();
   const availability = route.params?.availability || 'unavailable';
-  const retry = () => navigation.replace('CleaningRestorationHome');
+  const retry = () => navigation.replace('CleaningRestorationCategories');
 
   return (
     <Page title="Cleaning & Restoration" back={() => navigation.popToTop()}>
@@ -22,11 +22,11 @@ export default function CleaningRestorationComingSoonScreen({ navigation, route 
         </Text>
         <Text style={styles.body}>
           {availability === 'unavailable'
-            ? 'No service providers are accepting enquiries right now. Please check back soon.'
-            : 'Please check your connection and browse the available providers again.'}
+            ? 'We aren’t taking new enquiries right now. Please check back soon.'
+            : 'Please check your connection and try again.'}
         </Text>
         <View style={styles.action}>
-          <PrimaryButton label="Browse providers" onPress={retry} />
+          <PrimaryButton label="Try again" onPress={retry} />
         </View>
       </View>
     </Page>
