@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AccessibilityInfo, TouchableOpacity, type TouchableOpacityProps } from "react-native";
+import { AccessibilityInfo, TouchableOpacity, type StyleProp, type ViewStyle, type TouchableOpacityProps } from "react-native";
 import Animated, {
   cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useReducedMotion,
   useSharedValue, withDelay, withTiming,
@@ -21,8 +21,9 @@ export function useAuthReducedMotion() {
   return reducedMotion;
 }
 
-export function AuthEntrance({ children, delay, enabled, reducedMotion }: {
+export function AuthEntrance({ children, delay, enabled, reducedMotion, style: outerStyle }: {
   children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
   delay: number;
   enabled: boolean;
   reducedMotion: boolean;
@@ -43,7 +44,7 @@ export function AuthEntrance({ children, delay, enabled, reducedMotion }: {
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: (1 - progress.value) * 16 }],
   }));
-  return <Animated.View style={style}>{children}</Animated.View>;
+  return <Animated.View style={[outerStyle, style]}>{children}</Animated.View>;
 }
 
 export function AuthPressable({ children, onPressIn, onPressOut, disabled, ...props }: TouchableOpacityProps) {

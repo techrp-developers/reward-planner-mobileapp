@@ -23,7 +23,6 @@ import SplashScreen from "../modules/common/auth/screens/SplashScreen";
 import { LaunchPresentationProvider, useLaunchPresentation } from "../modules/common/cms/splash/launchPresentation";
 import TermsGateScreen from "../modules/common/auth/screens/TermsGateScreen";
 import LoginScreen from "../modules/common/auth/screens/LoginScreen";
-import BiometricLockScreen from "../modules/common/auth/screens/BiometricLockScreen";
 import OTPScreen from "../modules/common/auth/screens/OTPScreen";
 import type { AuthStackParamList } from "../modules/common/auth/navigation/types";
 import Dashbord from "../modules/dashboard/dashboard/dashbord";
@@ -365,7 +364,8 @@ export default function RootNavigator() {
   const { user, accessToken, isAuthenticated, isInitializing, termsAccepted, firstLoginReward, markFirstLoginRewardShown } = useAuth();
   const { preferenceReady, needsLanguageChoice } = useLanguagePreference();
   const [versionModal, setVersionModal] = useState<VersionModalState>(MODAL_HIDDEN);
-  const [biometricCleared, setBiometricCleared] = useState(false);
+  // App lock screen removed: the gate is always considered cleared.
+  const biometricCleared = true;
   const [drainMode, setDrainMode] = useState(false);
   const [drainNoticeDismissed, setDrainNoticeDismissed] = useState(false);
 
@@ -562,14 +562,6 @@ export default function RootNavigator() {
         )}
         <LaunchPresentationProvider value={launch}>{navigator}</LaunchPresentationProvider>
       </View>
-      <BiometricLockScreen
-        // The biometric gate protects an existing authenticated session. Showing
-        // it over the logged-out auth stack can leave users on its dark modal
-        // while the native biometric availability check is still pending.
-        visible={!versionModal.maintenance && !showLaunch && isAuthenticated && !biometricCleared}
-        onSuccess={() => setBiometricCleared(true)}
-        onUseFallback={() => setBiometricCleared(true)}
-      />
       <AppUpdateModal
         visible={versionModal.visible}
         forceUpdate={versionModal.forceUpdate}

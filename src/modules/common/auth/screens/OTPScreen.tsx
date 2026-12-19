@@ -171,7 +171,7 @@ export default function OTPScreen({ route, navigation }: Props) {
           }}
           style={[styles.otpInput, {
             color: theme.text, backgroundColor: theme.card,
-            borderColor: error ? (isDark ? "#FDA4AF" : "#C62842") : focusedIndex === index ? theme.primary : theme.border,
+            borderColor: error ? (isDark ? "#FDA4AF" : "#C62842") : focusedIndex === index ? (isDark ? "#FFFFFF" : "#000000") : theme.border,
           }]}
         />)}
       </View>
@@ -182,12 +182,12 @@ export default function OTPScreen({ route, navigation }: Props) {
       <Text style={[styles.autoHint, { color: theme.secondaryText }]}>{rateLimit.secondsLeft > 0 ? authText('auth:retryIn', { count: rateLimit.secondsLeft }) : authText('auth:verifyAutomatic')}</Text>
       <TouchableOpacity accessibilityRole="button" disabled={busy || !cooldown.canResend || !rateLimit.canResend}
         onPress={() => { void resend(); }}>
-        <Text style={[authStyles.link, { color: busy || !cooldown.canResend ? theme.secondaryText : theme.primary }]}>
+        <Text style={[authStyles.link, { color: busy || !cooldown.canResend ? theme.secondaryText : theme.text }]}>
           {resending ? authText('auth:sending') : cooldown.secondsLeft > 0 ? authText('auth:resendIn', { count: cooldown.secondsLeft }) : authText('auth:resendOtp')}
         </Text>
       </TouchableOpacity>
       <TouchableOpacity accessibilityRole="button" onPress={changeDestination} disabled={busy}>
-        <Text style={[authStyles.link, { color: theme.primary, opacity: busy ? 0.5 : 1 }]}>{isPhone ? authText('auth:changeMobile') : authText('auth:changeEmail')}</Text>
+        <Text style={[authStyles.link, { color: theme.text, opacity: busy ? 0.5 : 1 }]}>{isPhone ? authText('auth:changeMobile') : authText('auth:changeEmail')}</Text>
       </TouchableOpacity>
       <Text style={[styles.help, { color: theme.secondaryText }]}>{authText(isPhone ? 'auth:otpHelpPhone' : 'auth:otpHelpEmail')}</Text>
     </AuthLayout>
