@@ -114,9 +114,9 @@ const VD_LIGHT: Palette = {
   check: daylight.blue,
   iconBg: daylight.tint,
   noteBg: daylight.tint,
-  done: "#22B25F",
-  doneBg: "#FFFFFF",
-  doneBorder: "#E3F4EA",
+  done: "#168354",
+  doneBg: "#F0FAF5",
+  doneBorder: "#CFEBDD",
   track: ["#F4C142", "#5CC77D", "#F08A6C", "#E4544F"],
   shadow: daylight.blue,
   elevation: 3,
@@ -462,15 +462,7 @@ const BMIScreen: React.FC = () => {
   return (
     <View style={ss.root}>
       <StatusBar translucent backgroundColor="transparent" barStyle={isDark ? "light-content" : "dark-content"} />
-      <LinearGradient colors={VD.bg} style={StyleSheet.absoluteFill} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} />
-
-      <ScrollView
-        ref={scrollRef}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={{ paddingTop: insets.top + 14, paddingHorizontal: pad, paddingBottom: 20 }}>
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: pad }}>
           {showBack ? (
             <TouchableOpacity
               style={hs.backBtn}
@@ -483,17 +475,16 @@ const BMIScreen: React.FC = () => {
               <MaterialCommunityIcons name="chevron-left" size={26} color={H.ink} />
             </TouchableOpacity>
           ) : null}
+      </View>
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={{ paddingTop: 18, paddingHorizontal: pad, paddingBottom: 22 }}>
           <View style={hs.copy}>
-            {/* The celebration icon sits beside the title, not inside it: an
-                icon glyph inside the heading mixes font metrics on iOS. */}
-            <View style={hs.titleRow}>
-              <Text style={[hs.title, width < 360 && hs.titleSmall]} maxFontSizeMultiplier={1.2}>
-                {hero.title}
-              </Text>
-              {view === "plan" && !returning && (
-                <MaterialCommunityIcons name="party-popper" size={width < 360 ? 22 : 26} color={"#F5A623"} style={hs.titleIcon} />
-              )}
-            </View>
+            <Text style={hs.title} accessibilityRole="header">{hero.title}</Text>
             <Text style={hs.subtitle} maxFontSizeMultiplier={1.3}>{hero.sub}</Text>
 
             {view === "create" && (
@@ -538,7 +529,7 @@ const BMIScreen: React.FC = () => {
                 // StepForm; saved details open the measurement form here.
                 onPress={profilePlan ? openMeasurements : () => { void continueSetup(); }}
                 disabled={continuing}
-                style={[ss.ctaWrap, ss.ctaShadow, ss.fullWidth]}
+                style={[ss.ctaWrap, ss.fullWidth]}
                 accessibilityRole="button"
               >
                 <LinearGradient colors={VD.cta} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={ss.cta}>
@@ -585,7 +576,7 @@ const BMIScreen: React.FC = () => {
                 activeOpacity={0.9}
                 onPress={handleGeneratePlan}
                 disabled={saving}
-                style={[ss.ctaWrap, !saving && ss.ctaShadow]}
+                style={ss.ctaWrap}
                 accessibilityRole="button"
                 accessibilityState={{ busy: saving }}
               >
@@ -653,37 +644,49 @@ const BMIScreen: React.FC = () => {
                 )}
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={handleSetGoal}
-                disabled={disabled}
-                style={[ss.ctaWrap, !disabled && ss.ctaShadow]}
-                accessibilityRole="button"
-                accessibilityState={{ disabled, busy: submitting }}
-              >
-                <LinearGradient colors={disabled ? VD.ctaOff : VD.cta} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={ss.cta}>
-                  {submitting
-                    ? <ActivityIndicator color={VD.ctaText} />
-                    : <Text style={[ss.ctaText, disabled && ss.ctaTextDim]} maxFontSizeMultiplier={1.2}>{tx("stepCounter:stepGoal.setGoal")}</Text>}
-                </LinearGradient>
-              </TouchableOpacity>
-
-              {goalSaved && (
-                <View style={ss.doneCard}>
-                  <View style={ss.doneIcon}>
-                    <MaterialCommunityIcons name="check" size={20} color="#FFFFFF" />
+              {goalSaved ? (
+                <>
+                  <View style={ss.doneCard} accessible accessibilityLiveRegion="polite">
+                    <MaterialCommunityIcons name="check-circle" size={26} color={VD.done} />
+                    <View style={ss.flex}>
+                      <Text style={ss.doneTitle}>{tx("stepCounter:bMIScreen.goalSetSuccess")}</Text>
+                      <Text style={ss.doneSub}>{tx("stepCounter:bMIScreen.goalSetSuccessSub")}</Text>
+                    </View>
                   </View>
-                  <View style={ss.flex}>
-                    <Text style={ss.doneTitle} maxFontSizeMultiplier={1.3}>{tx("stepCounter:bMIScreen.goalSetSuccess")}</Text>
-                    <Text style={ss.doneSub} maxFontSizeMultiplier={1.3}>{tx("stepCounter:bMIScreen.goalSetSuccessSub")}</Text>
-                  </View>
-                  <TouchableOpacity activeOpacity={0.9} onPress={startTracking} disabled={continuing} accessibilityRole="button">
-                    <LinearGradient colors={VD.cta} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={ss.trackBtn}>
-                      <Text style={ss.trackText} maxFontSizeMultiplier={1.2}>{tx("stepCounter:bMIScreen.startTracking")}</Text>
-                      <MaterialCommunityIcons name="arrow-right" size={16} color={VD.ctaText} />
+                  <TouchableOpacity
+                    style={ss.ctaWrap}
+                    activeOpacity={0.85}
+                    onPress={startTracking}
+                    disabled={continuing}
+                    accessibilityRole="button"
+                    accessibilityLabel={tx("stepCounter:bMIScreen.startTracking")}
+                    accessibilityState={{ busy: continuing, disabled: continuing }}
+                  >
+                    <LinearGradient colors={VD.cta} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={ss.cta}>
+                      {continuing ? <ActivityIndicator color={VD.ctaText} /> : (
+                        <>
+                          <Text style={ss.trackText}>{tx("stepCounter:bMIScreen.startTracking")}</Text>
+                          <MaterialCommunityIcons name="arrow-right" size={19} color={VD.ctaText} />
+                        </>
+                      )}
                     </LinearGradient>
                   </TouchableOpacity>
-                </View>
+                </>
+              ) : (
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={handleSetGoal}
+                  disabled={disabled}
+                  style={ss.ctaWrap}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled, busy: submitting }}
+                >
+                  <LinearGradient colors={disabled ? VD.ctaOff : VD.cta} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={ss.cta}>
+                    {submitting
+                      ? <ActivityIndicator color={VD.ctaText} />
+                      : <Text style={[ss.ctaText, disabled && ss.ctaTextDim]} maxFontSizeMultiplier={1.2}>{tx("stepCounter:stepGoal.setGoal")}</Text>}
+                  </LinearGradient>
+                </TouchableOpacity>
               )}
 
               {/* Explicit changes only — nothing here runs on its own. */}
@@ -703,7 +706,7 @@ const BMIScreen: React.FC = () => {
           )}
         </View>
       </ScrollView>
-      <StatusBarShield color={VD.bg[0]} />
+      <StatusBarShield color={VD.screen} />
 
       {/* ── Height / weight picker ───────────────────────────────── */}
       <Modal
@@ -748,38 +751,13 @@ export default React.memo(BMIScreen);
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const PICKER_ROW = 52;
-// How far the first card rises over the hero.
-const HERO_OVERLAP = 18;
-// Tile cards use a little less side padding so four tiles fit on 390pt phones.
 const TILE_CARD_PADDING = 14;
 
 
 const createHeader = (H: typeof steel) => StyleSheet.create({
-  // No overflow clipping in light mode: the hero grows with its text, and
-  // only the artwork box clips itself. Bottom padding clears the cards that
-  // rise over the hero (HERO_OVERLAP) plus a gap.
-  hero: { paddingBottom: HERO_OVERLAP + 20 },
-  heroDark: { overflow: "hidden", borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
-  heroWave: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  backBtn: {
-    width: 44, height: 44, borderRadius: 22,
-    backgroundColor: H.raised,
-    alignItems: "center", justifyContent: "center",
-    marginBottom: 14,
-    shadowColor: "#2B2F6B", shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  backSpacer: { height: 20 },
+  backBtn: { width: 44, height: 44, marginLeft: -8, alignItems: "center", justifyContent: "center" },
   copy: { alignSelf: "stretch" },
-  textCenter: { textAlign: "center", alignSelf: "stretch" },
-  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginBottom: 4 },
-  titleIcon: { marginTop: 4 },
-  eyebrow: {
-    fontSize: 12, fontWeight: "700", letterSpacing: 2,
-    textTransform: "uppercase", color: H.blue, marginBottom: 6, lineHeight: 16,
-  },
-  title: { flexShrink: 1, fontSize: 25, lineHeight: 32, fontWeight: "800", color: H.ink, paddingVertical: 2 },
-  titleSmall: { fontSize: 24, lineHeight: 31 },
+  title: { fontSize: 24, lineHeight: 31, fontWeight: "800", color: H.ink, marginBottom: 8 },
   subtitle: { flexShrink: 1, fontSize: 14, lineHeight: 21, color: H.muted },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
   chip: {
@@ -795,18 +773,13 @@ const createStyles = (VD: Palette) => StyleSheet.create({
   root: { flex: 1, backgroundColor: VD.screen },
   flex: { flex: 1 },
   fullWidth: { alignSelf: "stretch" },
-  // Cards rise over the bottom of the hero, as in the design.
-  body: { marginTop: -HERO_OVERLAP },
-  bodyFlat: { marginTop: -HERO_OVERLAP },
 
   card: {
     backgroundColor: VD.cardBg,
-    borderRadius: 22,
+    borderRadius: 16,
     borderWidth: 1, borderColor: VD.cardBorder,
-    padding: 20,
+    padding: 16,
     marginBottom: 14,
-    shadowColor: VD.shadow, shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 },
-    elevation: VD.elevation,
   },
   cardHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },
   cardTitle: { flexShrink: 1, fontSize: 17, lineHeight: 23, fontWeight: "800", color: VD.white, paddingVertical: 2 },
@@ -867,7 +840,7 @@ const createStyles = (VD: Palette) => StyleSheet.create({
   tile: {
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 108, paddingVertical: 14, paddingHorizontal: 6,
+    minHeight: 78, paddingVertical: 12, paddingHorizontal: 6,
     borderRadius: 16,
     backgroundColor: VD.tile,
     borderWidth: 1.5, borderColor: VD.tileBorder,
@@ -879,7 +852,7 @@ const createStyles = (VD: Palette) => StyleSheet.create({
   tileStepsActive: { color: VD.accent },
   tileUnit: { fontSize: 11, lineHeight: 15, color: VD.whiteLow, textAlign: "center" },
   checkBadge: {
-    position: "absolute", top: -6, right: -6,
+    position: "absolute", top: 4, right: 4,
     width: 20, height: 20, borderRadius: 10,
     backgroundColor: VD.check,
     borderWidth: 2, borderColor: VD.cardBg,
@@ -890,38 +863,19 @@ const createStyles = (VD: Palette) => StyleSheet.create({
 
   // CTA
   ctaWrap: { borderRadius: 28, marginTop: 4 },
-  ctaShadow: {
-    backgroundColor: VD.ctaBase,
-    shadowColor: VD.ctaBase, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
-  },
-  cta: { minHeight: 56, paddingVertical: 14, paddingHorizontal: 20, borderRadius: 28, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
+  cta: { minHeight: 52, paddingVertical: 12, paddingHorizontal: 20, borderRadius: 28, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
   ctaText: { flexShrink: 1, fontSize: 18, lineHeight: 24, fontWeight: "800", color: VD.ctaText, textAlign: "center" },
   ctaTextDim: { color: VD.whiteLow },
 
   // Success
   doneCard: {
-    flexDirection: "row", alignItems: "center", gap: 10,
-    marginTop: 14,
-    padding: 14,
-    borderRadius: 20,
-    backgroundColor: VD.doneBg,
-    borderWidth: 1, borderColor: VD.doneBorder,
-    shadowColor: VD.shadow, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 },
-    elevation: VD.elevation,
+    flexDirection: "row", alignItems: "center", gap: 12,
+    marginBottom: 10, padding: 14, borderRadius: 16,
+    backgroundColor: VD.doneBg, borderWidth: 1, borderColor: VD.doneBorder,
   },
-  doneIcon: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: VD.done,
-    alignItems: "center", justifyContent: "center",
-  },
-  doneTitle: { fontSize: 14, lineHeight: 20, fontWeight: "800", color: VD.white, paddingVertical: 2 },
-  doneSub: { fontSize: 12, lineHeight: 17, color: VD.whiteMid, marginTop: 1 },
-  trackBtn: {
-    flexDirection: "row", alignItems: "center", gap: 4,
-    paddingHorizontal: 14, minHeight: 40, paddingVertical: 8, borderRadius: 20,
-  },
-  trackText: { fontSize: 13, lineHeight: 18, fontWeight: "800", color: VD.ctaText },
+  doneTitle: { fontSize: 15, lineHeight: 21, fontWeight: "700", color: VD.white },
+  doneSub: { fontSize: 13, lineHeight: 18, color: VD.whiteMid, marginTop: 2 },
+  trackText: { flexShrink: 1, fontSize: 16, lineHeight: 22, fontWeight: "700", color: VD.ctaText, textAlign: "center" },
 
   // Edit measurements / change goal
   actionRow: { flexDirection: "row", alignItems: "stretch", gap: 10, marginTop: 16 },
