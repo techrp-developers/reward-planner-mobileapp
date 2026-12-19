@@ -623,12 +623,7 @@ export default function
           delivery_sla_max_days={product?.delivery_sla_max_days}
           shipping_class={product?.shipping_class}
         />
-        <BenefitsRow
-          is_returnable={product?.is_returnable}
-          is_replaceable={product?.is_replaceable}
-          return_window_days={product?.return_window_days}
-          open_box_delivery={product?.open_box_delivery}
-        />
+        <BenefitsRow key={productId} product={product} />
         <ProductInfoAccordions
           productDescription={productDescription}
           brandDescription={brandDescription}

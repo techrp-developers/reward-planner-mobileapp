@@ -122,9 +122,9 @@ const ProductCardComponent = ({
 
   // Responsive size calculations based on actual card width
   const calculations = useMemo(() => ({
-    imageDynamicSize: Math.round(usedCardWidth - 16),
+    imageDynamicSize: Math.round((usedCardWidth - 16) * 0.93),
     borderRadius: 14,
-    imageWrapHeight: Math.round(usedCardWidth - 16),
+
     cardMinHeight: Math.round(Math.min(Math.max(usedCardWidth * 2.18, 238), 286)),
     fontSizeLabel: Math.max(11, Math.round(usedCardWidth * 0.07)),
     fontSizeReview: Math.max(9, Math.round(usedCardWidth * 0.066)),
@@ -386,7 +386,7 @@ const ProductCardComponent = ({
         <View style={[
           styles.imageWrap,
           {
-            height: calculations.imageWrapHeight,
+            height: calculations.imageDynamicSize,
             borderRadius: calculations.borderRadius,
             backgroundColor: isDark ? "#303038" : "#F3F4F6",
           },
@@ -587,7 +587,8 @@ export default ProductCard;
 const styles = StyleSheet.create({
   card: {
     backgroundColor: "#FFF",
-    padding: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
     marginBottom: 6,
     justifyContent: "space-between",
   },
@@ -641,7 +642,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   details: {
-    marginTop: 10,
+    marginTop: 7,
     flex: 1,
   },
   brandRow: {
@@ -674,7 +675,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   addBtn: {
-    marginTop: 10,
+    marginTop: 7,
     height: 34,
     borderRadius: 999,
     borderWidth: 1,
