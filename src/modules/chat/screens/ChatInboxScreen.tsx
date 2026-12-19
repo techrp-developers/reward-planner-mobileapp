@@ -25,7 +25,7 @@ export default function ChatInboxScreen() {
   const { isDark } = useAppTheme();
   // Light mode: navy header area with a light rounded list sheet; dark mode keeps its own colours.
   const theme = useMemo(() => (isDark ? colors : { ...colors, background: '#000000', text: '#FFFFFF', secondaryText: '#AEB9CC' }), [isDark, colors]);
-  const sheet = isDark ? colors : { ...colors, text: '#18202C', secondaryText: '#586577' };
+  const sheet = isDark ? { ...colors, card: '#1F1F1F' } : { ...colors, text: '#18202C', secondaryText: '#586577' };
   const [searching, setSearching] = useState(false);
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<ChatConversation[]>([]);
