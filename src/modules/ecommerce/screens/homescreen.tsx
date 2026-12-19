@@ -16,7 +16,6 @@ import { useAuth } from '../../common/auth/context/AuthContext';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useDashboardLayout } from '../../common/cms/useDashboardLayout';
 import type { EcommerceDashboardSectionKey } from '../../common/cms/dashboardLayout';
-import { useNavbarScroll } from '../../../navbar/NavbarScrollContext';
 import { resolvedContentQueryKey } from '../../common/cms/useModuleContent';
 
 // Keep only the immediately visible categories in the cold-open
@@ -63,7 +62,7 @@ const ECOMMERCE_SECTION_KEYS: readonly SectionKey[] = [
   'mostView', 'recommended', 'features', 'recent', 'productCategory',
 ];
 
-const INITIAL_VISIBLE_SECTIONS = ['homeBanner', 'categories'] as const;
+const INITIAL_VISIBLE_SECTIONS = ['homeBanner', 'categories', 'shopByStyle', 'bestSeller'] as const;
 const INITIAL_VISIBLE_SECTION_SET = new Set<SectionKey>(INITIAL_VISIBLE_SECTIONS);
 const SECTION_RENDER_AHEAD = 1;
 // Data is requested further ahead than UI is mounted, so it has usually
@@ -142,20 +141,6 @@ const buildRecentPrefetcher = (userId?: number | string) => {
 
 const MemoCategoriesSection = React.memo(CategoriesSection);
 
-const placeHomeBannerAboveCategories = (sections: HomeSection[]): HomeSection[] => {
-  const withoutBanner = sections.filter((section) => section.key !== 'homeBanner');
-  const banner = sections.find((section) => section.key === 'homeBanner') ?? { key: 'homeBanner' as const };
-  const categoriesIndex = withoutBanner.findIndex((section) => section.key === 'categories');
-
-  if (categoriesIndex < 0) {
-    return [banner, ...withoutBanner];
-  }
-
-  const nextSections = [...withoutBanner];
-  nextSections.splice(categoriesIndex, 0, banner);
-  return nextSections;
-};
-
 const SectionSkeleton = React.memo(function SectionSkeleton({
   sectionKey,
 }: {
@@ -186,8 +171,6 @@ const HomeSectionLoader = React.memo(function HomeSectionLoader({
   switch (sectionKey) {
     case 'homeBanner':
       return <LazySection sectionKey={sectionKey}><LazyHomeBanner /></LazySection>;
-    case 'categories':
-      return <MemoCategoriesSection />;
     case 'shopByStyle':
       return <ShopByStyle />;
     case 'bestSeller':
@@ -254,7 +237,6 @@ const ThemedHomeSurface = React.memo(function ThemedHomeSurface({
 
 function HomeScreen() {
   const { isAuthenticated, user } = useAuth();
-  const { onScroll } = useNavbarScroll();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   const refreshContent = useCallback(async () => {
@@ -266,13 +248,18 @@ function HomeScreen() {
     }
   }, [queryClient]);
   const layout = useDashboardLayout('ecommerce', ECOMMERCE_SECTION_KEYS);
-  const homeSections = useMemo<HomeSection[]>(
-    () =>
-      placeHomeBannerAboveCategories(
-        layout.sections.map(({ key }) => ({ key: key as SectionKey })),
-      ),
-    [layout.sections],
-  );
+  const showCategories = layout.sections.some(section => section.key === 'categories');
+  const homeSections = useMemo<HomeSection[]>(() => {
+    const sections: HomeSection[] = [{ key: 'homeBanner' }];
+    for (const key of ['shopByStyle', 'bestSeller'] as const) {
+      if (layout.sections.some(section => section.key === key)) sections.push({ key });
+    }
+    return sections.concat(
+      layout.sections
+        .filter(({ key }) => !['categories', 'homeBanner', 'shopByStyle', 'bestSeller'].includes(key))
+        .map(({ key }) => ({ key: key as SectionKey })),
+    );
+  }, [layout.sections]);
   const homeSectionKeys = useMemo(() => homeSections.map(({ key }) => key), [homeSections]);
   const [readySections, setReadySections] = useState<Set<SectionKey>>(
     () => new Set(INITIAL_VISIBLE_SECTION_SET),
@@ -375,7 +362,9 @@ function HomeScreen() {
 
   return (
     <ThemedHomeSurface>
+      {showCategories && <MemoCategoriesSection />}
       <FlatList
+        style={styles.feed}
         data={homeSections}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
@@ -386,8 +375,6 @@ function HomeScreen() {
         updateCellsBatchingPeriod={48}
         windowSize={5}
         removeClippedSubviews={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshContent} />}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
@@ -404,6 +391,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
+  feed: { flex: 1 },
   listContent: {
     paddingBottom: 0,
   },
