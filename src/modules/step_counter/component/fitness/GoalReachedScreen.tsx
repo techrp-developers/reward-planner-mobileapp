@@ -15,7 +15,7 @@ import type { OverallSummary } from "../../api/Stepsapi";
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 import { formatNumber } from "../../../../i18n/format";
-import { useStepStyles } from "../../utils/useStepTheme";
+import { steel, useStepStyles } from "../../utils/useStepTheme";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 // Dashboard-overlay only (no registered route) — shown right after the
@@ -319,11 +319,11 @@ export default GoalReachedScreen;
 
 // ─── Violet Dusk palette (mirrors TodayGoalCompletedScreen.tsx) ─────────────
 const VD_DARK = {
-  bg0:         "#1A1040",
-  accent:      "#C4A8FF",
-  accentDim:   "rgba(196,168,255,0.25)",
+  bg0:         steel.bg,
+  accent:      steel.silver,
+  accentDim:   "rgba(159,202,235,0.25)",
   cardBg:      "rgba(255,255,255,0.09)",
-  cardBorder:  "rgba(196,168,255,0.18)",
+  cardBorder:  "rgba(159,202,235,0.18)",
   white:       "#FFFFFF",
   whiteMid:    "rgba(255,255,255,0.70)",
   whiteLow:    "rgba(255,255,255,0.45)",

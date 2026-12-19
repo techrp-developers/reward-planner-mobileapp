@@ -48,7 +48,7 @@ import {
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 import { translateSourceText } from "../../../../i18n/sourceText";
-import { useStepStyles } from "../../utils/useStepTheme";
+import { steel, useStepStyles } from "../../utils/useStepTheme";
 import StatusBarShield from "./StatusBarShield";
 
 type StepFormNavProp = NativeStackNavigationProp<FitnessStackParamList, "StepForm">;
@@ -85,32 +85,32 @@ const genderOf = (value: unknown): Gender | null => {
 };
 
 const VD_DARK = {
-  bg: ["#070A16", "#111735", "#201A3F"],
-  accent: "#8EA2FF",
-  accentDark: "#B9C4FF",
-  accentFaint: "rgba(142,162,255,0.12)",
-  cardBg: "#141A33",
-  cardBorder: "rgba(174,188,255,0.16)",
+  bg: steel.backdrop,
+  accent: steel.blue,
+  accentDark: steel.silver,
+  accentFaint: "rgba(159,202,235,0.12)",
+  cardBg: steel.panel,
+  cardBorder: "rgba(159,202,235,0.16)",
   white: "#FFFFFF",
-  whiteMid: "#CDD2EA",
-  whiteLow: "#979EBC",
+  whiteMid: steel.silver,
+  whiteLow: steel.muted,
   shadow: "#000000",
   elevation: 0,
-  cta: ["#8EA2FF", "#B9C4FF"],
+  cta: steel.action,
   ctaOff: ["rgba(255,255,255,0.15)", "rgba(255,255,255,0.10)"],
-  ctaText: "#070A16",
-  ctaBase: "#8EA2FF",
-  sheet: "#111735",
-  pill: "rgba(142,162,255,0.16)",
-  pillText: "#C9BBFF",
-  dotOn: "#9B7BFF",
+  ctaText: steel.bg,
+  ctaBase: steel.blue,
+  sheet: steel.panel,
+  pill: "rgba(159,202,235,0.16)",
+  pillText: steel.silver,
+  dotOn: steel.blue,
   dotOff: "rgba(205,210,234,0.28)",
-  backBg: "#1B2240",
-  artBg: "rgba(142,162,255,0.10)",
-  labelBg: "#1E2546",
-  selectedBg: "rgba(142,162,255,0.16)",
-  selectedBorder: "#9B7BFF",
-  check: "#8E6BFF",
+  backBg: steel.panel,
+  artBg: "rgba(159,202,235,0.10)",
+  labelBg: steel.raised,
+  selectedBg: "rgba(159,202,235,0.16)",
+  selectedBorder: steel.blue,
+  check: "#386687",
 };
 
 type Palette = typeof VD_DARK;

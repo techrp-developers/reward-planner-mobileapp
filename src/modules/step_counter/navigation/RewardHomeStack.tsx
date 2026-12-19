@@ -19,7 +19,7 @@ import {
   useFitnessAccountScope,
   useFitnessSetup,
 } from '../utils/fitnessSetup';
-import { useStepPalette } from '../utils/useStepTheme';
+import { steel, useStepPalette } from '../utils/useStepTheme';
 import { screenInsets } from '../utils/layout';
 import { fitnessTabAction } from '../utils/fitnessNavigation';
 import { fitnessTabBarHeight } from '../../../bottombar/BottomTabs';
@@ -59,7 +59,7 @@ const SETUP_REQUIRED = new Set<string>(['Dashboard', 'AfterGoal', 'AchievementCa
 
 const GATE = {
   light: { bg: '#F5F9FF', text: '#4A5275', accent: '#426BFF', button: 'rgba(66,107,255,0.10)' },
-  dark: { bg: '#070A16', text: '#CDD2EA', accent: '#8EA2FF', button: 'rgba(142,162,255,0.12)' },
+  dark: { bg: steel.bg, text: steel.silver, accent: steel.blue, button: 'rgba(159,202,235,0.12)' },
 };
 
 /** Shown while the setup state is resolved before RP Move opens. */

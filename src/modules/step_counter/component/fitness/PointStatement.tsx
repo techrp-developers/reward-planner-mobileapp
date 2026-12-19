@@ -35,31 +35,31 @@ import Coin from '../../../../assets/product/rewards.svg';
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 
-import { useStepStyles } from "../../utils/useStepTheme";
+import { steel, useStepStyles } from "../../utils/useStepTheme";
 
 type PointsNavProp = NativeStackNavigationProp<FitnessStackParamList, 'CoinHistory'>;
 
 // Violet Dusk palette — all on-dark, matching Dashboard/CoinHistoryAndPlan
 const VD_DARK = {
-  bg: ['#070A16', '#111735', '#201A3F'],
-  accent: '#8EA2FF',
-  accentDark: '#B9C4FF',
-  accentDim: 'rgba(142,162,255,0.26)',
-  accentFaint: 'rgba(142,162,255,0.12)',
+  bg: steel.backdrop,
+  accent: steel.blue,
+  accentDark: steel.silver,
+  accentDim: 'rgba(159,202,235,0.26)',
+  accentFaint: 'rgba(159,202,235,0.12)',
   white: '#FFFFFF',
-  whiteMid: '#CDD2EA',
-  whiteLow: '#979EBC',
+  whiteMid: steel.silver,
+  whiteLow: steel.muted,
   whiteGhost: 'rgba(255,255,255,0.10)',
   cardBg: 'rgba(255,255,255,0.075)',
-  cardBorder: 'rgba(174,188,255,0.16)',
-  success: '#9AAEFF',
-  successBg: 'rgba(142,162,255,0.14)',
-  successBorder: 'rgba(142,162,255,0.26)',
+  cardBorder: 'rgba(159,202,235,0.16)',
+  success: steel.silver,
+  successBg: 'rgba(159,202,235,0.14)',
+  successBorder: 'rgba(159,202,235,0.26)',
   warning: '#F8B84E',
   warningBg: 'rgba(248,184,78,0.12)',
   warningBorder: 'rgba(248,184,78,0.25)',
-  heroGrad: ["#27305F", "#1B2148", "#2A1E50"],
-  heroBorder: "rgba(174,188,255,0.28)",
+  heroGrad: [steel.raised, steel.raised, steel.tint],
+  heroBorder: "rgba(159,202,235,0.28)",
   heroText: "rgba(255,255,255,0.76)",
   heroTextSoft: "rgba(255,255,255,0.7)",
   glassStrong: "rgba(255,255,255,0.16)",

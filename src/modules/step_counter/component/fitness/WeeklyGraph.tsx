@@ -5,7 +5,7 @@ import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityI
 import { useTranslation } from "react-i18next";
 
 import type { DailyData } from "../../navigation/type";
-import { useStepStyles } from "../../utils/useStepTheme";
+import { steel, useStepStyles } from "../../utils/useStepTheme";
 
 interface WeeklyGraphProps {
   weeklyData: DailyData[];
@@ -31,22 +31,22 @@ const C_LIGHT = {
 type Palette = typeof C_LIGHT;
 
 const C_DARK: Palette = {
-  ink: "#F2F4FF",
-  muted: "#9AA3C7",
-  blue: "#7B93FF",
-  purple: "#A585FF",
-  cyan: "#36CFFF",
-  card: "#161C33",
-  border: "rgba(174,188,255,0.14)",
-  track: "#252D4A",
-  column: "#1C2340",
-  todayColumn: "#2A2152",
-  fill: "#4C66C9",
-  chip: "rgba(123,147,255,0.16)",
+  ink: steel.ink,
+  muted: steel.muted,
+  blue: steel.blue,
+  purple: steel.silver,
+  cyan: steel.blue,
+  card: steel.panel,
+  border: "rgba(159,202,235,0.14)",
+  track: steel.raised,
+  column: steel.panel,
+  todayColumn: steel.tint,
+  fill: "#657383",
+  chip: "rgba(159,202,235,0.16)",
   shadow: "#02030A",
 };
 
-const BAR_HEIGHT = 92;
+const BAR_HEIGHT = 126;
 const BAR_WIDTH = 24;
 
 const WeeklyGraph: React.FC<WeeklyGraphProps> = ({ weeklyData, onViewMore }) => {
@@ -73,7 +73,7 @@ const WeeklyGraph: React.FC<WeeklyGraphProps> = ({ weeklyData, onViewMore }) => 
         {weeklyData.map((item, index) => {
           const ratio = Math.max(0, Math.min(item.progress, 1));
           // Any recorded steps show at least a round cap so small days stay visible.
-          const fillHeight = ratio > 0 ? Math.max(BAR_WIDTH, ratio * BAR_HEIGHT) : 0;
+          const fillHeight = ratio > 0 ? Math.max(4, ratio * BAR_HEIGHT) : 0;
           const percent = item.percent ?? Math.round(item.progress * 100);
           return (
             <View
@@ -91,9 +91,9 @@ const WeeklyGraph: React.FC<WeeklyGraphProps> = ({ weeklyData, onViewMore }) => 
               </Text>
               <View style={styles.track}>
                 {fillHeight > 0 &&
-                  (item.isToday ? (
+                  (item.isToday || ratio >= 1 ? (
                     <LinearGradient
-                      colors={[C.cyan, C.blue, C.purple]}
+                      colors={item.isToday ? [steel.blue, "#567D9D"] : steel.action}
                       style={[styles.fill, { height: fillHeight }]}
                     />
                   ) : (

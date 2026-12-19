@@ -15,7 +15,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import LinearGradient from "./FitnessGradient";
-import Svg, { Path } from "react-native-svg";
 import type { SvgProps } from "react-native-svg";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -30,65 +29,61 @@ import Shoe4500 from "../../assets/StepCount/goal_shoe_4500.svg";
 import { selectUserGoal } from "../../api/ProfileAPI";
 import { useProfilePlanCache, useProfilePlanQuery } from "../../api/useProfilePlan";
 import { useInvalidateFitnessQueries } from "../../api/useFitnessQueries";
-import { GoalHeroArt, goalHeroSize, useGoalHeroKind } from "./GoalHeroArt";
 import StatusBarShield from "./StatusBarShield";
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 
-import { useStepStyles } from "../../utils/useStepTheme";
+import { steel, useStepStyles } from "../../utils/useStepTheme";
 
 type Nav = NativeStackNavigationProp<FitnessStackParamList, "StepGoal">;
 
 // ─── Hero colours ─────────────────────────────────────────────────────────────
-// The hero artwork is a daylight scene, so the hero panel stays light in both
-// themes (same as Dashboard / StepWelcome); in dark mode it gets rounded corners.
-
 const H = {
-  sky: ["#C9DFFB", "#E2EEFD", "#F3EEFF"],
-  ink: "#10152D",
-  muted: "#777FA5",
-  label: "#4A5275",
-  accent: "#6236FF",
-  blue: "#426BFF",
-  pill: "rgba(233,226,255,0.92)",
-  pillText: "#5B2EFF",
-  dotDone: "#B9A6FF",
-  dotNow: "#6236FF",
-  white: "#FFFFFF",
-  wave: "rgba(214,201,255,0.55)",
+  sky: steel.backdrop,
+  ink: steel.ink,
+  muted: steel.muted,
+  label: steel.blue,
+  accent: steel.blue,
+  blue: steel.blue,
+  pill: steel.tint,
+  pillText: steel.silver,
+  dotDone: steel.silver,
+  dotNow: steel.blue,
+  white: steel.raised,
+  wave: "rgba(133,173,211,0.09)",
 };
 
 // ─── Body palette ─────────────────────────────────────────────────────────────
 
 const VD_DARK = {
-  accent:      "#8EA2FF",
-  accentDark:  "#B9C4FF",
-  accentFaint: "rgba(142,162,255,0.12)",
-  cardBg:      "rgba(255,255,255,0.075)",
-  cardBorder:  "rgba(174,188,255,0.16)",
+  accent:      steel.blue,
+  accentDark:  steel.silver,
+  accentFaint: "rgba(159,202,235,0.12)",
+  cardBg:      steel.panel,
+  cardBorder:  "rgba(159,202,235,0.16)",
   white:       "#FFFFFF",
-  whiteMid:    "#CDD2EA",
-  whiteLow:    "#979EBC",
+  whiteMid:    steel.silver,
+  whiteLow:    steel.muted,
   whiteGhost:  "rgba(255,255,255,0.10)",
   warning:     "#F8B84E",
-  bg: ["#070A16", "#111735", "#201A3F"],
-  screen: "#070A16",
-  cta: ["#8EA2FF", "#B9C4FF"],
+  bg: steel.backdrop,
+  screen: steel.bg,
+  cta: steel.action,
   ctaOff: ["rgba(255,255,255,0.15)", "rgba(255,255,255,0.10)"],
-  ctaText: "#070A16",
-  ctaBase: "#8EA2FF",
-  selectedBg: "rgba(142,162,255,0.14)",
-  selectedBorder: "#9B7BFF",
+  ctaText: steel.bg,
+  ctaBase: steel.blue,
+  selectedBg: "rgba(159,202,235,0.14)",
+  selectedBorder: steel.blue,
   shoeBg: "rgba(255,255,255,0.08)",
   radioOff: "rgba(205,210,234,0.35)",
-  radioOn: "#8E6BFF",
+  radioOn: "#386687",
   coinBg: "rgba(251,191,36,0.15)",
   coinBorder: "rgba(251,191,36,0.25)",
   shadow: "#000000",
   elevation: 0,
-  motto: "#A9AFD0",
+  motto: steel.muted,
   mottoBg: "rgba(255,255,255,0.06)",
-  waves: ["rgba(142,162,255,0.07)", "rgba(185,164,255,0.06)"],
+  waves: ["rgba(159,202,235,0.07)", "rgba(185,164,255,0.06)"],
   footer: ["rgba(7,10,22,0)", "rgba(7,10,22,0.96)"],
 };
 
@@ -149,15 +144,6 @@ const fmt = (n: number) => (Number.isFinite(n) ? n.toLocaleString(i18n.language)
 
 // ─── Pieces ───────────────────────────────────────────────────────────────────
 
-const Waves = React.memo(({ width, colors }: { width: number; colors: string[] }) => (
-  <View pointerEvents="none" style={hs.waves}>
-    <Svg width={width} height={170}>
-      <Path d={`M0 62 C ${width * 0.28} 12, ${width * 0.58} 112, ${width} 42 L ${width} 170 L 0 170 Z`} fill={colors[0]} />
-      <Path d={`M0 112 C ${width * 0.32} 72, ${width * 0.7} 152, ${width} 96 L ${width} 170 L 0 170 Z`} fill={colors[1]} />
-    </Svg>
-  </View>
-));
-
 const SetupProgress = React.memo(({ label }: { label: string }) => (
   <View style={hs.progress}>
     <View style={hs.progressPill}>
@@ -174,10 +160,10 @@ const SetupProgress = React.memo(({ label }: { label: string }) => (
 // ─── Component ────────────────────────────────────────────────────────────────
 
 const StepGoal: React.FC = () => {
-  const { palette: VD, styles: ss, isDark } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
+  const { palette: VD, styles: ss } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
   const { t: tx } = useTranslation();
   const navigation              = useNavigation<Nav>();
-  const { width, height, fontScale } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const insets                  = useSafeAreaInsets();
   const invalidateFitnessQueries = useInvalidateFitnessQueries();
   const [selected,    setSelected]    = useState<number | null>(null);
@@ -196,7 +182,6 @@ const StepGoal: React.FC = () => {
   } = useProfilePlanQuery();
   const { fetchFresh } = useProfilePlanCache();
 
-  const heroKind = useGoalHeroKind();
 
   const goals = useMemo<GoalOption[]>(() => {
     // Daily reward is flat regardless of the chosen target (matches the
@@ -253,46 +238,21 @@ const StepGoal: React.FC = () => {
   const inSetup = !!profilePlan && !profilePlan.current_goal;
 
   const pad = RESPONSIVE.horizontalPadding;
-  // Art is decorative and capped, so it never makes the hero tall and empty.
-  const { width: artWidth, height: artHeight } = heroKind
-    ? goalHeroSize(heroKind, width, Math.min(210, Math.max(160, height * 0.25)))
-    : { width: 0, height: 0 };
-  const stackArt = Platform.OS === "android" && (width < 360 || fontScale > 1.15);
-  const textWidth = Platform.OS === "ios"
-    ? width - pad - Math.max(artWidth, width * 0.42) * 0.78
-    : width - pad - (stackArt ? pad : artWidth);
-  const titleSize = width < 360 ? 27 : 30;
+  const titleSize = width < 360 ? 22 : 25;
   // The fixed CTA's real height (it grows with larger text); the list is
   // padded by it so the last goal card is never hidden behind the button.
   const [footerHeight, setFooterHeight] = useState(56 + 36 + insets.bottom);
 
   return (
     <View style={ss.root}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="dark-content" />
+      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
       <LinearGradient colors={VD.bg} style={StyleSheet.absoluteFill} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} />
-      <Waves width={width} colors={VD.waves} />
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: footerHeight + 16 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero: header, copy on the left, artwork bottom-right */}
-        <LinearGradient
-          colors={H.sky}
-          start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
-          style={[
-            hs.hero,
-            { paddingTop: insets.top + 8, paddingHorizontal: pad, minHeight: stackArt ? undefined : insets.top + 8 + artHeight + 18 },
-            isDark && hs.heroDark,
-          ]}
-        >
-          <View pointerEvents="none" style={hs.heroWave}>
-            <Svg width={width} height={70}>
-              <Path d={`M0 46 C ${width * 0.3} 6, ${width * 0.62} 70, ${width} 20 L ${width} 70 L 0 70 Z`} fill={H.wave} />
-            </Svg>
-          </View>
-          {heroKind && !stackArt && <GoalHeroArt kind={heroKind} width={artWidth} />}
-
+        <View style={[hs.hero, { paddingTop: insets.top + 8, paddingHorizontal: pad }]}>
           <View style={hs.header}>
             <TouchableOpacity
               style={hs.backBtn}
@@ -308,24 +268,14 @@ const StepGoal: React.FC = () => {
             <View style={hs.headerSpacer} />
           </View>
 
-          <View style={[hs.copy, { width: textWidth }]}>
-            <View style={hs.badge}>
-              <MaterialCommunityIcons name="run-fast" size={14} color={H.blue} />
-              <Text style={hs.badgeText} maxFontSizeMultiplier={1.2}>{tx("stepCounter:dashboard.rpMove")}</Text>
-            </View>
-            <Text style={hs.eyebrow} maxFontSizeMultiplier={1.3}>{tx("stepCounter:stepGoal.activityTarget")}</Text>
+          <View style={hs.copy}>
             <Text style={[hs.title, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.24) }]} maxFontSizeMultiplier={1.2}>
-              {tx("stepCounter:stepGoal.titleLead")}{"\n"}
+              {tx("stepCounter:stepGoal.titleLead")}{" "}
               <Text style={hs.titleAccent}>{tx("stepCounter:stepGoal.titleAccent")}</Text>
             </Text>
             <Text style={hs.subtitle} maxFontSizeMultiplier={1.3}>{tx("stepCounter:stepGoal.pickTheGoalThatFeels")}</Text>
           </View>
-          {stackArt && heroKind && (
-            <View style={{ height: artHeight }}>
-              <GoalHeroArt kind={heroKind} width={artWidth} />
-            </View>
-          )}
-        </LinearGradient>
+        </View>
 
         <View style={[ss.body, { paddingHorizontal: pad }]}>
           {/* Goal options */}
@@ -429,7 +379,7 @@ export default React.memo(StepGoal);
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-// Hero styles use the fixed light colours above.
+
 const hs = StyleSheet.create({
   // Grows with its text; only the artwork box clips itself.
   hero: { paddingBottom: 18 },
@@ -462,7 +412,7 @@ const hs = StyleSheet.create({
   badge: {
     alignSelf: "flex-start",
     flexDirection: "row", alignItems: "center", gap: 4,
-    backgroundColor: "rgba(255,255,255,0.85)",
+    backgroundColor: steel.raised,
     borderWidth: 1, borderColor: "rgba(98,54,255,0.18)",
     borderRadius: 14,
     paddingHorizontal: 10, paddingVertical: 4,

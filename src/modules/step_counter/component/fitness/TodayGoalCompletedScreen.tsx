@@ -18,7 +18,7 @@ import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 import { translateSourceText } from "../../../../i18n/sourceText";
 import { formatNumber } from "../../../../i18n/format";
-import { useStepStyles } from "../../utils/useStepTheme";
+import { steel, useStepStyles } from "../../utils/useStepTheme";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -364,20 +364,20 @@ export default TodayGoalCompletedScreen;
 
 // ─── Step counter dark palette (mirrors Dashboard.tsx) ───────────────────────
 const VD_DARK = {
-  bg0:         "#070A16",
-  bg1:         "#111735",
-  bg2:         "#201A3F",
-  accent:      "#8EA2FF",
+  bg0:         steel.bg,
+  bg1:         steel.panel,
+  bg2:         steel.bg,
+  accent:      steel.blue,
   accentDark:  "#EEF1FF",
-  accentFaint: "rgba(142,162,255,0.12)",
+  accentFaint: "rgba(159,202,235,0.12)",
   accentDim:   "rgba(105,118,178,0.44)",
-  cardBg:      "rgba(255,255,255,0.075)",
-  cardBorder:  "rgba(174,188,255,0.16)",
+  cardBg:      steel.panel,
+  cardBorder:  "rgba(159,202,235,0.16)",
   white:       "#FFFFFF",
-  whiteMid:    "#CDD2EA",
-  whiteLow:    "#979EBC",
+  whiteMid:    steel.silver,
+  whiteLow:    steel.muted,
   whiteGhost:  "rgba(255,255,255,0.055)",
-  success:     "#9AAEFF",
+  success:     steel.silver,
   warning:     "#F5B86B",
 };
 

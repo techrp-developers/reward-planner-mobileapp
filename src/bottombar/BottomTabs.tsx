@@ -5,8 +5,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsFocused } from "@react-navigation/native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 
-import ProfileIcon from "../assets/menu/profile.svg";
-import HomeIcon from "../assets/menu/Home.svg";
 import ExploreIcon from "../assets/menu/Explore.svg";
 import HistoryIcon from "../assets/menu/History.svg";
 import { useAppTheme } from "../theme/ThemeContext";
@@ -95,11 +93,16 @@ const PAYMENT_TABS: TabConfig[] = [
   { key: "Profile", label: "common:profile", Icon: PersonIcon },
 ];
 
+const fitnessIcon = (name: string): TabConfig["Icon"] =>
+  function FitnessIcon({ width, color }) {
+    return <MaterialCommunityIcons name={name} size={width + 2} color={color} />;
+  };
+
 const FITNESS_TABS: TabConfig[] = [
-  { key: "RPMove", label: "stepCounter:tabs.rpMove", Icon: HomeIcon },
-  { key: "Achievements", label: "stepCounter:tabs.achievements", Icon: ExploreIcon },
-  { key: "CoinHistory", label: "stepCounter:tabs.coinHistory", Icon: HistoryIcon },
-  { key: "MyPlan", label: "stepCounter:tabs.myPlan", Icon: ProfileIcon },
+  { key: "RPMove", label: "stepCounter:tabs.rpMove", Icon: fitnessIcon("walk") },
+  { key: "Achievements", label: "stepCounter:tabs.achievements", Icon: fitnessIcon("trophy-outline") },
+  { key: "CoinHistory", label: "stepCounter:tabs.coinHistory", Icon: fitnessIcon("hand-coin-outline") },
+  { key: "MyPlan", label: "stepCounter:tabs.myPlan", Icon: fitnessIcon("clipboard-check-outline") },
 ];
 
 // On the Dashboard, the Cart slot is replaced with Explore — cart access
@@ -196,7 +199,8 @@ function BottomTabs({
   const extraLabelRoom = fitness ? fitnessLabelRoom(fontScale) : 0;
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
-  const { isDark, theme } = useAppTheme();
+  const { isDark: appDark, theme } = useAppTheme();
+  const isDark = fitness || appDark;
   const bottomInset = Math.max(insets.bottom, 0);
 
   // Ref guards the early-return check so handlePress never needs activeTab as a dep.
@@ -221,7 +225,7 @@ function BottomTabs({
   // Monochrome bar: black on light, white on dark. Active tab is full-strength + dot.
   const strongColor = isDark ? "#FFFFFF" : "#000000";
   const inactiveColor = isDark ? "#A3A3A3" : "#5B5B60";
-  const barBackgroundColor = isDark ? "#181818" : "#FFFFFF";
+  const barBackgroundColor = fitness ? "#10171F" : isDark ? "#181818" : "#FFFFFF";
   const barBorderColor = isDark ? "#333333" : "rgba(17,24,39,0.08)";
   const activeLabelColor = strongColor;
   const dashboardPillBackground = isDark ? "rgba(11,0,24,0.82)" : "rgba(255,255,255,0.82)";

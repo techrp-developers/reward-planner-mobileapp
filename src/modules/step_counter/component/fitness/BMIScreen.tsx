@@ -18,7 +18,6 @@ import {
 import Modal from "react-native-modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import LinearGradient from "./FitnessGradient";
-import Svg, { Path } from "react-native-svg";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
@@ -44,56 +43,52 @@ import {
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 import { translateSourceText } from "../../../../i18n/sourceText";
-import { useStepStyles } from "../../utils/useStepTheme";
-import { GoalHeroArt, goalHeroSize, useGoalHeroKind } from "./GoalHeroArt";
+import { steel, useStepStyles } from "../../utils/useStepTheme";
 import StatusBarShield from "./StatusBarShield";
 import { TILE_GAP, tileGrid } from "../../utils/layout";
 
 type Nav = NativeStackNavigationProp<FitnessStackParamList, "BMICart" | "MyPlan">;
 
 // ─── Hero colours ─────────────────────────────────────────────────────────────
-// The hero artwork is a daylight scene, so the hero panel stays light in both
-// themes (same as Dashboard / StepGoal); in dark mode it gets rounded corners.
-
 const H = {
-  sky: ["#C9DFFB", "#E2EEFD", "#F3EEFF"],
-  ink: "#10152D",
-  muted: "#5D6588",
-  label: "#4A5275",
-  white: "#FFFFFF",
+  sky: steel.backdrop,
+  ink: steel.ink,
+  muted: steel.muted,
+  label: steel.blue,
+  white: steel.raised,
   gold: "#F5A623",
-  blue: "#426BFF",
-  wave: "rgba(214,201,255,0.55)",
-  chip: "rgba(255,255,255,0.86)",
+  blue: steel.blue,
+  wave: "rgba(133,173,211,0.09)",
+  chip: steel.raised,
 };
 
 // ─── Body palette ─────────────────────────────────────────────────────────────
 
 const VD_DARK = {
-  bg:          ["#070A16", "#111735", "#201A3F"],
-  accent:      "#8EA2FF",
-  accentDark:  "#B9C4FF",
-  accentFaint: "rgba(142,162,255,0.12)",
-  cardBg:      "#141A33",
-  cardBorder:  "rgba(174,188,255,0.16)",
+  bg:          steel.backdrop,
+  accent:      steel.blue,
+  accentDark:  steel.silver,
+  accentFaint: "rgba(159,202,235,0.12)",
+  cardBg:      steel.panel,
+  cardBorder:  "rgba(159,202,235,0.16)",
   white:       "#FFFFFF",
-  whiteMid:    "#CDD2EA",
-  whiteLow:    "#979EBC",
+  whiteMid:    steel.silver,
+  whiteLow:    steel.muted,
   error:       "#F38C9A",
-  screen: "#070A16",
-  sheet: "#111735",
-  cta: ["#8EA2FF", "#B9C4FF"],
+  screen: steel.bg,
+  sheet: steel.panel,
+  cta: steel.action,
   ctaOff: ["rgba(255,255,255,0.15)", "rgba(255,255,255,0.10)"],
-  ctaText: "#070A16",
-  ctaBase: "#8EA2FF",
+  ctaText: steel.bg,
+  ctaBase: steel.blue,
   glassFaint: "rgba(255,255,255,0.05)",
   tile: "rgba(255,255,255,0.05)",
-  tileBorder: "rgba(174,188,255,0.14)",
-  selectedBg: "rgba(142,162,255,0.14)",
-  selectedBorder: "#9B7BFF",
-  check: "#8E6BFF",
-  iconBg: "rgba(142,162,255,0.16)",
-  noteBg: "rgba(142,162,255,0.10)",
+  tileBorder: "rgba(159,202,235,0.14)",
+  selectedBg: "rgba(159,202,235,0.14)",
+  selectedBorder: steel.blue,
+  check: "#386687",
+  iconBg: "rgba(159,202,235,0.16)",
+  noteBg: "rgba(159,202,235,0.10)",
   done: "#34D399",
   doneBg: "rgba(52,211,153,0.12)",
   doneBorder: "rgba(52,211,153,0.28)",
@@ -273,14 +268,13 @@ const MeasureField = React.memo(({ label, icon, value, onPress }: {
 }) => {
   const { palette: VD, styles: ss } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
   return (
-    <View style={ss.measureCol}>
+    <TouchableOpacity style={ss.measureBox} onPress={onPress} activeOpacity={0.8}
+      accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value }}>
+      <MaterialCommunityIcons name={icon} size={21} color={VD.accent} />
       <Text style={ss.measureLabel} maxFontSizeMultiplier={1.3}>{label}</Text>
-      <TouchableOpacity style={ss.measureBox} onPress={onPress} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`}>
-        <MaterialCommunityIcons name={icon} size={22} color={VD.accentDark} />
-        <Text style={ss.measureValue} maxFontSizeMultiplier={1.2}>{value}</Text>
-        <MaterialCommunityIcons name="chevron-down" size={20} color={VD.whiteMid} />
-      </TouchableOpacity>
-    </View>
+      <Text style={ss.measureValue} maxFontSizeMultiplier={1.2}>{value}</Text>
+      <MaterialCommunityIcons name="chevron-down" size={20} color={VD.whiteMid} />
+    </TouchableOpacity>
   );
 });
 
@@ -291,7 +285,7 @@ const MeasureField = React.memo(({ label, icon, value, onPress }: {
  * MyPlan:  the My Plan tab — create a plan, edit measurements, change goal.
  */
 const BMIScreen: React.FC = () => {
-  const { palette: VD, styles: ss, isDark } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
+  const { palette: VD, styles: ss } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
   const { t: tx } = useTranslation();
   const navigation    = useNavigation<Nav>();
   const manage        = useRoute().name === "MyPlan";
@@ -299,9 +293,8 @@ const BMIScreen: React.FC = () => {
   const planQuery     = useProfilePlanQuery();
   const { fetchFresh } = useProfilePlanCache();
   const { continueSetup, busy: continuing } = useContinueSetup();
-  const { width, height, fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const insets        = useSafeAreaInsets();
-  const heroKind      = useGoalHeroKind();
   const scrollRef     = useRef<ScrollView>(null);
 
   const profilePlan = planQuery.data ?? null;
@@ -459,7 +452,7 @@ const BMIScreen: React.FC = () => {
 
   // Tile columns from the real space inside the card (border included).
   const tileInner = width - pad * 2 - TILE_CARD_PADDING * 2 - 2;
-  const goalGrid = tileGrid(tileInner, goals.length, fontScale);
+  const goalGrid = tileGrid(tileInner, Math.min(2, goals.length), fontScale);
 
   const unchangedGoal = manage && !!bmi.currentGoal && selectedSteps === bmi.currentGoal.daily_steps;
   const disabled = submitting || !selectedSteps || unchangedGoal;
@@ -467,27 +460,17 @@ const BMIScreen: React.FC = () => {
 
   // Hero copy per state.
   const hero =
-    view === "measure" ? { eyebrow: tx("stepCounter:bMIScreen.yourDetails"), title: tx("stepCounter:bMIScreen.addMeasurements"), sub: tx("stepCounter:bMIScreen.addMeasurementsSub") }
-      : view === "create" ? { eyebrow: tx("stepCounter:dashboard.rpMove"), title: tx("stepCounter:bMIScreen.myPlanTitle"), sub: tx("stepCounter:bMIScreen.createPlanHeroSub") }
-      : returning ? { eyebrow: tx("stepCounter:dashboard.rpMove"), title: tx("stepCounter:bMIScreen.myPlanTitle"), sub: tx("stepCounter:bMIScreen.myPlanSub") }
-      : { eyebrow: null, title: tx("stepCounter:bMIScreen.planReady"), sub: tx("stepCounter:bMIScreen.planReadySub") };
+    view === "measure" ? { title: measured ? tx("stepCounter:bMIScreen.editMeasurements") : tx("stepCounter:bMIScreen.addMeasurements"), sub: tx("stepCounter:bMIScreen.addMeasurementsSub") }
+      : view === "create" ? { title: tx("stepCounter:bMIScreen.myPlanTitle"), sub: tx("stepCounter:bMIScreen.createPlanHeroSub") }
+      : returning ? { title: tx("stepCounter:bMIScreen.myPlanTitle"), sub: tx("stepCounter:bMIScreen.myPlanSub") }
+      : { title: tx("stepCounter:bMIScreen.planReady"), sub: tx("stepCounter:bMIScreen.planReadySub") };
 
-  // The measurement form uses a compact header (no artwork), as in the design.
-  const showArt = view !== "measure";
-  // Art is decorative and capped so it never sets a tall, empty hero.
-  const art = showArt && heroKind ? goalHeroSize(heroKind, width, Math.min(200, Math.max(150, height * 0.22))) : null;
-  const stackArt = Platform.OS === "android" && (width < 360 || fontScale > 1.15);
-  const copyWidth = !showArt || stackArt
-    ? undefined
-    : Platform.OS === "android"
-      ? width - pad - (art?.width ?? 0)
-      : width - pad - (art?.width ?? width * 0.45) * 0.62;
   const showBack = !manage || (view === "measure" && measured);
   const onBack = view === "measure" && measured ? closeMeasurements : () => goBackInFitness(navigation, manage ? "Dashboard" : "StepForm");
 
   return (
     <View style={ss.root}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="dark-content" />
+      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
       <LinearGradient colors={VD.bg} style={StyleSheet.absoluteFill} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} />
 
       <ScrollView
@@ -496,25 +479,7 @@ const BMIScreen: React.FC = () => {
         contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}
         keyboardShouldPersistTaps="handled"
       >
-        {/* ── Hero ─────────────────────────────────────────────── */}
-        <LinearGradient
-          colors={H.sky}
-          start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
-          style={[
-            hs.hero,
-            { paddingTop: insets.top + 8, paddingHorizontal: pad },
-            // Tall enough for the art below the status bar; text adds to it.
-            showArt && !stackArt && { minHeight: insets.top + 8 + (art?.height ?? 150) + HERO_OVERLAP },
-            isDark && hs.heroDark,
-          ]}
-        >
-          <View pointerEvents="none" style={hs.heroWave}>
-            <Svg width={width} height={70}>
-              <Path d={`M0 46 C ${width * 0.3} 6, ${width * 0.62} 70, ${width} 20 L ${width} 70 L 0 70 Z`} fill={H.wave} />
-            </Svg>
-          </View>
-          {heroKind && art && !stackArt && <GoalHeroArt kind={heroKind} width={art.width} />}
-
+        <View style={{ paddingTop: insets.top + 14, paddingHorizontal: pad, paddingBottom: 20 }}>
           {showBack ? (
             <TouchableOpacity
               style={hs.backBtn}
@@ -526,23 +491,19 @@ const BMIScreen: React.FC = () => {
             >
               <MaterialCommunityIcons name="chevron-left" size={26} color={H.ink} />
             </TouchableOpacity>
-          ) : (
-            <View style={hs.backSpacer} />
-          )}
-
-          <View style={[hs.copy, copyWidth !== undefined && { width: copyWidth }]}>
-            {!!hero.eyebrow && <Text style={[hs.eyebrow, !showArt && hs.textCenter]} maxFontSizeMultiplier={1.3}>{hero.eyebrow}</Text>}
+          ) : null}
+          <View style={hs.copy}>
             {/* The celebration icon sits beside the title, not inside it: an
                 icon glyph inside the heading mixes font metrics on iOS. */}
             <View style={hs.titleRow}>
-              <Text style={[hs.title, width < 360 && hs.titleSmall, !showArt && hs.textCenter]} maxFontSizeMultiplier={1.2}>
+              <Text style={[hs.title, width < 360 && hs.titleSmall]} maxFontSizeMultiplier={1.2}>
                 {hero.title}
               </Text>
               {view === "plan" && !returning && (
                 <MaterialCommunityIcons name="party-popper" size={width < 360 ? 22 : 26} color={H.gold} style={hs.titleIcon} />
               )}
             </View>
-            <Text style={[hs.subtitle, !showArt && hs.textCenter]} maxFontSizeMultiplier={1.3}>{hero.sub}</Text>
+            <Text style={hs.subtitle} maxFontSizeMultiplier={1.3}>{hero.sub}</Text>
 
             {view === "create" && (
               <View style={hs.chips}>
@@ -557,15 +518,9 @@ const BMIScreen: React.FC = () => {
               </View>
             )}
           </View>
-          {stackArt && art && heroKind && (
-            <View style={{ height: art.height }}>
-              <GoalHeroArt kind={heroKind} width={art.width} />
-            </View>
-          )}
-        </LinearGradient>
+        </View>
 
-        {/* ── Content ──────────────────────────────────────────── */}
-        <View style={[Platform.OS === "ios" && (showArt ? ss.body : ss.bodyFlat), { paddingHorizontal: pad }]}>
+        <View style={{ paddingHorizontal: pad }}>
           {view === "loading" ? (
             <View style={ss.card}><LoadingState /></View>
           ) : view === "error" ? (
@@ -610,13 +565,14 @@ const BMIScreen: React.FC = () => {
           ) : view === "measure" ? (
             /* ── State B: measurements + live preview ── */
             <>
-              <View style={[ss.card, ss.measureRow, (width < 360 || fontScale > 1.2) && { flexDirection: "column" }]}>
+              <View style={[ss.card, ss.measureRow]}>
                 <MeasureField
                   label={tx("stepCounter:bMIScreen.height")}
                   icon="human-male-height"
                   value={optionLabel(HEIGHT_OPTIONS, heightCm)}
                   onPress={() => openPicker("height")}
                 />
+                <View style={ss.measureDivider} />
                 <MeasureField
                   label={tx("stepCounter:bMIScreen.weight")}
                   icon="weight-kilogram"
@@ -626,18 +582,12 @@ const BMIScreen: React.FC = () => {
               </View>
 
               <View style={ss.card}>
-                <CardHeader icon="chart-bar" title={tx("stepCounter:bMIScreen.planPreview")} />
                 <BmiHeadline
                   label={tx("stepCounter:bMIScreen.bmiPreview")}
                   value={`${preview.label} – ${translateSourceText("stepCounter", preview.category)}`}
                 />
                 <BmiMeter value={preview.value} />
-                <View style={ss.note}>
-                  <View style={ss.noteIcon}>
-                    <MaterialCommunityIcons name="bullseye-arrow" size={22} color={VD.accent} />
-                  </View>
-                  <Text style={ss.noteText} maxFontSizeMultiplier={1.3}>{tx("stepCounter:bMIScreen.previewNote")}</Text>
-                </View>
+                <Text style={ss.guidance} maxFontSizeMultiplier={1.3}>{tx("stepCounter:bMIScreen.previewNote")}</Text>
               </View>
 
               <TouchableOpacity
@@ -773,7 +723,7 @@ const BMIScreen: React.FC = () => {
         hideModalContentWhileAnimating
         style={ss.modalWrap}
       >
-        <View style={ss.pickerSheet}>
+        <View style={[ss.pickerSheet, { paddingBottom: Math.max(insets.bottom, SPACING.xl) }]}>
           <View style={ss.sheetHandle} />
           <Text style={ss.sheetTitle}>
             {pickerField === "height" ? tx("stepCounter:bMIScreen.height") : tx("stepCounter:bMIScreen.weight")}
@@ -789,7 +739,7 @@ const BMIScreen: React.FC = () => {
             renderItem={({ item }) => {
               const active = item.value === pickerValue;
               return (
-                <TouchableOpacity style={ss.pickerItem} activeOpacity={0.8} onPress={() => handlePickerSelect(item)}>
+                <TouchableOpacity style={[ss.pickerItem, active && ss.pickerSelected]} accessibilityRole="radio" accessibilityState={{ checked: active }} activeOpacity={0.8} onPress={() => handlePickerSelect(item)}>
                   <Text style={[ss.pickerItemText, active && ss.pickerItemActive]}>{item.label}</Text>
                   {active && <MaterialCommunityIcons name="check" size={18} color={VD.accent} />}
                 </TouchableOpacity>
@@ -812,7 +762,7 @@ const HERO_OVERLAP = 18;
 // Tile cards use a little less side padding so four tiles fit on 390pt phones.
 const TILE_CARD_PADDING = 14;
 
-// Hero styles use the fixed light colours above.
+
 const hs = StyleSheet.create({
   // No overflow clipping in light mode: the hero grows with its text, and
   // only the artwork box clips itself. Bottom padding clears the cards that
@@ -837,7 +787,7 @@ const hs = StyleSheet.create({
     fontSize: 12, fontWeight: "700", letterSpacing: 2,
     textTransform: "uppercase", color: H.label, marginBottom: 6, lineHeight: 16,
   },
-  title: { flexShrink: 1, fontSize: 28, lineHeight: 35, fontWeight: "900", color: H.ink, paddingVertical: 2 },
+  title: { flexShrink: 1, fontSize: 25, lineHeight: 32, fontWeight: "800", color: H.ink, paddingVertical: 2 },
   titleSmall: { fontSize: 24, lineHeight: 31 },
   subtitle: { flexShrink: 1, fontSize: 14, lineHeight: 21, color: H.muted },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
@@ -913,31 +863,11 @@ const createStyles = (VD: Palette) => StyleSheet.create({
   createBody: { fontSize: 14, lineHeight: 20, color: VD.whiteMid, textAlign: "center", marginTop: 6, marginBottom: 6 },
 
   // Measurements (State B)
-  measureRow: { flexDirection: "row", gap: 12, padding: 16 },
-  measureCol: { flex: 1 },
-  measureLabel: { fontSize: 15, fontWeight: "700", color: VD.white, marginBottom: 8 },
-  measureBox: {
-    flexDirection: "row", alignItems: "center", gap: 8,
-    minHeight: 56,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 1.5, borderColor: VD.selectedBorder,
-    backgroundColor: VD.selectedBg,
-  },
-  measureValue: { flex: 1, minWidth: 0, fontSize: 18, lineHeight: 24, fontWeight: "800", color: VD.white, paddingVertical: 2 },
-  note: {
-    flexDirection: "row", alignItems: "center", gap: 12,
-    marginTop: 8,
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: VD.noteBg,
-  },
-  noteIcon: {
-    width: 42, height: 42, borderRadius: 21,
-    backgroundColor: VD.cardBg,
-    alignItems: "center", justifyContent: "center",
-  },
+  measureRow: { paddingVertical: 4, paddingHorizontal: 16 },
+  measureDivider: { height: StyleSheet.hairlineWidth, backgroundColor: VD.cardBorder },
+  measureBox: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60, paddingVertical: 12 },
+  measureLabel: { flex: 1, fontSize: 15, fontWeight: "600", color: VD.whiteMid },
+  measureValue: { flexShrink: 1, fontSize: 16, fontWeight: "700", color: VD.white, textAlign: "right" },
   noteText: { flex: 1, fontSize: 13, lineHeight: 18, color: VD.whiteMid },
 
   // Week tiles and goal chips
@@ -951,7 +881,7 @@ const createStyles = (VD: Palette) => StyleSheet.create({
     backgroundColor: VD.tile,
     borderWidth: 1.5, borderColor: VD.tileBorder,
   },
-  chip: { paddingVertical: 18 },
+  chip: { paddingVertical: 12 },
   tileActive: { backgroundColor: VD.selectedBg, borderColor: VD.selectedBorder },
   tileWeekActive: { color: VD.accent },
   tileSteps: { fontSize: 18, lineHeight: 24, fontWeight: "900", color: VD.white, marginVertical: 2 },
@@ -1047,7 +977,7 @@ const createStyles = (VD: Palette) => StyleSheet.create({
     backgroundColor: VD.sheet,
     borderTopLeftRadius: 24, borderTopRightRadius: 24,
     borderWidth: 1, borderColor: VD.cardBorder,
-    maxHeight: "60%", padding: SPACING.md, paddingBottom: SPACING.xl,
+    maxHeight: "60%", padding: SPACING.md,
   },
   pickerItem: {
     height: PICKER_ROW,
@@ -1055,6 +985,7 @@ const createStyles = (VD: Palette) => StyleSheet.create({
     paddingHorizontal: SPACING.md,
     borderBottomWidth: 1, borderBottomColor: VD.cardBorder,
   },
+  pickerSelected: { backgroundColor: VD.selectedBg, borderRadius: 12, borderBottomWidth: 0 },
   pickerItemText: { fontSize: 15, fontWeight: "600", color: VD.white },
   pickerItemActive: { color: VD.accent, fontWeight: "800" },
 });

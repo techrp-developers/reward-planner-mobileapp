@@ -23,19 +23,19 @@ import { achievementArtwork } from "./achievementArtwork";
 import { useTranslation } from "react-i18next";
 import { translateSourceText } from "../../../../i18n/sourceText";
 
-import { useStepStyles } from "../../utils/useStepTheme";
+import { steel, useStepStyles } from "../../utils/useStepTheme";
 
 const VD_DARK = {
-  bg: ["#070A16", "#111735", "#201A3F"],
-  ink: "#F6F7FF",
-  muted: "#A8AEC8",
-  softText: "#979EBC",
-  accent: "#8EA2FF",
-  accentDark: "#B9C4FF",
-  accentFaint: "rgba(142,162,255,0.12)",
-  cardBg: "rgba(255,255,255,0.075)",
+  bg: steel.backdrop,
+  ink: steel.ink,
+  muted: steel.muted,
+  softText: steel.muted,
+  accent: steel.blue,
+  accentDark: steel.silver,
+  accentFaint: "rgba(159,202,235,0.12)",
+  cardBg: steel.panel,
   cardSoft: "rgba(255,255,255,0.10)",
-  cardBorder: "rgba(174,188,255,0.16)",
+  cardBorder: "rgba(159,202,235,0.16)",
   shadow: "#02030A",
 };
 
@@ -287,12 +287,14 @@ const createStyles = (VD: Palette) => StyleSheet.create({
   badgeGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 8,
-    marginTop: 8,
+    rowGap: 20,
+    marginTop: 20,
+    paddingBottom: 6,
   },
 
   badgeWrapper: {
-    width: 74,
+    width: "33.33%",
+    minWidth: 90,
     alignItems: "center",
   },
 

@@ -1,3 +1,4 @@
+import { steel } from "../../../utils/useStepTheme";
 import { Platform, type ViewStyle } from 'react-native';
 
 // Single visual system for every step-tracker onboarding screen (Android + iOS),
@@ -32,29 +33,29 @@ export const OB_LIGHT = {
 export type ObPalette = typeof OB_LIGHT;
 
 export const OB_DARK: ObPalette = {
-  bg: '#0B1020',
-  bgAlt: '#10162E',
-  text: '#F2F4FF',
-  muted: '#A3AACB',
-  subtle: '#6E7699',
-  border: 'rgba(174,188,255,0.14)',
-  track: '#2A3252',
-  selected: '#9B7BFF',
-  selectedBg: 'rgba(128,87,255,0.16)',
-  lavender: 'rgba(128,87,255,0.14)',
-  lavenderText: '#B9A6FF',
-  glow: 'rgba(128,82,255,0.12)',
-  glowBlue: 'rgba(66,107,255,0.10)',
-  gradient: ['#426BFF', '#8052FF'],
+  bg: steel.bg,
+  bgAlt: steel.panel,
+  text: steel.ink,
+  muted: steel.muted,
+  subtle: steel.muted,
+  border: 'rgba(159,202,235,0.14)',
+  track: steel.raised,
+  selected: steel.blue,
+  selectedBg: 'rgba(159,202,235,0.16)',
+  lavender: 'rgba(159,202,235,0.14)',
+  lavenderText: steel.silver,
+  glow: 'rgba(159,202,235,0.12)',
+  glowBlue: 'rgba(159,202,235,0.10)',
+  gradient: ['#497698', '#28465F'],
   success: '#34D399',
   successBg: 'rgba(34,178,95,0.16)',
   coin: '#FFC24D',
   coinBg: 'rgba(242,165,22,0.16)',
   warning: '#FFC24D',
-  warningBg: 'rgba(245,165,36,0.14)',
+  warningBg: 'rgba(159,202,235,0.14)',
   error: '#FF6B76',
   errorBg: 'rgba(201,48,63,0.18)',
-  card: '#161C33',
+  card: steel.panel,
   white: '#FFFFFF',
 };
 

@@ -21,7 +21,7 @@ import i18n from "../../../../i18n";
 
 import type { FitnessStackParamList } from "../../navigation/RewardHomeStack";
 import { useContinueSetup } from "../../utils/fitnessSetup";
-import { useStepStyles } from "../../utils/useStepTheme";
+import { steel, useStepStyles } from "../../utils/useStepTheme";
 import { RESPONSIVE } from "../../utils/theme";
 import { fetchUserInfo } from "../../../common/auth/api/AuthAPI";
 import MaleBanner from "../../assets/StepCount/step_counter_banner.svg";
@@ -29,13 +29,11 @@ import FemaleBanner from "../../assets/StepCount/step_counter_banner_woman.svg";
 
 type Nav = NativeStackNavigationProp<FitnessStackParamList, "StepWelcome">;
 
-// The hero banner is a daylight illustration, so its copy keeps these colours
-// in both modes; the rest of the screen follows the app light/dark setting.
 const H = {
-  ink: "#0D1733",
-  body: "#405273",
-  label: "#526FFE",
-  hero: "#DCE8FF",
+  ink: steel.ink,
+  body: steel.silver,
+  label: steel.blue,
+  hero: steel.top,
 } as const;
 
 const C_LIGHT = {
@@ -57,16 +55,16 @@ const C_LIGHT = {
 type Palette = typeof C_LIGHT;
 
 const C_DARK: Palette = {
-  screen: "#0B1020",
-  card: "#161C33",
-  body: "#C3C9E4",
-  label: "#8EA2FF",
-  divider: "rgba(174,188,255,0.12)",
+  screen: steel.bg,
+  card: steel.panel,
+  body: steel.silver,
+  label: steel.blue,
+  divider: "rgba(159,202,235,0.12)",
   blue: "#5E86FF",
-  purple: "#A585FF",
-  onAccent: "#FFFFFF",
+  purple: steel.silver,
+  onAccent: steel.bg,
   shadow: "#02030A",
-  steps: ["#9D90FF", "rgba(108,92,231,0.20)"],
+  steps: [steel.blue, "rgba(159,202,235,0.20)"],
   coins: ["#FFC24D", "rgba(242,165,22,0.16)"],
   progress: ["#3DD68C", "rgba(31,164,99,0.18)"],
   streak: ["#FF6B76", "rgba(239,78,91,0.18)"],
@@ -173,7 +171,7 @@ const StepWelcome = () => {
 
   return (
     <SafeAreaView style={styles.safe} edges={["bottom"]}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="dark-content" />
+      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
 
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -194,9 +192,11 @@ const StepWelcome = () => {
             </View>
           )}
 
+          <LinearGradient colors={[steel.top, "rgba(23,32,42,0.92)", "rgba(23,32,42,0.35)"]}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
           <View style={[styles.heroContent, { paddingTop: insets.top + 12 }]}>
             <TouchableOpacity style={styles.backBtn} onPress={handleBack} activeOpacity={0.78}>
-              <MaterialCommunityIcons name="chevron-left" size={24} color={H.ink} />
+              <MaterialCommunityIcons name="chevron-left" size={24} color={steel.bg} />
             </TouchableOpacity>
 
             <View style={[styles.copy, { width: width * 0.55 }]}>
@@ -255,7 +255,7 @@ const StepWelcome = () => {
             style={styles.ctaWrap}
           >
             <LinearGradient
-              colors={[C.blue, C.purple]}
+              colors={steel.action}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={[styles.cta, checking && styles.ctaDisabled]}

@@ -31,8 +31,8 @@ const HERO_ART: Record<HeroKind, HeroArtSpec> = {
   unknown: { Art: GenderOthers, size: [252, 296], visible: [252, 296], widthRatio: 0.46 },
 };
 
-const FADE = "#E2EEFD";
-const FADE_CLEAR = "rgba(226,238,253,0)";
+const FADE = "#18212B";
+const FADE_CLEAR = "rgba(24,33,43,0.16)";
 
 // Accepts the spellings used by StepForm ("male" / "female" / "other") and
 // bus booking ("M" / "F" / "O").
@@ -82,7 +82,7 @@ export const GoalHeroArt = React.memo(({ kind, width }: { kind: HeroKind; width:
   const scale = width / art.visible[0];
   const height = art.visible[1] * scale;
   return (
-    <View pointerEvents="none" style={[styles.art, { width, height }]}>
+    <View pointerEvents="none" style={[styles.art, { width, height }, art.scene && { borderTopLeftRadius: width / 2 }]}>
       {!art.scene && (
         <View style={[styles.glow, { left: width * 0.04, width: width * 0.92, height: width * 0.92, borderRadius: width * 0.46 }]} />
       )}
@@ -100,7 +100,7 @@ export const GoalHeroArt = React.memo(({ kind, width }: { kind: HeroKind; width:
 const styles = StyleSheet.create({
   // Anchored top-left so the crop strips fall outside the box on the right and bottom.
   art: { position: "absolute", right: 0, bottom: 0, overflow: "hidden" },
-  glow: { position: "absolute", bottom: 0, backgroundColor: "rgba(167,139,250,0.20)" },
-  fadeLeft: { position: "absolute", left: 0, top: 0, bottom: 0, width: 32 },
-  fadeTop: { position: "absolute", left: 0, right: 0, top: 0, height: 26 },
+  glow: { position: "absolute", bottom: 0, backgroundColor: "rgba(153,213,255,0.20)" },
+  fadeLeft: { position: "absolute", left: 0, top: 0, bottom: 0, width: "40%" },
+  fadeTop: { position: "absolute", left: 0, right: 0, top: 0, height: "24%" },
 });
