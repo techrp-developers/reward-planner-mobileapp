@@ -6,7 +6,7 @@ import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-n
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../common/auth/context/AuthContext';
-import { useAppTheme } from '../../../theme/ThemeContext';
+import { useChatColors } from '../theme/useChatColors';
 import ChatAvatar from '../components/ChatAvatar';
 import type { ChatStackParamList } from '../types';
 
@@ -19,7 +19,7 @@ export default function MemberProfileScreen() {
   const { params } = useRoute<Route>();
   const { member } = params;
   const { user } = useAuth();
-  const { theme } = useAppTheme();
+  const theme = useChatColors();
   const insets = useSafeAreaInsets();
   const isMe = Number(member.user_id) === Number(user?.user_id);
 
@@ -44,9 +44,9 @@ export default function MemberProfileScreen() {
           {[member.job_role, member.department].filter(Boolean).join(' · ') || 'Coworker'}
         </Text>
         {member.role === 'admin' ? (
-          <View style={[styles.adminBadge, { borderColor: theme.primary }]}>
-            <MaterialCommunityIcons name="shield-account-outline" size={15} color={theme.primary} />
-            <Text style={[styles.adminText, { color: theme.primary }]}>{translateUi('chat:groupAdmin')}</Text>
+          <View style={[styles.adminBadge, { borderColor: theme.avatarText }]}>
+            <MaterialCommunityIcons name="shield-account-outline" size={15} color={theme.avatarText} />
+            <Text style={[styles.adminText, { color: theme.avatarText }]}>{translateUi('chat:groupAdmin')}</Text>
           </View>
         ) : null}
       </View>
@@ -55,7 +55,7 @@ export default function MemberProfileScreen() {
         {details.length ? details.map((detail, index) => (
           <View key={detail.label} style={[styles.detailRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
             <View style={[styles.icon, { backgroundColor: `${theme.primary}18` }]}>
-              <MaterialCommunityIcons name={detail.icon as any} size={22} color={theme.primary} />
+              <MaterialCommunityIcons name={detail.icon as any} size={22} color={theme.avatarText} />
             </View>
             <View>
               <Text style={[styles.detailLabel, { color: theme.secondaryText }]}>{detail.label}</Text>
