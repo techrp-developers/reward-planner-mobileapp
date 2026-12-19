@@ -46,7 +46,7 @@ export const OB_DARK: ObPalette = {
   lavenderText: steel.silver,
   glow: 'rgba(159,202,235,0.12)',
   glowBlue: 'rgba(159,202,235,0.10)',
-  gradient: ['#497698', '#28465F'],
+  gradient: steel.action,
   success: '#34D399',
   successBg: 'rgba(34,178,95,0.16)',
   coin: '#FFC24D',
@@ -61,8 +61,8 @@ export const OB_DARK: ObPalette = {
 
 export const OB_LAYOUT = {
   padding: 24,
-  buttonHeight: 56,
-  buttonRadius: 18,
+  buttonHeight: 52,
+  buttonRadius: 28,
   cardRadius: 22,
 } as const;
 
