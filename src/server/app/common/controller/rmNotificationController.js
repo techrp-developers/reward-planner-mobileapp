@@ -1,4 +1,9 @@
 const db = require("../../../config/database");
+const crypto = require("node:crypto");
+const { effectivePreferences } = require("../utils/notificationPolicy");
+const { checkPromotionalEligibility } = require("../utils/notificationTemplate");
+const { minutesInZone, zonedParts } = require("../utils/campaignSchedule");
+const Bulk = require("../utils/campaignBulk");
 const CampaignModel = require("../models/notificationCampaignModel");
 const AudienceModel = require("../models/notificationAudienceModel");
 const NotificationTemplateModel = require("../models/notificationTemplateModel");
@@ -1132,6 +1137,23 @@ class RmNotificationController {
     }
   }
 
+  async cancelCampaigns(req, res) {
+    const ids = req.body?.ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+      return res.status(400).json({ success: false, message: "Choose 1 to 100 valid campaign IDs." });
+    }
+    try {
+      const cancelled = [];
+      for (const id of new Set(ids)) {
+        const result = await this.callInternal("cancelCampaign", req, { params: { id: String(id) } });
+        if (result.body?.success) cancelled.push(id);
+      }
+      return res.json({ success: true, data: { cancelled } });
+    } catch (error) {
+      return handleError(res, error, "cancel campaigns");
+    }
+  }
+
   async cancelCampaign(req, res) {
     try {
       const campaign = await this.loadManaged(req, res, "cancel");
@@ -1529,6 +1551,221 @@ class RmNotificationController {
       return res.json({ success: true, data: { perLanguage, warnings: mediaLanguageWarnings(campaign, byId) } });
     } catch (error) {
       return handleError(res, error, "preview media");
+    }
+  }
+
+  /* ================= BULK CAMPAIGNS (Excel / CSV import & export) ================= */
+
+  /** Calls another handler of this controller in-process, so bulk rows get exactly the same checks. */
+  async callInternal(name, req, { body = {}, params = {} } = {}) {
+    const out = { status: 200, body: null };
+    const res = { status(code) { out.status = code; return res; }, json(payload) { out.body = payload; return res; } };
+    await this[name]({ user: req.user, ip: req.ip, headers: req.headers, params, body, query: {} }, res);
+    return out;
+  }
+
+  async bulkOptions(scope) {
+    const [catalog, audienceOptions] = await Promise.all([MediaModel.bulkCatalog(), AudienceModel.audienceOptions(scope)]);
+    return { catalog, audienceOptions, scopeGlobal: scope.global };
+  }
+
+  sendSheet(res, format, rows, { catalog, audienceOptions, exportMode = false, scopeGlobal = true, fileName }) {
+    if (format === "csv") {
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="${fileName}.csv"`);
+      return res.send(Bulk.toCsv(rows, exportMode));
+    }
+    return Bulk.buildWorkbook({ catalog, audienceOptions, rows, exportMode, scopeGlobal }).then((buffer) => {
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="${fileName}.xlsx"`);
+      return res.send(buffer);
+    });
+  }
+
+  async bulkTemplate(req, res) {
+    try {
+      const scope = await AudienceModel.getScope(req.user);
+      const options = await this.bulkOptions(scope);
+      const rows = Bulk.examples(Bulk.exampleDate(), options.catalog);
+      return await this.sendSheet(res, req.query.format === "csv" ? "csv" : "xlsx", rows, { ...options, fileName: "notification-campaigns-template" });
+    } catch (error) {
+      return handleError(res, error, "bulk template");
+    }
+  }
+
+  /** The caller's campaigns in the import columns (plus status and ID), to edit and re-upload. */
+  async bulkExport(req, res) {
+    try {
+      const scope = await AudienceModel.getScope(req.user);
+      const statuses = String(req.query.status || "").split(",").map((status) => status.trim()).filter((status) => /^[a-z_]{1,20}$/.test(status));
+      const rows = [];
+      for (let page = 1; page <= 20; page++) {
+        const result = await CampaignModel.list(req.user, { statuses, page, limit: 100 });
+        rows.push(...result.rows);
+        if (rows.length >= Number(result.total) || !result.rows.length) break;
+      }
+      const options = await this.bulkOptions(scope);
+      const companies = new Map(options.audienceOptions.map((o) => [o.company_id, o.company_name]));
+      const names = {};
+      for (const entity of Object.keys(Bulk.ENTITY_LISTS)) {
+        const ids = rows.filter((row) => getDestination(row.destination_type)?.entity === entity).map((row) => row.destination_id);
+        names[entity] = await MediaModel.catalogNames(entity, ids);
+        const active = new Set(options.catalog[entity].map((item) => item.id));
+        for (const [id, entry] of names[entity]) entry.active = active.has(id);
+      }
+      const exported = rows.map((row) => Bulk.campaignToRow(row, { companies, names }));
+      return await this.sendSheet(res, req.query.format === "csv" ? "csv" : "xlsx", exported, { exportMode: true, ...options, fileName: "notification-campaigns-export" });
+    } catch (error) {
+      return handleError(res, error, "bulk export");
+    }
+  }
+
+  /**
+   * Upload a sheet: every row is checked (commit=0). With commit=1 the valid rows are created
+   * through createCampaign and, unless schedule=0, scheduled through sendCampaign.
+   */
+  async bulkUpload(req, res) {
+    try {
+      if (!req.file) return res.status(422).json({ success: false, message: "Choose an .xlsx or .csv file to upload." });
+      const commit = ["1", "true"].includes(String(req.body?.commit));
+      const schedule = String(req.body?.schedule ?? "1") !== "0";
+      const confirmLarge = ["1", "true"].includes(String(req.body?.confirm_large));
+      const sheetRows = Bulk.readRows(req.file.buffer, req.file.originalname);
+      if (!sheetRows.length) return res.status(422).json({ success: false, message: "No campaigns found. Add one row per campaign under the header row." });
+      if (sheetRows.length > Bulk.MAX_ROWS) return res.status(422).json({ success: false, message: `Upload at most ${Bulk.MAX_ROWS} campaigns at a time.` });
+
+      const scope = await AudienceModel.getScope(req.user);
+      if (req.body.edits) {
+        let edits;
+        try { edits = JSON.parse(req.body.edits); } catch { return res.status(422).json({ success: false, message: "Invalid edits." }); }
+        for (const row of sheetRows) {
+          const patch = edits?.[row.row_number];
+          for (const [key] of Bulk.COLUMNS) if (typeof patch?.[key] === "string") row[key] = patch[key].trim();
+        }
+      }
+      const options = await this.bulkOptions(scope);
+      const audienceTotals = new Map();
+      const seen = new Set();
+      const now = new Date();
+      const rows = [];
+      for (const sheetRow of sheetRows) {
+        const { body, value, errors, labels } = Bulk.rowToBody(sheetRow, { ...options, now });
+        const warnings = [];
+        if (!errors.length) {
+          const permission = checkAudiencePermission(value.audience_type, value.audience_filter, scope);
+          if (!permission.allowed) errors.push(permission.reason);
+        }
+        if (!errors.length) errors.push(...(await validateRichContent(value)).errors);
+        const key = `${body.name.toLowerCase()}|${value.scheduled_at?.getTime()}`;
+        if (!errors.length && seen.has(key)) errors.push("The same campaign name, date and time appear twice in the file.");
+        if (!errors.length) seen.add(key);
+        let recipients = null;
+        if (!errors.length) {
+          const audienceKey = JSON.stringify([value.audience_type, value.audience_filter]);
+          if (!audienceTotals.has(audienceKey)) {
+            audienceTotals.set(audienceKey, await AudienceModel.bulkPreferences(value.audience_type, value.audience_filter, scope));
+          }
+          recipients = 0;
+          let quiet = 0, excluded = 0;
+          const nowMinutes = minutesInZone(value.scheduled_at, EMPLOYEE_TIMEZONE);
+          for (const group of audienceTotals.get(audienceKey)) {
+            const size = Number(group.employees);
+            recipients += size;
+            const effective = effectivePreferences(value.category, group);
+            const reason = effective.reason || checkPromotionalEligibility({
+              category: value.category, preferences: effective.preferences, nowMinutes,
+            }).reason;
+            if (reason === "quiet_hours") quiet += size;
+            else if (reason) excluded += size;
+          }
+          if (excluded) warnings.push(excluded + " employees currently lack consent for this category.");
+          if (quiet) warnings.push(quiet + " employees currently have quiet hours at the scheduled time.");
+          if (!recipients) errors.push("This audience has no active employees.");
+          else if (recipients > LARGE_SEND_THRESHOLD) warnings.push(`Reaches ${recipients} employees.`);
+        }
+        const employee = value.scheduled_at && zonedParts(value.scheduled_at, EMPLOYEE_TIMEZONE);
+        const employeeTime = employee && [employee.year, employee.month, employee.day, employee.hour, employee.minute].map(n => String(n).padStart(2, "0"));
+        rows.push({
+          employeeTime: employeeTime && employeeTime.slice(0, 3).join("-") + " " + employeeTime.slice(3).join(":"),
+          input: Bulk.rowInput(sheetRow), ...labels,
+          expiry_date: body.expiry_date || "", expiry_time: body.expiry_date ? body.expiry_time || "23:59" : "",
+          row_number: sheetRow.row_number, name: body.name, module: labels.module, category: labels.category, category_value: body.category,
+          destination: labels.destination || "Module default screen", audience: labels.audience, title_en: body.title_en, body_en: body.body_en,
+          send_date: body.send_date, send_time: body.send_time, timezone: body.timezone, recipients,
+          status: errors.length ? "invalid" : "ready", errors, warnings, body,
+        });
+      }
+      // Daily caps: each employee gets at most N promotional (Marketing + Engagement) and N announcement pushes a day.
+      const caps = { promotional: Number(process.env.NOTIFICATION_PROMO_DAILY_CAP || 2), announcement: Number(process.env.NOTIFICATION_ANNOUNCEMENT_DAILY_CAP || 2) };
+      const perDay = new Map();
+      for (const row of rows.filter((item) => item.status === "ready")) {
+        const group = row.category_value === "announcement" ? "announcement" : "promotional";
+        const dayKey = `${row.employeeTime.slice(0, 10)}|${group}`;
+        perDay.set(dayKey, (perDay.get(dayKey) || 0) + 1);
+      }
+      for (const row of rows.filter((item) => item.status === "ready")) {
+        const group = row.category_value === "announcement" ? "announcement" : "promotional";
+        const count = perDay.get(`${row.employeeTime.slice(0, 10)}|${group}`);
+        if (count > caps[group]) {
+          row.warnings.push(`${count} ${group === "announcement" ? "announcements" : "Marketing/Engagement campaigns"} on ${row.employeeTime.slice(0, 10)} (${EMPLOYEE_TIMEZONE}). Each employee receives at most ${caps[group]} a day; the later ones are skipped for employees who already reached the limit.`);
+        }
+      }
+      const ready = rows.filter((row) => row.status === "ready");
+      const large = ready.filter((row) => row.recipients > LARGE_SEND_THRESHOLD).length;
+      const summary = () => ({
+        total: rows.length, ready: ready.length, invalid: rows.length - ready.length, large, large_threshold: LARGE_SEND_THRESHOLD,
+        with_warnings: rows.filter((row) => row.warnings.length).length,
+        first_send: ready.map((row) => row.employeeTime).sort()[0] || null,
+        last_send: ready.map((row) => row.employeeTime).sort().at(-1) || null,
+        scheduled: rows.filter((row) => row.result === "scheduled").length,
+        drafts: rows.filter((row) => row.result === "draft").length,
+        failed: rows.filter((row) => row.result === "failed").length,
+      });
+      const publicRows = () => rows.map(({ body, category_value, employeeTime, ...row }) => row);
+      const review = crypto.createHash("sha256").update(JSON.stringify(ready.map((r) => [r.body, r.recipients]))).digest("hex");
+      if (!commit) {
+        const lists = Bulk.lists();
+        lists.audiences = lists.audiences.filter(({ value }) => value === "company" || value === (scope.global ? "all_companies" : "assigned_companies"));
+        return res.json({ success: true, data: { committed: false, schedule, summary: summary(), rows: publicRows(), options: { ...options, lists }, review } });
+      }
+      if (req.body.review !== review) {
+        return res.status(409).json({ success: false, message: "Ready rows or recipient counts changed. Check the file again before confirming." });
+      }
+
+      if (schedule && !canSendNotifications(req.user)) {
+        return deny(req, res, { action: "bulk_schedule", reason: "Your account is not allowed to send notifications. Upload them as drafts instead." });
+      }
+      if (schedule && large && !confirmLarge) {
+        return res.status(409).json({ success: false, code: "CONFIRMATION_REQUIRED", message: `${large} campaign(s) reach more than ${LARGE_SEND_THRESHOLD} employees. Confirm the recipient counts to continue.` });
+      }
+      for (const row of ready) {
+        // The same row uploaded again finds the campaign it already created (no duplicates).
+        const clientRequestId = `bulk-${crypto.createHash("sha1").update(JSON.stringify([req.user.user_id, row.body])).digest("hex").slice(0, 40)}`;
+        const created = await this.callInternal("createCampaign", req, { body: { ...row.body, client_request_id: clientRequestId } });
+        if (!created.body?.success) { row.result = "failed"; row.errors.push(created.body?.message || "The campaign could not be created."); continue; }
+        const campaign = created.body.data;
+        row.campaign_id = campaign.campaign_id;
+        if (created.body.duplicate) row.warnings.push("Already uploaded earlier: the existing campaign was reused, not created again.");
+        if (!schedule) { row.result = campaign.status === "scheduled" ? "scheduled" : "draft"; continue; }
+        if (campaign.status === "scheduled") { row.result = "scheduled"; continue; }
+        if (campaign.status !== "draft") { row.result = "failed"; row.errors.push(`The existing campaign is ${campaign.status}; it was not scheduled again.`); continue; }
+        const sent = await this.callInternal("sendCampaign", req, {
+          params: { id: String(campaign.campaign_id) },
+          body: { mode: "schedule", ...(confirmLarge && row.recipients ? { confirm_recipients: row.recipients } : {}) },
+        });
+        if (sent.body?.success) {
+          row.result = "scheduled";
+          if (sent.body.warning) row.warnings.push(sent.body.warning);
+        } else {
+          row.result = "draft";
+          row.errors.push(`Saved as a draft, not scheduled: ${sent.body?.message || "scheduling failed."}`);
+        }
+      }
+      await CampaignModel.audit({ campaignId: null, actor: req.user, action: "bulk_upload", details: { file: req.file.originalname, ...summary() }, ip: req.ip });
+      return res.status(201).json({ success: true, data: { committed: true, schedule, summary: summary(), rows: publicRows() } });
+    } catch (error) {
+      if (error.status === 422) return res.status(422).json({ success: false, message: error.message });
+      return handleError(res, error, "bulk upload");
     }
   }
 }

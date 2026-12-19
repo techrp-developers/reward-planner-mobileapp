@@ -13,6 +13,7 @@ const { rewardRuleCapability } = require('../utils/serviceReadinessSchema');
 const master = createServiceMasterModel(db);
 const booking = require('../models/serviceBookingModel').createServiceBookingModel(db);
 const documents = require('../models/serviceDocumentVersionModel').createDocumentVersionModel(db);
+const bulk = require('../models/serviceBulkUploadModel').createBulkUploadModel(db, { serviceMaster: master });
 const router = express.Router();
 const handle = fn => async (req, res, next) => { try { await fn(req, res); } catch (error) { next(error); } };
 const SHEET_TYPES = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'text/csv', 'application/csv', 'text/plain', 'application/octet-stream'];
@@ -55,6 +56,7 @@ router.get('/services/:id/booking-form/versions', handle(async (req, res) => ok(
 router.post('/services/:id/booking-form/versions/:versionId/restore', handle(async (req, res) => ok(res, await booking.restoreFormVersion(P.id(req.params.id), P.id(req.params.versionId), req.body || {}, req.user.user_id))));
 // Document configuration: Draft -> Preview -> Approval -> Publish -> History -> Rollback (20261204_01/02).
 // Publishing affects future bookings only; existing orders keep their frozen requirements.
+router.get('/documents/suggestions', handle(async (req, res) => ok(res, await documents.suggestions(req.query))));
 router.get('/services/:id/documents', handle(async (req, res) => ok(res, await documents.getConfig(P.id(req.params.id)))));
 router.put('/services/:id/documents/draft', handle(async (req, res) => ok(res, await documents.saveDraft(P.id(req.params.id), req.body || {}, req.user.user_id))));
 router.post('/services/:id/documents/preview', handle(async (req, res) => ok(res, await documents.preview(P.id(req.params.id), req.body || {}))));
@@ -67,6 +69,19 @@ router.get('/services/:id/documents/versions', handle(async (req, res) => ok(res
 router.post('/services/:id/documents/versions/:versionId/rollback', handle(async (req, res) => ok(res, await documents.rollback(P.id(req.params.id), P.id(req.params.versionId), req.body || {}, req.user.user_id))));
 // Superseded by the workflow above once 20261204_01/02 is installed (returns 409 DOCUMENT_PUBLICATION_REQUIRED).
 router.patch('/documents/:id/booking-rules', handle(async (req, res) => ok(res, await booking.updateDocumentRules(P.id(req.params.id), req.body || {}, req.user.user_id))));
+
+// Simple bulk upload: one row per variant (Category, Service, Variant, Price/Enquiry, MRP, GST).
+router.get('/bulk/template', handle(async (req, res) => {
+  const file = bulk.template(req.query.format === 'csv' ? 'csv' : 'xlsx');
+  res.setHeader('Content-Type', file.type);
+  res.setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`);
+  res.send(file.body);
+}));
+router.post('/bulk/upload', upload.single('file'), handle(async (req, res) => {
+  if (!req.file) throw P.invalid('Choose a file to upload.');
+  const categoryId = req.body.category_id ? P.id(req.body.category_id) : null;
+  ok(res, await bulk.upload({ buffer: req.file.buffer, fileName: req.file.originalname, categoryId, commit: ['1', 'true'].includes(String(req.body.commit)) }, req.user.user_id), req.body.commit ? 201 : 200);
+}));
 
 router.get('/import/template', handle(async (_req, res) => {
   const workbook = XLSX.utils.book_new();

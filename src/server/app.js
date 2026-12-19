@@ -6,6 +6,7 @@ const http = require("http");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
+const { redactUrl } = require("./utils/redactUrl");
 const swaggerUi = require("swagger-ui-express");
 const swaggerSpec = require("./config/swagger");
 
@@ -37,6 +38,7 @@ const bbpsRoute = require("./app/bbps/v1/routes/indexRoute");
 const gamesRoute = require("./app/games/v1/routes/indexRoute");
 const busBookingRoute = require("./app/busboooking/routes/indexRoute");
 const chatRoute = require("./app/chat/routes/indexRoute");
+const healthRoute = require("./app/health/routes/indexRoute");
 
 //External Routes
 const mpsRoute = require("./mps-connect/common/routes/indexRoute");
@@ -124,6 +126,8 @@ app.use(
   }),
 );
 
+// Log URLs with secrets removed (the mutual fund payment callback carries its token in the path).
+morgan.token("url", (req) => redactUrl(req.originalUrl || req.url));
 app.use(morgan("dev"));
 
 // Every response produced by this application is dynamic API data. Never let
@@ -162,7 +166,7 @@ app.use(express.urlencoded({ extended: true }));
 // remove once whatever's being debugged is found.
 if (process.env.NODE_ENV !== "production") {
   app.use((req, res, next) => {
-    console.log(`\n[REQUEST] ${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
+    console.log(`\n[REQUEST] ${new Date().toISOString()} ${req.method} ${redactUrl(req.originalUrl)}`);
     next();
   });
 }
@@ -228,6 +232,7 @@ app.use("/v1", bbpsRoute);
 app.use("/v1", gamesRoute);
 app.use("/v1/chat", chatRoute);
 app.use("/v1", require("./app/Insurrence/routes/indexRoute"));
+app.use("/v1", healthRoute);
 app.use("/api/busbooking", busBookingRoute);
 
 // External App Routes
