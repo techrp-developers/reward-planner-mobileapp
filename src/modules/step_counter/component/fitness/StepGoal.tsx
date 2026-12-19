@@ -33,25 +33,12 @@ import StatusBarShield from "./StatusBarShield";
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 
-import { steel, useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 
 type Nav = NativeStackNavigationProp<FitnessStackParamList, "StepGoal">;
 
 // ─── Hero colours ─────────────────────────────────────────────────────────────
-const H = {
-  sky: steel.backdrop,
-  ink: steel.ink,
-  muted: steel.muted,
-  label: steel.blue,
-  accent: steel.blue,
-  blue: steel.blue,
-  pill: steel.tint,
-  pillText: steel.silver,
-  dotDone: steel.silver,
-  dotNow: steel.blue,
-  white: steel.raised,
-  wave: "rgba(133,173,211,0.09)",
-};
+
 
 // ─── Body palette ─────────────────────────────────────────────────────────────
 
@@ -90,30 +77,30 @@ const VD_DARK = {
 type Palette = typeof VD_DARK;
 
 const VD_LIGHT: Palette = {
-  accent: "#426BFF",
-  accentDark: "#5B3FD9",
+  accent: daylight.blue,
+  accentDark: daylight.blue,
   accentFaint: "rgba(66,107,255,0.10)",
   cardBg: "#FFFFFF",
-  cardBorder: "#ECEFFA",
-  white: "#10152D",
-  whiteMid: "#4A5275",
-  whiteLow: "#777FA5",
-  whiteGhost: "#E3EBFA",
+  cardBorder: daylight.edge,
+  white: daylight.ink,
+  whiteMid: daylight.muted,
+  whiteLow: daylight.muted,
+  whiteGhost: daylight.raised,
   warning: "#B86E00",
-  bg: ["#F3EEFF", "#F5F9FF", "#EFE9FF"],
-  screen: "#F5F9FF",
-  cta: ["#11C5F9", "#426BFF", "#773CFF", "#A334F8"],
+  bg: daylight.backdrop,
+  screen: daylight.bg,
+  cta: daylight.action,
   ctaOff: ["#DCE3F5", "#E4E1F5"],
   ctaText: "#FFFFFF",
-  ctaBase: "#426BFF",
-  selectedBg: "#F7F3FF",
-  selectedBorder: "#793FFF",
+  ctaBase: daylight.blue,
+  selectedBg: daylight.tint,
+  selectedBorder: daylight.blue,
   shoeBg: "#F1EDFF",
   radioOff: "#C9C2EE",
   radioOn: "#6A35FF",
   coinBg: "#FFF3D6",
   coinBorder: "#FFE3A3",
-  shadow: "#5B3FD9",
+  shadow: daylight.blue,
   elevation: 3,
   motto: "#6F64A8",
   mottoBg: "rgba(255,255,255,0.72)",
@@ -144,7 +131,7 @@ const fmt = (n: number) => (Number.isFinite(n) ? n.toLocaleString(i18n.language)
 
 // ─── Pieces ───────────────────────────────────────────────────────────────────
 
-const SetupProgress = React.memo(({ label }: { label: string }) => (
+const SetupProgress = React.memo(({ label, hs }: { label: string; hs: ReturnType<typeof createHeader> }) => (
   <View style={hs.progress}>
     <View style={hs.progressPill}>
       <Text style={hs.progressText} maxFontSizeMultiplier={1.3}>{label}</Text>
@@ -160,6 +147,7 @@ const SetupProgress = React.memo(({ label }: { label: string }) => (
 // ─── Component ────────────────────────────────────────────────────────────────
 
 const StepGoal: React.FC = () => {
+  const { palette: H, styles: hs, isDark } = useStepStyles(daylight, steel, createHeader);
   const { palette: VD, styles: ss } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
   const { t: tx } = useTranslation();
   const navigation              = useNavigation<Nav>();
@@ -245,7 +233,7 @@ const StepGoal: React.FC = () => {
 
   return (
     <View style={ss.root}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+      <StatusBar translucent backgroundColor="transparent" barStyle={isDark ? "light-content" : "dark-content"} />
       <LinearGradient colors={VD.bg} style={StyleSheet.absoluteFill} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} />
 
       <ScrollView
@@ -264,7 +252,7 @@ const StepGoal: React.FC = () => {
             >
               <MaterialCommunityIcons name="chevron-left" size={26} color={H.ink} />
             </TouchableOpacity>
-            {inSetup ? <SetupProgress label={tx("stepCounter:stepGoal.finalStep")} /> : <View style={hs.flex} />}
+            {inSetup ? <SetupProgress hs={hs} label={tx("stepCounter:stepGoal.finalStep")} /> : <View style={hs.flex} />}
             <View style={hs.headerSpacer} />
           </View>
 
@@ -337,7 +325,7 @@ const StepGoal: React.FC = () => {
           </View>
         </View>
       </ScrollView>
-      <StatusBarShield color={H.sky[0]} />
+      <StatusBarShield color={VD.bg[0]} />
 
       {/* CTA stays reachable on small screens while the cards scroll underneath */}
       <LinearGradient
@@ -380,7 +368,7 @@ export default React.memo(StepGoal);
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 
-const hs = StyleSheet.create({
+const createHeader = (H: typeof steel) => StyleSheet.create({
   // Grows with its text; only the artwork box clips itself.
   hero: { paddingBottom: 18 },
   heroDark: { overflow: "hidden", borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
@@ -390,7 +378,7 @@ const hs = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "flex-start", marginBottom: 14 },
   backBtn: {
     width: 44, height: 44, borderRadius: 22,
-    backgroundColor: H.white,
+    backgroundColor: H.raised,
     alignItems: "center", justifyContent: "center",
     shadowColor: "#2B2F6B", shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
     elevation: 4,
@@ -398,15 +386,15 @@ const hs = StyleSheet.create({
   headerSpacer: { width: 44 },
   progress: { flex: 1, alignItems: "center", paddingTop: 4 },
   progressPill: {
-    backgroundColor: H.pill,
+    backgroundColor: H.tint,
     borderRadius: 16,
     paddingHorizontal: 16, paddingVertical: 6,
   },
-  progressText: { fontSize: 14, fontWeight: "700", color: H.pillText },
+  progressText: { fontSize: 14, fontWeight: "700", color: H.silver },
   dots: { flexDirection: "row", gap: 6, marginTop: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  dotDone: { backgroundColor: H.dotDone },
-  dotNow: { width: 18, backgroundColor: H.dotNow },
+  dotDone: { backgroundColor: H.silver },
+  dotNow: { width: 18, backgroundColor: H.blue },
 
   copy: { paddingBottom: 4 },
   badge: {
@@ -421,10 +409,10 @@ const hs = StyleSheet.create({
   badgeText: { fontSize: 12, fontWeight: "900", fontStyle: "italic", color: H.blue, letterSpacing: 0.6, textTransform: "uppercase" },
   eyebrow: {
     fontSize: 12, fontWeight: "700", letterSpacing: 2,
-    textTransform: "uppercase", color: H.label, marginBottom: 6,
+    textTransform: "uppercase", color: H.blue, marginBottom: 6,
   },
   title: { flexShrink: 1, fontWeight: "900", color: H.ink, paddingVertical: 2, marginBottom: 8 },
-  titleAccent: { color: H.accent },
+  titleAccent: { color: H.blue },
   subtitle: { flexShrink: 1, fontSize: 14, lineHeight: 21, color: H.muted },
 
   waves: { position: "absolute", left: 0, right: 0, bottom: 0 },

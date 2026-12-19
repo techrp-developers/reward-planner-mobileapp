@@ -5,7 +5,7 @@ import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityI
 import { useTranslation } from "react-i18next";
 
 import type { DailyData } from "../../navigation/type";
-import { steel, useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 
 interface WeeklyGraphProps {
   weeklyData: DailyData[];
@@ -13,18 +13,18 @@ interface WeeklyGraphProps {
 }
 
 const C_LIGHT = {
-  ink: "#10152D",
-  muted: "#777FA5",
-  blue: "#426BFF",
-  purple: "#773CFF",
+  ink: daylight.ink,
+  muted: daylight.muted,
+  blue: daylight.blue,
+  purple: daylight.blue,
   cyan: "#36CFFF",
   card: "#FFFFFF",
-  border: "#E9EEFA",
-  track: "#E3EBFA",
+  border: daylight.edge,
+  track: daylight.raised,
   column: "#F7F9FF",
-  todayColumn: "#F1ECFF",
-  fill: "#B4CBFF",
-  chip: "#EEF3FF",
+  todayColumn: daylight.tint,
+  fill: "#92A9BD",
+  chip: daylight.tint,
   shadow: "#4664A5",
 };
 
@@ -51,7 +51,7 @@ const BAR_WIDTH = 24;
 
 const WeeklyGraph: React.FC<WeeklyGraphProps> = ({ weeklyData, onViewMore }) => {
   const { t: tx } = useTranslation();
-  const { palette: C, styles } = useStepStyles(C_LIGHT, C_DARK, createStyles);
+  const { palette: C, styles, isDark } = useStepStyles(C_LIGHT, C_DARK, createStyles);
 
   return (
     <View style={styles.card}>
@@ -93,7 +93,7 @@ const WeeklyGraph: React.FC<WeeklyGraphProps> = ({ weeklyData, onViewMore }) => 
                 {fillHeight > 0 &&
                   (item.isToday || ratio >= 1 ? (
                     <LinearGradient
-                      colors={item.isToday ? [steel.blue, "#567D9D"] : steel.action}
+                      colors={item.isToday ? (isDark ? [steel.blue, "#567D9D"] : ["#579AC9", daylight.blue]) : (isDark ? steel.action : daylight.action)}
                       style={[styles.fill, { height: fillHeight }]}
                     />
                   ) : (

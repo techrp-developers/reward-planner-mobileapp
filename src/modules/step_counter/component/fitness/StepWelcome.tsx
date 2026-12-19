@@ -21,7 +21,7 @@ import i18n from "../../../../i18n";
 
 import type { FitnessStackParamList } from "../../navigation/RewardHomeStack";
 import { useContinueSetup } from "../../utils/fitnessSetup";
-import { steel, useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 import { RESPONSIVE } from "../../utils/theme";
 import { fetchUserInfo } from "../../../common/auth/api/AuthAPI";
 import MaleBanner from "../../assets/StepCount/step_counter_banner.svg";
@@ -37,13 +37,13 @@ const H = {
 } as const;
 
 const C_LIGHT = {
-  screen: "#F3F6FF",
+  screen: daylight.bg,
   card: "#FFFFFF",
   body: "#405273",
-  label: "#526FFE",
+  label: daylight.blue,
   divider: "#EDF0F6",
-  blue: "#487DFF",
-  purple: "#956FF7",
+  blue: daylight.blue,
+  purple: daylight.blue,
   onAccent: "#FFFFFF",
   shadow: "#2B3A7A",
   steps: ["#6C5CE7", "#EFEDFF"],
@@ -171,7 +171,7 @@ const StepWelcome = () => {
 
   return (
     <SafeAreaView style={styles.safe} edges={["bottom"]}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+      <StatusBar translucent backgroundColor="transparent" barStyle={isDark ? "light-content" : "dark-content"} />
 
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -192,7 +192,7 @@ const StepWelcome = () => {
             </View>
           )}
 
-          <LinearGradient colors={[steel.top, "rgba(23,32,42,0.92)", "rgba(23,32,42,0.35)"]}
+          <LinearGradient colors={isDark ? [steel.top, "rgba(23,32,42,0.92)", "rgba(23,32,42,0.35)"] : ["#FFFFFF", "rgba(255,255,255,0.94)", "rgba(255,255,255,0.08)"]}
             start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
           <View style={[styles.heroContent, { paddingTop: insets.top + 12 }]}>
             <TouchableOpacity style={styles.backBtn} onPress={handleBack} activeOpacity={0.78}>
@@ -255,7 +255,7 @@ const StepWelcome = () => {
             style={styles.ctaWrap}
           >
             <LinearGradient
-              colors={steel.action}
+              colors={isDark ? steel.action : daylight.action}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={[styles.cta, checking && styles.ctaDisabled]}
@@ -272,7 +272,7 @@ const StepWelcome = () => {
           </TouchableOpacity>
         </View>
       </ScrollView>
-      <StatusBarShield color={H.hero} />
+      <StatusBarShield color={isDark ? H.hero : daylight.top} />
     </SafeAreaView>
   );
 };
@@ -285,7 +285,7 @@ const createStyles = (C: Palette) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.screen },
   scroll: { flexGrow: 1, paddingBottom: 20 },
 
-  hero: { width: "100%", overflow: "hidden", backgroundColor: H.hero },
+  hero: { width: "100%", overflow: "hidden", backgroundColor: C.screen },
   // Dark mode: the light banner reads as a rounded panel on the dark page.
   heroDark: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   heroContent: { paddingBottom: 48, paddingHorizontal: RESPONSIVE.horizontalPadding },
@@ -304,18 +304,18 @@ const createStyles = (C: Palette) => StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 0.6,
     textTransform: "uppercase",
-    color: H.label,
+    color: C.label,
     marginBottom: 8,
   },
   title: {
     fontSize: 34,
     fontWeight: "900",
-    color: H.ink,
+    color: C === C_DARK ? H.ink : daylight.ink,
     lineHeight: 40,
     marginBottom: 10,
   },
   titleCompact: { fontSize: 29, lineHeight: 35 },
-  subtitle: { fontSize: 15, lineHeight: 21, color: H.body },
+  subtitle: { fontSize: 15, lineHeight: 21, color: C.body },
   subtitleCompact: { fontSize: 14, lineHeight: 19 },
 
   body: { paddingHorizontal: RESPONSIVE.horizontalPadding, marginTop: -28 },

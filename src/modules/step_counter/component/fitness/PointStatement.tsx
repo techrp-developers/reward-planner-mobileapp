@@ -35,7 +35,7 @@ import Coin from '../../../../assets/product/rewards.svg';
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 
-import { steel, useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 
 type PointsNavProp = NativeStackNavigationProp<FitnessStackParamList, 'CoinHistory'>;
 
@@ -70,27 +70,27 @@ const VD_DARK = {
 type Palette = typeof VD_DARK;
 
 const VD_LIGHT: Palette = {
-  bg: ["#F5F9FF", "#EEF4FF", "#F3EEFF"],
-  accent: "#426BFF",
-  accentDark: "#5B3FD9",
+  bg: daylight.backdrop,
+  accent: daylight.blue,
+  accentDark: daylight.blue,
   accentDim: "rgba(66,107,255,0.22)",
   accentFaint: "rgba(66,107,255,0.10)",
-  white: "#10152D",
-  whiteMid: "#4A5275",
-  whiteLow: "#777FA5",
-  whiteGhost: "#E3EBFA",
+  white: daylight.ink,
+  whiteMid: daylight.muted,
+  whiteLow: daylight.muted,
+  whiteGhost: daylight.raised,
   cardBg: "#FFFFFF",
-  cardBorder: "#E9EEFA",
+  cardBorder: daylight.edge,
   success: "#16A34A",
   successBg: "rgba(34,197,94,0.10)",
   successBorder: "rgba(34,197,94,0.28)",
   warning: "#C27C00",
   warningBg: "rgba(245,165,36,0.12)",
   warningBorder: "rgba(245,165,36,0.30)",
-  heroGrad: ["#E8F0FF", "#EEF2FF", "#F1ECFF"],
+  heroGrad: ["#E8F0FF", "#EEF2FF", daylight.tint],
   heroBorder: "#E1E7F7",
-  heroText: "#4A5275",
-  heroTextSoft: "#777FA5",
+  heroText: daylight.muted,
+  heroTextSoft: daylight.muted,
   glassStrong: "rgba(66,107,255,0.10)",
   glassMid: "rgba(66,107,255,0.08)",
   glassBorder: "rgba(66,107,255,0.16)",

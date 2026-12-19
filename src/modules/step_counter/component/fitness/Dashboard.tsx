@@ -34,7 +34,7 @@ import GoalReachedScreen from "./GoalReachedScreen";
 import TodayGoalCompletedScreen from "./TodayGoalCompletedScreen";
 import type { GoalSyncData } from "../../api/Stepsapi";
 import WeeklyGraph from "./WeeklyGraph";
-import { steel, useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 import { RESPONSIVE } from "../../utils/theme";
 import { useTranslation } from "react-i18next";
 import { dashboardStepCount } from "../../utils/stepData";
@@ -43,25 +43,25 @@ import i18n from "../../../../i18n";
 
 // ─── Theme ────────────────────────────────────────────────────────────────────
 const C_LIGHT = {
-  bg: "#F5F9FF",
+  bg: daylight.bg,
   card: "#FFFFFF",
-  ink: "#10152D",
-  muted: "#777FA5",
-  blue: "#426BFF",
-  purple: "#773CFF",
-  border: "#E9EEFA",
+  ink: daylight.ink,
+  muted: daylight.muted,
+  blue: daylight.blue,
+  purple: daylight.blue,
+  border: daylight.edge,
   shadow: "#4664A5",
-  chip: "#EEF3FF",
+  chip: daylight.tint,
   calorieFg: "#FF743A",
   calorieBg: "#FFEDE3",
-  distanceFg: "#773CFF",
-  distanceBg: "#EEE9FF",
+  distanceFg: daylight.blue,
+  distanceBg: daylight.tint,
   timeFg: "#F5A524",
   timeBg: "#FFF3D6",
   streakFg: "#FF3775",
   streakBg: "#FFE6EE",
   dot: "#F1F4FB",
-  dotToday: "#EEE9FF",
+  dotToday: daylight.tint,
   onAccent: "#FFFFFF",
 };
 
@@ -135,7 +135,7 @@ interface RingProps {
 
 const StepRing = React.memo(({ steps, goal, size, numberFmt }: RingProps) => {
   const { t: tx } = useTranslation();
-  const { styles } = useDashStyles();
+  const { styles, isDark } = useDashStyles();
   const outer = size;
   const c = size / 2;
   const r = size * 0.36;
@@ -163,7 +163,7 @@ const StepRing = React.memo(({ steps, goal, size, numberFmt }: RingProps) => {
             <Rect key={i} x={c - size * 0.011} y={c - r}
               width={size * 0.022} height={size * 0.067} rx={2}
               rotation={angle} originX={c} originY={c}
-              fill={lit ? steel.silver : "#394552"}
+              fill={lit ? (isDark ? steel.silver : daylight.silver) : (isDark ? "#394552" : daylight.edge)}
               stroke={lit ? "rgba(219,230,248,0.12)" : "transparent"} strokeWidth={4} />
           );
         })}
@@ -176,7 +176,7 @@ const StepRing = React.memo(({ steps, goal, size, numberFmt }: RingProps) => {
               <Line x1={c + dx * .38} y1={c + dy * .38}
                 x2={c + dx * .42} y2={c + dy * .42} stroke="#778798" />
               <SvgText x={c + dx * .46} y={c + dy * .46 + 4}
-                textAnchor="middle" fill={steel.muted} fontSize={11} fontWeight="700">
+                textAnchor="middle" fill={isDark ? steel.muted : daylight.muted} fontSize={11} fontWeight="700">
                 {numberFmt.format(Math.round(goal * i / 4))}
               </SvgText>
             </React.Fragment>
@@ -295,7 +295,7 @@ const Dashboard: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const lang = i18n.language;
-  const { palette: C, styles } = useDashStyles();
+  const { palette: C, styles, isDark } = useDashStyles();
 
 
   // Kept in state and refreshed on focus so the header/week roll over at midnight.
@@ -491,12 +491,12 @@ const Dashboard: React.FC = () => {
   // ─────────────────────────────────────────────────────────────────────────
   return (
     <View style={styles.root}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+      <StatusBar translucent backgroundColor="transparent" barStyle={isDark ? "light-content" : "dark-content"} />
 
 
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handlePullRefresh} tintColor={C.blue} />} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         {/* ── Hero ── */}
-        <LinearGradient colors={steel.backdrop} style={{ paddingTop: insets.top + 12, paddingHorizontal: pad }}>
+        <LinearGradient colors={isDark ? steel.backdrop : daylight.backdrop} style={{ paddingTop: insets.top + 12, paddingHorizontal: pad }}>
           <View style={styles.heroHeader}>
             <View style={styles.flexShrink}>
               <Text style={styles.hello} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.25}>
@@ -511,7 +511,7 @@ const Dashboard: React.FC = () => {
                 <Text style={styles.tag}>01</Text>
                 <Text style={styles.sectionTitle}>{tx("stepCounter:plan.today")}</Text>
               </View>
-              <LinearGradient colors={["#303944", "#171E26", "#0E151D"]} style={[styles.ringWrap, { width: contentWidth }]}>
+              <LinearGradient colors={isDark ? ["#303944", "#171E26", "#0E151D"] : ["#FFFFFF", "#F5F9FC", "#EDF2F6"]} style={[styles.ringWrap, { width: contentWidth }]}>
                 <StepRing steps={currentSteps} goal={goalSteps} size={ringSize} numberFmt={numberFmt} />
               </LinearGradient>
             </>
@@ -573,7 +573,7 @@ const Dashboard: React.FC = () => {
           </View>
         </View>
       </ScrollView>
-      <StatusBarShield color={steel.top} />
+      <StatusBarShield color={isDark ? steel.top : daylight.top} />
 
 
       {/* ── Celebration overlay ── */}
@@ -631,9 +631,9 @@ const createStyles = (C: Palette) => StyleSheet.create({
   hello: { fontSize: 23, fontWeight: "900", color: C.ink },
   date: { fontSize: 14, color: C.muted, marginTop: 3 },
   section: { flexDirection: "row", gap: 10, alignItems: "center", marginVertical: 16 },
-  tag: { backgroundColor: steel.silver, color: steel.bg, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, fontSize: 11, fontWeight: "900" },
+  tag: { backgroundColor: C.purple, color: C.onAccent, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, fontSize: 11, fontWeight: "900" },
   sectionTitle: { color: C.ink, fontSize: 14, fontWeight: "900", letterSpacing: 2, textTransform: "uppercase" },
-  ringWrap: { alignSelf: "center", alignItems: "center", borderRadius: 26, borderWidth: 1, borderColor: steel.edge, borderTopColor: "#657383" },
+  ringWrap: { alignSelf: "center", alignItems: "center", borderRadius: 26, borderWidth: 1, borderColor: C.border },
   ringInner: {
     position: "absolute",
     borderRadius: 999,
@@ -642,7 +642,7 @@ const createStyles = (C: Palette) => StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 10,
   },
-  ringSteps: { fontWeight: "500", color: steel.silver, fontVariant: ["tabular-nums"], letterSpacing: -1.5, includeFontPadding: false },
+  ringSteps: { fontWeight: "500", color: C.ink, fontVariant: ["tabular-nums"], letterSpacing: -1.5, includeFontPadding: false },
   ringLabel: { fontSize: 11, fontWeight: "600", color: C.muted, letterSpacing: 1.4, textTransform: "uppercase" },
   ringGoal: { fontSize: 11, color: C.muted, marginTop: 4 },
   ringPill: {
@@ -650,7 +650,7 @@ const createStyles = (C: Palette) => StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 3,
-    backgroundColor: steel.tint,
+    backgroundColor: C.chip,
     alignItems: "center",
     maxWidth: "100%",
   },

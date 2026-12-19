@@ -21,7 +21,7 @@ import i18n from "../../../../i18n";
 import { translateSourceText } from "../../../../i18n/sourceText";
 import { Trans } from "react-i18next";
 import { formatNumber } from "../../../../i18n/format";
-import { steel, useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 export type AchievementCategory = keyof typeof achievementArtwork;
@@ -523,19 +523,19 @@ const VD_DARK = {
 type Palette = typeof VD_DARK;
 
 const VD_LIGHT: Palette = {
-  bg0: "#F5F9FF",
+  bg0: daylight.bg,
   bg1: "#EEF4FF",
-  bg2: "#F3EEFF",
-  accent: "#426BFF",
-  accentDark: "#5B3FD9",
+  bg2: daylight.bg,
+  accent: daylight.blue,
+  accentDark: daylight.blue,
   accentFaint: "rgba(66,107,255,0.10)",
   accentDim: "rgba(66,107,255,0.22)",
   cardBg: "#FFFFFF",
-  cardBorder: "#E9EEFA",
-  white: "#10152D",
-  whiteMid: "#4A5275",
-  whiteLow: "#777FA5",
-  whiteGhost: "#E3EBFA",
+  cardBorder: daylight.edge,
+  white: daylight.ink,
+  whiteMid: daylight.muted,
+  whiteLow: daylight.muted,
+  whiteGhost: daylight.raised,
   warning: "#C27C00",
 };
 

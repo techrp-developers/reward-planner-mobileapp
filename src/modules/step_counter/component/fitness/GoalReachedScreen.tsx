@@ -15,7 +15,7 @@ import type { OverallSummary } from "../../api/Stepsapi";
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 import { formatNumber } from "../../../../i18n/format";
-import { steel, useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 // Dashboard-overlay only (no registered route) — shown right after the
@@ -336,12 +336,12 @@ const VD_DARK = {
 type Palette = typeof VD_DARK;
 
 const VD_LIGHT: Palette = {
-  bg0: "#F4F0FF",
-  accent: "#773CFF",
+  bg0: daylight.bg,
+  accent: daylight.blue,
   accentDim: "rgba(119,60,255,0.18)",
   cardBg: "#FFFFFF",
   cardBorder: "rgba(119,60,255,0.16)",
-  white: "#10152D",
+  white: daylight.ink,
   whiteMid: "rgba(16,21,45,0.70)",
   whiteLow: "rgba(16,21,45,0.45)",
   success: "#16A34A",

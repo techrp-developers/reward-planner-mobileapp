@@ -199,8 +199,8 @@ function BottomTabs({
   const extraLabelRoom = fitness ? fitnessLabelRoom(fontScale) : 0;
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
-  const { isDark: appDark, theme } = useAppTheme();
-  const isDark = fitness || appDark;
+  const { isDark, theme } = useAppTheme();
+
   const bottomInset = Math.max(insets.bottom, 0);
 
   // Ref guards the early-return check so handlePress never needs activeTab as a dep.
@@ -225,7 +225,7 @@ function BottomTabs({
   // Monochrome bar: black on light, white on dark. Active tab is full-strength + dot.
   const strongColor = isDark ? "#FFFFFF" : "#000000";
   const inactiveColor = isDark ? "#A3A3A3" : "#5B5B60";
-  const barBackgroundColor = fitness ? "#10171F" : isDark ? "#181818" : "#FFFFFF";
+  const barBackgroundColor = fitness && isDark ? "#10171F" : isDark ? "#181818" : "#FFFFFF";
   const barBorderColor = isDark ? "#333333" : "rgba(17,24,39,0.08)";
   const activeLabelColor = strongColor;
   const dashboardPillBackground = isDark ? "rgba(11,0,24,0.82)" : "rgba(255,255,255,0.82)";

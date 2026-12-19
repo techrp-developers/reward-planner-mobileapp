@@ -1,4 +1,4 @@
-import { steel } from "../../../utils/useStepTheme";
+import { daylight, steel } from "../../../utils/useStepTheme";
 import { Platform, type ViewStyle } from 'react-native';
 
 // Single visual system for every step-tracker onboarding screen (Android + iOS),
@@ -11,13 +11,13 @@ export const OB_LIGHT = {
   subtle: '#9AA1B2',
   border: '#ECEEF5',
   track: '#E3E6EF',
-  selected: '#8057FF',
-  selectedBg: '#F6F2FF',
-  lavender: '#F3F0FF',
-  lavenderText: '#5B3FD9',
+  selected: daylight.blue,
+  selectedBg: daylight.tint,
+  lavender: daylight.tint,
+  lavenderText: daylight.blue,
   glow: 'rgba(128,82,255,0.07)',
   glowBlue: 'rgba(66,107,255,0.06)',
-  gradient: ['#426BFF', '#8052FF'],
+  gradient: daylight.action,
   success: '#22B25F',
   successBg: '#E8F8EE',
   coin: '#F2A516',

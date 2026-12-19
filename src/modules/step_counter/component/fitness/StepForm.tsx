@@ -48,7 +48,7 @@ import {
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 import { translateSourceText } from "../../../../i18n/sourceText";
-import { steel, useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 import StatusBarShield from "./StatusBarShield";
 
 type StepFormNavProp = NativeStackNavigationProp<FitnessStackParamList, "StepForm">;
@@ -116,32 +116,32 @@ const VD_DARK = {
 type Palette = typeof VD_DARK;
 
 const VD_LIGHT: Palette = {
-  bg: ["#EEF3FF", "#F7F5FF", "#F1ECFF"],
-  accent: "#426BFF",
-  accentDark: "#5B3FD9",
+  bg: [daylight.tint, "#F7F5FF", daylight.tint],
+  accent: daylight.blue,
+  accentDark: daylight.blue,
   accentFaint: "rgba(66,107,255,0.10)",
   cardBg: "#FFFFFF",
-  cardBorder: "#E7EAF6",
-  white: "#10152D",
-  whiteMid: "#4A5275",
-  whiteLow: "#777FA5",
-  shadow: "#5B3FD9",
+  cardBorder: daylight.edge,
+  white: daylight.ink,
+  whiteMid: daylight.muted,
+  whiteLow: daylight.muted,
+  shadow: daylight.blue,
   elevation: 3,
-  cta: ["#11C5F9", "#426BFF", "#773CFF", "#A334F8"],
+  cta: daylight.action,
   ctaOff: ["#DCE3F5", "#E4E1F5"],
   ctaText: "#FFFFFF",
-  ctaBase: "#426BFF",
+  ctaBase: daylight.blue,
   sheet: "#FFFFFF",
   pill: "#EDE8FF",
-  pillText: "#5B2EFF",
-  dotOn: "#6236FF",
+  pillText: daylight.blue,
+  dotOn: daylight.blue,
   dotOff: "#DDD8F3",
   backBg: "#FFFFFF",
   artBg: "#F1EEFF",
   labelBg: "#FFFFFF",
-  selectedBg: "#F3EEFF",
-  selectedBorder: "#793FFF",
-  check: "#5B2EFF",
+  selectedBg: daylight.bg,
+  selectedBorder: daylight.blue,
+  check: daylight.blue,
 };
 
 const parseLeadingNumber = (value: string) => {

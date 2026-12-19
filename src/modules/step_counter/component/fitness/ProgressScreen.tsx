@@ -33,7 +33,7 @@ import TrophyIcon from "../../assets/StepCount/trophy.svg";
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 
-import { steel, useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 
 
 type ProgressNav = NativeStackNavigationProp<FitnessStackParamList, "PlanProcess">;
@@ -69,16 +69,16 @@ const VD_DARK = {
 type Palette = typeof VD_DARK;
 
 const VD_LIGHT: Palette = {
-  bg: ["#F5F9FF", "#EEF4FF", "#F3EEFF"],
-  ink: "#10152D",
-  muted: "#777FA5",
-  softText: "#8A92B2",
-  accent: "#426BFF",
-  accentDark: "#5B3FD9",
+  bg: daylight.backdrop,
+  ink: daylight.ink,
+  muted: daylight.muted,
+  softText: daylight.muted,
+  accent: daylight.blue,
+  accentDark: daylight.blue,
   accentFaint: "rgba(66,107,255,0.10)",
   cardBg: "#FFFFFF",
-  cardSoft: "#F3F6FD",
-  cardBorder: "#E9EEFA",
+  cardSoft: daylight.raised,
+  cardBorder: daylight.edge,
   success: "#16A34A",
   warning: "#C27C00",
   danger: "#E5484D",
@@ -407,7 +407,7 @@ const DayItem = React.memo(({ cell, onSelectDate }: DayItemProps) => {
         ]}
       >
         {completed ? (
-          <MaterialCommunityIcons name="check" size={16} color={cell.isSelected ? VD.accentDark : steel.bg} />
+          <MaterialCommunityIcons name="check" size={16} color={cell.isSelected ? VD.accentDark : VD.cardBg} />
         ) : (
           <Text
             style={[
@@ -514,7 +514,7 @@ const createStyles = (VD: Palette) => StyleSheet.create({
     color: VD.muted,
   },
   monthTextActive: {
-    color: steel.bg,
+    color: VD.cardBg,
   },
   subText: {
     ...TYPOGRAPHY.caption,

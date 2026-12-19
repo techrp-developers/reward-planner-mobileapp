@@ -1,4 +1,5 @@
-// Fitness uses a dedicated dark surface in both app themes.
+import { useAppTheme } from '../../../theme/ThemeContext';
+
 export const steel = {
   top: '#303B48',
   bg: '#0B1016',
@@ -14,8 +15,24 @@ export const steel = {
   backdrop: ['#303B48', '#17202A', '#0B1016'],
 };
 
-export function useStepPalette<P>(_light: P, dark: P): { palette: P; isDark: boolean } {
-  return { palette: dark, isDark: true };
+export const daylight: typeof steel = {
+  top: '#FFFFFF',
+  bg: '#F4F6F8',
+  panel: '#FFFFFF',
+  raised: '#EAF0F5',
+  edge: '#D9E1E9',
+  ink: '#17202A',
+  muted: '#536374',
+  blue: '#24628D',
+  silver: '#24394B',
+  tint: '#E3F0FA',
+  action: ['#32495E', '#152332'],
+  backdrop: ['#FFFFFF', '#F7F9FB', '#F4F6F8'],
+};
+
+export function useStepPalette<P>(light: P, dark: P): { palette: P; isDark: boolean } {
+  const { isDark } = useAppTheme();
+  return { palette: isDark ? dark : light, isDark };
 }
 
 // Styles are built once per (factory, palette) and shared by every component

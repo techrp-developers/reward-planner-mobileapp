@@ -23,7 +23,7 @@ import { achievementArtwork } from "./achievementArtwork";
 import { useTranslation } from "react-i18next";
 import { translateSourceText } from "../../../../i18n/sourceText";
 
-import { steel, useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 
 const VD_DARK = {
   bg: steel.backdrop,
@@ -42,16 +42,16 @@ const VD_DARK = {
 type Palette = typeof VD_DARK;
 
 const VD_LIGHT: Palette = {
-  bg: ["#F5F9FF", "#EEF4FF", "#F3EEFF"],
-  ink: "#10152D",
-  muted: "#777FA5",
-  softText: "#8A92B2",
-  accent: "#426BFF",
-  accentDark: "#5B3FD9",
+  bg: daylight.backdrop,
+  ink: daylight.ink,
+  muted: daylight.muted,
+  softText: daylight.muted,
+  accent: daylight.blue,
+  accentDark: daylight.blue,
   accentFaint: "rgba(66,107,255,0.10)",
   cardBg: "#FFFFFF",
-  cardSoft: "#F3F6FD",
-  cardBorder: "#E9EEFA",
+  cardSoft: daylight.raised,
+  cardBorder: daylight.edge,
   shadow: "#4664A5",
 };
 
