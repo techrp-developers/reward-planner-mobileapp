@@ -32,6 +32,9 @@ import { logFitnessAndroid, readPendingFitnessSetup } from "../modules/step_coun
 import { navigationRef, isAppStackMounted } from "./navigationRef";
 export type { AuthStackParamList };
 
+// Dev-only: show the maintenance screen for design review. Set to false when finished.
+const PREVIEW_MAINTENANCE_SCREEN = true;
+
 export type AppStackParamList = {
   Dashboard: undefined;
   Home: undefined;
@@ -534,6 +537,8 @@ export default function RootNavigator() {
     </RootStack.Navigator>
   );
 
+  const maintenancePreview = __DEV__ && PREVIEW_MAINTENANCE_SCREEN;
+
   return (
     <>
       <View style={{ flex: 1 }}>
@@ -543,11 +548,12 @@ export default function RootNavigator() {
         <LaunchPresentationProvider value={launch}>{navigator}</LaunchPresentationProvider>
       </View>
       <AppUpdateModal
-        visible={versionModal.visible}
-        forceUpdate={versionModal.forceUpdate}
-        maintenance={versionModal.maintenance}
+        visible={maintenancePreview || versionModal.visible}
+        forceUpdate={maintenancePreview ? false : versionModal.forceUpdate}
+        maintenance={maintenancePreview || versionModal.maintenance}
         updateUrl={versionModal.updateUrl}
         onLater={async () => {
+          if (maintenancePreview) return;
           if (versionModal.maintenance) {
             const result = await checkAppVersion();
             if (result.success) {
