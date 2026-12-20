@@ -53,7 +53,7 @@ describe('category colours reach inner booking components', () => {
   it('outside a category journey (Service Home, mixed cart) the brand colours stay', () => {
     const t = themeIn(undefined);
     expect(t.category).toBeNull();
-    expect(t.colors.primary).toBe('#302969');
+    expect(t.colors.primary).toBe('#6026B5');
   });
 
   it('exposes the named booking roles', () => {

@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   submitBtnShadow: {
     marginTop: 16,
     borderRadius: 10,
-    shadowColor: '#302969',
+    shadowColor: '#6026B5',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 10,
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   optionTextSelected: {
-    color: '#302969',
+    color: '#6026B5',
     fontWeight: '600',
   },
 });

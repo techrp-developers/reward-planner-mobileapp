@@ -229,7 +229,7 @@ function LegacyBannerSliderManual() {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="small" color="#302969" />
+        <ActivityIndicator size="small" color="#6026B5" />
       </View>
     );
   }

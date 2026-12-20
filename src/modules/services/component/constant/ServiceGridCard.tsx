@@ -82,7 +82,8 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
           minHeight: calculations.cardMinHeight,
           borderRadius: SERVICE_RADIUS.card,
           backgroundColor: servicesTheme.colors.surface,
-          borderColor: servicesTheme.colors.borderSoft,
+          borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent',
+          shadowColor: '#4C1D95',
         },
       ]}
     >
@@ -193,11 +194,15 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
 export default memo(ServiceGridCard);
 
 const styles = StyleSheet.create({
-  // Thin tinted border instead of a drop shadow.
+  // Ecommerce-style flat white card with a soft purple-tinted shadow.
   card: {
-    padding: 6,
+    padding: 8,
     borderWidth: 1,
     justifyContent: 'space-between',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
   imageWrap: {
     width: '100%',
@@ -239,8 +244,9 @@ const styles = StyleSheet.create({
   title: {
     flexShrink: 1,
     minHeight: 32,
-    fontWeight: '700',
-    lineHeight: 16,
+    fontFamily: 'Manrope',
+    fontWeight: '600',
+    lineHeight: 17,
   },
   ratingRow: {
     flexDirection: 'row',
@@ -262,6 +268,7 @@ const styles = StyleSheet.create({
     rowGap: 3,
   },
   price: {
+    fontFamily: 'Manrope',
     fontWeight: '800',
   },
   oldPrice: {

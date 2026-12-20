@@ -61,7 +61,7 @@ export default function Step1PA({ data, setData, onNext }: Props) {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
       <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#EEECFC", "#EEECFC"]}
+        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.backgroundGradient}
@@ -82,7 +82,7 @@ export default function Step1PA({ data, setData, onNext }: Props) {
                 >
                   {isActive && (
                     <LinearGradient
-                      colors={["#302969", "#6C4AB6"]}
+                      colors={["#6026B5", "#6C4AB6"]}
                       style={StyleSheet.absoluteFill}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
@@ -106,7 +106,7 @@ export default function Step1PA({ data, setData, onNext }: Props) {
               styles.card,
               styles.cardActive,
               {
-                backgroundColor: servicesTheme.isDark ? "#211E38" : "#FFFFFF",
+                backgroundColor: servicesTheme.isDark ? "#2B1E40" : "#FFFFFF",
                 borderColor: servicesTheme.colors.primary,
                 shadowColor: servicesTheme.colors.shadow,
               },
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   },
   genderOptionActive: {
     elevation: 4,
-    shadowColor: "#302969",
+    shadowColor: "#6026B5",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.18,
     shadowRadius: 8,
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   cardActive: {
-    borderColor: "#302969",
+    borderColor: "#6026B5",
     backgroundColor: "#FFFF",
   },
   iconCircle: {

@@ -253,7 +253,7 @@ export default function Step2PA({ data, setData, onNext, onBack }: Props) {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
       <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#EEECFC", "#EEECFC"]}
+        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.backgroundGradient}
@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFF",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#EEECFC",
+    borderColor: "#F2EBFF",
     paddingHorizontal: 15,
     height: 52,
     justifyContent: "center",
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#EEECFC",
+    borderColor: "#F2EBFF",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 15,
-    color: "#302969",
+    color: "#6026B5",
     fontWeight: "700",
     fontSize: 14,
   },

@@ -12,12 +12,12 @@ export const HOME_PAGE_MARGIN = SERVICE_SPACE.page;
 export const HOME_SECTION_GAP = 24;
 export const HOME_GRID_GAP = SERVICE_SPACE.card;
 
-/** Service Home palette (Figma): white canvas, near-black headings, navy actions. */
+/** Service Home palette (Figma): white canvas, near-black headings, purple actions. */
 export const HOME_COLORS = {
   canvas: '#FFFFFF',
   text: '#171923',
   muted: '#667085',
-  seeAll: '#302969',
+  seeAll: '#6026B5',
   border: '#ECECF2',
   discount: '#E71946',
   success: '#16834C',
@@ -42,7 +42,7 @@ function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
 
   return (
     <View style={styles.row}>
-      <View style={styles.copy}>
+      <View style={[styles.copy, !destination && styles.centered]}>
         {title ? (
           <Text style={[styles.title, { color: isDark ? colors.text : HOME_COLORS.text }]} numberOfLines={2} accessibilityRole="header">
             {title}
@@ -60,10 +60,10 @@ function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           onPress={() => onSeeAll(destination, title)}
           accessibilityRole="button"
-          accessibilityLabel={`See all ${title}`}
+          accessibilityLabel={`View all ${title}`}
           style={[styles.seeAllButton, { backgroundColor: colors.button }]}
         >
-          <Text style={styles.seeAll}>See All</Text>
+          <Text style={styles.seeAll}>View All</Text>
           <MaterialCommunityIcons name="arrow-right" size={15} color="#FFFFFF" />
         </TouchableOpacity>
       ) : null}
@@ -79,12 +79,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: HOME_PAGE_MARGIN,
-    marginBottom: 12,
+    marginBottom: 14,
     gap: 10,
   },
   copy: { flex: 1 },
-  title: { fontSize: 16, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
-  subtitle: { fontSize: 12.5, lineHeight: 17, marginTop: 2 },
+  centered: { alignItems: 'center' },
+  title: { fontSize: 17, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
+  subtitle: { fontSize: 13, lineHeight: 17, marginTop: 2 },
   seeAllButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 18, paddingHorizontal: 12 },
   seeAll: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
 });

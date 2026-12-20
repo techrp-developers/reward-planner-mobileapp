@@ -62,7 +62,7 @@ import {
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceOrderDetail'>;
 
-const NAVY = '#494096';
+const NAVY = '#7135C4';
 
 // ── Data transforms ──────────────────────────────────────────────────────────
 // Derives the header status from the individual service items rather than the
@@ -459,8 +459,8 @@ export default function ServiceOrderDetail() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={['#494096']}
-            tintColor="#494096"
+            colors={['#7135C4']}
+            tintColor="#7135C4"
           />
         }
       >
@@ -469,7 +469,7 @@ export default function ServiceOrderDetail() {
             primaryImage ? (
               <Image source={{ uri: primaryImage }} style={styles.productImage} />
             ) : (
-              <MaterialCommunityIcons name="file-document-outline" size={34} color="#302969" />
+              <MaterialCommunityIcons name="file-document-outline" size={34} color="#6026B5" />
             )
           }
           title={primaryTitle}
@@ -673,7 +673,7 @@ function OrderDocumentsCard({
 
   return (
     <View style={[styles.documentsCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
-      <View style={[styles.documentsIcon, { backgroundColor: servicesTheme.isDark ? '#211E38' : '#EEECFC' }]}>
+      <View style={[styles.documentsIcon, { backgroundColor: servicesTheme.isDark ? '#2B1E40' : '#F2EBFF' }]}>
         <MaterialCommunityIcons
           name={complete ? 'file-check-outline' : canUpload ? 'file-upload-outline' : 'file-lock-outline'}
           size={24}
@@ -824,7 +824,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 12,
   },
-  documentsIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#EEECFC', alignItems: 'center', justifyContent: 'center' },
+  documentsIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#F2EBFF', alignItems: 'center', justifyContent: 'center' },
   documentsCopy: { flex: 1, marginLeft: 12, marginRight: 8 },
   documentsTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
   documentsText: { fontSize: 12, color: '#6B7280', fontWeight: '500', marginTop: 3 },
@@ -838,7 +838,7 @@ const styles = StyleSheet.create({
   documentsLocked: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1F5F9', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9 },
   documentsLockedText: { fontSize: 10, color: '#64748B', fontWeight: '700' },
   payCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1 },
-  payNowButton: { minWidth: 82, minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#302969', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 22 },
+  payNowButton: { minWidth: 82, minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#6026B5', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 22 },
   payNowButtonDisabled: { opacity: 0.65 },
   payNowText: { fontSize: 13, color: '#FFFFFF', fontWeight: '700' },
   invoiceRow: {
@@ -888,7 +888,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   retryBtn: {
-    backgroundColor: '#494096',
+    backgroundColor: '#7135C4',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 10,

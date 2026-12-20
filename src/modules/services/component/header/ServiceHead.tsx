@@ -5,10 +5,9 @@ import {
   StatusBar,
   TextInput,
   StyleSheet,
-  Image,
   TouchableOpacity,
 } from "react-native";
-import ServiceTop from "../../../../assets/homepage/service_top_nav.png";
+import LinearGradient from "react-native-linear-gradient";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useServicesTheme } from "../../utils/useServicesTheme";
 
@@ -29,7 +28,11 @@ function ServiceHead({ showSearch, search, onChangeSearch, onFocusSearch, onBack
   return (
     <View style={[styles.container, { height: HEADER_HEIGHT }]}>
       <StatusBar translucent backgroundColor="transparent" />
-      <Image source={ServiceTop} style={styles.absoluteFill} resizeMode="cover" />
+      <LinearGradient
+        colors={servicesTheme.isDark ? ["#2A1250", "#000000"] : ["#6026B5", "#8A4FE0"]}
+        start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={styles.absoluteFill}
+      />
 
       {onBackPress && (
         <TouchableOpacity
@@ -47,7 +50,7 @@ function ServiceHead({ showSearch, search, onChangeSearch, onFocusSearch, onBack
             styles.searchWrap,
             {
               backgroundColor: servicesTheme.colors.surface,
-              borderColor: servicesTheme.colors.border,
+              borderColor: "transparent",
               shadowColor: servicesTheme.colors.shadow,
             },
           ]}
@@ -81,6 +84,8 @@ const styles = StyleSheet.create({
     width: "100%",
     position: "relative",
     overflow: "hidden",
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
   },
   absoluteFill: {
     position: "absolute",
@@ -99,21 +104,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#fff",
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 42,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.12)",
+    borderRadius: 24,
+    paddingHorizontal: 16,
+    height: 48,
+    borderWidth: 0,
+    borderColor: "transparent",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
   },
   searchInput: {
     flex: 1,
     marginLeft: 8,
-    fontSize: 14,
+    fontSize: 14.5,
+    fontFamily: "Manrope",
     color: "#111827",
     paddingVertical: 0,
     textAlignVertical: "center",

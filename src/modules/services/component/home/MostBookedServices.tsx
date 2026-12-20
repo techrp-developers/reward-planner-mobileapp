@@ -23,18 +23,14 @@ import { useServiceHome } from '../../hooks/useServiceHome';
 const CONTAINER_PADDING = 16;
 
 
-const CUTOUT_SIZE = 22;
 
 type OfferCardProps = {
   item: HomeCardItem;
-  index: number;
-  /** Colour behind the card, used for the ticket cutouts. */
-  pageColor: string;
   onOpen: (item: HomeCardItem) => void;
 };
 
-/** Figma 04 coupon card: copy and price left, artwork right, full-width CTA. */
-export const ServiceOfferCard = memo(function ServiceOfferCard({ item, pageColor, onOpen }: OfferCardProps) {
+/** Service offer: copy and price left, artwork right, full-width CTA. */
+export const ServiceOfferCard = memo(function ServiceOfferCard({ item, onOpen }: OfferCardProps) {
   const servicesTheme = useServicesTheme();
   const accent = useHomeAccent();
   const price = item.pricing ? getServicePriceDisplay(item.pricing) : null;
@@ -98,13 +94,11 @@ export const ServiceOfferCard = memo(function ServiceOfferCard({ item, pageColor
         <Text style={offerStyles.ctaText}>{ctaLabel}</Text>
       </View>
 
-      <View pointerEvents="none" style={[offerStyles.cutout, offerStyles.cutoutLeft, { backgroundColor: pageColor }]} />
-      <View pointerEvents="none" style={[offerStyles.cutout, offerStyles.cutoutRight, { backgroundColor: pageColor }]} />
     </>
   );
 
   return (
-    <ServiceCardPressable onPress={() => onOpen(item)} style={offerStyles.outline}>
+    <ServiceCardPressable onPress={() => onOpen(item)} style={[offerStyles.outline, { borderColor: servicesTheme.colors.borderSoft }]}>
       {gradient ? (
         <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={offerStyles.card}>
           {body}
@@ -119,13 +113,12 @@ export const ServiceOfferCard = memo(function ServiceOfferCard({ item, pageColor
 type DynamicProps = { section: SectionOf<'service_offer_cards'> };
 
 export function ServiceOfferCardList({ items }: { items: HomeCardItem[] }) {
-  const { colors, isDark } = useServicesTheme();
   const openDestination = useServiceHomeNavigation();
   const onOpen = useCallback((item: HomeCardItem) => openDestination(item.navigation, item.title, { displayed: item }), [openDestination]);
   return (
     <View style={offerStyles.list}>
-      {items.map((item, index) => (
-        <ServiceOfferCard key={item.key} item={item} index={index} pageColor={isDark ? colors.background : HOME_COLORS.canvas} onOpen={onOpen} />
+      {items.map(item => (
+        <ServiceOfferCard key={item.key} item={item} onOpen={onOpen} />
       ))}
     </View>
   );
@@ -153,12 +146,12 @@ export default function MostBookedServices({ section }: Partial<DynamicProps> = 
 const offerStyles = StyleSheet.create({
   section: { marginTop: HOME_SECTION_GAP },
   list: { paddingHorizontal: CONTAINER_PADDING, gap: 14 },
-  outline: { borderRadius: 15 },
+  outline: { borderRadius: 15, borderWidth: 1 },
   // Grows with longer titles or extra price lines; never a fixed height that clips.
   card: {
     minHeight: 160,
     borderRadius: 14,
-    paddingTop: 16,
+    paddingTop: 14,
     paddingHorizontal: 16,
     paddingBottom: 14,
     overflow: 'hidden',
@@ -191,30 +184,21 @@ const offerStyles = StyleSheet.create({
   payable: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
   payableLight: { color: '#3D0F4F' },
   payableDark: { color: '#F9FAFB' },
-  enquiry: { marginTop: 10, fontSize: 15, fontWeight: '700' },
+  enquiry: { marginTop: 10, fontSize: 14, fontWeight: '700' },
   feeNotice: { fontSize: 11.5, marginTop: 6, fontStyle: 'italic' },
   // Illustration takes about a third of the card, never stretched.
-  artWrap: { width: '32%', maxWidth: 124, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
+  artWrap: { width: '32%', maxWidth: 96, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   artBelowBadge: { marginTop: 24 },
   art: { width: '100%', height: '100%' },
   cta: {
     marginTop: 12,
-    minHeight: 46,
-    borderRadius: 12,
+    minHeight: 40,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  ctaText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  cutout: {
-    position: 'absolute',
-    top: '44%',
-    width: CUTOUT_SIZE,
-    height: CUTOUT_SIZE,
-    borderRadius: CUTOUT_SIZE / 2,
-  },
-  cutoutLeft: { left: -CUTOUT_SIZE / 2 },
-  cutoutRight: { right: -CUTOUT_SIZE / 2 },
+  ctaText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
 });
 
 /** No published layout: the legacy rows drawn as the same Figma offer cards. */

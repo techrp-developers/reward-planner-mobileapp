@@ -50,13 +50,13 @@ const STATUS_META: Record<string, { color: string; label: string }> = {
   payment_done: { color: "#16A34A", label: "Booking Confirmed" },
   documents_pending: { color: "#D97706", label: "Documents Pending" },
   pending_documents: { color: "#D97706", label: "Documents Pending" },
-  documents_uploaded: { color: "#574DAB", label: "Documents Uploaded" },
+  documents_uploaded: { color: "#7236BC", label: "Documents Uploaded" },
   in_progress: { color: "#2563EB", label: "In Progress" },
   completed: { color: "#16A34A", label: "Completed" },
   cancelled: { color: "#DC2626", label: "Cancelled" },
 };
 
-const NAVY = "#302969";
+const NAVY = "#6026B5";
 type ServicesTheme = ReturnType<typeof useServicesTheme>;
 
 const toTitleCase = (value?: string) => {
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
   helpText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#494096",
+    color: "#7135C4",
   },
   listContent: {
     paddingHorizontal: 16,
@@ -677,7 +677,7 @@ const styles = StyleSheet.create({
   coinText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#494096",
+    color: "#7135C4",
   },
   loadingIndicator: {
     marginTop: 40,

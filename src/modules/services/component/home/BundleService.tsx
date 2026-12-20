@@ -202,7 +202,7 @@ const dynamicStyles = StyleSheet.create({
   pricePrefix: { fontSize: 12.5, fontWeight: '600' },
   basis: { fontSize: 11, marginTop: 1 },
   enquiry: { fontSize: 14, fontWeight: '700' },
-  cta: { minHeight: 38, borderRadius: 10, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', maxWidth: '52%' },
+  cta: { minHeight: 38, borderRadius: 22, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', maxWidth: '52%' },
   ctaText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
 });
 

@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   wrapper: { paddingHorizontal: 14, marginTop: 10 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   headerText: { fontSize: 15, fontWeight: '600', color: '#111' },
-  viewAllText: { fontSize: 14, fontWeight: '600', color: '#494096' },
+  viewAllText: { fontSize: 14, fontWeight: '600', color: '#7135C4' },
   listBottomSpace: { height: 12 },
   listHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   listHeaderTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

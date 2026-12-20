@@ -958,7 +958,7 @@ export default function ServiceCheckoutScreen({
         order_id: paymentData.orderId,
         name: "Reward Planners",
         description: "Service Payment",
-        theme: { color: "#302969" },
+        theme: { color: "#6026B5" },
       };
 
       setPlacing(false);
@@ -1470,7 +1470,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#EEECFC',
+    borderColor: '#F2EBFF',
   },
 
   // address card
@@ -1480,7 +1480,7 @@ const styles = StyleSheet.create({
   addressTitle: { fontSize: 13, fontWeight: '700' },
   inlineAction: { paddingHorizontal: 8, minHeight: 36, justifyContent: 'center', borderRadius: 8 },
   inlineActionText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  changeText: { fontSize: 13, fontWeight: '600', color: '#494096', marginLeft: 8 },
+  changeText: { fontSize: 13, fontWeight: '600', color: '#7135C4', marginLeft: 8 },
   addressSub: { marginTop: 2, fontSize: 12, lineHeight: 16 },
 
   // service item card
@@ -1488,7 +1488,7 @@ const styles = StyleSheet.create({
   iconBg: {
     width: 72,
     height: 72,
-    backgroundColor: '#EEECFC',
+    backgroundColor: '#F2EBFF',
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1514,12 +1514,12 @@ const styles = StyleSheet.create({
   variantTag: {
     marginTop: 4,
     alignSelf: 'flex-start',
-    backgroundColor: '#EEECFC',
+    backgroundColor: '#F2EBFF',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
   },
-  variantText: { color: '#494096', fontSize: 11, fontWeight: '700' },
+  variantText: { color: '#7135C4', fontSize: 11, fontWeight: '700' },
   descText: { marginTop: 5, fontSize: 12, color: '#6B7280', lineHeight: 16 },
   priceRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 6 },
   priceText: { fontSize: 17, fontWeight: '700', color: '#065F46' },
@@ -1531,7 +1531,7 @@ const styles = StyleSheet.create({
   docsSection: { marginTop: 14, borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingTop: 12 },
   docsTitle: { fontSize: 13, fontWeight: '700', color: '#374151', marginBottom: 8 },
   docRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 6 },
-  docDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#494096', marginTop: 5, flexShrink: 0 },
+  docDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#7135C4', marginTop: 5, flexShrink: 0 },
   docText: { flex: 1, fontSize: 13, color: '#374151', lineHeight: 18 },
 
   // booking details (applicant summary)

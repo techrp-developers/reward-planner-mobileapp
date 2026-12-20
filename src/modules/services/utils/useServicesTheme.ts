@@ -18,10 +18,10 @@ export const useServicesTheme = () => {
       /** The active category's theme, or null outside a category journey. */
       category,
       colors: {
-        background: isDark ? '#000000' : '#F7F7FC',
-        surface: isDark ? '#17161F' : '#FFFFFF',
-        surfaceAlt: isDark ? '#211F2D' : '#F6F5FC',
-        elevated: isDark ? '#211F2D' : '#FFFFFF',
+        background: isDark ? '#000000' : '#F9FAFB',
+        surface: isDark ? '#19161F' : '#FFFFFF',
+        surfaceAlt: isDark ? '#241E30' : '#F3F4F6',
+        elevated: isDark ? '#241E30' : '#FFFFFF',
         text: isDark ? '#FFFFFF' : '#111318',
         textStrong: isDark ? '#FFFFFF' : '#101828',
         muted: isDark ? '#B2BAC7' : '#586373',
@@ -42,7 +42,7 @@ export const useServicesTheme = () => {
       gradients: {
         primary: [button, button],
         brand: [button, button],
-        card: isDark ? ['#211F2D', '#17161F'] : ['#FFFFFF', '#F4F3FB'],
+        card: isDark ? ['#241E30', '#19161F'] : ['#FFFFFF', '#F9FAFB'],
       },
     }),
     [button, category, isDark, palette, theme],

@@ -27,7 +27,7 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceFeedback'>;
 
-const NAVY = '#494096';
+const NAVY = '#7135C4';
 const TRACK_STEPS = [1, 2, 3, 4, 5];
 
 const EXPERIENCE_LABELS = ['Very Poor', 'Poor', 'Average', 'Good', 'Excellent'];
@@ -497,7 +497,7 @@ const styles = StyleSheet.create({
   },
   scaleFill: {
     height: 5,
-    backgroundColor: '#302969',
+    backgroundColor: '#6026B5',
     borderRadius: 99,
   },
   scaleThumb: {

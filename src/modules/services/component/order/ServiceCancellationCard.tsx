@@ -31,7 +31,7 @@ export default function ServiceCancellationCard({
         style={[
           styles.cancelBtn,
           isDetailsAction && styles.detailsBtn,
-          isDetailsAction && { backgroundColor: servicesTheme.isDark ? '#211E38' : '#F5F3FF' },
+          isDetailsAction && { backgroundColor: servicesTheme.isDark ? '#2B1E40' : '#F5F3FF' },
           !actionEnabled && styles.cancelBtnDisabled,
         ]}
         onPress={isDetailsAction ? onViewDetailsPress : onCancelPress}
