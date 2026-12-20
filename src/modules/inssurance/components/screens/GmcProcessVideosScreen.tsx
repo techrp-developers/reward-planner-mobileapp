@@ -18,6 +18,7 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useNavigation } from '@react-navigation/native';
 import { useAppTheme } from '../../../../theme/ThemeContext';
 import { rs, fs as rfs } from '../../../../utils/responsive';
+import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
 
 interface VideoItem {
   id: string;
@@ -42,7 +43,7 @@ const GMC_VIDEOS: VideoItem[] = [
     subtitle: 'Complete Guide for Employers & Employees',
     category: 'Guide',
     categoryLabel: 'Complete Guide',
-    categoryColor: '#005b7f',
+    categoryColor: '#111111',
     duration: 'Full Guide',
     author: 'Policy Planner',
     url: 'https://www.youtube.com/watch?v=flDoG_dW1-0',
@@ -72,7 +73,7 @@ const GMC_VIDEOS: VideoItem[] = [
     subtitle: 'Cost Calculation & Premium Slabs by Vivek Pawar',
     category: 'Premium',
     categoryLabel: 'Premium Guide',
-    categoryColor: '#7C3AED',
+    categoryColor: '#111111',
     duration: '4:40 min',
     author: 'Policy Planner',
     url: 'https://www.youtube.com/watch?v=wlwhGE7zgNc',
@@ -127,24 +128,16 @@ const GmcProcessVideosScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#09090B' : '#F8FAFC' }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#000000' : '#F9FAFB' }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Top Header */}
-      <View style={[styles.topHeader, { borderBottomColor: isDark ? '#27272A' : '#E2E8F0' }]}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={[styles.backBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="arrow-left" size={20} color={isDark ? '#FFFFFF' : '#0F172A'} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : '#0F172A', marginLeft: rs(10) }]}>
-            GMC Process Videos
-          </Text>
-        </View>
-      </View>
+      <OrderHeading
+        title="GMC Process Videos"
+        isDark={isDark}
+        fallbackRouteNames={['HealthDashboard', 'Home', 'Dashboard']}
+        onHelpPress={() => (navigation as any).navigate('HelpForm', { context: 'dashboard' })}
+      />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContainer}>
         {/* Filter Chips */}
@@ -167,10 +160,10 @@ const GmcProcessVideosScreen: React.FC = () => {
                 style={[
                   styles.filterChip,
                   isSelected
-                    ? { backgroundColor: '#005b7f', borderColor: '#005b7f' }
+                    ? { backgroundColor: '#111111', borderColor: '#111111' }
                     : {
-                        backgroundColor: isDark ? '#1E1E24' : '#FFFFFF',
-                        borderColor: isDark ? '#27272A' : '#E2E8F0',
+                        backgroundColor: isDark ? '#151517' : '#FFFFFF',
+                        borderColor: isDark ? '#27272A' : '#E5E7EB',
                       },
                 ]}
                 onPress={() => setSelectedFilter(item.key as any)}
@@ -179,8 +172,8 @@ const GmcProcessVideosScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.filterChipText,
-                    { color: isSelected ? '#FFFFFF' : isDark ? '#A1A1AA' : '#64748B' },
-                    isSelected && { fontWeight: '700' },
+                    { color: isSelected ? '#FFFFFF' : isDark ? '#A1A1AA' : '#6B7280' },
+                    isSelected && { fontFamily: 'Manrope', fontWeight: '700' },
                   ]}
                 >
                   {item.label}
@@ -201,8 +194,8 @@ const GmcProcessVideosScreen: React.FC = () => {
                 style={[
                   styles.videoCard,
                   {
-                    backgroundColor: isDark ? '#1E1E24' : '#FFFFFF',
-                    borderColor: isDark ? '#27272A' : 'rgba(15,23,42,0.08)',
+                    backgroundColor: isDark ? '#151517' : '#FFFFFF',
+                    borderColor: isDark ? '#27272A' : 'rgba(0,0,0,0.08)',
                   },
                 ]}
               >
@@ -244,10 +237,10 @@ const GmcProcessVideosScreen: React.FC = () => {
                 <View style={styles.cardBody}>
                   <View style={styles.cardHeaderRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.videoTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                      <Text style={[styles.videoTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>
                         {video.title}
                       </Text>
-                      <Text style={[styles.videoSubtitle, { color: isDark ? '#A1A1AA' : '#64748B' }]}>
+                      <Text style={[styles.videoSubtitle, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
                         {video.subtitle}
                       </Text>
                     </View>
@@ -256,11 +249,11 @@ const GmcProcessVideosScreen: React.FC = () => {
                       style={styles.shareBtn}
                       activeOpacity={0.7}
                     >
-                      <MaterialCommunityIcons name="share-variant-outline" size={18} color={isDark ? '#A1A1AA' : '#64748B'} />
+                      <MaterialCommunityIcons name="share-variant-outline" size={18} color={isDark ? '#A1A1AA' : '#6B7280'} />
                     </TouchableOpacity>
                   </View>
 
-                  <Text style={[styles.videoDesc, { color: isDark ? '#94A3B8' : '#475569' }]} numberOfLines={2}>
+                  <Text style={[styles.videoDesc, { color: isDark ? '#9CA3AF' : '#4B5563' }]} numberOfLines={2}>
                     {video.description}
                   </Text>
 
@@ -271,20 +264,20 @@ const GmcProcessVideosScreen: React.FC = () => {
                         key={idx}
                         style={[
                           styles.highlightBadge,
-                          { backgroundColor: isDark ? '#27272A' : '#F1F5F9' },
+                          { backgroundColor: isDark ? '#27272A' : '#F3F4F6' },
                         ]}
                       >
-                        <MaterialCommunityIcons name="check-circle-outline" size={11} color="#005b7f" style={{ marginRight: 3 }} />
-                        <Text style={[styles.highlightText, { color: isDark ? '#CBD5E1' : '#334155' }]}>{tag}</Text>
+                        <MaterialCommunityIcons name="check-circle-outline" size={11} color="#111111" style={{ marginRight: 3 }} />
+                        <Text style={[styles.highlightText, { color: isDark ? '#D1D5DB' : '#374151' }]}>{tag}</Text>
                       </View>
                     ))}
                   </View>
 
                   {/* Action Row */}
-                  <View style={[styles.cardFooter, { borderTopColor: isDark ? '#27272A' : '#F1F5F9' }]}>
+                  <View style={[styles.cardFooter, { borderTopColor: isDark ? '#27272A' : '#F3F4F6' }]}>
                     <View style={styles.authorRow}>
-                      <MaterialCommunityIcons name="account-tie-outline" size={14} color="#005b7f" style={{ marginRight: 4 }} />
-                      <Text style={[styles.authorText, { color: isDark ? '#A1A1AA' : '#64748B' }]}>
+                      <MaterialCommunityIcons name="account-tie-outline" size={14} color={isDark ? '#A1A1AA' : '#111111'} style={{ marginRight: 4 }} />
+                      <Text style={[styles.authorText, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
                         By {video.author}
                       </Text>
                     </View>
@@ -305,13 +298,13 @@ const GmcProcessVideosScreen: React.FC = () => {
         </View>
 
         {/* Bottom Help Banner */}
-        <View style={[styles.helpBanner, { backgroundColor: isDark ? '#1E1E24' : '#E5F6FD' }]}>
-          <MaterialCommunityIcons name="help-circle-outline" size={24} color="#005b7f" style={{ marginRight: rs(10) }} />
+        <View style={[styles.helpBanner, { backgroundColor: isDark ? '#151517' : '#F3F4F6' }]}>
+          <MaterialCommunityIcons name="help-circle-outline" size={24} color="#111111" style={{ marginRight: rs(10) }} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.helpBannerTitle, { color: isDark ? '#FFFFFF' : '#003950' }]}>
+            <Text style={[styles.helpBannerTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>
               Still have questions about your GMC?
             </Text>
-            <Text style={[styles.helpBannerSub, { color: isDark ? '#A1A1AA' : '#005b7f' }]}>
+            <Text style={[styles.helpBannerSub, { color: isDark ? '#A1A1AA' : '#111111' }]}>
               You can raise a claim enquiry or check your covered family members anytime from the home screen.
             </Text>
           </View>
@@ -351,12 +344,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   headerTitle: {
-    fontSize: rfs(15),
-    fontWeight: '700',
+    fontSize: rfs(16),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   headerSub: {
-    fontSize: rfs(10),
-    fontWeight: '500',
+    fontSize: rfs(12),
+    fontFamily: 'Manrope', fontWeight: '500',
     marginTop: rs(1),
   },
   scrollContainer: {
@@ -375,8 +368,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   filterChipText: {
-    fontSize: rfs(11),
-    fontWeight: '600',
+    fontSize: rfs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   videosList: {
     gap: rs(16),
@@ -431,8 +424,8 @@ const styles = StyleSheet.create({
     borderRadius: rs(6),
   },
   categoryPillText: {
-    fontSize: rfs(10),
-    fontWeight: '700',
+    fontSize: rfs(12),
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
     textTransform: 'uppercase',
   },
@@ -448,8 +441,8 @@ const styles = StyleSheet.create({
     borderRadius: rs(4),
   },
   durationText: {
-    fontSize: rfs(9),
-    fontWeight: '700',
+    fontSize: rfs(11.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
   },
   cardBody: {
@@ -461,13 +454,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   videoTitle: {
-    fontSize: rfs(14),
-    fontWeight: '700',
+    fontSize: rfs(15.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     lineHeight: rfs(18),
   },
   videoSubtitle: {
-    fontSize: rfs(11),
-    fontWeight: '600',
+    fontSize: rfs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
     marginTop: rs(2),
   },
   shareBtn: {
@@ -475,7 +468,7 @@ const styles = StyleSheet.create({
     marginLeft: rs(8),
   },
   videoDesc: {
-    fontSize: rfs(11),
+    fontSize: rfs(13),
     lineHeight: rfs(15.5),
     marginTop: rs(6),
   },
@@ -493,8 +486,8 @@ const styles = StyleSheet.create({
     borderRadius: rs(6),
   },
   highlightText: {
-    fontSize: rfs(11),
-    fontWeight: '600',
+    fontSize: rfs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   cardFooter: {
     flexDirection: 'row',
@@ -509,8 +502,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   authorText: {
-    fontSize: rfs(11),
-    fontWeight: '600',
+    fontSize: rfs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   watchNowBtn: {
     flexDirection: 'row',
@@ -521,24 +514,29 @@ const styles = StyleSheet.create({
     borderRadius: rs(8),
   },
   watchNowText: {
-    fontSize: rfs(11),
-    fontWeight: '700',
+    fontSize: rfs(13),
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
   },
   helpBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: rs(12),
+    borderRadius: rs(20),
     padding: rs(14),
     marginTop: rs(18),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
   helpBannerTitle: {
-    fontSize: rfs(12),
-    fontWeight: '700',
+    fontSize: rfs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   helpBannerSub: {
-    fontSize: rfs(10),
-    fontWeight: '500',
+    fontSize: rfs(12),
+    fontFamily: 'Manrope', fontWeight: '500',
     marginTop: rs(2),
     lineHeight: rfs(13.5),
   },
