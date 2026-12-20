@@ -626,39 +626,49 @@ const ProfileScreen: React.FC = () => {
             <Animated.View style={[styles.businessCardFlipWrap, { transform: [{ perspective: 1000 }, { rotateY: cardFlipAnimation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}>
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.visitingCardScroll}>
               <ViewShot ref={visitCardCaptureRef} options={{ format: 'jpg', quality: 0.95, result: 'tmpfile', fileName: 'reward-planners-visiting-card' }} style={styles.businessCardCapture}>
-                <View style={styles.businessCard} collapsable={false}>
-                  <View style={styles.businessCardHeader}>
-                    {userInfo?.company?.logo ? <Image source={{ uri: userInfo.company.logo }} style={styles.businessCompanyLogo} resizeMode="contain" /> : <MaterialCommunityIcons name="office-building-outline" size={28} color="#FFFFFF" />}
+                <LinearGradient colors={['#2A2A2E', '#111113', '#000000']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.businessCard} collapsable={false}>
+                  <View style={styles.businessTopRow}>
+                    {userInfo?.company?.logo ? <Image source={{ uri: userInfo.company.logo }} style={styles.businessCompanyLogo} resizeMode="contain" /> : <MaterialCommunityIcons name="office-building-outline" size={26} color="#FFFFFF" />}
+                    <Text style={styles.businessTag}>{translateUi('profile:visitingCard').toUpperCase()}</Text>
                   </View>
-                  <View style={styles.businessCardBody}>
+
+                  <View style={styles.businessIdentity}>
                     <View style={styles.businessAvatar}>
                       {(avatarUri || userInfo?.userImage) ? <Image source={{ uri: (avatarUri || userInfo?.userImage)! }} style={styles.businessAvatarImage} /> : <Text style={styles.businessInitial}>{displayName.trim().charAt(0).toUpperCase() || 'U'}</Text>}
                     </View>
-                    <Text style={styles.businessName}>{displayName}</Text>
-                    {emp?.role ? <Text style={styles.businessRole}>{emp.role}</Text> : null}
-                    {userInfo?.company?.name ? <Text style={styles.businessCompany}>{userInfo.company.name}</Text> : null}
-                    <View style={styles.businessContacts}>
-                      {userInfo?.phone ? <BusinessContact icon="phone-outline" value={formatPhone(userInfo.phone)} /> : null}
-                      {userInfo?.email ? <BusinessContact icon="email-outline" value={userInfo.email} /> : null}
-                    </View>
-                    <View style={styles.businessQrColumn}>
-                      <View style={styles.businessQrBox}>
-                        {visitCardQr ? <Image source={{ uri: visitCardQr, headers: visitCardHeaders }} style={styles.businessQr} resizeMode="contain" /> : <ActivityIndicator color="#292929" />}
-                      </View>
-                      <Text style={styles.businessScanText}>{translateUi('profile:scanContact')}</Text>
-                    </View>
-                    <View style={[styles.businessCardActions, visitCardActionsHidden && styles.businessCardActionsHidden]}>
-                      <TouchableOpacity style={styles.businessDownloadButton} onPress={handleDownloadVisitCard} disabled={visitCardExporting}>
-                        {visitCardExporting ? <ActivityIndicator size="small" color="#FFFFFF" /> : <MaterialCommunityIcons name="download-outline" size={17} color="#FFFFFF" />}
-                        <Text style={styles.businessShareText}>{translateUi('common:download')}</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.businessShareButton} onPress={handleShareVisitCard} disabled={visitCardExporting}>
-                        <MaterialCommunityIcons name="share-variant-outline" size={17} color="#111111" />
-                        <Text style={[styles.businessShareText, styles.businessShareTextDark]}>{translateUi('common:share')}</Text>
-                      </TouchableOpacity>
+                    <View style={styles.businessIdentityText}>
+                      <Text style={styles.businessName} numberOfLines={2}>{displayName}</Text>
+                      {emp?.role ? <Text style={styles.businessRole} numberOfLines={1}>{emp.role}</Text> : null}
+                      {userInfo?.company?.name ? <Text style={styles.businessCompany} numberOfLines={1}>{userInfo.company.name}</Text> : null}
                     </View>
                   </View>
-                </View>
+
+                  <View style={styles.businessContacts}>
+                    {userInfo?.phone ? <BusinessContact icon="phone-outline" value={formatPhone(userInfo.phone)} /> : null}
+                    {userInfo?.email ? <BusinessContact icon="email-outline" value={userInfo.email} /> : null}
+                  </View>
+
+                  <View style={styles.businessQrCard}>
+                    <View style={styles.businessQrBox}>
+                      {visitCardQr ? <Image source={{ uri: visitCardQr, headers: visitCardHeaders }} style={styles.businessQr} resizeMode="contain" /> : <ActivityIndicator color="#292929" />}
+                    </View>
+                    <View style={styles.businessQrCopy}>
+                      <Text style={styles.businessQrTitle}>{translateUi('profile:scanContact')}</Text>
+                      <Text style={styles.businessQrHint}>Point a camera at the code to save my details.</Text>
+                    </View>
+                  </View>
+
+                  <View style={[styles.businessCardActions, visitCardActionsHidden && styles.businessCardActionsHidden]}>
+                    <TouchableOpacity style={styles.businessDownloadButton} onPress={handleDownloadVisitCard} disabled={visitCardExporting}>
+                      {visitCardExporting ? <ActivityIndicator size="small" color="#FFFFFF" /> : <MaterialCommunityIcons name="download-outline" size={17} color="#FFFFFF" />}
+                      <Text style={styles.businessShareText}>{translateUi('common:download')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.businessShareButton} onPress={handleShareVisitCard} disabled={visitCardExporting}>
+                      <MaterialCommunityIcons name="share-variant-outline" size={17} color="#111111" />
+                      <Text style={[styles.businessShareText, styles.businessShareTextDark]}>{translateUi('common:share')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </LinearGradient>
               </ViewShot>
               </ScrollView>
             </Animated.View>
@@ -871,28 +881,36 @@ const styles = StyleSheet.create({
   visitingCardScroll: { paddingBottom: rs(8) },
   businessShareTextDark: { color: '#111111' },
   businessCardFlipWrap: { width: '100%', flex: 1, backfaceVisibility: 'hidden' },
-  businessCardCapture: { width: '100%', borderRadius: rs(24), overflow: 'hidden', backgroundColor: '#111111' },
-  businessCard: { width: '100%', borderRadius: rs(24), padding: rs(22), backgroundColor: '#111111', overflow: 'hidden', borderWidth: 1, borderColor: '#333333' },
+  businessCardCapture: { width: '100%', borderRadius: rs(28), overflow: 'hidden', backgroundColor: '#000000' },
+  businessCard: { width: '100%', borderRadius: rs(28), padding: rs(22), overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  businessTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: rs(22) },
+  businessTag: { color: 'rgba(255,255,255,0.5)', fontSize: fs(10.5), fontWeight: '800', letterSpacing: 1.6 },
+  businessIdentity: { flexDirection: 'row', alignItems: 'center', gap: rs(14) },
+  businessIdentityText: { flex: 1 },
+  businessQrCard: { flexDirection: 'row', alignItems: 'center', gap: rs(14), marginTop: rs(18), padding: rs(12), borderRadius: rs(20), backgroundColor: 'rgba(255,255,255,0.08)' },
+  businessQrCopy: { flex: 1 },
+  businessQrTitle: { color: '#FFFFFF', fontSize: fs(14), fontWeight: '700' },
+  businessQrHint: { color: '#A3A3A3', fontSize: fs(12), lineHeight: fs(17), marginTop: rs(3) },
   businessCardHeader: { alignItems: 'center', marginBottom: rs(20), paddingBottom: rs(16), borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#404040' },
-  businessCompanyLogo: { width: rs(112), height: rs(42) },
+  businessCompanyLogo: { width: rs(104), height: rs(36) },
   businessCardBody: { flex: 1, alignItems: 'center' },
-  businessAvatar: { width: rs(80), height: rs(80), borderRadius: rs(40), borderWidth: 2, borderColor: '#FFFFFF', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#292929' },
+  businessAvatar: { width: rs(76), height: rs(76), borderRadius: rs(24), borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#292929' },
   businessAvatarImage: { width: '100%', height: '100%' },
   businessInitial: { color: '#FFFFFF', fontSize: fs(32), fontWeight: '900' },
-  businessName: { color: '#FFFFFF', fontSize: fs(20), fontWeight: '700', textAlign: 'center', marginTop: rs(14) },
-  businessRole: { color: '#D4D4D4', fontSize: fs(13), fontWeight: '600', marginTop: rs(6), textAlign: 'center' },
-  businessCompany: { color: '#A3A3A3', fontSize: fs(13), fontWeight: '600', marginTop: rs(5), textAlign: 'center' },
-  businessContacts: { width: '100%', gap: rs(12), marginTop: rs(22), paddingVertical: rs(16), borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#404040' },
-  businessContactRow: { flexDirection: 'row', alignItems: 'center', gap: rs(7) },
-  businessContactIcon: { width: rs(32), height: rs(32), borderRadius: rs(10), backgroundColor: '#292929', alignItems: 'center', justifyContent: 'center' },
+  businessName: { color: '#FFFFFF', fontSize: fs(21), fontWeight: '800', letterSpacing: -0.3 },
+  businessRole: { color: '#E5E5E5', fontSize: fs(13), fontWeight: '600', marginTop: rs(4) },
+  businessCompany: { color: '#A3A3A3', fontSize: fs(12.5), fontWeight: '500', marginTop: rs(3) },
+  businessContacts: { width: '100%', gap: rs(10), marginTop: rs(20) },
+  businessContactRow: { flexDirection: 'row', alignItems: 'center', gap: rs(10) },
+  businessContactIcon: { width: rs(34), height: rs(34), borderRadius: rs(17), backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   businessContactText: { flex: 1, color: '#E5E5E5', fontSize: fs(13), fontWeight: '500', lineHeight: fs(19) },
   businessQrColumn: { alignItems: 'center', gap: rs(8), marginTop: rs(16) },
-  businessQrBox: { width: rs(132), height: rs(132), padding: rs(8), borderRadius: rs(17), backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  businessQrBox: { width: rs(104), height: rs(104), padding: rs(7), borderRadius: rs(16), backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   businessQr: { width: '100%', height: '100%' },
   businessScanText: { color: '#A3A3A3', fontSize: fs(12), fontWeight: '600', textAlign: 'center' },
-  businessCardActions: { width: '100%', flexDirection: 'row', gap: rs(10), marginTop: rs(18) },
+  businessCardActions: { width: '100%', flexDirection: 'row', gap: rs(10), marginTop: rs(16) },
   businessCardActionsHidden: { opacity: 0 },
-  businessDownloadButton: { flex: 1, minHeight: rs(46), paddingHorizontal: rs(8), paddingVertical: rs(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rs(7), borderRadius: rs(99), backgroundColor: '#111111', borderWidth: 1, borderColor: '#737373' },
+  businessDownloadButton: { flex: 1, minHeight: rs(46), paddingHorizontal: rs(8), paddingVertical: rs(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rs(7), borderRadius: rs(99), backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   businessShareButton: { flex: 1, minHeight: rs(46), paddingHorizontal: rs(8), paddingVertical: rs(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rs(7), borderRadius: rs(99), backgroundColor: '#FFFFFF' },
   businessShareText: { color: '#FFFFFF', fontSize: fs(13), fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   infoTableRow: {
