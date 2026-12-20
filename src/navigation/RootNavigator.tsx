@@ -52,8 +52,6 @@ export type AppStackParamList = {
   RewardStack: { moduleName?: string; resumeSetup?: boolean } | undefined;
   BBPSHomeStack: undefined;
   Search: undefined;
-  GlobalSearchScreen: undefined;
-  TrackOrders: undefined;
   Notification: undefined;
   NotificationSettings: undefined;
   ServiceSearch: undefined;
@@ -64,7 +62,6 @@ export type AppStackParamList = {
   TermsAndConditions: undefined;
   OrderConfirmedScreen: { order_id?: number } | undefined;
   ExploreModule: undefined;
-  AIAssistant: undefined;
   TodoList: undefined;
   Chat: undefined;
   Quiz: undefined;
@@ -237,12 +234,6 @@ function AppNavigator() {
         }
       />
 
-      <AppStack.Screen
-        name="AIAssistant"
-        getComponent={() =>
-          require("../modules/dashboard/aiassist/AIAssistantScreen").default
-        }
-      />
 
       <AppStack.Screen
         name="TodoList"
@@ -290,18 +281,6 @@ function AppNavigator() {
         name="AddressDetails"
         getComponent={() =>
           require("../modules/ecommerce/components/ItemCardAddress/NewAddressForm").default
-        }
-      />
-      <AppStack.Screen
-        name="GlobalSearchScreen"
-        getComponent={() =>
-          require("../modules/dashboard/dashboard/GlobalSearchScreen").default
-        }
-      />
-      <AppStack.Screen
-        name="TrackOrders"
-        getComponent={() =>
-          require("../modules/dashboard/globalorder/TrackOrderScreen").default
         }
       />
       <AppStack.Screen

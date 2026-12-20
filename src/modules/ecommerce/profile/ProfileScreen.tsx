@@ -463,7 +463,7 @@ const ProfileScreen: React.FC = () => {
   const address = userInfo?.defaultAddress;
   const addressText = [address?.line1, address?.line2, address?.city].filter(Boolean).join(', ');
   const openOrders = () => {
-    if (profileContext === 'dashboard') rootNavigation.navigate('App', { screen: 'TrackOrders' });
+    if (profileContext === 'dashboard') rootNavigation.navigate('App', { screen: 'MyOrder' });
     else if (profileContext === 'bus') navigation.navigate('BusOrdersScreen' as any);
     else navigation.navigate((profileContext === 'bbps' ? 'OrderHistory' : 'MyOrder') as any);
   };
