@@ -29,6 +29,7 @@ import Dashbord from "../modules/dashboard/dashboard/dashbord";
 import { useLanguagePreference } from "../i18n/LanguageContext";
 import { AppLanguageScreen, FirstLanguageScreen } from "../i18n/LanguageScreens";
 import { logFitnessAndroid, readPendingFitnessSetup } from "../modules/step_counter/utils/pendingFitnessSetup";
+import { navigationRef, isAppStackMounted } from "./navigationRef";
 export type { AuthStackParamList };
 
 export type AppStackParamList = {
@@ -555,6 +556,8 @@ export default function RootNavigator() {
             }
           } else if (!versionModal.forceUpdate) {
             setVersionModal(MODAL_HIDDEN);
+            // "Maybe later" while signed in lands on the main dashboard.
+            if (canEnterApp && isAppStackMounted()) navigationRef.navigate("App", { screen: "Dashboard" });
           }
         }}
       />
