@@ -29,15 +29,15 @@ import {
 import type { HomeStackParamList } from '../../navigation/type';
 import type { ServiceItem as HomeServiceItem } from '../../navigation/type';
 import { useServiceHome } from '../../hooks/useServiceHome';
-import YouMayNeedServicesCarousel from '../constant/YouMayNeedServicesCarousel';
-import RecommendedServicesCarousel from '../constant/RecommendedServicesCarousel';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
+import OrderHeading from '../../../../modules/ecommerce/constants/heading/OrderHeading';
+import { ORDER_PAYMENT_FLOW_ROUTES } from '../../../../modules/common/order/returnToModuleHome';
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceCancellationDetails'>;
 
 const NAVY = '#6026B5';
-const PROMO_BANNER = require('../../assete/home/banner1.png');
 
 const formatDate = (value?: string | null) => {
   if (!value) return '';
@@ -87,6 +87,7 @@ export default function ServiceCancellationDetails() {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const servicesTheme = useServicesTheme();
+  const bottomTabsInset = useBottomTabsInset();
   const route = useRoute<RouteT>();
   const { service_order_id, parent_order_id, service_id } = route.params;
 
@@ -246,15 +247,19 @@ export default function ServiceCancellationDetails() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
-      <Header
+      <OrderHeading
         title={translateUi('common:orderDetails')}
-        onBack={() => navigation.goBack()}
-        onHelp={() => navigation.navigate('HelpForm')}
+        showHomeButton
+        interceptSystemBack
+        isDark={servicesTheme.isDark}
+        fallbackRouteNames={['MyOrder', 'Home']}
+        blockedPreviousRouteNames={ORDER_PAYMENT_FLOW_ROUTES}
+        onHelpPress={() => navigation.navigate('HelpForm', { context: 'services' })}
       />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: bottomTabsInset + 32 }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -269,7 +274,7 @@ export default function ServiceCancellationDetails() {
             service.image_url ? (
               <Image source={{ uri: service.image_url }} style={styles.productImage} />
             ) : (
-              <MaterialCommunityIcons name="file-document-outline" size={34} color={NAVY} />
+              <MaterialCommunityIcons name="file-document-outline" size={34} color={servicesTheme.colors.primary} />
             )
           }
           title={service.service_name || 'Service'}
@@ -278,7 +283,7 @@ export default function ServiceCancellationDetails() {
         />
 
         <TouchableOpacity
-          style={[styles.reorderButton, { borderColor: servicesTheme.colors.primary }]}
+          style={[styles.reorderButton, { backgroundColor: servicesTheme.colors.button }]}
           activeOpacity={0.82}
           onPress={() => {
             if (Number.isFinite(reorderServiceId) && reorderServiceId > 0) {
@@ -295,10 +300,10 @@ export default function ServiceCancellationDetails() {
             );
           }}
         >
-          <Text style={[styles.reorderText, { color: servicesTheme.colors.primary }]}>Reorder</Text>
+          <Text style={styles.reorderText}>Reorder</Text>
         </TouchableOpacity>
 
-        <View style={[styles.cancellationCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
+        <View style={[styles.cancellationCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.isDark ? servicesTheme.colors.border : 'transparent' }]}>
           <Text style={[styles.cancelledTitle, { color: cardTitleColor }]}>{cardTitle}</Text>
 
           {isRejected ? (
@@ -383,19 +388,6 @@ export default function ServiceCancellationDetails() {
           onDownload={handleDownloadInvoice}
         />
 
-        <View style={styles.bannerWrap}>
-          <Image source={PROMO_BANNER} style={styles.bannerImage} resizeMode="cover" />
-        </View>
-        <View style={styles.dotsRow}>
-          <View style={[styles.dot, styles.dotActive]} />
-          <View style={styles.dot} />
-        </View>
-
-        <YouMayNeedServicesCarousel />
-        <RecommendedServicesCarousel
-          title="Top Picks for You"
-          subtitle="Popular services customers choose next"
-        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -554,18 +546,16 @@ const styles = StyleSheet.create({
     resizeMode: 'contain',
   },
   reorderButton: {
-    height: 42,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: NAVY,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
   },
   reorderText: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
-    color: NAVY,
+    color: '#FFFFFF',
   },
   centered: {
     flex: 1,
@@ -588,8 +578,8 @@ const styles = StyleSheet.create({
   },
   retryBtn: {
     marginTop: 16,
-    borderRadius: 10,
-    backgroundColor: NAVY,
+    borderRadius: 22,
+    backgroundColor: '#111111',
     paddingHorizontal: 18,
     paddingVertical: 10,
   },
@@ -599,16 +589,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cancellationCard: {
-    borderRadius: 12,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     backgroundColor: '#FFFFFF',
-    padding: 14,
+    padding: 18,
     marginBottom: 16,
+    shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
   },
   cancelledTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 17,
+    fontFamily: 'Manrope',
+    fontWeight: '800',
     color: '#EF4444',
     marginBottom: 12,
   },
@@ -643,9 +635,9 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   totalRefund: {
-    marginTop: 8,
+    marginTop: 12,
     marginBottom: 10,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     color: '#374151',
   },
@@ -653,8 +645,8 @@ const styles = StyleSheet.create({
     minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 8,
-    backgroundColor: '#F7F5FF',
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
     paddingHorizontal: 10,
     marginTop: 8,
   },
@@ -696,8 +688,8 @@ const styles = StyleSheet.create({
     color: '#16A34A',
   },
   invoiceRow: {
-    minHeight: 46,
-    borderRadius: 10,
+    minHeight: 50,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     backgroundColor: '#FFFFFF',
@@ -718,7 +710,7 @@ const styles = StyleSheet.create({
   },
   invoiceActionText: {
     fontSize: 12,
-    color: NAVY,
+    color: '#111111',
     fontWeight: '700',
   },
   bannerWrap: {
