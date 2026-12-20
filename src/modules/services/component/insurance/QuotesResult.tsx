@@ -351,7 +351,7 @@ const QuotesResult: React.FC<Props> = ({
             activeOpacity={0.8}
           >
             <LinearGradient
-              colors={["#18365F", "#6C4AB6"]}
+              colors={["#302969", "#6C4AB6"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={StyleSheet.absoluteFill}
@@ -369,13 +369,13 @@ const QuotesResult: React.FC<Props> = ({
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
         <LinearGradient
-          colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#E7EFF9", "#E7EFF9"]}
+          colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#EEECFC", "#EEECFC"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.backgroundGradient}
         >
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color="#18365F" />
+            <ActivityIndicator size="large" color="#302969" />
             <Text style={[styles.loadingText, { color: servicesTheme.colors.primary }]}>Fetching 22+ Live Quotes...</Text>
           </View>
         </LinearGradient>
@@ -386,7 +386,7 @@ const QuotesResult: React.FC<Props> = ({
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
       <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#E7EFF9", "#E7EFF9"]}
+        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#EEECFC", "#EEECFC"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.backgroundGradient}
@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: "#18365F",
+    backgroundColor: "#302969",
     marginRight: 8,
   },
   featureTextRow: {
@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     gap: 6,
     overflow: "hidden",
-    shadowColor: "#18365F",
+    shadowColor: "#302969",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 12,
@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
   },
   loadingText: { 
     marginTop: 15, 
-    color: "#18365F",
+    color: "#302969",
     fontWeight: "700",
     fontSize: 14,
   },

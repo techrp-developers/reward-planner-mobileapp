@@ -17,7 +17,7 @@ export const HOME_COLORS = {
   canvas: '#FFFFFF',
   text: '#171923',
   muted: '#667085',
-  seeAll: '#18365F',
+  seeAll: '#302969',
   border: '#ECECF2',
   discount: '#E71946',
   success: '#16834C',

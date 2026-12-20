@@ -27,6 +27,9 @@ const STATUS_OPTIONS = [
 ];
 
 type Props = {
+  timeOptions?: typeof STATUS_OPTIONS;
+  statusOptions?: typeof STATUS_OPTIONS;
+  resetTime?: string;
   visible: boolean;
   onClose: () => void;
   currentTime: string;
@@ -34,7 +37,7 @@ type Props = {
   onApply: (time: string, status: string) => void;
 };
 
-export default function FilterBottomSheet({ visible, onClose, currentTime, currentStatus, onApply }: Props) {
+export default function FilterBottomSheet({ visible, onClose, currentTime, currentStatus, onApply, timeOptions, statusOptions = STATUS_OPTIONS, resetTime = '30days' }: Props) {
   const { t: translateUi } = useTranslation('common');
   const { isDark, theme } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -52,7 +55,7 @@ export default function FilterBottomSheet({ visible, onClose, currentTime, curre
   }, [visible, currentTime, currentStatus]);
 
   const asideBg = isDark ? '#1C1C1F' : '#F7F7F7';
-  const options = activeTab === 'time' ? TIME_OPTIONS : STATUS_OPTIONS;
+  const options = activeTab === 'time' ? (timeOptions ?? TIME_OPTIONS) : statusOptions;
   const selectedValue = activeTab === 'time' ? selectedTime : selectedStatus;
   const choose = (value: string) => (activeTab === 'time' ? setSelectedTime(value) : setSelectedStatus(value));
 
@@ -122,9 +125,9 @@ export default function FilterBottomSheet({ visible, onClose, currentTime, curre
             activeOpacity={0.85}
             style={[styles.footerBtn, styles.clearBtn, { borderColor: theme.secondaryText }]}
             onPress={() => {
-              setSelectedTime('30days');
+              setSelectedTime(resetTime);
               setSelectedStatus('');
-              onApply('30days', '');
+              onApply(resetTime, '');
             }}
           >
             <Text style={[styles.footerText, { color: theme.text }]}>CLEAR ALL</Text>

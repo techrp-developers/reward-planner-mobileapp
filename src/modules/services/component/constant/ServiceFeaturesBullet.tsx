@@ -52,7 +52,7 @@ const ServiceFeaturesBullet: React.FC<Props> = ({
               index === features.length - 1 && styles.featureRowLast,
             ]}
           >
-            <View style={[styles.iconCircle, { backgroundColor: servicesTheme.isDark ? '#141E2C' : '#F3E8FF' }]}>
+            <View style={[styles.iconCircle, { backgroundColor: servicesTheme.isDark ? '#211E38' : '#F3E8FF' }]}>
               {item.useCheck ? (
                 <MaterialIcons name="check" size={16} color={servicesTheme.colors.primary} />
               ) : (
@@ -109,7 +109,7 @@ const ServiceFeaturesBullet: React.FC<Props> = ({
       {/* ====== BLOCK 2.5 : STATS BLOCK (NEW) ====== */}
       {stats && (
         <LinearGradient
-          colors={servicesTheme.isDark ? ['#141E2C', '#111113'] : ['#F1EFFF', '#ECEBFF']}
+          colors={servicesTheme.isDark ? ['#211E38', '#111113'] : ['#F1EFFF', '#ECEBFF']}
           style={styles.statsCard}
         >
           {stats.map((item, index) => (
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
 
   journeyCard: {
     borderLeftWidth: 3,
-    borderLeftColor: '#18365F',
+    borderLeftColor: '#302969',
   },
 
   timelineRow: {
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 14,
     borderRadius: 18,
-    shadowColor: '#18365F',
+    shadowColor: '#302969',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.1,
     shadowRadius: 14,

@@ -2,13 +2,9 @@ import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Dimensions,
   FlatList,
   Image,
-  Modal,
   Platform,
-  Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -18,7 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import LinearGradient from "react-native-linear-gradient";
+import FilterBottomSheet from "../../../ecommerce/components/order/FilterBottomSheet";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 
 import Coin from "../../../../assets/product/rewards.svg";
@@ -33,27 +29,19 @@ import { useServicesTheme } from "../../utils/useServicesTheme";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
-const PLACEHOLDER_IMAGE = require("../../assete/gov_documet/rent_agrement.png");
-const DASHBOARD_BANNERS = [
-  require("../../assete/home/banner1.png"),
-  require("../../assete/home/banner2.png"),
-];
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const DASHBOARD_BANNER_WIDTH = SCREEN_WIDTH - 32;
-
 const TIME_FILTERS = [
-  { key: "", label: "All time" },
-  { key: "30days", label: "Last 30 days" },
-  { key: "3months", label: "Last 3 months" },
-  { key: "6months", label: "Last 6 months" },
+  { value: "", label: "All time" },
+  { value: "30days", label: "Last 30 days" },
+  { value: "3months", label: "Last 3 months" },
+  { value: "6months", label: "Last 6 months" },
 ];
 
 const STATUS_FILTERS = [
-  { key: "", label: "All" },
-  { key: "in_progress", label: "In Progress" },
-  { key: "pending_payment", label: "Payment Pending" },
-  { key: "completed", label: "Completed" },
-  { key: "cancelled", label: "Cancelled" },
+  { value: "", label: "All" },
+  { value: "in_progress", label: "In Progress" },
+  { value: "pending_payment", label: "Payment Pending" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
 ];
 
 // Customer labels for the backend's service order statuses (no new statuses invented).
@@ -62,13 +50,13 @@ const STATUS_META: Record<string, { color: string; label: string }> = {
   payment_done: { color: "#16A34A", label: "Booking Confirmed" },
   documents_pending: { color: "#D97706", label: "Documents Pending" },
   pending_documents: { color: "#D97706", label: "Documents Pending" },
-  documents_uploaded: { color: "#416BA8", label: "Documents Uploaded" },
+  documents_uploaded: { color: "#574DAB", label: "Documents Uploaded" },
   in_progress: { color: "#2563EB", label: "In Progress" },
   completed: { color: "#16A34A", label: "Completed" },
   cancelled: { color: "#DC2626", label: "Cancelled" },
 };
 
-const NAVY = "#18365F";
+const NAVY = "#302969";
 type ServicesTheme = ReturnType<typeof useServicesTheme>;
 
 const toTitleCase = (value?: string) => {
@@ -150,59 +138,6 @@ function getSummaryValue(summary: OrdersResponse["summary"] | null, keys: string
   return 0;
 }
 
-function ServiceDashboardBanner() {
-  const scrollRef = useRef<ScrollView>(null);
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const nextIndex = (index + 1) % DASHBOARD_BANNERS.length;
-      scrollRef.current?.scrollTo({
-        x: nextIndex * DASHBOARD_BANNER_WIDTH,
-        animated: true,
-      });
-      setIndex(nextIndex);
-    }, 3000);
-
-    return () => clearInterval(timer);
-  }, [index]);
-
-  return (
-    <View style={styles.dashboardBannerWrap}>
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(event) => {
-          const nextIndex = Math.round(
-            event.nativeEvent.contentOffset.x / DASHBOARD_BANNER_WIDTH,
-          );
-          setIndex(nextIndex);
-        }}
-      >
-        {DASHBOARD_BANNERS.map((source, bannerIndex) => (
-          <View key={bannerIndex} style={styles.dashboardBannerSlide}>
-            <Image source={source} style={styles.dashboardBannerImage} resizeMode="cover" />
-          </View>
-        ))}
-      </ScrollView>
-
-      <View style={styles.dashboardBannerDots}>
-        {DASHBOARD_BANNERS.map((_, dotIndex) => (
-          <View
-            key={dotIndex}
-            style={[
-              styles.dashboardBannerDot,
-              index === dotIndex && styles.dashboardBannerActiveDot,
-            ]}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
 function ServiceOrderRow({
   order,
   onPress,
@@ -229,7 +164,7 @@ function ServiceOrderRow({
           {image ? (
             <Image source={{ uri: image }} style={styles.orderImage} />
           ) : (
-            <Image source={PLACEHOLDER_IMAGE} style={styles.orderImage} />
+            <MaterialCommunityIcons name="briefcase-outline" size={26} color={servicesTheme.colors.primary} />
           )}
           {extraCount > 0 ? (
             <View style={styles.extraBadge}>
@@ -276,120 +211,6 @@ function ServiceOrderRow({
       </View>
 
     </TouchableOpacity>
-  );
-}
-
-function FilterBottomSheet({
-  visible,
-  currentTime,
-  currentStatus,
-  onClose,
-  onApply,
-  servicesTheme,
-}: {
-  visible: boolean;
-  currentTime: string;
-  currentStatus: string;
-  onClose: () => void;
-  onApply: (time: string, status: string) => void;
-  servicesTheme: ServicesTheme;
-}) {
-  const { t: translateUi } = useTranslation('common');
-  const [selectedTime, setSelectedTime] = useState(currentTime);
-  const [selectedStatus, setSelectedStatus] = useState(currentStatus);
-
-  useEffect(() => {
-    if (visible) {
-      setSelectedTime(currentTime);
-      setSelectedStatus(currentStatus);
-    }
-  }, [currentStatus, currentTime, visible]);
-
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose} />
-      <View style={[styles.sheet, { backgroundColor: servicesTheme.colors.surface }]}>
-        <View style={[styles.handle, { backgroundColor: servicesTheme.colors.divider }]} />
-
-        <View style={styles.sheetHeader}>
-          <Text style={[styles.sheetTitle, { color: servicesTheme.colors.textStrong }]}>{translateUi('common:filterOrders')}</Text>
-          <TouchableOpacity
-            onPress={() => {
-              setSelectedTime("");
-              setSelectedStatus("");
-            }}
-          >
-            <Text style={styles.resetText}>{translateUi('common:reset')}</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={[styles.sectionLabel, { color: servicesTheme.colors.muted }]}>{translateUi('common:orderTime')}</Text>
-        <View style={styles.chipGrid}>
-          {TIME_FILTERS.map(item => (
-            <TouchableOpacity
-              key={item.key}
-              onPress={() => setSelectedTime(item.key)}
-              activeOpacity={0.8}
-            >
-              {selectedTime === item.key ? (
-                <LinearGradient
-                  colors={servicesTheme.gradients.primary}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.activeSheetChip}
-                >
-                  <Text style={styles.activeSheetChipText}>{item.label}</Text>
-                </LinearGradient>
-              ) : (
-                <View style={[styles.sheetChip, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }]}>
-                  <Text style={[styles.sheetChipText, { color: servicesTheme.colors.text }]}>{item.label}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={[styles.sectionLabel, { color: servicesTheme.colors.muted }]}>{translateUi('common:orderStatus')}</Text>
-        <View style={styles.chipGrid}>
-          {STATUS_FILTERS.map(item => (
-            <TouchableOpacity
-              key={item.key}
-              onPress={() => setSelectedStatus(item.key)}
-              activeOpacity={0.8}
-            >
-              {selectedStatus === item.key ? (
-                <LinearGradient
-                  colors={servicesTheme.gradients.primary}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.activeSheetChip}
-                >
-                  <Text style={styles.activeSheetChipText}>{item.label}</Text>
-                </LinearGradient>
-              ) : (
-                <View style={[styles.sheetChip, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }]}>
-                  <Text style={[styles.sheetChipText, { color: servicesTheme.colors.text }]}>{item.label}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <TouchableOpacity
-          onPress={() => onApply(selectedTime, selectedStatus)}
-          activeOpacity={0.9}
-        >
-          <LinearGradient
-            colors={servicesTheme.gradients.primary}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.applyBtn}
-          >
-            <Text style={styles.applyBtnText}>{translateUi('common:applyFilters')}</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
-    </Modal>
   );
 }
 
@@ -495,7 +316,27 @@ export default function MyOrder() {
 
   const renderHeader = () => (
     <View style={[styles.headerContent, { backgroundColor: servicesTheme.colors.background }]}>
-      <ServiceDashboardBanner />
+      <View style={styles.statsRow}>
+        <View style={[styles.statCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.borderSoft }]}>
+          <View style={[styles.statIcon, { borderColor: servicesTheme.colors.border }]}>
+            <Coin width={20} height={20} />
+          </View>
+          <Text style={[styles.statValue, { color: servicesTheme.colors.textStrong }]}>
+            {summary.totalCoinsEarned.toLocaleString("en-IN")}
+          </Text>
+          <Text style={[styles.statLabel, { color: servicesTheme.colors.muted }]}>RP points earned</Text>
+        </View>
+
+        <View style={[styles.statCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.borderSoft }]}>
+          <View style={[styles.statIcon, { borderColor: servicesTheme.colors.border }]}>
+            <MaterialCommunityIcons name="piggy-bank-outline" size={20} color={servicesTheme.colors.primary} />
+          </View>
+          <Text style={[styles.statValue, { color: servicesTheme.colors.textStrong }]}>
+            {"\u20B9"}{summary.totalSavings.toLocaleString("en-IN")}
+          </Text>
+          <Text style={[styles.statLabel, { color: servicesTheme.colors.muted }]}>Total savings</Text>
+        </View>
+      </View>
 
       <View style={styles.searchRow}>
         <View style={[styles.searchBox, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
@@ -515,32 +356,13 @@ export default function MyOrder() {
         </View>
 
         <TouchableOpacity
-          style={styles.filterBtn}
+          style={[styles.filterBtn, { borderColor: servicesTheme.colors.border, backgroundColor: servicesTheme.colors.surface }]}
           onPress={() => setIsFilterVisible(true)}
           activeOpacity={0.78}
         >
-          <MaterialCommunityIcons name="tune-variant" size={20} color={servicesTheme.colors.muted} />
-          <Text style={[styles.filterText, { color: servicesTheme.colors.muted }]}>{translateUi('common:filters')}</Text>
+          <MaterialCommunityIcons name={timeFilter || statusFilter ? "filter-check-outline" : "tune-variant"} size={20} color={servicesTheme.colors.primary} />
+          <Text style={[styles.filterText, { color: servicesTheme.colors.primary }]}>{translateUi('common:filters')}</Text>
         </TouchableOpacity>
-      </View>
-
-      <View style={styles.statsRow}>
-        <View style={[styles.statCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.borderSoft }]}>
-          <Text style={[styles.statLabel, { color: servicesTheme.colors.muted }]}>RP points earned</Text>
-          <View style={styles.statValueRow}>
-            <Coin width={22} height={22} />
-            <Text style={[styles.statValue, { color: servicesTheme.colors.textStrong }]}>
-              {summary.totalCoinsEarned.toLocaleString("en-IN")}
-            </Text>
-          </View>
-        </View>
-
-        <View style={[styles.statCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.borderSoft }]}>
-          <Text style={[styles.statLabel, { color: servicesTheme.colors.muted }]}>Total savings</Text>
-          <Text style={[styles.statValue, { color: servicesTheme.colors.textStrong }]}>
-            {"\u20B9"}{summary.totalSavings.toLocaleString("en-IN")}
-          </Text>
-        </View>
       </View>
     </View>
   );
@@ -580,10 +402,10 @@ export default function MyOrder() {
         <TouchableOpacity
           activeOpacity={0.85}
           style={[styles.helpBtn, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}
-          onPress={() => navigation.navigate("HelpForm")}
+          onPress={() => navigation.navigate("HelpForm", { context: "services" })}
         >
           <MaterialCommunityIcons
-            name="chat-outline"
+            name="headset"
             size={16}
             color={servicesTheme.colors.primary}
             style={styles.helpIcon}
@@ -595,7 +417,7 @@ export default function MyOrder() {
       <FlatList
         data={loading || error ? [] : orders}
         keyExtractor={item => item.parent_order_id}
-        ListHeaderComponent={renderHeader}
+        ListHeaderComponent={renderHeader()}
         ListEmptyComponent={renderEmpty}
         renderItem={({ item }) => (
           <ServiceOrderRow
@@ -622,6 +444,9 @@ export default function MyOrder() {
       />
 
       <FilterBottomSheet
+        timeOptions={TIME_FILTERS}
+        statusOptions={STATUS_FILTERS}
+        resetTime=""
         visible={isFilterVisible}
         currentTime={timeFilter}
         currentStatus={statusFilter}
@@ -631,7 +456,6 @@ export default function MyOrder() {
           setStatusFilter(status);
           setIsFilterVisible(false);
         }}
-        servicesTheme={servicesTheme}
       />
     </SafeAreaView>
   );
@@ -680,7 +504,7 @@ const styles = StyleSheet.create({
   helpText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#345E94",
+    color: "#494096",
   },
   listContent: {
     paddingHorizontal: 16,
@@ -690,34 +514,6 @@ const styles = StyleSheet.create({
   },
   headerContent: {
     backgroundColor: "#FFFFFF",
-  },
-  dashboardBannerWrap: {
-    marginBottom: 14,
-  },
-  dashboardBannerSlide: {
-    width: DASHBOARD_BANNER_WIDTH,
-    alignItems: "center",
-  },
-  dashboardBannerImage: {
-    width: "100%",
-    height: 100,
-    borderRadius: 12,
-  },
-  dashboardBannerDots: {
-    flexDirection: "row",
-    justifyContent: "center",
-    marginTop: 8,
-  },
-  dashboardBannerDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#D1D5DB",
-    marginHorizontal: 4,
-  },
-  dashboardBannerActiveDot: {
-    width: 16,
-    backgroundColor: "#111827",
   },
   searchRow: {
     flexDirection: "row",
@@ -732,7 +528,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#D1E5DB",
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     height: 46,
   },
@@ -742,6 +538,10 @@ const styles = StyleSheet.create({
     color: "#333333",
   },
   filterBtn: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    minHeight: 46,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -770,22 +570,21 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 12,
     fontWeight: Platform.OS === "ios" ? "700" : "600",
-    marginBottom: 10,
+    marginTop: 3,
     textAlign: "center",
     lineHeight: Platform.OS === "ios" ? 18 : 16,
     includeFontPadding: false,
   },
-  statValueRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
+  statIcon: {
+    width: 36, height: 36, borderWidth: 1, borderRadius: 18,
+    alignItems: "center", justifyContent: "center", marginBottom: 6,
   },
   statValue: {
     fontSize: 16,
     fontWeight: "700",
   },
   orderCard: {
-    marginHorizontal: 14,
+
     marginBottom: 10,
     borderWidth: 1,
     borderRadius: 14,
@@ -794,6 +593,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   imageWrap: {
+    alignItems: "center",
+    justifyContent: "center",
     width: 56,
     height: 56,
     borderRadius: 8,
@@ -838,6 +639,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   brandText: {
+    flex: 1,
     fontSize: 14,
     color: "#111827",
     fontWeight: "700",
@@ -875,7 +677,7 @@ const styles = StyleSheet.create({
   coinText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#345E94",
+    color: "#494096",
   },
   loadingIndicator: {
     marginTop: 40,
@@ -914,93 +716,5 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontWeight: "700",
   },
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-  },
-  sheet: {
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 24,
-    paddingBottom: 40,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    backgroundColor: "#E5E7EB",
-    alignSelf: "center",
-    marginBottom: 20,
-  },
-  sheetHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  sheetTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#1A1A1A",
-  },
-  resetText: {
-    color: "#EF4444",
-    fontWeight: "700",
-    fontSize: 14,
-  },
-  sectionLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#6B7280",
-    marginBottom: 12,
-    marginTop: 10,
-  },
-  chipGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 20,
-  },
-  sheetChip: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: "#F3F4F6",
-    borderWidth: 1,
-    borderColor: "#F0F0F0",
-  },
-  activeSheetChip: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "transparent",
-  },
-  sheetChipText: {
-    fontSize: 13,
-    color: "#4B5563",
-    fontWeight: "600",
-  },
-  activeSheetChipText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  applyBtn: {
-    height: 56,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: 10,
-    shadowColor: "#18365F",
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  applyBtnText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 16,
-  },
+
 });

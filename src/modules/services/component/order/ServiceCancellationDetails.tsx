@@ -36,7 +36,7 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceCancellationDetails'>;
 
-const NAVY = '#18365F';
+const NAVY = '#302969';
 const PROMO_BANNER = require('../../assete/home/banner1.png');
 
 const formatDate = (value?: string | null) => {
@@ -427,7 +427,7 @@ function Header({
         <MaterialCommunityIcons
           name="chat-outline"
           size={16}
-          color="#345E94"
+          color="#494096"
           style={styles.helpIcon}
         />
         <Text style={styles.helpText}>{translateUi('common:help')}</Text>
@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
   helpText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#345E94',
+    color: '#494096',
   },
   scroll: {
     padding: 16,

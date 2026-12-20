@@ -33,7 +33,7 @@ const GradientButton: React.FC<Props> = ({
       activeOpacity={0.7}
     >
       <LinearGradient
-        colors={["#18365F", "#18365F"]}
+        colors={["#302969", "#302969"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[

@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   link: {
     marginTop: 4,
     fontSize: 13,
-    color: '#345E94',
+    color: '#494096',
     fontWeight: '600',
   },
 });

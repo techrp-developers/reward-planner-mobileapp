@@ -29,7 +29,7 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceCancellationRequest'>;
 
-const NAVY = '#345E94';
+const NAVY = '#494096';
 
 export default function ServiceCancellationRequest() {
   const { t: translateUi } = useTranslation('common');
@@ -532,7 +532,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   confirmLinkText: {
-    color: '#18365F',
+    color: '#302969',
     fontSize: 14,
     fontWeight: '700',
   },

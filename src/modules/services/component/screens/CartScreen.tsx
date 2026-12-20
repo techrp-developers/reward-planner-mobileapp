@@ -342,15 +342,10 @@ function CartScreen() {
         <Text accessibilityRole="header" style={[styles.listHeaderTitle, { color: servicesTheme.colors.text }]}>
           Your services
         </Text>
-        <View style={[styles.itemCount, { backgroundColor: servicesTheme.colors.iconBg }]}>
-          <Text style={[styles.itemCountText, { color: servicesTheme.colors.primaryDark }]}>
-            {items.length}
-          </Text>
-        </View>
       </View>
 
     </Animated.View>
-  ), [headerEntrance, items.length, servicesTheme.colors.iconBg, servicesTheme.colors.primaryDark, servicesTheme.colors.text]);
+  ), [headerEntrance, servicesTheme.colors.text]);
 
   const footer = useMemo(() => (
     <>
@@ -450,7 +445,7 @@ function CartScreen() {
 
       <ServiceBottomBar
         price={serverSummary ? formatInr(String(totals.grandTotal)) ?? null : null}
-        caption={`Total · ${items.length === 1 ? '1 service' : `${items.length} services`}`}
+        caption="Total"
         label="Continue Booking"
         disabled={!serverSummary}
         onPress={onContinueBooking}
@@ -471,13 +466,11 @@ const styles = StyleSheet.create({
   wrapper: { paddingHorizontal: 14, marginTop: 10 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   headerText: { fontSize: 15, fontWeight: '600', color: '#111' },
-  viewAllText: { fontSize: 14, fontWeight: '600', color: '#345E94' },
+  viewAllText: { fontSize: 14, fontWeight: '600', color: '#494096' },
   listBottomSpace: { height: 12 },
   listHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   listHeaderTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   listHeaderTitle: { fontSize: 16, fontWeight: '700' },
-  itemCount: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
-  itemCountText: { fontSize: 12, fontWeight: '700' },
   addMore: { marginHorizontal: 14, marginTop: 10, borderWidth: 1, borderRadius: 14, minHeight: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 },
   addMoreIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   addMoreCopy: { flex: 1 },

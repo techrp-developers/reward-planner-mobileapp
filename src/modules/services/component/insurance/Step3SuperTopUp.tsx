@@ -321,13 +321,13 @@ export default function Step3SuperTopUp({ data, setData, onBack, onShowResults }
     return (
       <SafeAreaView style={styles.safeArea}>
         <LinearGradient
-          colors={["#F3F6FB", "#E7EFF9", "#E7EFF9"]}
+          colors={["#F3F6FB", "#EEECFC", "#EEECFC"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.backgroundGradient}
         >
         <View style={styles.centerContainer}>
-          <MaterialIcons name="lock-outline" size={50} color="#18365F" />
+          <MaterialIcons name="lock-outline" size={50} color="#302969" />
           <Text style={styles.loadingText}>{translateUi('common:verifyingAuth')}</Text>
         </View>
         </LinearGradient>
@@ -338,7 +338,7 @@ export default function Step3SuperTopUp({ data, setData, onBack, onShowResults }
   return (
     <SafeAreaView style={styles.safeArea}>
       <LinearGradient
-        colors={["#F3F6FB", "#E7EFF9", "#E7EFF9"]}
+        colors={["#F3F6FB", "#EEECFC", "#EEECFC"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.backgroundGradient}
@@ -390,7 +390,7 @@ export default function Step3SuperTopUp({ data, setData, onBack, onShowResults }
                   value={data.details.mobileNumber}
                   onChangeText={(v) => handleInputChange("mobileNumber", v)}
                 />
-                <MaterialIcons name="phone" size={18} color="#18365F" />
+                <MaterialIcons name="phone" size={18} color="#302969" />
               </View>
             </View>
 
@@ -421,7 +421,7 @@ export default function Step3SuperTopUp({ data, setData, onBack, onShowResults }
                   onFocus={() => setDropdownVisibleFor("city")}
                 />
                 <TouchableOpacity onPress={() => setDropdownVisibleFor("city")}>
-                  <MaterialIcons name="location-city" size={18} color="#18365F" />
+                  <MaterialIcons name="location-city" size={18} color="#302969" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -457,7 +457,7 @@ export default function Step3SuperTopUp({ data, setData, onBack, onShowResults }
       <View style={styles.footer}>
         <View style={styles.footerRow}>
           <TouchableOpacity style={styles.backButton} onPress={onBack}>
-            <MaterialIcons name="keyboard-backspace" size={24} color="#18365F" />
+            <MaterialIcons name="keyboard-backspace" size={24} color="#302969" />
           </TouchableOpacity>
           <View style={styles.footerButtonWrapper}>
             <GradientButton
@@ -535,7 +535,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFF",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E7EFF9",
+    borderColor: "#EEECFC",
     paddingHorizontal: 15,
     height: 52,
     justifyContent: "center",
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFF",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E7EFF9",
+    borderColor: "#EEECFC",
     paddingHorizontal: 15,
     height: 52,
     shadowColor: "#000",
@@ -595,7 +595,7 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E7EFF9",
+    borderColor: "#EEECFC",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -616,7 +616,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 15,
-    color: "#18365F",
+    color: "#302969",
     fontWeight: "700",
     fontSize: 14,
   },

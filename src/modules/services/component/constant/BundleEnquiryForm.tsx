@@ -591,7 +591,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
     borderRadius: 10,
     borderWidth: 1.2,
-    borderColor: '#E7EFF9',
+    borderColor: '#EEECFC',
     backgroundColor: '#FAF9FF',
     flexDirection: 'row',
     alignItems: 'center',
@@ -635,7 +635,7 @@ const styles = StyleSheet.create({
   submitBtnShadow: {
     marginTop: 18,
     borderRadius: 12,
-    shadowColor: '#18365F',
+    shadowColor: '#302969',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 10,

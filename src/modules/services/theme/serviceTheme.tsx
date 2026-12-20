@@ -108,19 +108,19 @@ export type ServiceThemeKey =
 
 type Seed = { primary: string; background: string; gradient: [string, string] };
 
-// Built-in categories share a navy palette. Explicit CMS colors still take precedence.
-const navy: Seed = { primary: '#18365F', background: '#F5F7FA', gradient: ['#EAF0F8', '#FFFFFF'] };
+// Built-in categories share an indigo palette. Explicit CMS colors still take precedence.
+const indigo: Seed = { primary: '#302969', background: '#F7F7FC', gradient: ['#EDEBFA', '#FFFFFF'] };
 export const SERVICE_THEME_SEEDS: Record<Exclude<ServiceThemeKey, 'custom'>, Seed> = {
-  home: navy,
-  government: navy,
-  insurance: navy,
-  tax: navy,
-  legal: navy,
-  loans: navy,
-  cleaning: navy,
-  laundry: navy,
-  business: navy,
-  bundles: navy,
+  home: indigo,
+  government: indigo,
+  insurance: indigo,
+  tax: indigo,
+  legal: indigo,
+  loans: indigo,
+  cleaning: indigo,
+  laundry: indigo,
+  business: indigo,
+  bundles: indigo,
 };
 
 /** Checked in order: more specific families first (laundry before cleaning). */
@@ -221,7 +221,7 @@ function withRoles(base: BaseTheme, seedPrimary: string): ServiceCategoryTheme {
 }
 
 const DARK_PAGE = '#000000';
-const DARK_SURFACE = '#15171B';
+const DARK_SURFACE = '#17161F';
 
 function buildTheme(key: ServiceThemeKey, seed: Seed, isDark: boolean): ServiceCategoryTheme {
   return withRoles(buildBaseTheme(key, seed, isDark), seed.primary);
@@ -251,21 +251,21 @@ function buildBaseTheme(key: ServiceThemeKey, seed: Seed, isDark: boolean): Base
       highlight: mixColor(seed.primary, '#FFFFFF', 0.94),
     };
   }
-  const bright = seed === navy ? "#A8C9F8" : mixColor(seed.primary, '#FFFFFF', 0.38);
+  const bright = seed === indigo ? "#C3BBFF" : mixColor(seed.primary, '#FFFFFF', 0.38);
   const badgeBg = mixColor(seed.primary, DARK_SURFACE, 0.7);
   return {
     key,
     isDark,
     primary: bright,
     accentText: withContrast(bright, DARK_SURFACE, '#FFFFFF'),
-    background: seed === navy ? DARK_PAGE : mixColor(seed.primary, DARK_PAGE, 0.86),
+    background: seed === indigo ? DARK_PAGE : mixColor(seed.primary, DARK_PAGE, 0.86),
     backgroundAlt: mixColor(seed.primary, DARK_SURFACE, 0.9),
     headerGradient: [mixColor(seed.primary, DARK_PAGE, 0.72), DARK_PAGE],
     iconBg: mixColor(seed.primary, DARK_SURFACE, 0.78),
     selectedBg: mixColor(seed.primary, DARK_SURFACE, 0.8),
     selectedBorder: bright,
     border: mixColor(seed.primary, DARK_SURFACE, 0.6),
-    button: seed === navy ? '#284E80' : withContrast(seed.primary, '#FFFFFF', '#000000'),
+    button: seed === indigo ? '#49408A' : withContrast(seed.primary, '#FFFFFF', '#000000'),
     buttonText: '#FFFFFF',
     badgeBg,
     badgeText: withContrast(bright, badgeBg, '#FFFFFF'),

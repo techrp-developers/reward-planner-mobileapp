@@ -14,8 +14,8 @@ describe('Explore tile colours', () => {
       const theme = themeOf(name);
       expect(homeTilePastel(theme)).toBe(theme.headerGradient[0]);
     }
-    expect(homeTilePastel(themeOf('Insurance'))).toBe('#EAF0F8');
-    expect(homeTilePastel(themeOf('Government Documents'))).toBe('#EAF0F8');
+    expect(homeTilePastel(themeOf('Insurance'))).toBe('#EDEBFA');
+    expect(homeTilePastel(themeOf('Government Documents'))).toBe('#EDEBFA');
   });
 
   it('a backend category colour flows to both the page and the tile', () => {

@@ -62,7 +62,7 @@ import {
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceOrderDetail'>;
 
-const NAVY = '#345E94';
+const NAVY = '#494096';
 
 // ── Data transforms ──────────────────────────────────────────────────────────
 // Derives the header status from the individual service items rather than the
@@ -459,8 +459,8 @@ export default function ServiceOrderDetail() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={['#345E94']}
-            tintColor="#345E94"
+            colors={['#494096']}
+            tintColor="#494096"
           />
         }
       >
@@ -469,7 +469,7 @@ export default function ServiceOrderDetail() {
             primaryImage ? (
               <Image source={{ uri: primaryImage }} style={styles.productImage} />
             ) : (
-              <MaterialCommunityIcons name="file-document-outline" size={34} color="#18365F" />
+              <MaterialCommunityIcons name="file-document-outline" size={34} color="#302969" />
             )
           }
           title={primaryTitle}
@@ -479,13 +479,14 @@ export default function ServiceOrderDetail() {
 
         <View style={[styles.statusSummaryCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
           <View style={styles.statusSummaryHeader}>
+            <MaterialCommunityIcons name="clipboard-clock-outline" size={18} color={servicesTheme.colors.primary} />
             <Text style={[styles.statusSummaryTitle, { color: statusColor }]}>
               {statusLabel}
             </Text>
             <Text style={[styles.statusSummaryDate, { color: servicesTheme.colors.muted }]}>{formatDate(order.created_at)}</Text>
           </View>
           <Text style={[styles.statusSummaryText, { color: servicesTheme.colors.muted }]}>
-            Track each service below for its individual document and completion timeline.
+            Open a service to check its documents and progress.
           </Text>
         </View>
 
@@ -519,7 +520,7 @@ export default function ServiceOrderDetail() {
 
         {/* ── Standalone service items ───────────────────────────────── */}
         {hasStandaloneItems && (
-          <SectionCard title={`Services (${order.items.length})`}>
+          <SectionCard icon="briefcase-outline" title={`Services (${order.items.length})`}>
             {order.items.map((item, idx) => (
               <View
                 key={item.id}
@@ -538,7 +539,7 @@ export default function ServiceOrderDetail() {
 
         {/* ── Bundle service items ───────────────────────────────────── */}
         {hasBundles && (
-          <SectionCard title={`Bundles (${order.bundles.length})`}>
+          <SectionCard icon="package-variant-closed" title={`Bundles (${order.bundles.length})`}>
             {order.bundles.map((bundle, i) => (
               <ServiceBundleCard
                 key={bundle.bundle_id}
@@ -587,7 +588,7 @@ export default function ServiceOrderDetail() {
         ) : null}
 
         {/* ── Price summary (reused ecommerce component) ────────────── */}
-        <SectionCard title="Payment Summary">
+        <SectionCard icon="receipt" title="Payment Summary">
           {amountsAvailable ? (
             <PriceDetailsCard
               offerSavings={allServiceItems.reduce((sum, item) => sum + Number(item.offer?.savings || 0), 0)}
@@ -627,17 +628,24 @@ export default function ServiceOrderDetail() {
 }
 
 function SectionCard({
+  icon,
   title,
   children,
 }: {
   title?: string;
+  icon?: string;
   children: React.ReactNode;
 }) {
   const servicesTheme = useServicesTheme();
 
   return (
     <View style={[styles.section, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
-      {title ? <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>{title}</Text> : null}
+      {title ? (
+        <View style={styles.sectionHeading}>
+          {icon ? <MaterialCommunityIcons name={icon} size={19} color={servicesTheme.colors.primary} /> : null}
+          <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>{title}</Text>
+        </View>
+      ) : null}
       {children}
     </View>
   );
@@ -665,11 +673,11 @@ function OrderDocumentsCard({
 
   return (
     <View style={[styles.documentsCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
-      <View style={[styles.documentsIcon, { backgroundColor: servicesTheme.isDark ? '#141E2C' : '#E7EFF9' }]}>
+      <View style={[styles.documentsIcon, { backgroundColor: servicesTheme.isDark ? '#211E38' : '#EEECFC' }]}>
         <MaterialCommunityIcons
           name={complete ? 'file-check-outline' : canUpload ? 'file-upload-outline' : 'file-lock-outline'}
           size={24}
-          color={complete ? '#16A34A' : NAVY}
+          color={complete ? '#16A34A' : servicesTheme.colors.primary}
         />
       </View>
       <View style={styles.documentsCopy}>
@@ -760,7 +768,7 @@ const styles = StyleSheet.create({
   },
   statusSummaryCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     padding: 14,
@@ -773,6 +781,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   statusSummaryTitle: {
+    flex: 1, marginHorizontal: 8,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -792,17 +801,18 @@ const styles = StyleSheet.create({
 
   section: {
     backgroundColor: '#FFF',
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 14,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     marginBottom: 12,
   },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   sectionTitle: {
-    fontSize: 14,
+    flex: 1,
+    fontSize: 15,
     fontWeight: '700',
     color: '#374151',
-    marginBottom: 10,
   },
   documentsCard: {
     flexDirection: 'row',
@@ -810,11 +820,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 14,
     marginBottom: 12,
   },
-  documentsIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#E7EFF9', alignItems: 'center', justifyContent: 'center' },
+  documentsIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#EEECFC', alignItems: 'center', justifyContent: 'center' },
   documentsCopy: { flex: 1, marginLeft: 12, marginRight: 8 },
   documentsTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
   documentsText: { fontSize: 12, color: '#6B7280', fontWeight: '500', marginTop: 3 },
@@ -828,9 +838,9 @@ const styles = StyleSheet.create({
   documentsLocked: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1F5F9', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9 },
   documentsLockedText: { fontSize: 10, color: '#64748B', fontWeight: '700' },
   payCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1 },
-  payNowButton: { minWidth: 82, minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#D97706', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10 },
+  payNowButton: { minWidth: 82, minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#302969', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 22 },
   payNowButtonDisabled: { opacity: 0.65 },
-  payNowText: { fontSize: 11, color: '#FFFFFF', fontWeight: '700' },
+  payNowText: { fontSize: 13, color: '#FFFFFF', fontWeight: '700' },
   invoiceRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -878,7 +888,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   retryBtn: {
-    backgroundColor: '#345E94',
+    backgroundColor: '#494096',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 10,

@@ -87,7 +87,7 @@ export default function Step1({ data, setData, onNext }: Props) {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
       <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#E7EFF9", "#E7EFF9"]}
+        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#EEECFC", "#EEECFC"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.backgroundGradient}
@@ -108,7 +108,7 @@ export default function Step1({ data, setData, onNext }: Props) {
                 >
                   {isActive && (
                     <LinearGradient
-                      colors={["#18365F", "#6C4AB6"]}
+                      colors={["#302969", "#6C4AB6"]}
                       style={StyleSheet.absoluteFill}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
@@ -142,7 +142,7 @@ export default function Step1({ data, setData, onNext }: Props) {
                       styles.card,
                       { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border, shadowColor: servicesTheme.colors.shadow },
                       isSelected && styles.cardActive,
-                      isSelected && { backgroundColor: servicesTheme.isDark ? "#141E2C" : "#F9F8FF", borderColor: servicesTheme.colors.primary },
+                      isSelected && { backgroundColor: servicesTheme.isDark ? "#211E38" : "#F9F8FF", borderColor: servicesTheme.colors.primary },
                     ]}
                   >
                     <View style={[styles.iconCircle, { backgroundColor: servicesTheme.colors.surfaceAlt }, isSelected && styles.iconCircleActive]}>
@@ -180,10 +180,10 @@ export default function Step1({ data, setData, onNext }: Props) {
         {/* Modern Summary Box */}
         {data.members.length > 0 && (
           <LinearGradient
-            colors={servicesTheme.isDark ? ["#141E2C", "#111113"] : ["#F8F7FF", "#EFECFF"]}
+            colors={servicesTheme.isDark ? ["#211E38", "#111113"] : ["#F8F7FF", "#EFECFF"]}
             style={[styles.summaryCard, { borderColor: servicesTheme.colors.border }]}
           >
-            <MaterialIcons name="info" size={20} color="#18365F" />
+            <MaterialIcons name="info" size={20} color="#302969" />
             <View style={styles.summaryInfo}>
               <Text style={[styles.summaryHeadline, { color: servicesTheme.colors.textStrong }]}>Review Coverage</Text>
               <Text style={[styles.summaryDesc, { color: servicesTheme.colors.muted }]} numberOfLines={2}>
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   },
   genderOptionActive: {
     elevation: 4,
-    shadowColor: "#18365F",
+    shadowColor: "#302969",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   cardActive: {
-    borderColor: "#18365F",
+    borderColor: "#302969",
     backgroundColor: "#F9F8FF",
   },
   iconCircle: {
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 12,
     right: 12,
-    backgroundColor: "#18365F",
+    backgroundColor: "#302969",
     borderRadius: 10,
     padding: 2,
   },
