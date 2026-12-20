@@ -75,10 +75,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  dotDone: { backgroundColor: '#7135C4', borderColor: '#7135C4' },
+  dotDone: { backgroundColor: '#111111', borderColor: '#111111' },
 
   connector: { width: 2, flex: 1, backgroundColor: '#E5E7EB', marginTop: 2 },
-  connectorDone: { backgroundColor: '#7135C4' },
+  connectorDone: { backgroundColor: '#111111' },
 
   label: { fontSize: 13, color: '#9CA3AF', paddingTop: 2, flex: 1 },
   labelDone: { color: '#111827', fontWeight: '600' },

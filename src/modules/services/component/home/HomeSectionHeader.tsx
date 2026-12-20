@@ -12,12 +12,12 @@ export const HOME_PAGE_MARGIN = SERVICE_SPACE.page;
 export const HOME_SECTION_GAP = 24;
 export const HOME_GRID_GAP = SERVICE_SPACE.card;
 
-/** Service Home palette (Figma): white canvas, near-black headings, purple actions. */
+/** Service Home palette (Figma): white canvas, near-black headings and actions. */
 export const HOME_COLORS = {
   canvas: '#FFFFFF',
   text: '#171923',
   muted: '#667085',
-  seeAll: '#6026B5',
+  seeAll: '#111111',
   border: '#ECECF2',
   discount: '#E71946',
   success: '#16834C',

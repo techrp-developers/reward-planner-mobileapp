@@ -29,7 +29,7 @@ function ServiceHead({ showSearch, search, onChangeSearch, onFocusSearch, onBack
     <View style={[styles.container, { height: HEADER_HEIGHT }]}>
       <StatusBar translucent backgroundColor="transparent" />
       <LinearGradient
-        colors={servicesTheme.isDark ? ["#2A1250", "#000000"] : ["#6026B5", "#8A4FE0"]}
+        colors={servicesTheme.isDark ? ["#1C1C1E", "#000000"] : ["#000000", "#2B2B2E"]}
         start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
         style={styles.absoluteFill}
       />

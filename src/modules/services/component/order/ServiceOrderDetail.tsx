@@ -31,8 +31,6 @@ import { ORDER_PAYMENT_FLOW_ROUTES } from '../../../../modules/common/order/retu
 // ── Service-specific components ──────────────────────────────────────────────
 import ServiceOrderItemCard from './ServiceOrderItemCard';
 import ServiceBundleCard from './ServiceBundleCard';
-import YouMayNeedServicesCarousel from '../constant/YouMayNeedServicesCarousel';
-import RecommendedServicesCarousel from '../constant/RecommendedServicesCarousel';
 
 // ── API & types ──────────────────────────────────────────────────────────────
 import {
@@ -62,7 +60,7 @@ import {
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceOrderDetail'>;
 
-const NAVY = '#7135C4';
+const NAVY = '#111111';
 
 // ── Data transforms ──────────────────────────────────────────────────────────
 // Derives the header status from the individual service items rather than the
@@ -459,8 +457,8 @@ export default function ServiceOrderDetail() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={['#7135C4']}
-            tintColor="#7135C4"
+            colors={[servicesTheme.colors.primary]}
+            tintColor={servicesTheme.colors.primary}
           />
         }
       >
@@ -469,7 +467,7 @@ export default function ServiceOrderDetail() {
             primaryImage ? (
               <Image source={{ uri: primaryImage }} style={styles.productImage} />
             ) : (
-              <MaterialCommunityIcons name="file-document-outline" size={34} color="#6026B5" />
+              <MaterialCommunityIcons name="file-document-outline" size={34} color={servicesTheme.colors.primary} />
             )
           }
           title={primaryTitle}
@@ -500,7 +498,7 @@ export default function ServiceOrderDetail() {
             </View>
             {canPayNow ? (
               <TouchableOpacity
-                style={[styles.payNowButton, paymentLoading && styles.payNowButtonDisabled]}
+                style={[styles.payNowButton, { backgroundColor: servicesTheme.colors.button }, paymentLoading && styles.payNowButtonDisabled]}
                 activeOpacity={0.82}
                 disabled={paymentLoading}
                 onPress={handlePayNow}
@@ -615,12 +613,6 @@ export default function ServiceOrderDetail() {
           />
         </SectionCard>
 
-        <YouMayNeedServicesCarousel />
-        <RecommendedServicesCarousel
-          title="Top Picks for You"
-          subtitle="Popular services customers choose next"
-        />
-
         <View style={styles.bottomPad} />
       </ScrollView>
     </SafeAreaView>
@@ -673,7 +665,7 @@ function OrderDocumentsCard({
 
   return (
     <View style={[styles.documentsCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
-      <View style={[styles.documentsIcon, { backgroundColor: servicesTheme.isDark ? '#2B1E40' : '#F2EBFF' }]}>
+      <View style={[styles.documentsIcon, { backgroundColor: servicesTheme.colors.iconBg }]}>
         <MaterialCommunityIcons
           name={complete ? 'file-check-outline' : canUpload ? 'file-upload-outline' : 'file-lock-outline'}
           size={24}
@@ -715,7 +707,7 @@ function OrderDocumentsCard({
           <Text style={styles.documentsDoneText}>Complete</Text>
         </View>
       ) : canUpload ? (
-        <TouchableOpacity style={styles.uploadDocumentsButton} onPress={onUpload}>
+        <TouchableOpacity style={[styles.uploadDocumentsButton, { backgroundColor: servicesTheme.colors.button }]} onPress={onUpload}>
           <Text style={styles.uploadDocumentsText}>{translateUi('common:upload')}</Text>
           <MaterialCommunityIcons name="arrow-right" size={15} color="#FFF" />
         </TouchableOpacity>
@@ -768,10 +760,10 @@ const styles = StyleSheet.create({
   },
   statusSummaryCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#E5E7EB',
-    padding: 14,
+    padding: 16,
     marginBottom: 12,
   },
   statusSummaryHeader: {
@@ -801,9 +793,9 @@ const styles = StyleSheet.create({
 
   section: {
     backgroundColor: '#FFF',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#E5E7EB',
     marginBottom: 12,
   },
@@ -818,13 +810,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFF',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#E5E7EB',
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 18,
+    padding: 16,
     marginBottom: 12,
   },
-  documentsIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#F2EBFF', alignItems: 'center', justifyContent: 'center' },
+  documentsIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
   documentsCopy: { flex: 1, marginLeft: 12, marginRight: 8 },
   documentsTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
   documentsText: { fontSize: 12, color: '#6B7280', fontWeight: '500', marginTop: 3 },
@@ -837,8 +829,8 @@ const styles = StyleSheet.create({
   uploadDocumentsText: { fontSize: 11, color: '#FFF', fontWeight: '700' },
   documentsLocked: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1F5F9', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9 },
   documentsLockedText: { fontSize: 10, color: '#64748B', fontWeight: '700' },
-  payCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1 },
-  payNowButton: { minWidth: 82, minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#6026B5', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 22 },
+  payCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 16, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
+  payNowButton: { minWidth: 82, minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#111111', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 22 },
   payNowButtonDisabled: { opacity: 0.65 },
   payNowText: { fontSize: 13, color: '#FFFFFF', fontWeight: '700' },
   invoiceRow: {
@@ -869,7 +861,7 @@ const styles = StyleSheet.create({
   },
   invoiceButtonText: {
     fontSize: 12,
-    color: '#6366F1',
+    color: '#111111',
     fontWeight: '700',
   },
   centered: {
@@ -888,7 +880,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   retryBtn: {
-    backgroundColor: '#7135C4',
+    backgroundColor: '#111111',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 10,

@@ -21,7 +21,7 @@ const STATUS_META: Record<string, { color: string; bg: string; label: string }> 
   payment_done:         { color: '#16A34A', bg: '#F0FDF4', label: 'Booking Confirmed' },
   pending_documents:    { color: '#D97706', bg: '#FFFBEB', label: 'Documents Pending' },
   documents_pending:    { color: '#D97706', bg: '#FFFBEB', label: 'Documents Pending' },
-  documents_uploaded:   { color: '#7135C4', bg: '#F2EBFF', label: 'Documents Uploaded' },
+  documents_uploaded:   { color: '#111111', bg: '#F3F4F6', label: 'Documents Uploaded' },
   in_progress:          { color: '#2563EB', bg: '#EFF6FF', label: 'In Progress' },
   completed:            { color: '#16A34A', bg: '#F0FDF4', label: 'Completed' },
   cancelled:            { color: '#DC2626', bg: '#FEF2F2', label: 'Cancelled' },

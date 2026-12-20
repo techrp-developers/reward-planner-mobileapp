@@ -109,8 +109,8 @@ export type ServiceThemeKey =
 type Seed = { primary: string; background: string; gradient: [string, string] };
 
 // Built-in categories share a purple palette. Explicit CMS colors still take precedence.
-// Neutral greys (as in ecommerce) behind cards and tiles; purple stays the accent.
-const purple: Seed = { primary: '#6026B5', background: '#F3F4F6', gradient: ['#F3F4F6', '#FFFFFF'] };
+// Black / white / grey like ecommerce: near-black accent and buttons on neutral greys.
+const purple: Seed = { primary: '#111111', background: '#F3F4F6', gradient: ['#F3F4F6', '#FFFFFF'] };
 export const SERVICE_THEME_SEEDS: Record<Exclude<ServiceThemeKey, 'custom'>, Seed> = {
   home: purple,
   government: purple,
@@ -252,7 +252,7 @@ function buildBaseTheme(key: ServiceThemeKey, seed: Seed, isDark: boolean): Base
       highlight: mixColor(seed.primary, '#FFFFFF', 0.94),
     };
   }
-  const bright = seed === purple ? "#D5B6FF" : mixColor(seed.primary, '#FFFFFF', 0.38);
+  const bright = seed === purple ? "#F5F5F5" : mixColor(seed.primary, '#FFFFFF', 0.38);
   const badgeBg = mixColor(seed.primary, DARK_SURFACE, 0.7);
   return {
     key,
@@ -266,7 +266,7 @@ function buildBaseTheme(key: ServiceThemeKey, seed: Seed, isDark: boolean): Base
     selectedBg: mixColor(seed.primary, DARK_SURFACE, 0.8),
     selectedBorder: bright,
     border: mixColor(seed.primary, DARK_SURFACE, 0.6),
-    button: seed === purple ? '#7137BE' : withContrast(seed.primary, '#FFFFFF', '#000000'),
+    button: seed === purple ? '#2E2E30' : withContrast(seed.primary, '#FFFFFF', '#000000'),
     buttonText: '#FFFFFF',
     badgeBg,
     badgeText: withContrast(bright, badgeBg, '#FFFFFF'),

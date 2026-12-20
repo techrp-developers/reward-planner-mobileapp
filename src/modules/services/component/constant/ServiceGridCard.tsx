@@ -83,7 +83,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
           borderRadius: SERVICE_RADIUS.card,
           backgroundColor: servicesTheme.colors.surface,
           borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent',
-          shadowColor: '#4C1D95',
+          shadowColor: '#000000',
         },
       ]}
     >
