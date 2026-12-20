@@ -93,16 +93,23 @@ const PAYMENT_TABS: TabConfig[] = [
   { key: "Profile", label: "common:profile", Icon: PersonIcon },
 ];
 
-const fitnessIcon = (name: string): TabConfig["Icon"] =>
+const moduleIcon = (name: string): TabConfig["Icon"] =>
   function FitnessIcon({ width, color }) {
     return <MaterialCommunityIcons name={name} size={width + 2} color={color} />;
   };
 
+const BUS_TABS: TabConfig[] = [
+  { key: "Home", label: "common:home", Icon: HomeOutlineIcon },
+  { key: "History", label: "common:myTrips", Icon: moduleIcon("ticket-confirmation-outline") },
+  { key: "Search", label: "common:search", Icon: SearchOutlineIcon },
+  { key: "Profile", label: "common:profile", Icon: PersonIcon },
+];
+
 const FITNESS_TABS: TabConfig[] = [
-  { key: "RPMove", label: "stepCounter:tabs.rpMove", Icon: fitnessIcon("walk") },
-  { key: "Achievements", label: "stepCounter:tabs.achievements", Icon: fitnessIcon("trophy-outline") },
-  { key: "CoinHistory", label: "stepCounter:tabs.coinHistory", Icon: fitnessIcon("hand-coin-outline") },
-  { key: "MyPlan", label: "stepCounter:tabs.myPlan", Icon: fitnessIcon("clipboard-check-outline") },
+  { key: "RPMove", label: "stepCounter:tabs.rpMove", Icon: moduleIcon("walk") },
+  { key: "Achievements", label: "stepCounter:tabs.achievements", Icon: moduleIcon("trophy-outline") },
+  { key: "CoinHistory", label: "stepCounter:tabs.coinHistory", Icon: moduleIcon("hand-coin-outline") },
+  { key: "MyPlan", label: "stepCounter:tabs.myPlan", Icon: moduleIcon("clipboard-check-outline") },
 ];
 
 // On the Dashboard, the Cart slot is replaced with Explore — cart access
@@ -219,7 +226,7 @@ function BottomTabs({
 
   const tabs = isDashboard
     ? DASHBOARD_TABS
-    : fitness ? FITNESS_TABS : activeMode === "Payments"
+    : activeMode === "DineOut" ? BUS_TABS : fitness ? FITNESS_TABS : activeMode === "Payments"
       ? PAYMENT_TABS
       : TABS;
   // Monochrome bar: black on light, white on dark. Active tab is full-strength + dot.
@@ -227,7 +234,7 @@ function BottomTabs({
   const inactiveColor = isDark ? "#A3A3A3" : "#5B5B60";
   const barBackgroundColor = fitness && isDark ? "#10171F" : isDark ? "#181818" : "#FFFFFF";
   const barBorderColor = isDark ? "#333333" : "rgba(17,24,39,0.08)";
-  const activeLabelColor = strongColor;
+  const activeLabelColor = activeMode === "DineOut" ? (isDark ? "#FF6479" : "#C8102E") : strongColor;
   const dashboardPillBackground = isDark ? "rgba(11,0,24,0.82)" : "rgba(255,255,255,0.82)";
   const dashboardPillBorder = isDark ? "rgba(255,255,255,0.12)" : "rgba(75,0,130,0.1)";
   const dashboardActiveColor = isDark ? "#FFFFFF" : "#18002E";
@@ -359,10 +366,10 @@ function BottomTabs({
           <TabItem
             key={tab.key}
             label={translateUi(tab.label)}
-            active={activeTab === tab.key}
+            active={(activeMode === "DineOut" ? activeTabKey : activeTab) === tab.key}
             onPress={pressHandlers[tab.key]}
             Icon={tab.Icon}
-            activeIconColor={strongColor}
+            activeIconColor={activeLabelColor}
             activeLabelColor={activeLabelColor}
             inactiveColor={inactiveColor}
             compactLabel={fitness}

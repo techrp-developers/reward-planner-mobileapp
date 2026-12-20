@@ -128,7 +128,9 @@ const getActiveMode = (routeChain: string[]): AppMode => {
 };
 
 const shouldShowBottomTabs = (activeMode: AppMode, routeChain: string[]): boolean => {
-  if (activeMode === "DineOut") return false;
+  if (activeMode === "DineOut") {
+    return ["DineOutModule", "BookingHomeScreen", "BusListingScreen", "BusOrdersScreen", "Profile"].includes(routeChain[routeChain.length - 1]);
+  }
 
   const leafRoute = routeChain[routeChain.length - 1];
   if (["OrderConfirmedScreen", "MyOrder", "WishList", "AddressSelect", "AddressDetails"].includes(leafRoute)) return false;
@@ -254,7 +256,8 @@ function MainLayoutContent() {
   const activeTabKey = React.useMemo(() => {
     const leafRoute = routeChain[routeChain.length - 1];
     if (leafRoute === "Cart") return "Cart";
-    if (leafRoute === "OrderHistory") return "History";
+    if (leafRoute === "BusListingScreen") return "Search";
+    if (leafRoute === "OrderHistory" || leafRoute === "BusOrdersScreen") return "History";
     if (leafRoute === "Profile") return "Profile";
     if (leafRoute === "Search" || leafRoute === "SearchScreen" || leafRoute === "ServiceSearch") return "Search";
     if (leafRoute === "TodoList") return "Notes";
@@ -262,15 +265,16 @@ function MainLayoutContent() {
   }, [routeChain]);
 
   const navigateWithinModule = React.useCallback(
-    (moduleRoute: keyof ModuleStackParamList, screen: string) => {
+    (moduleRoute: keyof ModuleStackParamList, screen: string, params?: Record<string, unknown>) => {
+      const target = params ? { screen, params } : { screen };
       if (moduleNavigationRef.current) {
-        moduleNavigationRef.current.navigate(moduleRoute, { screen });
+        moduleNavigationRef.current.navigate(moduleRoute, target);
         return;
       }
 
       navigation.navigate("Home", {
         screen: moduleRoute,
-        params: { screen },
+        params: target,
       });
     },
     [navigation],
@@ -278,6 +282,17 @@ function MainLayoutContent() {
 
   const handleBottomTabPress = React.useCallback(
     (tab: "Home" | "Search" | "Notes" | "Cart" | "History" | "Profile") => {
+      if (activeMode === "DineOut") {
+        if (tab === "History") navigateWithinModule("DineOutModule", "BusOrdersScreen");
+        if (tab === "Profile") navigateWithinModule("DineOutModule", "Profile", { context: "bus" });
+        if (tab === "Home" || tab === "Search") {
+          navigateWithinModule("DineOutModule", "DineOutModule", {
+            searchRequest: tab === "Search" ? Date.now() : undefined,
+          });
+        }
+        return;
+      }
+
       if (tab === "History") {
         if (activeMode === "Payments") {
           navigateWithinModule("PaymentsModule", "OrderHistory");

@@ -37,7 +37,7 @@ import { useBottomTabsInset } from '../../../bottombar/BottomTabsInsetContext';
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
-export type ProfileContext = 'dashboard' | 'ecommerce' | 'services' | 'bbps';
+export type ProfileContext = 'dashboard' | 'ecommerce' | 'services' | 'bbps' | 'bus';
 
 const findRootNavigation = (navigation: any): NativeStackNavigationProp<RootStackParamList> => {
   let current = navigation;
@@ -464,6 +464,7 @@ const ProfileScreen: React.FC = () => {
   const addressText = [address?.line1, address?.line2, address?.city].filter(Boolean).join(', ');
   const openOrders = () => {
     if (profileContext === 'dashboard') rootNavigation.navigate('App', { screen: 'TrackOrders' });
+    else if (profileContext === 'bus') navigation.navigate('BusOrdersScreen' as any);
     else navigation.navigate((profileContext === 'bbps' ? 'OrderHistory' : 'MyOrder') as any);
   };
 
@@ -521,7 +522,7 @@ const ProfileScreen: React.FC = () => {
           <AccountRow icon="file-document-edit-outline" label={translateUi('common:terms')} isDark={isDark} theme={theme} onPress={() => navigation.navigate('TermsAndConditions' as any)} />
           <AccountRow icon="lock-outline" label={translateUi('common:privacyPolicy')} isDark={isDark} theme={theme} onPress={() => navigation.navigate('PrivacyPolicy' as any)} />
           <AccountRow icon="star-outline" label={translateUi('common:rateUs')} isDark={isDark} theme={theme} onPress={handleRateUs} />
-          <AccountRow icon="headset" label={translateUi('common:helpAndSupport')} isDark={isDark} theme={theme} last onPress={() => navigation.navigate('HelpForm' as any, { context: profileContext })} />
+          <AccountRow icon="headset" label={translateUi('common:helpAndSupport')} isDark={isDark} theme={theme} last onPress={() => navigation.navigate('HelpForm' as any, { context: profileContext === 'bus' ? 'dashboard' : profileContext })} />
         </View>
         <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
           <AccountRow icon="logout" label={translateUi('common:logout')} isDark={isDark} theme={theme} danger onPress={() => setLogoutModalVisible(true)} />

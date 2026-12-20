@@ -1,3 +1,4 @@
+import { useBottomTabsInset } from "../../../../bottombar/BottomTabsInsetContext";
 import { createBusStyles } from "../busTheme";
 import { useTranslation } from 'react-i18next';
 import i18n from '../../../../i18n';
@@ -19,7 +20,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -163,6 +164,7 @@ const formatJourneyDateLabel = (journeyDate: string) => {
 
 export default function BookingHomeScreen() {
   const { styles, palette } = useStyles();
+  const tabsInset = useBottomTabsInset();
   const { t: translateUi } = useTranslation('common');
   const locale = getAppLocale();
   const weekdays = React.useMemo(
@@ -372,14 +374,23 @@ const openCityPicker = React.useCallback((
   setCityModalVisible(true);
 }, []);
 
+const route = useRoute<RouteProp<BusBookingStackParamList, "DineOutModule">>();
+const searchRequest = route.params?.searchRequest;
+const lastSearchRequest = React.useRef<number | undefined>(undefined);
+const openRouteSearch = React.useCallback(() => {
+  bookingScrollRef.current?.scrollTo({ y: 0, animated: false });
+  openCityPicker(fromCity && !toCity ? "to" : "from");
+}, [fromCity, toCity, openCityPicker]);
+
 useFocusEffect(
   React.useCallback(() => {
-    const subscription = DeviceEventEmitter.addListener("busBooking:openCitySearch", () => {
-      bookingScrollRef.current?.scrollTo({ y: 0, animated: false });
-      openCityPicker(fromCity && !toCity ? "to" : "from");
-    });
+    if (searchRequest && lastSearchRequest.current !== searchRequest) {
+      lastSearchRequest.current = searchRequest;
+      openRouteSearch();
+    }
+    const subscription = DeviceEventEmitter.addListener("busBooking:openCitySearch", openRouteSearch);
     return () => subscription.remove();
-  }, [fromCity, toCity, openCityPicker])
+  }, [openRouteSearch, searchRequest])
 );
 
 const handleCitySearch = async (
@@ -827,7 +838,7 @@ const handleSearchBuses = async () => {
       style={styles.screen}
       contentContainerStyle={[
         styles.content,
-        { paddingBottom: Math.max(insets.bottom, 16) + 24 },
+        { paddingBottom: Math.max(tabsInset, insets.bottom, 16) + 24 },
       ]}
       showsVerticalScrollIndicator={false}
     >

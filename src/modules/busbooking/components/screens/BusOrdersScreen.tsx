@@ -1,3 +1,4 @@
+import { useBottomTabsInset } from "../../../../bottombar/BottomTabsInsetContext";
 import { createBusStyles } from "../busTheme";
 import { useTranslation } from 'react-i18next';
 import React from "react";
@@ -31,6 +32,7 @@ const PAGE_SIZE = 20;
 
 export default function BusOrdersScreen() {
   const { styles, palette } = useStyles();
+  const tabsInset = useBottomTabsInset();
   const { t: translateUi } = useTranslation('common');
   const navigation =
     useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
@@ -200,6 +202,7 @@ export default function BusOrdersScreen() {
         </View>
       ) : (
         <FlatList
+          style={{ marginBottom: tabsInset }}
           data={orders}
           keyExtractor={(item) => item.orderRef}
           renderItem={renderOrder}

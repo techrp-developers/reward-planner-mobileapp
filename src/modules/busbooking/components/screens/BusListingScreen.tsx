@@ -1,3 +1,4 @@
+import { useBottomTabsInset } from "../../../../bottombar/BottomTabsInsetContext";
 import { createBusStyles } from "../busTheme";
 import { useTranslation } from 'react-i18next';
 import React from "react";
@@ -349,6 +350,7 @@ const BUSES_PER_PAGE = 10;
 
 export default function BusListingScreen() {
   const { styles, palette } = useStyles();
+  const tabsInset = useBottomTabsInset();
   const { t: translateUi } = useTranslation('common');
   const navigation =
     useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
@@ -726,7 +728,7 @@ const handleOpenSeatSelection =
       <ScrollView
         ref={resultsRef}
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: tabsInset + 16 }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.resultsRow}>
