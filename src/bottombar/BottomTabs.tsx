@@ -12,18 +12,18 @@ import RewardIcon from "../assets/menu/logo.png";
 import type { resources } from '../i18n/resources';
 
 const BagIcon = ({ width, color }: { width: number; height: number; color?: string }) => (
-  <MaterialCommunityIcons name="shopping-outline" size={width + 2} color={color ?? "#000000"} />
+  <MaterialCommunityIcons name="shopping-outline" size={width + 1} color={color ?? "#000000"} />
 );
 
 const PersonIcon = ({ width, color }: { width: number; height: number; color?: string }) => (
-  <MaterialCommunityIcons name="account-outline" size={width + 4} color={color ?? "#000000"} />
+  <MaterialCommunityIcons name="account-outline" size={width + 1} color={color ?? "#000000"} />
 );
 
 const HomeOutlineIcon = ({ width, color }: { width: number; height: number; color?: string }) => (
-  <MaterialCommunityIcons name="home-outline" size={width + 4} color={color ?? "#000000"} />
+  <MaterialCommunityIcons name="home-outline" size={width + 1} color={color ?? "#000000"} />
 );
 const SearchOutlineIcon = ({ width, color }: { width: number; height: number; color?: string }) => (
-  <MaterialCommunityIcons name="magnify" size={width + 4} color={color ?? "#000000"} />
+  <MaterialCommunityIcons name="magnify" size={width + 1} color={color ?? "#000000"} />
 );
 
 const FLOATING_BOTTOM_GAP = 8;
@@ -93,14 +93,14 @@ const PAYMENT_TABS: TabConfig[] = [
   { key: "Profile", label: "common:profile", Icon: PersonIcon },
 ];
 
-const moduleIcon = (name: string): TabConfig["Icon"] =>
+const moduleIcon = (name: string, extra = 2): TabConfig["Icon"] =>
   function FitnessIcon({ width, color }) {
-    return <MaterialCommunityIcons name={name} size={width + 2} color={color} />;
+    return <MaterialCommunityIcons name={name} size={width + extra} color={color} />;
   };
 
 const BUS_TABS: TabConfig[] = [
   { key: "Home", label: "common:home", Icon: HomeOutlineIcon },
-  { key: "History", label: "common:myTrips", Icon: moduleIcon("ticket-confirmation-outline") },
+  { key: "History", label: "common:myTrips", Icon: moduleIcon("ticket-confirmation-outline", 1) },
   { key: "Search", label: "common:search", Icon: SearchOutlineIcon },
   { key: "Profile", label: "common:profile", Icon: PersonIcon },
 ];

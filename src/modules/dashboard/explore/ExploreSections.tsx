@@ -324,14 +324,14 @@ export function SectionHeader({
   onViewAll,
 }: SectionHeaderProps) {
   const textColor = isDark ? '#FFFFFF' : '#222222';
-  const viewAllColor = isDark ? '#111111' : '#FFFFFF';
+  const viewAllColor = textColor;
 
   return (
     <View style={styles.sectionHeader}>
       <Text style={[styles.sectionTitle, { color: textColor }]}>{title}</Text>
       {onViewAll ? (
         <TouchableOpacity
-          style={[styles.viewAllButton, { backgroundColor: textColor }]}
+          style={[styles.viewAllButton, { borderColor: isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.18)', backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F5F5F7' }]}
           onPress={onViewAll}
           activeOpacity={0.7}
           hitSlop={{ top: 10, bottom: 10, left: 12, right: 10 }}
@@ -932,8 +932,6 @@ const styles = StyleSheet.create({
   },
   heroBannerContainer: {
     overflow: 'hidden',
-    borderBottomLeftRadius: rs(28),
-    borderBottomRightRadius: rs(28),
   },
   backButton: {
     position: 'absolute',
@@ -950,19 +948,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: HORIZONTAL_PADDING,
-    marginBottom: rs(12),
+    marginBottom: rs(14),
   },
   sectionTitle: {
     ...APP_BOLD_LABEL,
-    fontSize: fs(16),
-    lineHeight: fs(22),
+    fontSize: fs(18),
+    lineHeight: fs(24),
     marginRight: rs(8),
     flexShrink: 1,
     letterSpacing: -0.2,
   },
   viewAllButton: {
     flexDirection: 'row', alignItems: 'center', gap: rs(5),
-    borderRadius: 99, paddingHorizontal: rs(12), minHeight: rs(32),
+    borderRadius: 99, paddingHorizontal: rs(12), minHeight: rs(30), borderWidth: 1,
   },
   viewAllText: {
     ...APP_BOLD_LABEL,
@@ -1005,8 +1003,8 @@ const styles = StyleSheet.create({
   tileLabel: {
     ...APP_BOLD_LABEL,
     fontWeight: '600',
-    marginTop: rs(7),
-    fontSize: fs(13),
+    marginTop: rs(8),
+    fontSize: fs(12.5),
     lineHeight: fs(18),
     textAlign: 'center',
   },

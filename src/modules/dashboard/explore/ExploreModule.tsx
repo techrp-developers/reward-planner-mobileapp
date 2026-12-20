@@ -250,6 +250,22 @@ const ExploreModule = () => {
           />
         </View>
 
+        {/* Discover Products */}
+        <View style={styles.sectionProducts}>
+          <SectionHeader
+            title="Discover Products"
+            isDark={isDark}
+            onViewAll={handleViewAllProducts}
+          />
+          <ProductCircleRow
+            tiles={DISCOVER_PRODUCTS_TILES}
+            colWidth={fourColCardWidth}
+            circleSize={productCircleSize}
+            isDark={isDark}
+            onPressTile={handleProductPress}
+          />
+        </View>
+
         {/* Essentials */}
         <View style={styles.sectionBlock}>
           <SectionHeader
@@ -266,22 +282,6 @@ const ExploreModule = () => {
         </View>
 
         <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
-        {/* Discover Products */}
-        <View style={styles.sectionProducts}>
-          <SectionHeader
-            title="Discover Products"
-            isDark={isDark}
-            onViewAll={handleViewAllProducts}
-          />
-          <ProductCircleRow
-            tiles={DISCOVER_PRODUCTS_TILES}
-            colWidth={fourColCardWidth}
-            circleSize={productCircleSize}
-            isDark={isDark}
-            onPressTile={handleProductPress}
-          />
-        </View>
 
         {/* Discover Health */}
         <View style={styles.sectionHealth}>
@@ -317,10 +317,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sectionServices: {
-    marginTop: rs(18),
+    marginTop: rs(24),
   },
   sectionBlock: {
-    marginTop: rs(24),
+    marginTop: rs(28),
   },
   divider: {
     height: 1,
@@ -329,13 +329,13 @@ const styles = StyleSheet.create({
     marginBottom: rs(16),
   },
   sectionProducts: {
-    marginTop: 0,
+    marginTop: rs(28),
   },
   sectionHealth: {
-    marginTop: rs(24),
+    marginTop: 0,
   },
   sectionTravel: {
-    marginTop: rs(24),
+    marginTop: rs(28),
   },
 });
 
