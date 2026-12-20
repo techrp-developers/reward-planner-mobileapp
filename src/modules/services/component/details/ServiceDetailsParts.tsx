@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
     padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10,
   },
   heroCopy: { flex: 1 },
-  heroTitle: { fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.2 },
+  heroTitle: { fontSize: 19, lineHeight: 24, fontWeight: '700', letterSpacing: -0.2 },
   heroOverview: { fontSize: SERVICE_TYPE.body, lineHeight: 19, marginTop: 4 },
   moreLink: { fontSize: 12.5, fontWeight: '700', marginTop: 2 },
   heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
@@ -683,7 +683,7 @@ const styles = StyleSheet.create({
   },
   variantCardRadio: { marginBottom: 1 },
   variantCardLabel: { fontSize: 13, lineHeight: 17, fontWeight: '700' },
-  variantCardPrice: { fontSize: 14.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  variantCardPrice: { fontSize: 14.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
   variantCardMrp: { fontSize: 11.5, fontWeight: '500' },
   variant: {
     minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1.5, borderRadius: SERVICE_RADIUS.small,
@@ -698,7 +698,7 @@ const styles = StyleSheet.create({
   // summary
   summary: { marginHorizontal: DETAILS_MARGIN, marginTop: 10, borderRadius: SERVICE_RADIUS.card, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 2 },
-  priceAmount: { fontSize: 22, fontWeight: '800' },
+  priceAmount: { fontSize: 22, fontWeight: '700' },
   priceRegular: { fontSize: 14, textDecorationLine: 'line-through' },
   priceEnquiry: { fontSize: 17, fontWeight: '700' },
   priceDesc: { fontSize: 13.5, lineHeight: 19, marginTop: 8 },
@@ -726,7 +726,7 @@ const styles = StyleSheet.create({
   stepRow: { flexDirection: 'row', gap: 10 },
   stepRail: { alignItems: 'center', width: 22 },
   stepDot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  stepNumber: { fontSize: 11.5, fontWeight: '800' },
+  stepNumber: { fontSize: 11.5, fontWeight: '700' },
   stepLine: { width: 2, flex: 1, marginVertical: 2 },
   stepBody: { flex: 1, paddingBottom: 12 },
   stepBodyLast: { paddingBottom: 2 },
@@ -749,7 +749,7 @@ const styles = StyleSheet.create({
   whatsapp: { backgroundColor: '#1A8D4C' },
   supportBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
   // bar
-  barRp: { color: RP_PRICE_COLOR, fontSize: 11.5, fontWeight: '800', marginTop: 1 },
+  barRp: { color: RP_PRICE_COLOR, fontSize: 11.5, fontWeight: '700', marginTop: 1 },
   barRpCond: { fontSize: 10.5, fontWeight: '500' },
   bar: {
     position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 8,
@@ -757,7 +757,7 @@ const styles = StyleSheet.create({
   },
   barPrice: { flex: 1 },
   barPriceLabel: { fontSize: 11.5, marginTop: 1 },
-  barPriceValue: { fontSize: 19, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  barPriceValue: { fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
   barCart: { width: 48, height: 48, borderRadius: SERVICE_RADIUS.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   barPrimary: { minHeight: 48, borderRadius: SERVICE_RADIUS.button, paddingHorizontal: 20, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
   barAction: { maxWidth: '48%', flexShrink: 1 },

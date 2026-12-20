@@ -22,7 +22,7 @@ export default function ServiceFeedbackCard({ feedback, onSubmitFeedback }: Prop
       </View>
 
       <TouchableOpacity
-        style={[styles.ctaBtn, { backgroundColor: servicesTheme.isDark ? '#18112A' : '#EDE9FE' }]}
+        style={[styles.ctaBtn, { backgroundColor: servicesTheme.isDark ? '#141E2C' : '#E7EFF9' }]}
         onPress={onSubmitFeedback}
         activeOpacity={0.8}
       >
@@ -53,11 +53,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#E7EFF9',
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 10,
     alignSelf: 'flex-start',
   },
-  ctaText: { fontSize: 13, fontWeight: '700', color: '#7C3AED' },
+  ctaText: { fontSize: 13, fontWeight: '700', color: '#345E94' },
 });

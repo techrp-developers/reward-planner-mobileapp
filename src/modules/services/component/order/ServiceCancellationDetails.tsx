@@ -36,7 +36,7 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceCancellationDetails'>;
 
-const PURPLE = '#8665FF';
+const NAVY = '#18365F';
 const PROMO_BANNER = require('../../assete/home/banner1.png');
 
 const formatDate = (value?: string | null) => {
@@ -269,7 +269,7 @@ export default function ServiceCancellationDetails() {
             service.image_url ? (
               <Image source={{ uri: service.image_url }} style={styles.productImage} />
             ) : (
-              <MaterialCommunityIcons name="file-document-outline" size={34} color={PURPLE} />
+              <MaterialCommunityIcons name="file-document-outline" size={34} color={NAVY} />
             )
           }
           title={service.service_name || 'Service'}
@@ -427,7 +427,7 @@ function Header({
         <MaterialCommunityIcons
           name="chat-outline"
           size={16}
-          color="#EC4899"
+          color="#345E94"
           style={styles.helpIcon}
         />
         <Text style={styles.helpText}>{translateUi('common:help')}</Text>
@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
   helpText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#EC4899',
+    color: '#345E94',
   },
   scroll: {
     padding: 16,
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: PURPLE,
+    borderColor: NAVY,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
@@ -565,7 +565,7 @@ const styles = StyleSheet.create({
   reorderText: {
     fontSize: 14,
     fontWeight: '700',
-    color: PURPLE,
+    color: NAVY,
   },
   centered: {
     flex: 1,
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
   retryBtn: {
     marginTop: 16,
     borderRadius: 10,
-    backgroundColor: PURPLE,
+    backgroundColor: NAVY,
     paddingHorizontal: 18,
     paddingVertical: 10,
   },
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
   },
   cancelledTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#EF4444',
     marginBottom: 12,
   },
@@ -646,7 +646,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 10,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#374151',
   },
   refundRow: {
@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
   refundAmount: {
     minWidth: 48,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#4B5563',
   },
   refundLabel: {
@@ -718,7 +718,7 @@ const styles = StyleSheet.create({
   },
   invoiceActionText: {
     fontSize: 12,
-    color: PURPLE,
+    color: NAVY,
     fontWeight: '700',
   },
   bannerWrap: {

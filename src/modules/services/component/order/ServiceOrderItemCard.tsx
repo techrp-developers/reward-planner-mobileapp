@@ -21,7 +21,7 @@ const STATUS_META: Record<string, { color: string; bg: string; label: string }> 
   payment_done:         { color: '#16A34A', bg: '#F0FDF4', label: 'Booking Confirmed' },
   pending_documents:    { color: '#D97706', bg: '#FFFBEB', label: 'Documents Pending' },
   documents_pending:    { color: '#D97706', bg: '#FFFBEB', label: 'Documents Pending' },
-  documents_uploaded:   { color: '#7C3AED', bg: '#EDE9FE', label: 'Documents Uploaded' },
+  documents_uploaded:   { color: '#345E94', bg: '#E7EFF9', label: 'Documents Uploaded' },
   in_progress:          { color: '#2563EB', bg: '#EFF6FF', label: 'In Progress' },
   completed:            { color: '#16A34A', bg: '#F0FDF4', label: 'Completed' },
   cancelled:            { color: '#DC2626', bg: '#FEF2F2', label: 'Cancelled' },
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   statusDot: { width: 5, height: 5, borderRadius: 2.5 },
   statusText: { fontSize: 11, fontWeight: '600' },
 
-  price: { fontSize: 14, fontWeight: '800', color: '#111827', marginLeft: 'auto' },
+  price: { fontSize: 14, fontWeight: '700', color: '#111827', marginLeft: 'auto' },
 
   ref: { fontSize: 11, color: '#9CA3AF' },
 

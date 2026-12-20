@@ -23,15 +23,6 @@ import { useServiceHome } from '../../hooks/useServiceHome';
 const CONTAINER_PADDING = 16;
 
 
-/** Figma card gradients (aqua, peach, lilac, mint, blush), cycled when the manager set no colour. */
-const OFFER_CARD_GRADIENTS: Array<[string, string]> = [
-  ['#E1FAFA', '#C9F3F6'],
-  ['#FFF0DB', '#FFE1C8'],
-  ['#F1EAFF', '#E2D6FF'],
-  ['#E6F8EC', '#CFF0DA'],
-  ['#FFE9F0', '#FFD6E3'],
-];
-const OFFER_CARD_PALETTE_DARK = ['#1F3640', '#3D3024', '#2E2840', '#22362A', '#3A2630'];
 const CUTOUT_SIZE = 22;
 
 type OfferCardProps = {
@@ -43,20 +34,16 @@ type OfferCardProps = {
 };
 
 /** Figma 04 coupon card: copy and price left, artwork right, full-width CTA. */
-export const ServiceOfferCard = memo(function ServiceOfferCard({ item, index, pageColor, onOpen }: OfferCardProps) {
+export const ServiceOfferCard = memo(function ServiceOfferCard({ item, pageColor, onOpen }: OfferCardProps) {
   const servicesTheme = useServicesTheme();
   const accent = useHomeAccent();
   const price = item.pricing ? getServicePriceDisplay(item.pricing) : null;
   const isEnquiry = item.pricing ? item.pricing.enquiry_only : item.cta_label === 'Enquire Now';
-  // Manager gradient → manager colour → Figma gradient for this position (stable per index).
-  const managerGradient = !servicesTheme.isDark && item.background ? [item.background.from, item.background.to] : null;
-  const fill = servicesTheme.isDark
-    ? OFFER_CARD_PALETTE_DARK[index % OFFER_CARD_PALETTE_DARK.length]
-    : item.background_color;
-  const gradient = managerGradient ?? (fill ? null : OFFER_CARD_GRADIENTS[index % OFFER_CARD_GRADIENTS.length]);
+  const gradient = !servicesTheme.isDark && item.background ? [item.background.from, item.background.to] : null;
+  const fill = servicesTheme.isDark ? servicesTheme.colors.surface : item.background_color || servicesTheme.colors.surfaceAlt;
   const ctaLabel = isEnquiry ? item.cta_label || 'Enquire Now' : item.cta_label || 'Book Now';
   // Manager-chosen colours can be dark; switch to light copy when that reads better.
-  const lightCopy = servicesTheme.isDark || prefersLightText(managerGradient ? item.background : item.background_color, HOME_COLORS.text);
+  const lightCopy = servicesTheme.isDark || prefersLightText(gradient ? item.background : item.background_color, HOME_COLORS.text);
   const titleColor = lightCopy ? '#F9FAFB' : HOME_COLORS.text;
   const mutedColor = lightCopy ? '#E4E4E7' : '#475467';
   const hasBadge = price?.kind === 'price' && Boolean(price.discountLabel);
@@ -138,7 +125,7 @@ export function ServiceOfferCardList({ items }: { items: HomeCardItem[] }) {
   return (
     <View style={offerStyles.list}>
       {items.map((item, index) => (
-        <ServiceOfferCard key={item.key} item={item} index={index} pageColor={isDark ? colors.surface : HOME_COLORS.canvas} onOpen={onOpen} />
+        <ServiceOfferCard key={item.key} item={item} index={index} pageColor={isDark ? colors.background : HOME_COLORS.canvas} onOpen={onOpen} />
       ))}
     </View>
   );
@@ -166,11 +153,11 @@ export default function MostBookedServices({ section }: Partial<DynamicProps> = 
 const offerStyles = StyleSheet.create({
   section: { marginTop: HOME_SECTION_GAP },
   list: { paddingHorizontal: CONTAINER_PADDING, gap: 14 },
-  outline: { borderRadius: 19 },
+  outline: { borderRadius: 15 },
   // Grows with longer titles or extra price lines; never a fixed height that clips.
   card: {
     minHeight: 160,
-    borderRadius: 18,
+    borderRadius: 14,
     paddingTop: 16,
     paddingHorizontal: 16,
     paddingBottom: 14,
@@ -186,10 +173,10 @@ const offerStyles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  badgeText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
+  badgeText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
   topRow: { flexDirection: 'row', alignItems: 'flex-start' },
   copy: { flex: 1, paddingRight: 10 },
-  title: { fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.2 },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: '700', letterSpacing: -0.2 },
   subtitle: { fontSize: 13, lineHeight: 18, marginTop: 4 },
   priceBlock: { marginTop: 10, gap: 4 },
   priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
@@ -201,7 +188,7 @@ const offerStyles = StyleSheet.create({
     paddingVertical: 3,
   },
   pricePillDark: { backgroundColor: 'rgba(255,255,255,0.08)' },
-  payable: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  payable: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
   payableLight: { color: '#3D0F4F' },
   payableDark: { color: '#F9FAFB' },
   enquiry: { marginTop: 10, fontSize: 15, fontWeight: '700' },

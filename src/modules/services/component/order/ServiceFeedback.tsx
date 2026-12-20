@@ -27,7 +27,7 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceFeedback'>;
 
-const PURPLE = '#7C3AED';
+const NAVY = '#345E94';
 const TRACK_STEPS = [1, 2, 3, 4, 5];
 
 const EXPERIENCE_LABELS = ['Very Poor', 'Poor', 'Average', 'Good', 'Excellent'];
@@ -137,7 +137,7 @@ export default function ServiceFeedback() {
             image_url ? (
               <Image source={{ uri: image_url }} style={styles.productImage} />
             ) : (
-              <MaterialCommunityIcons name="file-document-outline" size={34} color={PURPLE} />
+              <MaterialCommunityIcons name="file-document-outline" size={34} color={NAVY} />
             )
           }
           title={service_name || 'Service'}
@@ -483,8 +483,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   selectedLabel: {
-    color: PURPLE,
-    fontWeight: '900',
+    color: NAVY,
+    fontWeight: '700',
   },
   scaleTrackTouch: {
     paddingVertical: 10,
@@ -497,7 +497,7 @@ const styles = StyleSheet.create({
   },
   scaleFill: {
     height: 5,
-    backgroundColor: '#8665FF',
+    backgroundColor: '#18365F',
     borderRadius: 99,
   },
   scaleThumb: {
@@ -528,13 +528,13 @@ const styles = StyleSheet.create({
     marginRight: 13,
   },
   radioActive: {
-    borderColor: PURPLE,
+    borderColor: NAVY,
   },
   radioInner: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: PURPLE,
+    backgroundColor: NAVY,
   },
   optionText: {
     fontSize: 13,

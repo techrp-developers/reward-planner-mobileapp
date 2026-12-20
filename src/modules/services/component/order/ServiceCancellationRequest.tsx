@@ -29,7 +29,7 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceCancellationRequest'>;
 
-const PURPLE = '#7C3AED';
+const NAVY = '#345E94';
 
 export default function ServiceCancellationRequest() {
   const { t: translateUi } = useTranslation('common');
@@ -161,7 +161,7 @@ export default function ServiceCancellationRequest() {
                 image_url ? (
                   <Image source={{ uri: image_url }} style={styles.productImage} />
                 ) : (
-                  <MaterialCommunityIcons name="file-document-outline" size={34} color={PURPLE} />
+                  <MaterialCommunityIcons name="file-document-outline" size={34} color={NAVY} />
                 )
               }
               title={service_name || 'Service'}
@@ -209,7 +209,7 @@ export default function ServiceCancellationRequest() {
             image_url ? (
               <Image source={{ uri: image_url }} style={styles.productImage} />
             ) : (
-              <MaterialCommunityIcons name="file-document-outline" size={34} color={PURPLE} />
+              <MaterialCommunityIcons name="file-document-outline" size={34} color={NAVY} />
             )
           }
           title={service_name || 'Service'}
@@ -427,8 +427,8 @@ const styles = StyleSheet.create({
   },
   changeReasonText: {
     fontSize: 12,
-    color: PURPLE,
-    fontWeight: '900',
+    color: NAVY,
+    fontWeight: '700',
   },
   emptyReasonBox: {
     borderWidth: 1,
@@ -448,8 +448,8 @@ const styles = StyleSheet.create({
   },
   retryReasonsText: {
     fontSize: 13,
-    color: PURPLE,
-    fontWeight: '800',
+    color: NAVY,
+    fontWeight: '700',
   },
   commentBox: {
     marginTop: 16,
@@ -532,7 +532,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   confirmLinkText: {
-    color: '#8665FF',
+    color: '#18365F',
     fontSize: 14,
     fontWeight: '700',
   },

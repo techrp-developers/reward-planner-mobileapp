@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -11,12 +12,12 @@ export const HOME_PAGE_MARGIN = SERVICE_SPACE.page;
 export const HOME_SECTION_GAP = 24;
 export const HOME_GRID_GAP = SERVICE_SPACE.card;
 
-/** Service Home palette (Figma): white canvas, near-black headings, brand purple links. */
+/** Service Home palette (Figma): white canvas, near-black headings, navy actions. */
 export const HOME_COLORS = {
   canvas: '#FFFFFF',
   text: '#171923',
   muted: '#667085',
-  seeAll: '#8053D7',
+  seeAll: '#18365F',
   border: '#ECECF2',
   discount: '#E71946',
   success: '#16834C',
@@ -33,7 +34,7 @@ type Props = {
   onSeeAll?: (destination: HomeDestination, title: string) => void;
 };
 
-/** Title with an optional subtitle on the left; small purple "See All" text on the right when enabled. */
+/** Title with an optional subtitle on the left; a compact action on the right when enabled. */
 function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
   const { colors, isDark } = useServicesTheme();
   const destination = seeAll?.enabled ? seeAll.destination : null;
@@ -60,9 +61,10 @@ function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
           onPress={() => onSeeAll(destination, title)}
           accessibilityRole="button"
           accessibilityLabel={`See all ${title}`}
-          style={styles.seeAllButton}
+          style={[styles.seeAllButton, { backgroundColor: colors.button }]}
         >
-          <Text style={[styles.seeAll, { color: isDark ? colors.primary : HOME_COLORS.seeAll }]}>See All</Text>
+          <Text style={styles.seeAll}>See All</Text>
+          <MaterialCommunityIcons name="arrow-right" size={15} color="#FFFFFF" />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -81,9 +83,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   copy: { flex: 1 },
-  title: { fontSize: 17.5, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
+  title: { fontSize: 16, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
   subtitle: { fontSize: 12.5, lineHeight: 17, marginTop: 2 },
-  // Plain text link (no pill); the touch area comes from padding + hitSlop.
-  seeAllButton: { minHeight: 32, justifyContent: 'center', paddingLeft: 8 },
-  seeAll: { fontSize: 13, fontWeight: '600' },
+  seeAllButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 18, paddingHorizontal: 12 },
+  seeAll: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
 });

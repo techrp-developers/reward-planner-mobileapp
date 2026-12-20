@@ -62,7 +62,7 @@ import {
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceOrderDetail'>;
 
-const PURPLE = '#7C3AED';
+const NAVY = '#345E94';
 
 // ── Data transforms ──────────────────────────────────────────────────────────
 // Derives the header status from the individual service items rather than the
@@ -272,7 +272,7 @@ export default function ServiceOrderDetail() {
         order_id: payment.orderId,
         name: 'Reward Planners',
         description: `Service order ${parent_order_id}`,
-        theme: { color: PURPLE },
+        theme: { color: NAVY },
       });
 
       let verified = false;
@@ -459,8 +459,8 @@ export default function ServiceOrderDetail() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={['#7C3AED']}
-            tintColor="#7C3AED"
+            colors={['#345E94']}
+            tintColor="#345E94"
           />
         }
       >
@@ -469,7 +469,7 @@ export default function ServiceOrderDetail() {
             primaryImage ? (
               <Image source={{ uri: primaryImage }} style={styles.productImage} />
             ) : (
-              <MaterialCommunityIcons name="file-document-outline" size={34} color="#8665FF" />
+              <MaterialCommunityIcons name="file-document-outline" size={34} color="#18365F" />
             )
           }
           title={primaryTitle}
@@ -665,11 +665,11 @@ function OrderDocumentsCard({
 
   return (
     <View style={[styles.documentsCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
-      <View style={[styles.documentsIcon, { backgroundColor: servicesTheme.isDark ? '#18112A' : '#F0ECFF' }]}>
+      <View style={[styles.documentsIcon, { backgroundColor: servicesTheme.isDark ? '#141E2C' : '#E7EFF9' }]}>
         <MaterialCommunityIcons
           name={complete ? 'file-check-outline' : canUpload ? 'file-upload-outline' : 'file-lock-outline'}
           size={24}
-          color={complete ? '#16A34A' : PURPLE}
+          color={complete ? '#16A34A' : NAVY}
         />
       </View>
       <View style={styles.documentsCopy}>
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 12,
   },
-  documentsIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#F0ECFF', alignItems: 'center', justifyContent: 'center' },
+  documentsIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#E7EFF9', alignItems: 'center', justifyContent: 'center' },
   documentsCopy: { flex: 1, marginLeft: 12, marginRight: 8 },
   documentsTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
   documentsText: { fontSize: 12, color: '#6B7280', fontWeight: '500', marginTop: 3 },
@@ -822,15 +822,15 @@ const styles = StyleSheet.create({
   applicantRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   applicantText: { flex: 1, fontSize: 12, fontWeight: '600' },
   documentsDone: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#ECFDF3', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9 },
-  documentsDoneText: { fontSize: 10, color: '#16A34A', fontWeight: '800' },
-  uploadDocumentsButton: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: PURPLE, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 10 },
-  uploadDocumentsText: { fontSize: 11, color: '#FFF', fontWeight: '800' },
+  documentsDoneText: { fontSize: 10, color: '#16A34A', fontWeight: '700' },
+  uploadDocumentsButton: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: NAVY, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 10 },
+  uploadDocumentsText: { fontSize: 11, color: '#FFF', fontWeight: '700' },
   documentsLocked: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1F5F9', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9 },
-  documentsLockedText: { fontSize: 10, color: '#64748B', fontWeight: '800' },
+  documentsLockedText: { fontSize: 10, color: '#64748B', fontWeight: '700' },
   payCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1 },
   payNowButton: { minWidth: 82, minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#D97706', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10 },
   payNowButtonDisabled: { opacity: 0.65 },
-  payNowText: { fontSize: 11, color: '#FFFFFF', fontWeight: '800' },
+  payNowText: { fontSize: 11, color: '#FFFFFF', fontWeight: '700' },
   invoiceRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -878,7 +878,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   retryBtn: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#345E94',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 10,

@@ -99,9 +99,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   circleActive: {
-    backgroundColor: "#8665FF", 
-    borderColor: "#8665FF",
-    shadowColor: "#8665FF",
+    backgroundColor: "#18365F",
+    borderColor: "#18365F",
+    shadowColor: "#18365F",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 5,
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   labelCompleted: {
-    color: "#8665FF",
+    color: "#18365F",
   },
   connector: {
     position: "absolute",
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     zIndex: 0,
   },
   connectorCompleted: {
-    backgroundColor: "#8665FF",
+    backgroundColor: "#18365F",
   },
 });
 

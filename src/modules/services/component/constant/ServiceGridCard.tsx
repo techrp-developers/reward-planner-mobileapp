@@ -81,8 +81,8 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
           width: cardWidth,
           minHeight: calculations.cardMinHeight,
           borderRadius: SERVICE_RADIUS.card,
-          backgroundColor: servicesTheme.isDark ? servicesTheme.appTheme.card : '#FFFFFF',
-          borderColor: servicesTheme.isDark ? servicesTheme.appTheme.border : theme.border,
+          backgroundColor: servicesTheme.colors.surface,
+          borderColor: servicesTheme.colors.borderSoft,
         },
       ]}
     >
@@ -131,7 +131,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
             styles.title,
             {
               fontSize: calculations.fontSizeLabel,
-              color: servicesTheme.appTheme.text,
+              color: servicesTheme.colors.text,
             },
           ]}
           numberOfLines={2}
@@ -147,7 +147,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
               styles.ratingText,
               {
                 fontSize: calculations.fontSizeReview,
-                color: servicesTheme.appTheme.secondaryText,
+                color: servicesTheme.colors.muted,
               },
             ]}
             numberOfLines={1}
@@ -175,7 +175,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
                 styles.oldPrice,
                 {
                   fontSize: calculations.fontSizePrice,
-                  color: servicesTheme.appTheme.secondaryText,
+                  color: servicesTheme.colors.muted,
                 },
               ]}
               numberOfLines={1}

@@ -31,13 +31,6 @@ const fallbackImage = require('../../assete/service/PackBanner.png');
 
 type BundleSectionProps = { section: SectionOf<'bundle_horizontal_cards'> };
 
-/** Soft pack gradients (lilac, peach, aqua, mint), cycled when the manager set no colour. */
-const PACK_GRADIENTS: Array<[string, string]> = [
-  ['#F3EEFF', '#E3D8FF'],
-  ['#FFF3E3', '#FFE2C6'],
-  ['#E6F8FA', '#CDEFF4'],
-  ['#EAF8EF', '#D4F0DE'],
-];
 
 const BundlePackCard = ({
   item,
@@ -138,7 +131,7 @@ const BundlePackCard = ({
       {flat ? (
         <View style={[dynamicStyles.card, { backgroundColor: flat }]}>{body}</View>
       ) : (
-        <LinearGradient colors={PACK_GRADIENTS[index % PACK_GRADIENTS.length]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={dynamicStyles.card}>
+        <LinearGradient colors={theme.headerGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={dynamicStyles.card}>
           {body}
         </LinearGradient>
       )}
@@ -191,7 +184,7 @@ const dynamicStyles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   copy: { flex: 1 },
   label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4, marginBottom: 2 },
-  title: { fontSize: 16.5, lineHeight: 21, fontWeight: '800' },
+  title: { fontSize: 16.5, lineHeight: 21, fontWeight: '700' },
   count: { fontSize: 12.5, lineHeight: 17, marginTop: 3 },
   art: { width: 72, height: 64 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 },
@@ -204,8 +197,8 @@ const dynamicStyles = StyleSheet.create({
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   individual: { fontSize: 12.5, textDecorationLine: 'line-through' },
   badge: { backgroundColor: HOME_COLORS.discount, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1 },
-  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
-  price: { fontSize: 18.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  price: { fontSize: 18.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
   pricePrefix: { fontSize: 12.5, fontWeight: '600' },
   basis: { fontSize: 11, marginTop: 1 },
   enquiry: { fontSize: 14, fontWeight: '700' },
@@ -469,7 +462,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 16,
     lineHeight: 20,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   cardDesc: {
     fontSize: 12.5,
@@ -517,7 +510,7 @@ const styles = StyleSheet.create({
   },
   bundlePrice: {
     fontSize: 19,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   bundleOldPrice: {
     fontSize: 13,

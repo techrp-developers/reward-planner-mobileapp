@@ -56,7 +56,7 @@ function StateMessage({ text, onRetry }: { text: string; onRetry?: () => void })
       {onRetry ? (
         <TouchableOpacity
           onPress={onRetry}
-          style={[styles.retry, { backgroundColor: colors.primary }]}
+          style={[styles.retry, { backgroundColor: colors.button }]}
           accessibilityRole="button"
         >
           <Text style={styles.retryText}>Retry</Text>

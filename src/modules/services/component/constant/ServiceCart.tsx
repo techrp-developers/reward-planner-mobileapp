@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     subText: { color: '#6B7280', lineHeight: 20, marginBottom: 22, fontSize: 13.5 },
     primaryButtonShadow: {
         borderRadius: 14, marginBottom: 12,
-        shadowColor: '#5B47A3', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 14, elevation: 5,
+        shadowColor: '#18365F', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 14, elevation: 5,
     },
     enquiryButtonSpacing: { marginTop: 10 },
     primaryButton: {
@@ -251,12 +251,12 @@ const styles = StyleSheet.create({
     buttonText: { color: '#FFF', fontSize: 17, fontWeight: '700' },
     outlineButtonBorder: {
         height: 54, borderRadius: 14, padding: 1.5,
-        backgroundColor: '#8665FF', // Fallback for the border gradient logic
+        backgroundColor: '#18365F', // Fallback for the border gradient logic
     },
     outlineButtonInner: {
         flex: 1, backgroundColor: '#FFF', borderRadius: 13, justifyContent: 'center', alignItems: 'center',
     },
-    outlineButtonText: { color: '#8665FF', fontSize: 16, fontWeight: 'bold' },
+    outlineButtonText: { color: '#18365F', fontSize: 16, fontWeight: 'bold' },
     ratingText: {
         fontSize: 14,
         fontWeight: '700',

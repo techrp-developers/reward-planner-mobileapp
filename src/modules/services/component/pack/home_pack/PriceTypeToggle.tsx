@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { useServicesTheme } from '../../../utils/useServicesTheme';
 
 interface Props {
   value: 'bundle' | 'individual';
@@ -8,80 +8,30 @@ interface Props {
 }
 
 const PriceTypeToggle: React.FC<Props> = ({ value, onChange }) => {
+  const { colors } = useServicesTheme();
   return (
-    <View style={styles.container}>
-      {value === 'bundle' ? (
-        <LinearGradient
-          colors={['#8665FF', '#5B47A3']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.activeBtn}
-        >
-          <Text style={styles.activeText}>Bundle Price</Text>
-        </LinearGradient>
-      ) : (
+    <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.divider }]}>
+      {(['bundle', 'individual'] as const).map(mode => (
         <TouchableOpacity
-          style={styles.inactiveBtn}
-          onPress={() => onChange('bundle')}
+          key={mode}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: mode === value }}
+          style={[styles.option, mode === value && { backgroundColor: colors.button }]}
+          onPress={() => onChange(mode)}
         >
-          <Text style={styles.inactiveText}>Bundle Price</Text>
+          <Text style={[styles.label, { color: mode === value ? '#FFFFFF' : colors.text }]}>
+            {mode === 'bundle' ? 'Bundle Price' : 'Individual Price'}
+          </Text>
         </TouchableOpacity>
-      )}
-
-      {value === 'individual' ? (
-        <LinearGradient
-          colors={['#8665FF', '#5B47A3']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.activeBtn}
-        >
-          <Text style={styles.activeText}>Individual Price</Text>
-        </LinearGradient>
-      ) : (
-        <TouchableOpacity
-          style={styles.inactiveBtn}
-          onPress={() => onChange('individual')}
-        >
-          <Text style={styles.inactiveText}>Individual Price</Text>
-        </TouchableOpacity>
-      )}
+      ))}
     </View>
   );
 };
 
 export default PriceTypeToggle;
+
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: '#F2F2F2',
-    borderRadius: 24,
-    flexDirection: 'row',
-    padding: 4,
-    marginHorizontal: 16,
-    marginTop: 12,
-  },
-
-  activeBtn: {
-    flex: 1,
-    borderRadius: 20,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-
-  inactiveBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-
-  activeText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-    fontSize: 13,
-  },
-
-  inactiveText: {
-    color: '#6B7280',
-    fontSize: 13,
-    fontWeight: '500',
-  },
+  container: { flexDirection: 'row', marginHorizontal: 16, marginTop: 16, padding: 4, borderWidth: 1, borderRadius: 28 },
+  option: { flex: 1, minHeight: 44, padding: 6, justifyContent: 'center', borderRadius: 23 },
+  label: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
 });

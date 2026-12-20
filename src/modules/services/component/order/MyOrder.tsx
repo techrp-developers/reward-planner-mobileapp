@@ -62,14 +62,13 @@ const STATUS_META: Record<string, { color: string; label: string }> = {
   payment_done: { color: "#16A34A", label: "Booking Confirmed" },
   documents_pending: { color: "#D97706", label: "Documents Pending" },
   pending_documents: { color: "#D97706", label: "Documents Pending" },
-  documents_uploaded: { color: "#7C3AED", label: "Documents Uploaded" },
+  documents_uploaded: { color: "#416BA8", label: "Documents Uploaded" },
   in_progress: { color: "#2563EB", label: "In Progress" },
   completed: { color: "#16A34A", label: "Completed" },
   cancelled: { color: "#DC2626", label: "Cancelled" },
 };
 
-const PURPLE = "#8665FF";
-const GREEN = "#0D862E";
+const NAVY = "#18365F";
 type ServicesTheme = ReturnType<typeof useServicesTheme>;
 
 const toTitleCase = (value?: string) => {
@@ -225,7 +224,7 @@ function ServiceOrderRow({
 
   return (
     <TouchableOpacity activeOpacity={0.82} onPress={onPress}>
-      <View style={[styles.orderCard, { backgroundColor: servicesTheme.colors.surface }]}>
+      <View style={[styles.orderCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.borderSoft }]}>
         <View style={[styles.imageWrap, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
           {image ? (
             <Image source={{ uri: image }} style={styles.orderImage} />
@@ -240,14 +239,11 @@ function ServiceOrderRow({
         </View>
 
         <View style={styles.orderCenter}>
-          <Text style={[styles.statusText, { color: meta.color }]} numberOfLines={1}>
+          <Text style={[styles.statusText, { color: order.status === "documents_uploaded" ? servicesTheme.colors.primary : meta.color }]} numberOfLines={1}>
             {meta.label.toUpperCase()}
           </Text>
           <View style={styles.titleRow}>
-            <Text style={[styles.brandText, { color: servicesTheme.colors.textStrong }]} numberOfLines={1}>
-              Service
-            </Text>
-            <Text style={[styles.productText, { color: servicesTheme.colors.muted }]} numberOfLines={1}>
+            <Text style={[styles.brandText, { color: servicesTheme.colors.textStrong }]} numberOfLines={2}>
               {title}
             </Text>
           </View>
@@ -259,26 +255,26 @@ function ServiceOrderRow({
               {[formatDisplayDate(order.created_at), subtitle].filter(Boolean).join(" | ")}
             </Text>
           </View>
-          <Text style={styles.actionText}>
+          <Text style={[styles.actionText, { color: servicesTheme.colors.primary }]}>
             {Number(order.offer_item_count) > 0 ? `${order.offer_item_count} on offer · ` : ''}
             View Order
           </Text>
         </View>
 
         <View style={styles.orderRight}>
-          <Text style={styles.priceText}>
+          <Text style={[styles.priceText, { color: servicesTheme.colors.textStrong }]}>
             {"\u20B9"}{Number(order.total_amount || 0).toLocaleString("en-IN")}
           </Text>
           {coins > 0 ? (
             <View style={styles.coinRow}>
               <Coin width={13} height={13} />
-              <Text style={styles.coinText}>+{coins}</Text>
+              <Text style={[styles.coinText, { color: servicesTheme.colors.primary }]}>+{coins}</Text>
             </View>
           ) : null}
           <MaterialCommunityIcons name="chevron-right" size={24} color={servicesTheme.colors.subtle} />
         </View>
       </View>
-      <View style={[styles.divider, { backgroundColor: servicesTheme.colors.divider }]} />
+
     </TouchableOpacity>
   );
 }
@@ -529,22 +525,22 @@ export default function MyOrder() {
       </View>
 
       <View style={styles.statsRow}>
-        <LinearGradient colors={servicesTheme.isDark ? ["#132016", "#111113"] : ["#EFFFF4", "#DDFFE8"]} style={[styles.statCard, { borderColor: servicesTheme.colors.border }]}>
-          <Text style={styles.statLabel}>RP Points Earned Till Date:</Text>
+        <View style={[styles.statCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.borderSoft }]}>
+          <Text style={[styles.statLabel, { color: servicesTheme.colors.muted }]}>RP points earned</Text>
           <View style={styles.statValueRow}>
             <Coin width={22} height={22} />
-            <Text style={styles.statValue}>
+            <Text style={[styles.statValue, { color: servicesTheme.colors.textStrong }]}>
               {summary.totalCoinsEarned.toLocaleString("en-IN")}
             </Text>
           </View>
-        </LinearGradient>
+        </View>
 
-        <LinearGradient colors={servicesTheme.isDark ? ["#132016", "#111113"] : ["#EFFFF4", "#DDFFE8"]} style={[styles.statCard, { borderColor: servicesTheme.colors.border }]}>
-          <Text style={styles.statLabel}>Total Savings Till Date:</Text>
-          <Text style={[styles.statValue, styles.savingsText]}>
+        <View style={[styles.statCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.borderSoft }]}>
+          <Text style={[styles.statLabel, { color: servicesTheme.colors.muted }]}>Total savings</Text>
+          <Text style={[styles.statValue, { color: servicesTheme.colors.textStrong }]}>
             {"\u20B9"}{summary.totalSavings.toLocaleString("en-IN")}
           </Text>
-        </LinearGradient>
+        </View>
       </View>
     </View>
   );
@@ -552,7 +548,7 @@ export default function MyOrder() {
   const renderEmpty = () => {
     if (loading) {
       return (
-        <ActivityIndicator size="large" color={GREEN} style={styles.loadingIndicator} />
+        <ActivityIndicator size="large" color={servicesTheme.colors.primary} style={styles.loadingIndicator} />
       );
     }
 
@@ -589,10 +585,10 @@ export default function MyOrder() {
           <MaterialCommunityIcons
             name="chat-outline"
             size={16}
-            color="#EC4899"
+            color={servicesTheme.colors.primary}
             style={styles.helpIcon}
           />
-          <Text style={styles.helpText}>{translateUi('common:help')}</Text>
+          <Text style={[styles.helpText, { color: servicesTheme.colors.primary }]}>{translateUi('common:help')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -618,7 +614,7 @@ export default function MyOrder() {
         onEndReachedThreshold={0.3}
         ListFooterComponent={
           loadingMore ? (
-            <ActivityIndicator size="small" color={GREEN} style={styles.footerLoader} />
+            <ActivityIndicator size="small" color={servicesTheme.colors.primary} style={styles.footerLoader} />
           ) : orders.length > 0 && page >= totalPages ? (
             <Text style={[styles.noMoreText, { color: servicesTheme.colors.muted }]}>No More Orders</Text>
           ) : null
@@ -684,7 +680,7 @@ const styles = StyleSheet.create({
   helpText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#EC4899",
+    color: "#345E94",
   },
   listContent: {
     paddingHorizontal: 16,
@@ -767,13 +763,13 @@ const styles = StyleSheet.create({
     borderColor: "#E6E6E6",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: Platform.OS === "ios" ? 140 : 96,
+    minHeight: 78,
+    paddingVertical: 12,
     paddingHorizontal: 10,
   },
   statLabel: {
     fontSize: 12,
     fontWeight: Platform.OS === "ios" ? "700" : "600",
-    color: GREEN,
     marginBottom: 10,
     textAlign: "center",
     lineHeight: Platform.OS === "ios" ? 18 : 16,
@@ -785,15 +781,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statValue: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "700",
-    color: GREEN,
-  },
-  savingsText: {
-    borderBottomWidth: 1,
-    borderBottomColor: GREEN,
   },
   orderCard: {
+    marginHorizontal: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderRadius: 14,
     flexDirection: "row",
     padding: 14,
     backgroundColor: "#FFFFFF",
@@ -820,13 +815,13 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: PURPLE,
+    backgroundColor: NAVY,
     paddingHorizontal: 4,
   },
   extraBadgeText: {
     color: "#FFFFFF",
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   orderCenter: {
     flex: 1,
@@ -846,12 +841,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#111827",
     fontWeight: "700",
-  },
-  productText: {
-    flex: 1,
-    fontSize: 13,
-    color: "#6B7280",
-    fontWeight: "400",
   },
   metaWrap: {
     marginBottom: 4,
@@ -886,12 +875,7 @@ const styles = StyleSheet.create({
   coinText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#EC4899",
-  },
-  divider: {
-    height: 1,
-    backgroundColor: "#E5E7EB",
-    marginLeft: 82,
+    color: "#345E94",
   },
   loadingIndicator: {
     marginTop: 40,
@@ -921,7 +905,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   retryBtn: {
-    backgroundColor: PURPLE,
+    backgroundColor: NAVY,
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 10,
@@ -956,7 +940,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "700",
     color: "#1A1A1A",
   },
   resetText: {
@@ -1008,7 +992,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginTop: 10,
-    shadowColor: "#5B47A3",
+    shadowColor: "#18365F",
     shadowOpacity: 0.3,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
@@ -1016,7 +1000,7 @@ const styles = StyleSheet.create({
   },
   applyBtnText: {
     color: "#FFFFFF",
-    fontWeight: "800",
+    fontWeight: "700",
     fontSize: 16,
   },
 });
