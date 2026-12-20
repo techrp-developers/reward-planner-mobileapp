@@ -6,8 +6,12 @@ import NoInternetScreen from './NoInternet';
 
 interface Props { children: ReactNode; }
 
+// Set to true (dev builds only) to preview the offline screen without turning off the network.
+const PREVIEW_OFFLINE_SCREEN = false;
+
 export default function NetworkGuard({ children }: Props) {
-  const { isConnected } = useNetworkStatus();
+  const { isConnected: networkConnected } = useNetworkStatus();
+  const isConnected = networkConnected && !(__DEV__ && PREVIEW_OFFLINE_SCREEN);
   const { theme } = useAppTheme();
 
   // Preserve navigation and dashboard state across lock-screen network changes.
