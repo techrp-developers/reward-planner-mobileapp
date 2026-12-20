@@ -35,10 +35,23 @@ import DashboardHeader from '../header/DashboardHeader';
 import RadialTargetGauge from './RadialTargetGauge';
 import FitnessMetricGrid from './FitnessMetricGrid';
 import SlideToExplore from './SlideToExplore';
+import HighlightsSection from '../birthday/HighlightsSection';
+import type { HighlightItem } from '../birthday/types';
 import {
   computeDashboardFitnessMetrics,
   DEFAULT_GOAL_STEPS,
 } from './fitnessMetrics';
+
+// Placeholder slides so the highlights block can be reviewed before it is wired to the backend.
+// Birthdays and HR announcements are mixed in one carousel; an empty list hides the block.
+// Set SHOW_DUMMY_HIGHLIGHTS to false (or replace with real data) when going live.
+const SHOW_DUMMY_HIGHLIGHTS = true;
+const DUMMY_HIGHLIGHTS: HighlightItem[] = [
+  { kind: 'birthday', employee: { id: 'demo-1', name: 'Priya Sharma', designation: 'Product Designer', department: 'Design', photo: null, message: 'Wishing you a fantastic year ahead!' } },
+  { kind: 'announcement', announcement: { id: 'ann-1', tag: 'HR Announcement', icon: 'bullhorn-outline', date: 'Today', title: 'Open enrolment for health insurance is live', body: 'Review your cover and add dependants before 30 June. Reach out to HR for any questions.' } },
+  { kind: 'birthday', employee: { id: 'demo-2', name: 'Rahul Verma', designation: 'Software Engineer', department: 'Engineering', photo: null, message: 'Have a great birthday!' } },
+  { kind: 'announcement', announcement: { id: 'ann-2', tag: 'Policy update', icon: 'file-document-outline', date: 'Yesterday', title: 'Revised work-from-home policy', body: 'Hybrid days are now Tuesday to Thursday. The updated policy is available on the HR portal.' } },
+];
 
 const DASHBOARD_HEADER_CACHE_TTL_MS = 10 * 60 * 1000;
 const STEP_REFRESH_INTERVAL_MS = 30 * 1000;
@@ -418,6 +431,8 @@ function Dashbord() {
         <View style={styles.topSection}>
           <StatusTray variant="minimal" />
         </View>
+
+        {SHOW_DUMMY_HIGHLIGHTS ? <HighlightsSection items={DUMMY_HIGHLIGHTS} /> : null}
 
         <View style={styles.gaugeSection}>
           <RadialTargetGauge
