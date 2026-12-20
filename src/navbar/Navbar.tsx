@@ -3,6 +3,7 @@ import type { TranslationKey } from '../i18n/resources';
 import BusBookingIcon from '../assets/sampleImages/Bus_Booking.svg';
 import React from "react";
 import {
+  DeviceEventEmitter,
   View,
   Text,
   StyleSheet,
@@ -744,7 +745,9 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
   );
 
   const handleSearchPress = React.useCallback(() => {
-    if (activeTab === "Services") {
+    if (activeTab === "DineOut") {
+      DeviceEventEmitter.emit("busBooking:openCitySearch");
+    } else if (activeTab === "Services") {
       navigateToScreen("ServiceSearch");
     } else if (activeTab === "Payments") {
       (navigation as any).navigate("Home", {

@@ -6,6 +6,7 @@ import React from "react";
 
 import {
   ActivityIndicator,
+  DeviceEventEmitter,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
@@ -353,7 +354,7 @@ const [popularRoutes, setPopularRoutes] =
     });
   };
 
-const openCityPicker = (
+const openCityPicker = React.useCallback((
   type: "from" | "to"
 ) => {
   console.log("[BusBooking][Home] Open city picker", {
@@ -369,7 +370,17 @@ const openCityPicker = (
   setCityResults([]);
 
   setCityModalVisible(true);
-};
+}, []);
+
+useFocusEffect(
+  React.useCallback(() => {
+    const subscription = DeviceEventEmitter.addListener("busBooking:openCitySearch", () => {
+      bookingScrollRef.current?.scrollTo({ y: 0, animated: false });
+      openCityPicker(fromCity && !toCity ? "to" : "from");
+    });
+    return () => subscription.remove();
+  }, [fromCity, toCity, openCityPicker])
+);
 
 const handleCitySearch = async (
   text: string

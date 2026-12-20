@@ -70,7 +70,7 @@ type SeatItem = {
 
 
 const getFareValue = (price: string) => Number(price.replace(/[^\d]/g, "")) || 0;
-const formatSeatFareLabel = (fare?: number) => `Rs ${Number(fare || 0).toFixed(0)}/-`;
+const formatSeatFareLabel = (fare?: number) => `\u20B9${Number(fare || 0).toFixed(0)}`;
 
 const getApiSeatFare = (
   seat: SeatLayoutSeat
@@ -1271,7 +1271,7 @@ switch (seat.status) {
       ) : null}
 
         <View style={styles.summaryRow}>
-          <View>
+          <View style={styles.fareColumn}>
             <Text style={styles.summaryTitle}>{bus.departure} - {bus.arrival}</Text>
             <Text style={styles.summaryMeta}>{bus.duration} - {bus.price}</Text>
           </View>
@@ -1361,13 +1361,13 @@ switch (seat.status) {
                                   seat,
                                   selectedSeats.includes(seat.label)
                                 )}
-                                {!seat.spacer ? (
-                                  <Text
-                                    style={styles.seatFareText}
-                                  >
-                                      {formatSeatFareLabel(seat.fare || startingFare)}
-                                    </Text>
-                                  ) : null}
+                                <Text
+                                  style={styles.seatFareText}
+                                  numberOfLines={1}
+                                  adjustsFontSizeToFit
+                                >
+                                  {formatSeatFareLabel(seat.fare || startingFare)}
+                                </Text>
                                 </TouchableOpacity>
                               )}
                             </React.Fragment>
@@ -1464,9 +1464,9 @@ switch (seat.status) {
       </ScrollView>
 
       <View style={styles.bottomBar}>
-        <View>
+        <View style={styles.fareColumn}>
           <Text style={styles.bottomLabel}>TOTAL FARE</Text>
-          <Text style={styles.bottomFare}>
+          <Text style={styles.bottomFare} numberOfLines={1} adjustsFontSizeToFit>
           Rs {
   selectedSeats.length === 0
 
@@ -1705,7 +1705,8 @@ const useStyles = createBusStyles(palette => StyleSheet.create({
   },
   seatPanel: {
     alignSelf: "center",
-    width: 330,
+    width: "100%",
+    maxWidth: 330,
     marginTop: 12,
     borderRadius: 22,
     backgroundColor: palette.surface,
@@ -1716,7 +1717,8 @@ const useStyles = createBusStyles(palette => StyleSheet.create({
     paddingBottom: 24,
   },
   seatPanelSeater: {
-    width: 330,
+    width: "100%",
+    maxWidth: 330,
     marginTop: 12,
     paddingHorizontal: 16,
     paddingTop: 16,
@@ -1777,13 +1779,15 @@ const useStyles = createBusStyles(palette => StyleSheet.create({
   },
   seatItem: {
     width: 52,
-    height: 90,
+    minHeight: 114,
+    paddingBottom: 8,
     alignItems: "center",
     justifyContent: "flex-start",
   },
   seatItemEmpty: {
     width: 52,
-    height: 90,
+    minHeight: 114,
+    paddingBottom: 8,
   },
   seatItemSeater: {
     width: 48,
@@ -1834,7 +1838,9 @@ const useStyles = createBusStyles(palette => StyleSheet.create({
     color: palette.onAction,
   },
   seatFareText: {
-    marginTop: 1,
+    width: "100%",
+    textAlign: "center",
+    marginTop: 3,
     color: palette.secondary,
     fontSize: 12,
     fontWeight: "500",
@@ -1910,6 +1916,10 @@ const useStyles = createBusStyles(palette => StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  fareColumn: {
+    flex: 1,
+    marginRight: 8,
+  },
   bottomLabel: {
     color: palette.muted,
     fontSize: 12,
@@ -1918,11 +1928,12 @@ const useStyles = createBusStyles(palette => StyleSheet.create({
   bottomFare: {
     marginTop: 4,
     color: palette.ink,
-    fontSize: 20 / 1.5,
+    fontSize: 16,
     fontWeight: "700",
   },
   continueButtonWrap: {
-    minWidth: 170,
+    width: "54%",
+    maxWidth: 190,
   },
   continueButton: {
     height: 48,

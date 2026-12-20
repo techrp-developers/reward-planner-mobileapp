@@ -345,6 +345,8 @@ const SORT_LABELS: Record<BusSortId, string> = {
   rating: "Rating",
 };
 
+const BUSES_PER_PAGE = 10;
+
 export default function BusListingScreen() {
   const { styles, palette } = useStyles();
   const { t: translateUi } = useTranslation('common');
@@ -444,6 +446,20 @@ console.log(
 
     return sortBusListing(filtered, sortId);
   }, [allBuses, selectedFilter, selectedFiltersList, sortId]);
+
+  const resultsRef = React.useRef<ScrollView>(null);
+  const [page, setPage] = React.useState(1);
+  const pageCount = Math.ceil(listingBuses.length / BUSES_PER_PAGE);
+  const start = (page - 1) * BUSES_PER_PAGE;
+  const visibleBuses = listingBuses.slice(start, start + BUSES_PER_PAGE);
+
+  React.useLayoutEffect(() => {
+    setPage(1);
+  }, [listingBuses]);
+
+  React.useLayoutEffect(() => {
+    resultsRef.current?.scrollTo({ y: 0, animated: false });
+  }, [page, listingBuses]);
 
   const routeTitle = `${sourceCity} -> ${destinationCity}`;
 
@@ -708,6 +724,7 @@ const handleOpenSeatSelection =
       </View>
 
       <ScrollView
+        ref={resultsRef}
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -769,7 +786,7 @@ const handleOpenSeatSelection =
             </View>
           ) : null}
 
-          {listingBuses.map((item) => {
+          {visibleBuses.map((item) => {
             const isHighlighted = selectedBusId === item.id;
 
             return (
@@ -946,6 +963,29 @@ item.id ? (
             );
           })}
         </View>
+        {pageCount > 1 && (
+          <View style={styles.pagination}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={page === 1}
+              onPress={() => setPage(page - 1)}
+              style={[styles.pageButton, page === 1 && styles.pageDisabled]}
+            >
+              <Text style={styles.pageLabel}>{translateUi('common:previous')}</Text>
+            </TouchableOpacity>
+            <Text style={styles.pageCount} accessibilityLiveRegion="polite">
+              {page} / {pageCount}
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={page === pageCount}
+              onPress={() => setPage(page + 1)}
+              style={[styles.pageButton, page === pageCount && styles.pageDisabled]}
+            >
+              <Text style={styles.pageLabel}>{translateUi('common:next')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
       <BusBookingStatusPopup
         visible={popup.visible}
@@ -960,6 +1000,27 @@ item.id ? (
 }
 
 const useStyles = createBusStyles(palette => StyleSheet.create({
+  pagination: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 16,
+    marginVertical: 16,
+    paddingHorizontal: 14,
+  },
+  pageButton: {
+    flex: 1,
+    maxWidth: 124,
+    minHeight: 44,
+    borderRadius: 24,
+    backgroundColor: palette.actionFill,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 8,
+  },
+  pageDisabled: { backgroundColor: palette.disabled },
+  pageLabel: { fontSize: 13, fontWeight: "600", color: palette.onAction },
+  pageCount: { fontSize: 14, fontWeight: "600", color: palette.ink },
   safeArea: {
     flex: 1,
     backgroundColor: palette.canvas,
