@@ -1,4 +1,3 @@
-import ChatSky from '../components/ChatSky';
 import appI18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -454,12 +453,10 @@ export default function ChatConversationScreen() {
   const outgoing = isDark && selectedTheme.darkAccent ? selectedTheme.darkAccent : selectedTheme.accent;
   const canvas = isDark ? selectedTheme.darkBackground : selectedTheme.lightBackground;
   const incoming = isDark ? selectedTheme.darkOtherBubble : selectedTheme.lightOtherBubble;
-  // Classic theme in light mode: navy canvas with light bubbles (lavender = mine).
-  const classicLight = !isDark && selectedTheme.key === 'default';
-  const onCanvas = isDark || classicLight ? '#FFFFFF' : theme.text;
-  const onCanvasMuted = classicLight ? '#AEB9CC' : theme.secondaryText;
-  const mineText = classicLight ? '#2A2150' : '#FFF';
-  const mineMeta = classicLight ? 'rgba(42,33,80,.6)' : 'rgba(255,255,255,.72)';
+  const onCanvas = theme.text;
+  const onCanvasMuted = theme.secondaryText;
+  const mineText = '#FFF';
+  const mineMeta = 'rgba(255,255,255,.72)';
   const changeTheme = async (nextTheme: ChatThemeKey) => {
     if (nextTheme === chatThemeKey || themeSaving) return;
     const previous = chatThemeKey;
@@ -481,14 +478,13 @@ export default function ChatConversationScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={0}
     >
-      {classicLight && <ChatSky />}
       <View
         style={[
           styles.header,
           {
             paddingTop: insets.top + 7,
             borderBottomColor: theme.border,
-            backgroundColor: classicLight ? 'transparent' : canvas,
+            backgroundColor: canvas,
           },
         ]}
       >
@@ -601,7 +597,7 @@ export default function ChatConversationScreen() {
                   ]}
                 >
                   {showName ? (
-                    <Text style={[styles.sender, { color: classicLight ? onCanvasMuted : theme.avatarText }]}>
+                    <Text style={[styles.sender, { color: theme.avatarText }]}>
                       {item.sender_name}
                     </Text>
                   ) : null}
@@ -611,7 +607,6 @@ export default function ChatConversationScreen() {
                     accessibilityHint={mine && !item.deleted_at ? 'Long press to delete' : undefined}
                     style={[
                       styles.bubble,
-                      classicLight && (mine ? styles.sentCorner : styles.receivedCorner),
                       item.message_type === 'image' && !item.deleted_at && styles.imageBubble,
                       mine
                         ? [styles.mine, { backgroundColor: outgoing }]
@@ -635,7 +630,7 @@ export default function ChatConversationScreen() {
                         onPress={() => Linking.openURL(item.attachment_url!)}
                         onLongPress={mine ? () => confirmDelete(item) : undefined}
                       >
-                        <View style={[styles.fileIcon, { backgroundColor: mine ? (classicLight ? 'rgba(42,33,80,0.1)' : 'rgba(255,255,255,0.16)') : (classicLight ? '#EFF2F6' : canvas) }]}>
+                        <View style={[styles.fileIcon, { backgroundColor: mine ? 'rgba(255,255,255,0.16)' : canvas }]}>
                           <MaterialCommunityIcons name="file-document-outline" size={22} color={foreground} />
                         </View>
                         <View style={styles.fileText}>
@@ -660,7 +655,7 @@ export default function ChatConversationScreen() {
                     ) : item.message_type === 'poll' && item.poll ? (
                       <PollBubble
                         poll={item.poll}
-                        mine={mine && !classicLight}
+                        mine={mine}
                         textColor={foreground}
                         onVote={optionId =>
                           votePoll(
@@ -693,7 +688,7 @@ export default function ChatConversationScreen() {
                           name={item.is_read ? 'check-all' : 'check'}
                           size={15}
                           color={
-                            item.is_read ? (classicLight ? '#0E9FB8' : '#67E8F9') : mineMeta
+                            item.is_read ? '#67E8F9' : mineMeta
                           }
                         />
                       ) : null}
@@ -722,7 +717,7 @@ export default function ChatConversationScreen() {
           styles.composerWrap,
           {
             paddingBottom: keyboardUp ? 8 : Math.max(insets.bottom, 8),
-            backgroundColor: classicLight ? '#FFFFFF' : 'transparent',
+            backgroundColor: 'transparent',
           },
         ]}
       >
@@ -775,7 +770,7 @@ export default function ChatConversationScreen() {
             disabled={!text.trim() || sending}
             style={[
               styles.send,
-              { backgroundColor: text.trim() ? (classicLight ? '#2BB3A8' : outgoing) : 'transparent' },
+              { backgroundColor: text.trim() ? outgoing : 'transparent' },
             ]}
           >
             {sending ? (
@@ -876,8 +871,6 @@ const styles = StyleSheet.create({
   mineWrap: { alignItems: 'flex-end' },
   theirWrap: { alignItems: 'flex-start' },
   sender: { fontSize: 11, fontWeight: '700', marginLeft: 9, marginBottom: 2 },
-  sentCorner: { borderTopRightRadius: 3 },
-  receivedCorner: { borderTopLeftRadius: 3 },
   bubble: {
     borderRadius: 20,
     paddingHorizontal: 15,
