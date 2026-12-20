@@ -235,7 +235,7 @@ function BottomTabs({
   const barBackgroundColor = fitness && isDark ? "#10171F" : isDark ? "#181818" : "#FFFFFF";
   const barBorderColor = isDark ? "#333333" : "rgba(17,24,39,0.08)";
   const activeLabelColor = activeMode === "DineOut"
-    ? (isDark ? "#FF6479" : "#C8102E")
+    ? (isDark ? "#D9798F" : "#800020")
     : activeMode === "Services" ? (isDark ? "#A8C9F8" : "#18365F") : strongColor;
   const dashboardPillBackground = isDark ? "rgba(11,0,24,0.82)" : "rgba(255,255,255,0.82)";
   const dashboardPillBorder = isDark ? "rgba(255,255,255,0.12)" : "rgba(75,0,130,0.1)";
