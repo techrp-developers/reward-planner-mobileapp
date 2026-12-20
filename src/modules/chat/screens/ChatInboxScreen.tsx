@@ -1,3 +1,5 @@
+import LinearGradient from 'react-native-linear-gradient';
+import ChatSky from '../components/ChatSky';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -24,7 +26,7 @@ export default function ChatInboxScreen() {
   const colors = useChatColors();
   const { isDark } = useAppTheme();
   // Light mode: navy header area with a light rounded list sheet; dark mode keeps its own colours.
-  const theme = useMemo(() => (isDark ? colors : { ...colors, background: '#000000', text: '#FFFFFF', secondaryText: '#AEB9CC' }), [isDark, colors]);
+  const theme = useMemo(() => (isDark ? colors : { ...colors, background: '#1C303B', text: '#FFFFFF', secondaryText: '#AEB9CC' }), [isDark, colors]);
   const sheet = isDark ? { ...colors, card: '#1F1F1F' } : { ...colors, text: '#18202C', secondaryText: '#586577' };
   const [searching, setSearching] = useState(false);
   const insets = useSafeAreaInsets();
@@ -70,18 +72,21 @@ export default function ChatInboxScreen() {
     });
   }, [accessToken, load]);
 
+  const [filter, setFilter] = useState<'all' | ChatConversation['type']>('all');
   const filteredItems = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return items;
     return items.filter(conversation => {
+      if (!isDark && filter !== 'all' && conversation.type !== filter) return false;
+      if (!normalized) return true;
       const title = conversationTitle(conversation, user?.user_id, language);
       const memberNames = conversation.members.map(member => member.name).join(' ');
       return `${title} ${memberNames} ${conversation.description || ''}`.toLowerCase().includes(normalized);
     });
-  }, [items, query, user?.user_id, language]);
+  }, [items, query, user?.user_id, language, filter, isDark]);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+      {!isDark && <ChatSky />}
       <View style={styles.header}>
         <TouchableOpacity
           accessibilityRole="button"
@@ -92,7 +97,7 @@ export default function ChatInboxScreen() {
           <MaterialCommunityIcons name="home-outline" size={23} color={theme.text} />
         </TouchableOpacity>
         <Text style={[styles.title, { color: theme.text }]} numberOfLines={1} adjustsFontSizeToFit>
-          {translateUi('chat:chats')}
+          {isDark ? translateUi('chat:chats') : translateUi('chat:messagesHeading', { count: items.length })}
         </Text>
         <TouchableOpacity
           accessibilityRole="button"
@@ -104,6 +109,23 @@ export default function ChatInboxScreen() {
           <MaterialCommunityIcons name={searching ? 'close' : 'magnify'} size={25} color={theme.text} />
         </TouchableOpacity>
       </View>
+      {!isDark && (
+        <View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+            {(['all', 'direct', 'group'] as const).map(key => (
+              <TouchableOpacity key={key} accessibilityRole="tab" accessibilityState={{ selected: filter === key }}
+                style={[styles.filter, filter === key && styles.activeFilter]} onPress={() => setFilter(key)}>
+                <Text style={[styles.filterText, filter === key && styles.activeText]}>
+                  {key === 'all' ? translateUi('common:all') : key === 'group' ? translateUi('common:groups') : translateUi('chat:directChats')}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity style={styles.filter} accessibilityRole="button" onPress={() => navigation.navigate('NewChat')}>
+              <Text style={styles.filterText}>+ {translateUi('chat:composeChat')}</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+      )}
       {searching && (
       <View style={[styles.search, { backgroundColor: sheet.card, borderColor: sheet.border }]}>
         <MaterialCommunityIcons name="magnify" size={22} color={sheet.secondaryText} />
@@ -134,10 +156,12 @@ export default function ChatInboxScreen() {
         </View>
       ) : null}
       {items.length > 0 && (
+      <View style={[styles.scroll, !isDark && styles.lightList]}>
+      {!isDark && <LinearGradient pointerEvents="none" colors={['#E1EBEE', '#E7EBF4', '#F8E9EF', '#F1EFF2']} style={StyleSheet.absoluteFill} />}
       <FlatList
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={!searching ? (
+        ListHeaderComponent={isDark && !searching ? (
           <View style={styles.recent}>
             <Text style={[styles.recentTitle, { color: theme.secondaryText }]}>{translateUi('common:recent')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentStrip}>
@@ -175,33 +199,40 @@ export default function ChatInboxScreen() {
           const title = conversationTitle(item, user?.user_id, language);
           const member = otherMember(item, user?.user_id);
           const preview = item.last_message_type === 'image' ? translateUi('chat:photoPreview') : item.last_message_type === 'file' ? translateUi('chat:filePreview') : item.last_message || translateUi('common:noMessages');
-          return <TouchableOpacity accessibilityRole="button" style={[styles.row, { backgroundColor: sheet.card }, index === 0 && styles.firstRow]} onPress={() => navigation.navigate('ChatConversation', { conversation: item })}>
+          return <TouchableOpacity accessibilityRole="button" style={[styles.row, { backgroundColor: isDark ? sheet.card : 'transparent' }, index === 0 && styles.firstRow]} onPress={() => navigation.navigate('ChatConversation', { conversation: item })}>
             <ChatAvatar name={title} uri={item.type === 'direct' ? member?.user_image : item.image_url} online={item.type === 'direct' && chatSocket.isUserOnline(member?.user_id)} />
             <View style={[styles.rowBody, !isDark && index < filteredItems.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sheet.border, paddingBottom: 12, marginBottom: -12 }]}><View style={styles.rowTop}><Text numberOfLines={1} style={[styles.name, { color: sheet.text }]}>{title}</Text><Text style={[styles.time, { color: item.unread_count ? sheet.text : sheet.secondaryText }]}>{chatTime(item.last_message_at || item.updated_at)}</Text></View><View style={styles.rowBottom}><Text numberOfLines={1} style={[styles.preview, { color: sheet.secondaryText }, item.unread_count > 0 && { color: sheet.text, fontWeight: '700' }]}>{preview}</Text>{item.unread_count > 0 ? <View style={[styles.badge, { backgroundColor: isDark ? theme.primary : '#7C5CE0' }]}><Text style={styles.badgeText}>{item.unread_count > 99 ? '99+' : item.unread_count}</Text></View> : null}</View></View>
           </TouchableOpacity>;
         }}
-        ListEmptyComponent={!loading && !error && items.length > 0 && query.trim() ? <View style={styles.searchEmpty}><MaterialCommunityIcons name="account-search-outline" size={38} color={theme.secondaryText} /><Text style={[styles.searchEmptyTitle, { color: theme.text }]}>{translateUi('chat:noChats')}</Text><Text style={[styles.searchEmptyText, { color: theme.secondaryText }]}>{translateUi('chat:searchAnother')}</Text></View> : null}
+        ListEmptyComponent={!loading && !error && items.length > 0 ? <View style={styles.searchEmpty}><MaterialCommunityIcons name="account-search-outline" size={38} color={sheet.secondaryText} /><Text style={[styles.searchEmptyTitle, { color: sheet.text }]}>{translateUi('chat:noChats')}</Text><Text style={[styles.searchEmptyText, { color: sheet.secondaryText }]}>{query.trim() ? translateUi('chat:searchAnother') : ''}</Text></View> : null}
         ListFooterComponent={filteredItems.length ? (
-          <View style={{ backgroundColor: sheet.card, height: insets.bottom + 96 }} />
+          <View style={{ backgroundColor: isDark ? sheet.card : 'transparent', height: insets.bottom + (isDark ? 96 : 24) }} />
         ) : null}
-        ListFooterComponentStyle={filteredItems.length ? [styles.tail, { backgroundColor: sheet.card }] : undefined}
+        ListFooterComponentStyle={isDark && filteredItems.length ? [styles.tail, { backgroundColor: sheet.card }] : undefined}
       />
+      </View>
       )}
-      <TouchableOpacity
+      {isDark && <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={translateUi('chat:startChat')}
         onPress={() => navigation.navigate('NewChat')}
         activeOpacity={0.85}
-        style={[styles.fab, { bottom: insets.bottom + 20, backgroundColor: isDark ? '#000000' : '#FFFFFF', borderWidth: 1.5, borderColor: isDark ? '#FFFFFF' : '#000000' }]}
+        style={[styles.fab, { bottom: insets.bottom + 20, backgroundColor: '#000000', borderWidth: 1.5, borderColor: '#FFFFFF' }]}
       >
-        <MaterialCommunityIcons name="message-plus-outline" size={26} color={isDark ? '#FFFFFF' : '#000000'} />
-      </TouchableOpacity>
+        <MaterialCommunityIcons name="message-plus-outline" size={26} color="#FFFFFF" />
+      </TouchableOpacity>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  filters: { paddingHorizontal: 14, paddingBottom: 16, gap: 4, flexGrow: 1, justifyContent: 'space-between' },
+  filter: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 20 },
+  filterText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  activeFilter: { backgroundColor: '#FFFFFF' },
+  activeText: { color: '#42578C' },
+  lightList: { borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
   header: { paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
   action: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, fontSize: 26, fontWeight: '700', marginLeft: 4, letterSpacing: 0.3 },

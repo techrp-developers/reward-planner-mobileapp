@@ -1,3 +1,4 @@
+import { createBusStyles } from "../busTheme";
 import { useTranslation } from 'react-i18next';
 import React from "react";
 import {
@@ -103,6 +104,7 @@ const getSeatCancellationLabel = (passenger: BusOrderPassenger) => {
 };
 
 export default function BusOrderDetailScreen() {
+  const { styles, palette } = useStyles();
   const { t: translateUi } = useTranslation('common');
   const navigation =
     useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
@@ -374,18 +376,18 @@ export default function BusOrderDetailScreen() {
           onPress={() => navigation.goBack()}
           style={styles.backButton}
         >
-          <MaterialCommunityIcons name="chevron-left" size={28} color="#77737B" />
+          <MaterialCommunityIcons name="chevron-left" size={28} color={palette.secondary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Booking Details</Text>
       </View>
 
       {loading ? (
         <View style={styles.centerState}>
-          <ActivityIndicator size="large" color="#D31637" />
+          <ActivityIndicator size="large" color={palette.action} />
         </View>
       ) : !order ? (
         <View style={styles.centerState}>
-          <MaterialCommunityIcons name="alert-circle-outline" size={34} color="#C81E3A" />
+          <MaterialCommunityIcons name="alert-circle-outline" size={34} color={palette.action} />
           <Text style={styles.stateTitle}>Could not load booking</Text>
           <Text style={styles.stateMessage}>{error}</Text>
           <TouchableOpacity
@@ -405,8 +407,8 @@ export default function BusOrderDetailScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              colors={["#D31637"]}
-              tintColor="#D31637"
+              colors={[palette.action]}
+              tintColor={palette.action}
             />
           }
         >
@@ -449,7 +451,7 @@ export default function BusOrderDetailScreen() {
                 ) : null}
               </View>
 
-              <MaterialCommunityIcons name="arrow-right" size={18} color="#D31637" />
+              <MaterialCommunityIcons name="arrow-right" size={18} color={palette.action} />
 
               <View style={[styles.timingBlock, styles.timingBlockRight]}>
                 <Text style={styles.timeText}>{formatBusTime(order.arrivalTime)}</Text>
@@ -577,7 +579,7 @@ export default function BusOrderDetailScreen() {
               value={remarks}
               onChangeText={setRemarks}
               placeholder="Reason for cancellation"
-              placeholderTextColor="#B0AAB3"
+              placeholderTextColor={palette.muted}
               maxLength={MAX_REMARKS_LENGTH}
               multiline
               editable={!cancelling}
@@ -604,7 +606,7 @@ export default function BusOrderDetailScreen() {
                 onPress={handleConfirmCancel}
               >
                 {cancelling ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={palette.onAction} />
                 ) : (
                   <Text style={styles.modalPrimaryText}>
                     {cancelSeats && cancelSeats.length > 1 ? "Cancel seats" : "Cancel seat"}
@@ -629,6 +631,7 @@ export default function BusOrderDetailScreen() {
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
+  const { styles } = useStyles();
   return (
     <View style={styles.detailRow}>
       <Text style={styles.detailLabel}>{label}</Text>
@@ -637,10 +640,10 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FBF8F4",
+    backgroundColor: palette.canvas,
   },
   header: {
     paddingHorizontal: 12,
@@ -658,8 +661,8 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     textAlign: "center",
-    color: "#3B3740",
-    fontSize: 17,
+    color: palette.ink,
+    fontSize: 16,
     fontWeight: "700",
     marginRight: 38,
   },
@@ -678,14 +681,14 @@ const styles = StyleSheet.create({
   },
   stateTitle: {
     marginTop: 12,
-    color: "#3B3740",
-    fontSize: 16,
+    color: palette.ink,
+    fontSize: 15,
     fontWeight: "700",
     textAlign: "center",
   },
   stateMessage: {
     marginTop: 6,
-    color: "#8F8F95",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
     lineHeight: 19,
@@ -695,26 +698,26 @@ const styles = StyleSheet.create({
     marginTop: 18,
     minHeight: 42,
     paddingHorizontal: 26,
-    borderRadius: 21,
-    backgroundColor: "#D31637",
+    borderRadius: 28,
+    backgroundColor: palette.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
   retryButtonText: {
-    color: "#FFFFFF",
+    color: palette.onAction,
     fontSize: 14,
     fontWeight: "700",
   },
   card: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#E8E2DA",
+    borderColor: palette.line,
     padding: 16,
     marginBottom: 12,
   },
   cardTitle: {
-    color: "#3B3740",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "700",
     marginBottom: 6,
@@ -726,12 +729,12 @@ const styles = StyleSheet.create({
   },
   routeText: {
     flex: 1,
-    color: "#3B3740",
-    fontSize: 17,
+    color: palette.ink,
+    fontSize: 16,
     fontWeight: "700",
   },
   routeArrow: {
-    color: "#D31637",
+    color: palette.action,
   },
   statusPill: {
     paddingHorizontal: 10,
@@ -739,12 +742,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   statusText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
   },
   operatorText: {
     marginTop: 4,
-    color: "#8F8F95",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
   },
@@ -761,19 +764,19 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   timeText: {
-    color: "#3B3740",
-    fontSize: 20,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 18,
+    fontWeight: "700",
   },
   dateText: {
     marginTop: 2,
-    color: "#5B5860",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "600",
   },
   pointText: {
     marginTop: 4,
-    color: "#8F8F95",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "500",
     lineHeight: 17,
@@ -788,13 +791,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   detailLabel: {
-    color: "#8F8F95",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
   },
   detailValue: {
     flex: 1,
-    color: "#3B3740",
+    color: palette.ink,
     fontSize: 13,
     fontWeight: "700",
     textAlign: "right",
@@ -809,19 +812,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   passengerName: {
-    color: "#3B3740",
+    color: palette.ink,
     fontSize: 14,
     fontWeight: "700",
   },
   passengerMeta: {
     marginTop: 2,
-    color: "#8F8F95",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "500",
   },
   cancelledText: {
     marginTop: 4,
-    color: "#C77900",
+    color: palette.warning,
     fontSize: 12,
     fontWeight: "600",
   },
@@ -830,18 +833,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 17,
     borderWidth: 1,
-    borderColor: "#D31637",
+    borderColor: palette.action,
     alignItems: "center",
     justifyContent: "center",
   },
   cancelSeatButtonText: {
-    color: "#D31637",
+    color: palette.action,
     fontSize: 12,
     fontWeight: "700",
   },
   policyText: {
     marginTop: 6,
-    color: "#5B5860",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
     lineHeight: 20,
@@ -857,24 +860,24 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 360,
     borderRadius: 24,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     padding: 22,
   },
   modalTitle: {
-    color: "#25222A",
-    fontSize: 18,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: "700",
   },
   modalNotice: {
     marginTop: 8,
-    color: "#C81E3A",
+    color: palette.action,
     fontSize: 13,
     fontWeight: "600",
     lineHeight: 20,
   },
   modalMessage: {
     marginTop: 8,
-    color: "#66616D",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
     lineHeight: 20,
@@ -884,10 +887,10 @@ const styles = StyleSheet.create({
     minHeight: 84,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E8E2DA",
+    borderColor: palette.line,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    color: "#3B3740",
+    color: palette.ink,
     fontSize: 14,
     textAlignVertical: "top",
   },
@@ -901,12 +904,12 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "#E8E2DA",
+    borderColor: palette.line,
     alignItems: "center",
     justifyContent: "center",
   },
   modalSecondaryText: {
-    color: "#5B5860",
+    color: palette.secondary,
     fontSize: 14,
     fontWeight: "700",
   },
@@ -914,16 +917,16 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     borderRadius: 22,
-    backgroundColor: "#D31637",
+    backgroundColor: palette.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
   modalPrimaryText: {
-    color: "#FFFFFF",
+    color: palette.onAction,
     fontSize: 14,
     fontWeight: "700",
   },
   buttonDisabled: {
     opacity: 0.5,
   },
-});
+}));

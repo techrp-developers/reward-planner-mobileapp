@@ -1,3 +1,4 @@
+import { createBusStyles } from "../busTheme";
 import { useTranslation } from 'react-i18next';
 import React from "react";
 import {
@@ -29,6 +30,7 @@ import {
 const PAGE_SIZE = 20;
 
 export default function BusOrdersScreen() {
+  const { styles, palette } = useStyles();
   const { t: translateUi } = useTranslation('common');
   const navigation =
     useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
@@ -131,7 +133,7 @@ export default function BusOrdersScreen() {
         ) : null}
 
         <View style={styles.metaRow}>
-          <MaterialCommunityIcons name="calendar-blank-outline" size={15} color="#8A848A" />
+          <MaterialCommunityIcons name="calendar-blank-outline" size={15} color={palette.secondary} />
           <Text style={styles.metaText}>
             {formatBusDate(item.departureTime || item.journeyDate)}
             {item.departureTime ? `, ${formatBusTime(item.departureTime)}` : ""}
@@ -139,7 +141,7 @@ export default function BusOrdersScreen() {
         </View>
 
         <View style={styles.metaRow}>
-          <MaterialCommunityIcons name="seat-passenger" size={15} color="#8A848A" />
+          <MaterialCommunityIcons name="seat-passenger" size={15} color={palette.secondary} />
           <Text style={styles.metaText}>
             {item.seats.length > 0
               ? `Seat ${item.seats.join(", ")}`
@@ -154,7 +156,7 @@ export default function BusOrdersScreen() {
             <MaterialCommunityIcons
               name="ticket-confirmation-outline"
               size={14}
-              color="#9CA3AF"
+              color={palette.muted}
             />
             <Text style={styles.ticketText} numberOfLines={1}>
               {item.ticketNo ? `Ticket: ${item.ticketNo}` : item.orderRef}
@@ -174,18 +176,18 @@ export default function BusOrdersScreen() {
           onPress={() => navigation.goBack()}
           style={styles.backButton}
         >
-          <MaterialCommunityIcons name="chevron-left" size={28} color="#77737B" />
+          <MaterialCommunityIcons name="chevron-left" size={28} color={palette.secondary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>My Bus Bookings</Text>
       </View>
 
       {loading ? (
         <View style={styles.centerState}>
-          <ActivityIndicator size="large" color="#D31637" />
+          <ActivityIndicator size="large" color={palette.action} />
         </View>
       ) : error && orders.length === 0 ? (
         <View style={styles.centerState}>
-          <MaterialCommunityIcons name="alert-circle-outline" size={34} color="#C81E3A" />
+          <MaterialCommunityIcons name="alert-circle-outline" size={34} color={palette.action} />
           <Text style={styles.stateTitle}>Could not load bookings</Text>
           <Text style={styles.stateMessage}>{error}</Text>
           <TouchableOpacity
@@ -211,13 +213,13 @@ export default function BusOrdersScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              colors={["#D31637"]}
-              tintColor="#D31637"
+              colors={[palette.action]}
+              tintColor={palette.action}
             />
           }
           ListEmptyComponent={
             <View style={styles.centerState}>
-              <MaterialCommunityIcons name="bus-clock" size={36} color="#D31637" />
+              <MaterialCommunityIcons name="bus-clock" size={36} color={palette.action} />
               <Text style={styles.stateTitle}>No bus bookings yet</Text>
               <Text style={styles.stateMessage}>
                 Tickets you book will appear here.
@@ -226,7 +228,7 @@ export default function BusOrdersScreen() {
           }
           ListFooterComponent={
             loadingMore ? (
-              <ActivityIndicator style={styles.footerLoader} color="#D31637" />
+              <ActivityIndicator style={styles.footerLoader} color={palette.action} />
             ) : null
           }
         />
@@ -235,10 +237,10 @@ export default function BusOrdersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FBF8F4",
+    backgroundColor: palette.canvas,
   },
   header: {
     paddingHorizontal: 12,
@@ -256,8 +258,8 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     textAlign: "center",
-    color: "#3B3740",
-    fontSize: 17,
+    color: palette.ink,
+    fontSize: 16,
     fontWeight: "700",
     marginRight: 38,
   },
@@ -277,14 +279,14 @@ const styles = StyleSheet.create({
   },
   stateTitle: {
     marginTop: 12,
-    color: "#3B3740",
-    fontSize: 16,
+    color: palette.ink,
+    fontSize: 15,
     fontWeight: "700",
     textAlign: "center",
   },
   stateMessage: {
     marginTop: 6,
-    color: "#8F8F95",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
     lineHeight: 19,
@@ -294,21 +296,21 @@ const styles = StyleSheet.create({
     marginTop: 18,
     minHeight: 42,
     paddingHorizontal: 26,
-    borderRadius: 21,
-    backgroundColor: "#D31637",
+    borderRadius: 28,
+    backgroundColor: palette.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
   retryButtonText: {
-    color: "#FFFFFF",
+    color: palette.onAction,
     fontSize: 14,
     fontWeight: "700",
   },
   card: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#E8E2DA",
+    borderColor: palette.line,
     padding: 16,
     marginBottom: 12,
   },
@@ -319,12 +321,12 @@ const styles = StyleSheet.create({
   },
   routeText: {
     flex: 1,
-    color: "#3B3740",
-    fontSize: 16,
+    color: palette.ink,
+    fontSize: 15,
     fontWeight: "700",
   },
   routeArrow: {
-    color: "#D31637",
+    color: palette.action,
   },
   statusPill: {
     paddingHorizontal: 10,
@@ -332,12 +334,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   statusText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
   },
   operatorText: {
     marginTop: 4,
-    color: "#8F8F95",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
   },
@@ -349,7 +351,7 @@ const styles = StyleSheet.create({
   },
   metaText: {
     flex: 1,
-    color: "#5B5860",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
   },
@@ -357,7 +359,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     marginBottom: 12,
     height: 1,
-    backgroundColor: "#F0EBE4",
+    backgroundColor: palette.soft,
   },
   cardBottomRow: {
     flexDirection: "row",
@@ -372,16 +374,16 @@ const styles = StyleSheet.create({
   },
   ticketText: {
     flex: 1,
-    color: "#8F8F95",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "600",
   },
   amountText: {
-    color: "#3B3740",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "700",
   },
   footerLoader: {
     marginVertical: 16,
   },
-});
+}));

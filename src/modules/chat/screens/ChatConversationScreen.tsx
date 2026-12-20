@@ -1,3 +1,4 @@
+import ChatSky from '../components/ChatSky';
 import appI18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -480,13 +481,14 @@ export default function ChatConversationScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={0}
     >
+      {classicLight && <ChatSky />}
       <View
         style={[
           styles.header,
           {
             paddingTop: insets.top + 7,
             borderBottomColor: theme.border,
-            backgroundColor: canvas,
+            backgroundColor: classicLight ? 'transparent' : canvas,
           },
         ]}
       >
@@ -609,6 +611,7 @@ export default function ChatConversationScreen() {
                     accessibilityHint={mine && !item.deleted_at ? 'Long press to delete' : undefined}
                     style={[
                       styles.bubble,
+                      classicLight && (mine ? styles.sentCorner : styles.receivedCorner),
                       item.message_type === 'image' && !item.deleted_at && styles.imageBubble,
                       mine
                         ? [styles.mine, { backgroundColor: outgoing }]
@@ -632,7 +635,7 @@ export default function ChatConversationScreen() {
                         onPress={() => Linking.openURL(item.attachment_url!)}
                         onLongPress={mine ? () => confirmDelete(item) : undefined}
                       >
-                        <View style={[styles.fileIcon, { backgroundColor: mine ? (classicLight ? 'rgba(42,33,80,0.1)' : 'rgba(255,255,255,0.16)') : canvas }]}>
+                        <View style={[styles.fileIcon, { backgroundColor: mine ? (classicLight ? 'rgba(42,33,80,0.1)' : 'rgba(255,255,255,0.16)') : (classicLight ? '#EFF2F6' : canvas) }]}>
                           <MaterialCommunityIcons name="file-document-outline" size={22} color={foreground} />
                         </View>
                         <View style={styles.fileText}>
@@ -719,7 +722,7 @@ export default function ChatConversationScreen() {
           styles.composerWrap,
           {
             paddingBottom: keyboardUp ? 8 : Math.max(insets.bottom, 8),
-            backgroundColor: 'transparent',
+            backgroundColor: classicLight ? '#FFFFFF' : 'transparent',
           },
         ]}
       >
@@ -873,6 +876,8 @@ const styles = StyleSheet.create({
   mineWrap: { alignItems: 'flex-end' },
   theirWrap: { alignItems: 'flex-start' },
   sender: { fontSize: 11, fontWeight: '700', marginLeft: 9, marginBottom: 2 },
+  sentCorner: { borderTopRightRadius: 3 },
+  receivedCorner: { borderTopLeftRadius: 3 },
   bubble: {
     borderRadius: 20,
     paddingHorizontal: 15,

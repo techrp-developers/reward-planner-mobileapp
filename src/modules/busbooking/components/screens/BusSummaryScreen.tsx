@@ -1,3 +1,4 @@
+import { createBusStyles } from "../busTheme";
 import React from "react";
 import {
   ActivityIndicator,
@@ -28,7 +29,6 @@ import {
 
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 
-import LinearGradient from "react-native-linear-gradient";
 import BusBookingStatusPopup, {
   useBusBookingPopup,
 } from "../BusBookingStatusPopup";
@@ -215,6 +215,7 @@ const getPointAddress = (
 */
 
 export default function BusSummaryScreen() {
+  const { styles, palette } = useStyles();
   const {
     popup,
     showPopup,
@@ -831,7 +832,7 @@ if (
           <MaterialCommunityIcons
             name="chevron-left"
             size={28}
-            color="#77737B"
+            color={palette.secondary}
           />
 
         </TouchableOpacity>
@@ -970,7 +971,7 @@ if (
               <MaterialCommunityIcons
                 name="map-marker-outline"
                 size={22}
-                color="#FFC7CD"
+                color={palette.soft}
               />
 
 
@@ -984,7 +985,7 @@ if (
               <MaterialCommunityIcons
                 name="map-marker-outline"
                 size={22}
-                color="#C8102E"
+                color={palette.action}
               />
 
             </View>
@@ -1284,7 +1285,7 @@ if (
                     <MaterialCommunityIcons
                       name="account-outline"
                       size={19}
-                      color="#D31637"
+                      color={palette.action}
                     />
 
                   </View>
@@ -1339,7 +1340,7 @@ if (
                   <MaterialCommunityIcons
                     name="pencil-outline"
                     size={18}
-                    color="#9A93A0"
+                    color={palette.secondary}
                   />
 
                 </View>
@@ -1543,23 +1544,7 @@ if (
           ]}
         >
 
-          <LinearGradient
-            colors={[
-              "#D31637",
-              "#B20C28",
-            ]}
-            start={{
-              x: 0,
-              y: 0,
-            }}
-            end={{
-              x: 1,
-              y: 0,
-            }}
-            style={
-              styles.payButton
-            }
-          >
+          <View style={styles.payButton}>
 
             {creatingPaymentOrder ||
             processingPayment ? (
@@ -1567,7 +1552,7 @@ if (
               <>
                 <ActivityIndicator
                   size="small"
-                  color="#FFFFFF"
+                  color={palette.onAction}
                 />
 
 
@@ -1597,13 +1582,13 @@ if (
                 <MaterialCommunityIcons
                   name="arrow-right"
                   size={18}
-                  color="#FFFFFF"
+                  color={palette.onAction}
                 />
               </>
 
             )}
 
-          </LinearGradient>
+          </View>
 
         </TouchableOpacity>
 
@@ -1640,13 +1625,12 @@ if (
 |--------------------------------------------------------------------------
 */
 
-const styles =
-  StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
 
     safeArea: {
       flex: 1,
       backgroundColor:
-        "#FBF8F5",
+        palette.canvas,
     },
 
 
@@ -1690,16 +1674,16 @@ const styles =
 
 
     routeTitle: {
-      color: "#343038",
-      fontSize: 17,
+      color: palette.ink,
+      fontSize: 16,
       fontWeight: "700",
     },
 
 
     routeMeta: {
       marginTop: 2,
-      color: "#8B8590",
-      fontSize: 11,
+      color: palette.secondary,
+      fontSize: 12,
       fontWeight: "600",
     },
 
@@ -1724,7 +1708,7 @@ const styles =
       height: 30,
       borderRadius: 15,
       backgroundColor:
-        "#5E7280",
+        palette.secondary,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -1778,7 +1762,7 @@ const styles =
       width: 2,
       minHeight: 82,
       backgroundColor:
-        "#8F8A93",
+        palette.secondary,
       marginVertical: 6,
     },
 
@@ -1800,7 +1784,7 @@ const styles =
 
 
     pointLabel: {
-      color: "#5F5A64",
+      color: palette.secondary,
       fontSize: 12,
       fontWeight: "500",
     },
@@ -1808,15 +1792,15 @@ const styles =
 
     pointTitle: {
       marginTop: 4,
-      color: "#3C3841",
-      fontSize: 16,
+      color: palette.ink,
+      fontSize: 15,
       fontWeight: "700",
     },
 
 
     pointAddress: {
       marginTop: 3,
-      color: "#8B8590",
+      color: palette.secondary,
       fontSize: 12,
       fontWeight: "500",
       lineHeight: 17,
@@ -1825,8 +1809,8 @@ const styles =
 
     pointTime: {
       marginTop: 4,
-      color: "#57525C",
-      fontSize: 16,
+      color: palette.secondary,
+      fontSize: 15,
       fontWeight: "600",
     },
 
@@ -1844,8 +1828,8 @@ const styles =
 
 
     sectionTitle: {
-      color: "#403B45",
-      fontSize: 17,
+      color: palette.ink,
+      fontSize: 16,
       fontWeight: "700",
       marginBottom: 12,
     },
@@ -1862,9 +1846,9 @@ const styles =
       borderRadius: 16,
       borderWidth: 1,
       borderColor:
-        "#E84153",
+        palette.action,
       backgroundColor:
-        "#FFFFFF",
+        palette.onAction,
       paddingHorizontal: 18,
       paddingVertical: 18,
       flexDirection: "row",
@@ -1886,9 +1870,9 @@ const styles =
 
     selectedSeatLabel: {
       marginTop: 8,
-      color: "#3D3841",
+      color: palette.ink,
       fontSize: 12,
-      fontWeight: "800",
+      fontWeight: "700",
     },
 
 
@@ -1896,7 +1880,7 @@ const styles =
       width: 1,
       height: 88,
       backgroundColor:
-        "#B7AEB4",
+        palette.muted,
       marginHorizontal: 18,
     },
 
@@ -1909,11 +1893,11 @@ const styles =
 
     passengerListCard: {
       backgroundColor:
-        "#FFFFFF",
+        palette.onAction,
       borderRadius: 16,
       borderWidth: 1,
       borderColor:
-        "#ECE2DD",
+        palette.line,
       overflow: "hidden",
       paddingVertical: 6,
     },
@@ -1930,7 +1914,7 @@ const styles =
     passengerRowBorder: {
       borderBottomWidth: 1,
       borderBottomColor:
-        "#F0E8E3",
+        palette.soft,
     },
 
 
@@ -1939,7 +1923,7 @@ const styles =
       height: 42,
       borderRadius: 21,
       backgroundColor:
-        "#FFEDEF",
+        palette.soft,
       alignItems: "center",
       justifyContent: "center",
       marginRight: 12,
@@ -1952,7 +1936,7 @@ const styles =
 
 
     passengerName: {
-      color: "#3D3841",
+      color: palette.ink,
       fontSize: 15,
       fontWeight: "700",
     },
@@ -1960,7 +1944,7 @@ const styles =
 
     passengerMeta: {
       marginTop: 3,
-      color: "#948E99",
+      color: palette.secondary,
       fontSize: 12,
       fontWeight: "500",
     },
@@ -1976,11 +1960,11 @@ const styles =
       marginTop: 18,
       marginHorizontal: 12,
       backgroundColor:
-        "#FFFFFF",
+        palette.onAction,
       borderRadius: 16,
       borderWidth: 1,
       borderColor:
-        "#ECE2DD",
+        palette.line,
       paddingHorizontal: 16,
       paddingVertical: 18,
     },
@@ -2003,12 +1987,12 @@ const styles =
 
     pointsIconActive: {
       backgroundColor:
-        "#FDECEF",
+        palette.soft,
     },
 
     pointsIconDisabled: {
       backgroundColor:
-        "#EFEDEF",
+        palette.soft,
     },
 
 
@@ -2018,7 +2002,7 @@ const styles =
 
 
     pointsCardTitle: {
-      color: "#403B45",
+      color: palette.ink,
       fontSize: 15,
       fontWeight: "700",
     },
@@ -2026,7 +2010,7 @@ const styles =
 
     pointsCardSubtext: {
       marginTop: 2,
-      color: "#99929A",
+      color: palette.secondary,
       fontSize: 12,
       fontWeight: "500",
     },
@@ -2037,19 +2021,19 @@ const styles =
       height: 24,
       borderRadius: 12,
       backgroundColor:
-        "#D7D3D8",
+        palette.line,
       paddingHorizontal: 2,
       justifyContent: "center",
     },
 
     pointsToggleTrackActive: {
       backgroundColor:
-        "#D31637",
+        palette.actionFill,
     },
 
     pointsToggleTrackDisabled: {
       backgroundColor:
-        "#D7D3D8",
+        palette.line,
     },
 
 
@@ -2058,7 +2042,7 @@ const styles =
       height: 20,
       borderRadius: 10,
       backgroundColor:
-        "#FFFFFF",
+        palette.onAction,
       alignSelf: "flex-start",
     },
 
@@ -2077,7 +2061,7 @@ const styles =
 
 
     pointsBalanceText: {
-      color: "#7A747C",
+      color: palette.secondary,
       fontSize: 12,
       fontWeight: "500",
       lineHeight: 18,
@@ -2085,13 +2069,13 @@ const styles =
 
 
     pointsAppliedText: {
-      color: "#7A747C",
+      color: palette.secondary,
       fontSize: 14,
       fontWeight: "700",
     },
 
     pointsAppliedTextActive: {
-      color: "#D31637",
+      color: palette.action,
     },
 
 
@@ -2106,19 +2090,19 @@ const styles =
       marginHorizontal: 12,
       marginBottom: 12,
       backgroundColor:
-        "#FFFFFF",
+        palette.onAction,
       borderRadius: 16,
       borderWidth: 1,
       borderColor:
-        "#ECE2DD",
+        palette.line,
       paddingHorizontal: 16,
       paddingVertical: 18,
     },
 
 
     fareCardTitle: {
-      color: "#403B45",
-      fontSize: 16,
+      color: palette.ink,
+      fontSize: 15,
       fontWeight: "700",
       marginBottom: 14,
     },
@@ -2134,14 +2118,14 @@ const styles =
 
 
     fareLabel: {
-      color: "#6F6A73",
+      color: palette.secondary,
       fontSize: 13,
       fontWeight: "500",
     },
 
 
     fareValue: {
-      color: "#3D3841",
+      color: palette.ink,
       fontSize: 14,
       fontWeight: "700",
     },
@@ -2157,21 +2141,21 @@ const styles =
       marginLeft: 8,
       borderRadius: 10,
       backgroundColor:
-        "#FFF0D2",
+        palette.warningSoft,
       paddingHorizontal: 8,
       paddingVertical: 4,
     },
 
 
     rpBadgeText: {
-      color: "#D69200",
-      fontSize: 10,
+      color: palette.warning,
+      fontSize: 12,
       fontWeight: "700",
     },
 
 
     discountValue: {
-      color: "#D31637",
+      color: palette.action,
       fontSize: 14,
       fontWeight: "700",
     },
@@ -2180,7 +2164,7 @@ const styles =
     fareDivider: {
       height: 1,
       backgroundColor:
-        "#F0E8E3",
+        palette.soft,
       marginBottom: 14,
     },
 
@@ -2194,17 +2178,17 @@ const styles =
 
 
     totalLabel: {
-      color: "#7A747C",
-      fontSize: 11,
+      color: palette.secondary,
+      fontSize: 12,
       fontWeight: "700",
     },
 
 
     totalValue: {
       marginTop: 4,
-      color: "#2D2831",
-      fontSize: 22,
-      fontWeight: "800",
+      color: palette.ink,
+      fontSize: 20,
+      fontWeight: "700",
     },
 
 
@@ -2215,15 +2199,15 @@ const styles =
 
 
     earnedLabel: {
-      color: "#7A747C",
-      fontSize: 11,
+      color: palette.secondary,
+      fontSize: 12,
       fontWeight: "700",
     },
 
 
     earnedValue: {
       marginTop: 4,
-      color: "#D31637",
+      color: palette.action,
       fontSize: 13,
       fontWeight: "700",
     },
@@ -2240,10 +2224,10 @@ const styles =
       paddingTop: 12,
       paddingBottom: 16,
       backgroundColor:
-        "#FFFFFF",
+        palette.onAction,
       borderTopWidth: 1,
       borderTopColor:
-        "#EFE6E1",
+        palette.soft,
     },
 
 
@@ -2258,6 +2242,7 @@ const styles =
 
 
     payButton: {
+      backgroundColor: palette.actionFill,
       minHeight: 54,
       paddingHorizontal: 22,
       flexDirection: "row",
@@ -2268,7 +2253,7 @@ const styles =
 
 
     payButtonText: {
-      color: "#FFFFFF",
+      color: palette.onAction,
       fontSize: 15,
       fontWeight: "700",
     },
@@ -2277,10 +2262,10 @@ const styles =
     footerNote: {
       marginTop: 10,
       textAlign: "center",
-      color: "#9A93A0",
-      fontSize: 11,
+      color: palette.secondary,
+      fontSize: 12,
       fontWeight: "500",
       lineHeight: 16,
     },
 
-  });
+  }));

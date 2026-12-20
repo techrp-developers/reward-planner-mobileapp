@@ -1,3 +1,4 @@
+import { createBusStyles } from "../busTheme";
 import { useTranslation } from 'react-i18next';
 import i18n from '../../../../i18n';
 import { getAppLocale } from '../../../../i18n/format';
@@ -19,7 +20,6 @@ import {
 } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import LinearGradient from "react-native-linear-gradient";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BusBookingStatusPopup, {
@@ -161,6 +161,7 @@ const formatJourneyDateLabel = (journeyDate: string) => {
 };
 
 export default function BookingHomeScreen() {
+  const { styles, palette } = useStyles();
   const { t: translateUi } = useTranslation('common');
   const locale = getAppLocale();
   const weekdays = React.useMemo(
@@ -833,7 +834,7 @@ const handleSearchBuses = async () => {
   <MaterialCommunityIcons
     name="map-marker-radius-outline"
     size={20}
-    color="#444444"
+    color={palette.ink}
   />
 
   <View style={styles.routeTextWrap}>
@@ -888,7 +889,7 @@ const handleSearchBuses = async () => {
   <MaterialCommunityIcons
     name="swap-vertical"
     size={20}
-    color="#FFFFFF"
+    color={palette.onAction}
   />
 
 </TouchableOpacity>
@@ -907,7 +908,7 @@ const handleSearchBuses = async () => {
   <MaterialCommunityIcons
     name="map-marker-check-outline"
     size={20}
-    color="#444444"
+    color={palette.ink}
   />
 
   <View style={styles.routeTextWrap}>
@@ -951,7 +952,7 @@ const handleSearchBuses = async () => {
             <MaterialCommunityIcons
               name="calendar-month-outline"
               size={18}
-              color="#444444"
+              color={palette.ink}
             />
             <View style={styles.dateJourneyTextWrap}>
               <Text style={styles.dateJourneyLabel}>{translateUi('busBooking:journeyDate')}</Text>
@@ -973,7 +974,7 @@ const handleSearchBuses = async () => {
             <MaterialCommunityIcons
               name="chevron-right"
               size={22}
-              color="#666666"
+              color={palette.secondary}
             />
           </View>
         </TouchableOpacity>
@@ -985,7 +986,7 @@ const handleSearchBuses = async () => {
           <MaterialCommunityIcons
             name="face-woman"
             size={24}
-            color="#CE1538"
+            color={palette.action}
           />
           <View style={styles.womenBookingText}>
             <Text style={styles.womenBookingTitle}>{translateUi('busBooking:women')}</Text>
@@ -1015,19 +1016,14 @@ const handleSearchBuses = async () => {
   disabled={searchingBuses}
 >
 
-  <LinearGradient
-    colors={["#CE1538", "#9D0A1B"]}
-    start={{ x: 0, y: 0 }}
-    end={{ x: 1, y: 1 }}
-    style={styles.searchButtonGradient}
-  >
+  <View style={styles.searchButtonContent}>
 
     {
       searchingBuses ? (
 
         <ActivityIndicator
           size="small"
-          color="#FFFFFF"
+          color={palette.onAction}
         />
 
       ) : (
@@ -1035,7 +1031,7 @@ const handleSearchBuses = async () => {
         <MaterialCommunityIcons
           name="magnify"
           size={18}
-          color="#FFFFFF"
+          color={palette.onAction}
         />
       )
     }
@@ -1051,7 +1047,7 @@ const handleSearchBuses = async () => {
 
     </Text>
 
-  </LinearGradient>
+  </View>
 
 </TouchableOpacity>
 
@@ -1102,7 +1098,7 @@ const handleSearchBuses = async () => {
               <MaterialCommunityIcons
                 name="ticket-confirmation-outline"
                 size={14}
-                color="#9CA3AF"
+                color={palette.muted}
               />
               <Text style={styles.ticketText}>
                 {nextJourney.ticketNo
@@ -1123,7 +1119,7 @@ const handleSearchBuses = async () => {
             <MaterialCommunityIcons
               name="ticket-confirmation-outline"
               size={20}
-              color="#E11D48"
+              color={palette.action}
             />
           </View>
           <View style={styles.historyTextWrap}>
@@ -1134,7 +1130,7 @@ const handleSearchBuses = async () => {
                 : "No upcoming trips right now"}
             </Text>
           </View>
-          <MaterialCommunityIcons name="chevron-right" size={22} color="#374151" />
+          <MaterialCommunityIcons name="chevron-right" size={22} color={palette.ink} />
         </TouchableOpacity>
       )}
 
@@ -1152,7 +1148,7 @@ const handleSearchBuses = async () => {
               onPress={() => applyRecentSearch(item)}
             >
               <View style={styles.historyIconBox}>
-                <MaterialCommunityIcons name="history" size={20} color="#E11D48" />
+                <MaterialCommunityIcons name="history" size={20} color={palette.action} />
               </View>
               <View style={styles.historyTextWrap}>
                 <Text style={styles.historyRoute}>
@@ -1166,7 +1162,7 @@ const handleSearchBuses = async () => {
           ))
         ) : (
           <View style={styles.historyEmptyCard}>
-            <MaterialCommunityIcons name="clock-outline" size={18} color="#C8102E" />
+            <MaterialCommunityIcons name="clock-outline" size={18} color={palette.action} />
             <Text style={styles.historyEmptyText}>
               {translateUi('busBooking:recentSearchesEmpty')}
             </Text>
@@ -1192,7 +1188,7 @@ const handleSearchBuses = async () => {
                 style={styles.routeCard}
                 onPress={() => applyPopularRoute(item)}
               >
-                <MaterialCommunityIcons name="bus" size={20} color="#E11D48" />
+                <MaterialCommunityIcons name="bus" size={20} color={palette.action} />
                 <Text style={styles.popularRouteCity} numberOfLines={1}>
                   {item.sourceCity}
                 </Text>
@@ -1246,7 +1242,7 @@ const handleSearchBuses = async () => {
           <MaterialCommunityIcons
             name="close"
             size={25}
-            color="#333333"
+            color={palette.ink}
           />
 
         </TouchableOpacity>
@@ -1259,7 +1255,7 @@ const handleSearchBuses = async () => {
         <MaterialCommunityIcons
           name="magnify"
           size={21}
-          color="#777777"
+          color={palette.secondary}
         />
 
         <TextInput
@@ -1269,7 +1265,7 @@ const handleSearchBuses = async () => {
             handleCitySearch
           }
           placeholder={translateUi('busBooking:searchCity')}
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={palette.muted}
           style={styles.citySearchInput}
           autoFocus
         />
@@ -1278,7 +1274,7 @@ const handleSearchBuses = async () => {
 
       </View>
       <View style={styles.citySearchProgress}>
-        {cityLoading ? <ActivityIndicator size="small" color="#C8102E" /> : null}
+        {cityLoading ? <ActivityIndicator size="small" color={palette.action} /> : null}
       </View>
 
       {
@@ -1313,7 +1309,7 @@ const handleSearchBuses = async () => {
             <MaterialCommunityIcons
               name="map-marker-outline"
               size={21}
-              color="#C8102E"
+              color={palette.action}
             />
 
             <View style={styles.cityResultText}>
@@ -1391,7 +1387,7 @@ const handleSearchBuses = async () => {
           <MaterialCommunityIcons
             name="close"
             size={25}
-            color="#333333"
+            color={palette.ink}
           />
 
         </TouchableOpacity>
@@ -1491,26 +1487,26 @@ const handleSearchBuses = async () => {
     </>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#F8F5F1",
+    backgroundColor: palette.canvas,
   },
   content: {
-    paddingHorizontal: 14,
-    paddingTop: 10,
+    paddingHorizontal: 16,
+    paddingTop: 4,
   },
   searchCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    backgroundColor: palette.surface,
+    borderRadius: 18,
     padding: 0,
     borderWidth: 1.2,
-    borderColor: "#D4D4D8",
+    borderColor: palette.line,
     shadowColor: "#000",
     shadowOpacity: 0.05,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
-    elevation: 2,
+    elevation: 1,
     marginTop: 14,
   },
   inputStack: {
@@ -1521,7 +1517,7 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   routeRow: {
-    minHeight: 74,
+    minHeight: 66,
     paddingHorizontal: 18,
     paddingRight: 74,
     flexDirection: "row",
@@ -1530,41 +1526,41 @@ const styles = StyleSheet.create({
   },
   routePlaceholder: {
     marginLeft: 14,
-    color: "#595959",
-    fontSize: 18,
+    color: palette.secondary,
+    fontSize: 16,
     fontWeight: "500",
   },
   routeDivider: {
     height: 1,
-    backgroundColor: "#E4E4E7",
+    backgroundColor: palette.line,
     marginLeft: 56,
     marginRight: 56,
   },
   swapButtonWrap: {
     position: "absolute",
     right: 16,
-    top: 53,
+    top: 45,
     zIndex: 3,
   },
   swapButton: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: "#D61A33",
+    backgroundColor: palette.actionFill,
     borderWidth: 3,
-    borderColor: "#FFFFFF",
+    borderColor: palette.surface,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000000",
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.05,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
+    elevation: 1,
   },
   dateJourneyRow: {
-    minHeight: 92,
+    minHeight: 80,
     borderTopWidth: 1,
-    borderTopColor: "#E4E4E7",
+    borderTopColor: palette.line,
     paddingHorizontal: 18,
     flexDirection: "row",
     alignItems: "center",
@@ -1572,10 +1568,10 @@ const styles = StyleSheet.create({
   },
   womenBookingRow: {
     minHeight: 56,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderRadius: 16,
     borderWidth: 1.2,
-    borderColor: "#D4D4D8",
+    borderColor: palette.line,
     paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
@@ -1596,16 +1592,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   customSwitchTrackActive: {
-    backgroundColor: "#CE1538",
+    backgroundColor: palette.actionFill,
   },
   customSwitchTrackInactive: {
-    backgroundColor: "#E4E4E7",
+    backgroundColor: palette.line,
   },
   customSwitchThumb: {
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     shadowColor: "#000",
     shadowOpacity: 0.2,
     shadowRadius: 2,
@@ -1629,14 +1625,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   womenBookingTitle: {
-    color: "#222222",
-    fontSize: 17,
+    color: palette.ink,
+    fontSize: 16,
     fontWeight: "700",
   },
   womenBookingSub: {
     marginTop: 2,
-    color: "#71717A",
-    fontSize: 11,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "500",
   },
   dateJourneyInfo: {
@@ -1647,19 +1643,19 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   dateJourneyLabel: {
-    color: "#222222",
+    color: palette.ink,
     fontSize: 14,
     fontWeight: "500",
   },
   dateJourneyValue: {
-    color: "#222222",
-    fontSize: 18,
+    color: palette.ink,
+    fontSize: 16,
     fontWeight: "700",
     marginTop: 3,
   },
   dateJourneyHint: {
     marginTop: 4,
-    color: "#9CA3AF",
+    color: palette.muted,
     fontSize: 12,
     fontWeight: "500",
   },
@@ -1672,13 +1668,13 @@ const styles = StyleSheet.create({
     minWidth: 96,
     height: 34,
     borderRadius: 17,
-    backgroundColor: "#FCE7EA",
+    backgroundColor: palette.soft,
     paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   dateBadgeText: {
-    color: "#C8102E",
+    color: palette.action,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -1691,21 +1687,21 @@ const styles = StyleSheet.create({
     minWidth: 82,
     height: 34,
     borderRadius: 17,
-    backgroundColor: "#FFCED1",
+    backgroundColor: palette.soft,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12,
   },
   dateActionPillText: {
-    color: "#444444",
+    color: palette.ink,
     fontSize: 13,
     fontWeight: "600",
   },
   dateActionPillActive: {
-    backgroundColor: "#C8102E",
+    backgroundColor: palette.actionFill,
   },
   dateActionPillTextActive: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
   searchButton: {
     marginTop: 18,
@@ -1714,17 +1710,18 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     overflow: "hidden",
   },
-  searchButtonGradient: {
+  searchButtonContent: {
+    backgroundColor: palette.actionFill,
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
     gap: 8,
-    borderRadius: 22,
+    borderRadius: 28,
   },
   searchButtonText: {
-    color: "#FFFFFF",
-    fontSize: 19,
+    color: palette.onAction,
+    fontSize: 17,
     fontWeight: "700",
   },
   sectionHeader: {
@@ -1735,12 +1732,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   sectionTitle: {
-    color: "#333333",
-    fontSize: 18,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: "700",
   },
   sectionAction: {
-    color: "#C8102E",
+    color: palette.action,
     fontSize: 14,
     fontWeight: "700",
   },
@@ -1752,36 +1749,36 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 14,
-    backgroundColor: "#E8E7E6",
+    backgroundColor: palette.line,
     alignItems: "center",
     justifyContent: "center",
   },
   dateChipActive: {
-    backgroundColor: "#C8102E",
+    backgroundColor: palette.actionFill,
   },
   dateChipDay: {
-    fontSize: 9,
-    color: "#7C7C7C",
+    fontSize: 12,
+    color: palette.secondary,
     fontWeight: "700",
   },
   dateChipDayActive: {
-    color: "rgba(255,255,255,0.78)",
+    color: palette.onAction,
   },
   dateChipDate: {
     marginTop: 4,
-    fontSize: 24,
-    color: "#3F3F46",
-    fontWeight: "800",
+    fontSize: 20,
+    color: palette.ink,
+    fontWeight: "700",
     lineHeight: 26,
   },
   dateChipDateActive: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
   journeyCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: palette.line,
     padding: 14,
   },
   journeyTopRow: {
@@ -1790,38 +1787,38 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   tonightBadge: {
-    backgroundColor: "#FEE2E2",
+    backgroundColor: palette.soft,
     borderRadius: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   tonightBadgeText: {
-    color: "#EF4444",
-    fontSize: 9,
-    fontWeight: "800",
+    color: palette.action,
+    fontSize: 12,
+    fontWeight: "700",
   },
   departureWrap: {
     alignItems: "flex-end",
   },
   departureTime: {
-    color: "#4B5563",
-    fontSize: 16,
+    color: palette.ink,
+    fontSize: 15,
     fontWeight: "700",
   },
   departureLabel: {
-    color: "#A1A1AA",
-    fontSize: 9,
+    color: palette.muted,
+    fontSize: 12,
     fontWeight: "700",
   },
   journeyRoute: {
     marginTop: 8,
-    color: "#3F3F46",
-    fontSize: 18,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: "700",
   },
   journeyDivider: {
     height: 1,
-    backgroundColor: "#E5E7EB",
+    backgroundColor: palette.line,
     marginVertical: 14,
   },
   journeyBottomRow: {
@@ -1835,21 +1832,21 @@ const styles = StyleSheet.create({
   },
   ticketText: {
     marginLeft: 6,
-    color: "#71717A",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "500",
   },
   viewDetailsText: {
-    color: "#C8102E",
+    color: palette.action,
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.8,
   },
   historyList: {
     gap: 12,
   },
   historyCard: {
-    backgroundColor: "#FCEBEC",
+    backgroundColor: palette.soft,
     borderRadius: 14,
     padding: 12,
     flexDirection: "row",
@@ -1859,7 +1856,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#FAD4D7",
+    backgroundColor: palette.soft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1868,21 +1865,21 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   historyRoute: {
-    color: "#3F3F46",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "700",
   },
   historyMeta: {
     marginTop: 2,
-    color: "#A1A1AA",
-    fontSize: 10,
+    color: palette.muted,
+    fontSize: 12,
     fontWeight: "500",
   },
   historyEmptyCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#F3DADF",
+    borderColor: palette.line,
     paddingHorizontal: 14,
     paddingVertical: 16,
     flexDirection: "row",
@@ -1891,12 +1888,12 @@ const styles = StyleSheet.create({
   historyEmptyText: {
     flex: 1,
     marginLeft: 10,
-    color: "#8A8A8A",
+    color: palette.secondary,
     fontSize: 12,
     lineHeight: 18,
   },
   viewAllText: {
-    color: "#2563EB",
+    color: palette.action,
     fontSize: 14,
     fontWeight: "700",
   },
@@ -1907,27 +1904,27 @@ const styles = StyleSheet.create({
   },
   routeCard: {
     width: 150,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: palette.line,
     padding: 14,
   },
   popularRouteCity: {
     marginTop: 6,
-    color: "#333333",
+    color: palette.ink,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   popularRouteTo: {
     marginTop: 4,
-    color: "#9CA3AF",
-    fontSize: 11,
+    color: palette.muted,
+    fontSize: 12,
     fontWeight: "700",
   },
   popularRouteFare: {
     marginTop: 10,
-    color: "#C8102E",
+    color: palette.action,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -1938,26 +1935,26 @@ const styles = StyleSheet.create({
 
 routeLabel: {
   fontSize: 12,
-  color: "#8A8A8A",
+  color: palette.secondary,
   fontWeight: "500",
 },
 
 routeValue: {
   marginTop: 3,
-  fontSize: 20,
-  color: "#222222",
+  fontSize: 18,
+  color: palette.ink,
   fontWeight: "700",
 },
 
 routeValuePlaceholder: {
-  color: "#595959",
+  color: palette.secondary,
   fontWeight: "500",
 },
 
 routeState: {
   marginTop: 3,
   fontSize: 12,
-  color: "#8A8A8A",
+  color: palette.secondary,
 },
 
 
@@ -1970,7 +1967,7 @@ routeState: {
 timeJourneyRow: {
   minHeight: 64,
   borderTopWidth: 1.5,
-  borderTopColor: "#D4D4D8",
+  borderTopColor: palette.line,
   paddingHorizontal: 16,
   flexDirection: "row",
   alignItems: "center",
@@ -1987,15 +1984,15 @@ timeJourneyTextWrap: {
 },
 
 timeJourneyLabel: {
-  color: "#555555",
+  color: palette.secondary,
   fontSize: 12,
   fontWeight: "500",
 },
 
 timeJourneyValue: {
   marginTop: 2,
-  color: "#222222",
-  fontSize: 17,
+  color: palette.ink,
+  fontSize: 16,
   fontWeight: "700",
 },
 
@@ -2013,7 +2010,7 @@ modalOverlay: {
 },
 
   cityModal: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 18,
@@ -2021,7 +2018,7 @@ modalOverlay: {
   },
 
   dateModal: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingTop: 14,
@@ -2037,14 +2034,14 @@ modalHeader: {
   paddingBottom: 18,
   paddingTop: 8,
   borderBottomWidth: 1,
-  borderBottomColor: "#ECECEC",
+  borderBottomColor: palette.line,
   marginBottom: 0,
   },
 
   modalTitle: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: "#1F1F22",
+    fontSize: 20,
+    fontWeight: "700",
+    color: palette.ink,
   },
   calendarHeaderRow: {
     flexDirection: "row",
@@ -2055,14 +2052,14 @@ modalHeader: {
     paddingBottom: 10,
   },
   calendarMonthTitle: {
-    color: "#1F1F22",
-    fontSize: 20,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 18,
+    fontWeight: "700",
     marginBottom: 18,
   },
   calendarMonthSubtitle: {
     marginTop: 4,
-    color: "#8A8A8A",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "500",
   },
@@ -2070,13 +2067,13 @@ modalHeader: {
     height: 32,
     borderRadius: 16,
     paddingHorizontal: 14,
-    backgroundColor: "#FFF1F3",
+    backgroundColor: palette.soft,
     alignItems: "center",
     justifyContent: "center",
   },
   calendarTodayButtonText: {
-    color: "#C8102E",
-    fontSize: 11,
+    color: palette.action,
+    fontSize: 12,
     fontWeight: "700",
   },
   calendarWeekRow: {
@@ -2084,14 +2081,14 @@ modalHeader: {
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#ECECEC",
+    borderBottomColor: palette.line,
   },
   calendarWeekCell: {
     width: "14.285%",
     alignItems: "center",
   },
   calendarWeekText: {
-    color: "#7A7A80",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "500",
   },
@@ -2120,22 +2117,22 @@ modalHeader: {
     backgroundColor: "transparent",
   },
   calendarDateChipSelected: {
-    backgroundColor: "#1F1F22",
+    backgroundColor: palette.actionFill,
   },
   calendarDateChipDate: {
-    fontSize: 18,
-    color: "#1F1F22",
+    fontSize: 16,
+    color: palette.ink,
     fontWeight: "500",
     lineHeight: 20,
   },
   calendarDateChipDateDisabled: {
-    color: "#C6C6CC",
+    color: palette.line,
   },
   calendarDateChipDateWeekend: {
-    color: "#D43C52",
+    color: palette.action,
   },
   calendarDateChipDateSelected: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
 
 citySearchProgress: {
@@ -2146,7 +2143,7 @@ citySearchBox: {
   height: 48,
   borderRadius: 14,
   borderWidth: 1,
-  borderColor: "#D4D4D8",
+  borderColor: palette.line,
   paddingHorizontal: 14,
   flexDirection: "row",
   alignItems: "center",
@@ -2155,14 +2152,14 @@ citySearchBox: {
 citySearchInput: {
   flex: 1,
   marginLeft: 8,
-  fontSize: 16,
-  color: "#222222",
+  fontSize: 15,
+  color: palette.ink,
 },
 
 cityHelpText: {
   textAlign: "center",
   marginTop: 30,
-  color: "#9CA3AF",
+  color: palette.muted,
 },
 
 cityResultRow: {
@@ -2170,7 +2167,7 @@ cityResultRow: {
   flexDirection: "row",
   alignItems: "center",
   borderBottomWidth: 1,
-  borderBottomColor: "#EEEEEE",
+  borderBottomColor: palette.line,
 },
 
 cityResultText: {
@@ -2178,21 +2175,21 @@ cityResultText: {
 },
 
 cityResultName: {
-  fontSize: 16,
+  fontSize: 15,
   fontWeight: "700",
-  color: "#222222",
+  color: palette.ink,
 },
 
 cityResultState: {
   fontSize: 12,
-  color: "#8A8A8A",
+  color: palette.secondary,
   marginTop: 2,
 },
 
 cityEmptyText: {
   textAlign: "center",
   marginTop: 40,
-  color: "#8A8A8A",
+  color: palette.secondary,
 },
 
 timeGrid: {
@@ -2205,23 +2202,23 @@ timeChip: {
   minHeight: 44,
   borderRadius: 12,
   borderWidth: 1,
-  borderColor: "#E5E7EB",
+  borderColor: palette.line,
   alignItems: "center",
   justifyContent: "center",
 },
 
 timeChipSelected: {
-  backgroundColor: "#C8102E",
-  borderColor: "#C8102E",
+  backgroundColor: palette.actionFill,
+  borderColor: palette.action,
 },
 
 timeChipText: {
-  color: "#333333",
+  color: palette.ink,
   fontSize: 13,
   fontWeight: "600",
 },
 
 timeChipTextSelected: {
-  color: "#FFFFFF",
+  color: palette.onAction,
 },
-});
+}));
