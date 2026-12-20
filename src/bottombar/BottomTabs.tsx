@@ -234,9 +234,8 @@ function BottomTabs({
   const inactiveColor = isDark ? "#A3A3A3" : "#5B5B60";
   const barBackgroundColor = fitness && isDark ? "#10171F" : isDark ? "#181818" : "#FFFFFF";
   const barBorderColor = isDark ? "#333333" : "rgba(17,24,39,0.08)";
-  const activeLabelColor = activeMode === "DineOut"
-    ? (isDark ? "#D9798F" : "#800020")
-    : activeMode === "Services" ? (isDark ? "#D5B6FF" : "#6026B5") : strongColor;
+  // Same black (white in dark mode) active colour in every module for now.
+  const activeLabelColor = strongColor;
   const dashboardPillBackground = isDark ? "rgba(11,0,24,0.82)" : "rgba(255,255,255,0.82)";
   const dashboardPillBorder = isDark ? "rgba(255,255,255,0.12)" : "rgba(75,0,130,0.1)";
   const dashboardActiveColor = isDark ? "#FFFFFF" : "#18002E";

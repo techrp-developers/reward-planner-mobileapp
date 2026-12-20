@@ -28,8 +28,8 @@ const LEGACY_HOME_QUICK_LIMIT = GRID_COLUMNS * 2;
 const fallbackImg = require('../../assete/gov_documet/domacile_certificate.png');
 
 /** Figma circular pastel backgrounds, cycled when no colour is configured. */
-const QUICK_PALETTE = ['#FDE6DC', '#FDE1EA', '#DCEAFB', '#ECE3FB', '#DCE5F6', '#FCEFD9'];
-const QUICK_PALETTE_DARK = ['#3D2E28', '#3A2A31', '#26323F', '#30283F', '#252E3B', '#3A3326'];
+const QUICK_PALETTE = ['#F3F4F6'];
+const QUICK_PALETTE_DARK = ['#2A2A2E'];
 
 type QuickProps = { section: SectionOf<'quick_picks_grid'> };
 
@@ -39,8 +39,8 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
   const servicesTheme = useServicesTheme();
   const openDestination = useServiceHomeNavigation();
   const cellWidth = Math.floor((width - HORIZONTAL_PADDING * 2 - GRID_GAP * (columns - 1)) / columns);
-  // Figma: 54-60 dp circles with a ~36 dp illustration.
-  const circle = Math.round(Math.min(Math.max(cellWidth * 0.52, 54), 60));
+  // Rounded image well inside a white card (ecommerce style).
+  const circle = Math.round(Math.min(Math.max(cellWidth * 0.56, 54), 64));
   const palette = servicesTheme.isDark ? QUICK_PALETTE_DARK : QUICK_PALETTE;
   // The backend picks the items; a repeated key would only be an accidental duplicate.
   const unique = useMemo(() => {
@@ -58,7 +58,7 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
           <ServiceCardPressable
             key={item.key}
             onPress={() => openDestination(item.navigation, item.title, { displayed: item })}
-            style={[dynamicStyles.cell, { width: cellWidth }]}
+            style={[dynamicStyles.cell, { width: cellWidth, backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent' }]}
             accessibilityLabel={price ? `${item.title}, ${price.payable}` : item.title}
           >
             <View
@@ -68,8 +68,8 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
 
                   width: circle,
                   height: circle,
-                  borderRadius: circle / 2,
-                  backgroundColor: (!servicesTheme.isDark && item.background_color) || palette[index % palette.length],
+                  borderRadius: 18,
+                  backgroundColor: palette[index % palette.length],
                 },
               ]}
             >
@@ -123,13 +123,16 @@ const dynamicStyles = StyleSheet.create({
     flexWrap: 'wrap',
     paddingHorizontal: HORIZONTAL_PADDING,
     columnGap: GRID_GAP,
-    rowGap: 18,
+    rowGap: 12,
   },
-  cell: { alignItems: 'center', borderRadius: 14, paddingHorizontal: 2 },
-  // Flat pastel circle: no ring, no shadow.
+  cell: {
+    alignItems: 'center', borderRadius: 18, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 12,
+    shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.07, shadowRadius: 8, elevation: 2,
+  },
+  // Soft grey rounded image well.
   circle: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  label: { marginTop: 7, fontSize: 13, lineHeight: 17, fontWeight: '500', textAlign: 'center' },
-  price: { marginTop: 2, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  label: { marginTop: 9, fontSize: 12.5, lineHeight: 16, fontFamily: 'Manrope', fontWeight: '600', textAlign: 'center' },
+  price: { marginTop: 3, fontSize: 12, fontFamily: 'Manrope', fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
 
 /** No published layout: the legacy rows drawn as the same circular shortcuts. */

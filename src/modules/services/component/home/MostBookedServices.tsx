@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import CachedImage from '../../../common/components/CachedImage';
@@ -112,17 +113,87 @@ export const ServiceOfferCard = memo(function ServiceOfferCard({ item, onOpen }:
 
 type DynamicProps = { section: SectionOf<'service_offer_cards'> };
 
+/** Compact two-column tile: image well, title, price, small CTA. */
+const ServiceOfferTile = memo(function ServiceOfferTile({ item, onOpen, width }: OfferCardProps & { width: number }) {
+  const servicesTheme = useServicesTheme();
+  const accent = useHomeAccent();
+  const price = item.pricing ? getServicePriceDisplay(item.pricing) : null;
+  const isEnquiry = item.pricing ? item.pricing.enquiry_only : item.cta_label === 'Enquire Now';
+  const ctaLabel = isEnquiry ? item.cta_label || 'Enquire' : item.cta_label || 'Book Now';
+  const textColor = servicesTheme.isDark ? servicesTheme.colors.text : HOME_COLORS.text;
+  const mutedColor = servicesTheme.isDark ? servicesTheme.colors.muted : HOME_COLORS.muted;
+  const badge = price?.kind === 'price' ? price.discountLabel : null;
+
+  return (
+    <ServiceCardPressable
+      onPress={() => onOpen(item)}
+      accessibilityLabel={price?.kind === 'price' ? `${item.title}, ${price.payable}` : item.title}
+      style={[tileStyles.card, {
+        width,
+        backgroundColor: servicesTheme.colors.surface,
+        borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent',
+      }]}
+    >
+      <View style={[tileStyles.well, { backgroundColor: servicesTheme.isDark ? 'rgba(255,255,255,0.08)' : '#F3F4F6' }]}>
+        {badge ? (
+          <View style={tileStyles.badge}><Text style={tileStyles.badgeText}>{badge}</Text></View>
+        ) : null}
+        <CachedImage uri={item.image_url} style={tileStyles.art} resizeMode="contain" />
+      </View>
+      <Text style={[tileStyles.title, { color: textColor }]} numberOfLines={2}>{item.title}</Text>
+      {price?.kind === 'price' ? (
+        <View style={tileStyles.priceRow}>
+          <Text style={[tileStyles.price, { color: textColor }]} numberOfLines={1}>{price.payable}</Text>
+          {price.regular ? <Text style={[tileStyles.regular, { color: mutedColor }]} numberOfLines={1}>{price.regular}</Text> : null}
+        </View>
+      ) : price?.kind === 'enquiry' ? (
+        <Text style={[tileStyles.enquiry, { color: mutedColor }]} numberOfLines={1}>Price on enquiry</Text>
+      ) : null}
+      {price?.kind === 'price' && price.rp ? <RpPriceTag rp={price.rp} mutedColor={mutedColor} /> : null}
+      {price?.kind === 'price' && price.earnCoins ? <EarnCoinsRow coins={price.earnCoins} /> : null}
+      {price?.feeNotice ? <Text style={[tileStyles.fee, { color: mutedColor }]} numberOfLines={2}>{price.feeNotice}</Text> : null}
+      <View style={[tileStyles.cta, { backgroundColor: accent }]}>
+        <Text style={tileStyles.ctaText} numberOfLines={1}>{ctaLabel}</Text>
+      </View>
+    </ServiceCardPressable>
+  );
+});
+
 export function ServiceOfferCardList({ items }: { items: HomeCardItem[] }) {
+  const { width } = useWindowDimensions();
   const openDestination = useServiceHomeNavigation();
   const onOpen = useCallback((item: HomeCardItem) => openDestination(item.navigation, item.title, { displayed: item }), [openDestination]);
+  const tileWidth = Math.floor((width - CONTAINER_PADDING * 2 - TILE_GAP) / 2);
   return (
-    <View style={offerStyles.list}>
+    <View style={tileStyles.grid}>
       {items.map(item => (
-        <ServiceOfferCard key={item.key} item={item} onOpen={onOpen} />
+        <ServiceOfferTile key={item.key} item={item} onOpen={onOpen} width={tileWidth} />
       ))}
     </View>
   );
 }
+
+const TILE_GAP = 12;
+
+const tileStyles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: CONTAINER_PADDING, columnGap: TILE_GAP, rowGap: 12 },
+  card: {
+    borderRadius: 18, borderWidth: 1, padding: 10,
+    shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.07, shadowRadius: 8, elevation: 2,
+  },
+  well: { height: 92, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  art: { width: 72, height: 72 },
+  badge: { position: 'absolute', top: 6, left: 6, zIndex: 2, backgroundColor: HOME_COLORS.discount, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
+  badgeText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '700' },
+  title: { marginTop: 9, minHeight: 34, fontSize: 13, lineHeight: 17, fontFamily: 'Manrope', fontWeight: '700' },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 4 },
+  price: { fontSize: 15, fontFamily: 'Manrope', fontWeight: '800', fontVariant: ['tabular-nums'] },
+  regular: { fontSize: 11.5, textDecorationLine: 'line-through' },
+  enquiry: { marginTop: 4, fontSize: 12, fontWeight: '600' },
+  fee: { marginTop: 4, fontSize: 10.5, fontStyle: 'italic' },
+  cta: { marginTop: 9, minHeight: 34, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  ctaText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
+});
 
 function DynamicMostBookedServices({ section }: DynamicProps) {
   const openDestination = useServiceHomeNavigation();

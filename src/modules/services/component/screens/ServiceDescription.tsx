@@ -344,7 +344,7 @@ function ServiceDescription() {
         ) : null}
 
         {content.faqs.length ? (
-          <DetailsSection title="FAQs" icon="comment-question-outline" collapsible={false}>
+          <DetailsSection title="FAQs" icon="comment-question-outline" initiallyOpen={false}>
             <FaqAccordion faqs={content.faqs} />
           </DetailsSection>
         ) : null}

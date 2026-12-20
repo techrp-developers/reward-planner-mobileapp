@@ -63,6 +63,9 @@ const BundlePackCard = ({
   const body = (
     <>
       <View style={dynamicStyles.top}>
+        <View style={[dynamicStyles.artWell, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F3F4F6' }]}>
+          <CachedImage uri={item.image_url} fallbackSource={fallbackImage} style={dynamicStyles.art} resizeMode="contain" />
+        </View>
         <View style={dynamicStyles.copy}>
           {item.label ? (
             <Text style={[dynamicStyles.label, { color: theme.accentText }]} numberOfLines={1}>{item.label.toUpperCase()}</Text>
@@ -74,22 +77,9 @@ const BundlePackCard = ({
             <Text style={[dynamicStyles.count, { color: mutedColor }]} numberOfLines={2}>{item.subtitle}</Text>
           ) : null}
         </View>
-        <CachedImage uri={item.image_url} fallbackSource={fallbackImage} style={dynamicStyles.art} resizeMode="contain" />
       </View>
 
-      {services.length ? (
-        <View style={dynamicStyles.chips}>
-          {services.slice(0, 3).map(name => (
-            <View key={name} style={[dynamicStyles.chip, isDark && dynamicStyles.chipDark]}>
-              <Text style={[dynamicStyles.chipText, { color: textColor }]} numberOfLines={1}>{name}</Text>
-            </View>
-          ))}
-          {services.length > 3 ? (
-            <Text style={[dynamicStyles.more, { color: mutedColor }]}>{`+${services.length - 3}`}</Text>
-          ) : null}
-        </View>
-      ) : null}
-
+      <View style={[dynamicStyles.divider, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#EEF0F3' }]} />
       <View style={dynamicStyles.footer}>
         <View style={dynamicStyles.priceCol}>
           {price?.kind === 'price' ? (
@@ -119,7 +109,8 @@ const BundlePackCard = ({
     </>
   );
 
-  const flat = isDark ? (index % 2 ? theme.backgroundAlt : theme.background) : item.background_color;
+  // Ecommerce-style: clean white card in light mode (no pastel), tinted surface in dark mode.
+  const flat = isDark ? (index % 2 ? theme.backgroundAlt : theme.background) : '#FFFFFF';
   return (
     <TouchableOpacity
       activeOpacity={0.88}
@@ -128,13 +119,7 @@ const BundlePackCard = ({
       accessibilityLabel={`${item.title}${count ? `, ${count} services` : ''}${price?.kind === 'price' ? `, ${price.prefix}${price.amount}` : ''}`}
       style={[dynamicStyles.cardOuter, { width }]}
     >
-      {flat ? (
-        <View style={[dynamicStyles.card, { backgroundColor: flat }]}>{body}</View>
-      ) : (
-        <LinearGradient colors={theme.headerGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={dynamicStyles.card}>
-          {body}
-        </LinearGradient>
-      )}
+      <View style={[dynamicStyles.card, { backgroundColor: flat }]}>{body}</View>
     </TouchableOpacity>
   );
 };
@@ -178,27 +163,26 @@ export default function BundleService({ section }: Partial<BundleSectionProps> =
 const dynamicStyles = StyleSheet.create({
   section: { marginTop: HOME_SECTION_GAP },
   list: { paddingHorizontal: HOME_PAGE_MARGIN, gap: HOME_GRID_GAP },
-  cardOuter: { borderRadius: SERVICE_RADIUS.card },
-  // No border: colour and spacing carry the card (Figma).
-  card: { flex: 1, minHeight: 172, borderRadius: SERVICE_RADIUS.card, padding: 14, overflow: 'hidden' },
-  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  cardOuter: {
+    borderRadius: 20, marginVertical: 4,
+    shadowColor: '#000000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 3,
+  },
+  card: { flex: 1, minHeight: 172, borderRadius: 20, padding: 16, overflow: 'hidden' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  artWell: { width: 104, height: 104, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1 },
-  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4, marginBottom: 2 },
-  title: { fontSize: 16.5, lineHeight: 21, fontWeight: '700' },
+  label: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, marginBottom: 3 },
+  title: { fontSize: 16, lineHeight: 21, fontFamily: 'Manrope', fontWeight: '700' },
   count: { fontSize: 12.5, lineHeight: 17, marginTop: 3 },
-  art: { width: 72, height: 64 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 },
-  chip: { backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '48%' },
-  chipDark: { backgroundColor: 'rgba(255,255,255,0.08)' },
-  chipText: { fontSize: 11.5, fontWeight: '600' },
-  more: { fontSize: 11.5, fontWeight: '600' },
-  footer: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 'auto', paddingTop: 10, gap: 8 },
+  art: { width: 88, height: 88 },
+  divider: { height: StyleSheet.hairlineWidth, marginTop: 14 },
+  footer: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 'auto', paddingTop: 12, gap: 8 },
   priceCol: { flex: 1 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   individual: { fontSize: 12.5, textDecorationLine: 'line-through' },
   badge: { backgroundColor: HOME_COLORS.discount, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1 },
   badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  price: { fontSize: 18.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  price: { fontSize: 19, fontFamily: 'Manrope', fontWeight: '800', fontVariant: ['tabular-nums'] },
   pricePrefix: { fontSize: 12.5, fontWeight: '600' },
   basis: { fontSize: 11, marginTop: 1 },
   enquiry: { fontSize: 14, fontWeight: '700' },
@@ -240,35 +224,6 @@ const formatBundlePrice = (value: string | number) => {
   });
 };
 
-const getServiceIcon = (label: string) => {
-  const normalized = label.toLowerCase();
-
-  if (normalized.includes('rent')) return 'home-work';
-  if (normalized.includes('mseb') || normalized.includes('electric')) return 'bolt';
-  if (normalized.includes('tax') || normalized.includes('property')) return 'account-balance';
-  if (normalized.includes('aadhar') || normalized.includes('aadhaar')) return 'badge';
-  if (normalized.includes('pan')) return 'credit-card';
-  if (normalized.includes('passport')) return 'travel-explore';
-  if (normalized.includes('marriage')) return 'favorite-border';
-  if (normalized.includes('insurance')) return 'health-and-safety';
-
-  return 'description';
-};
-
-const getShortServiceName = (label: string) => {
-  const normalized = label.toLowerCase();
-
-  if (normalized.includes('property tax')) return 'Property Tax';
-  if (normalized.includes('mseb')) return 'MSEB';
-  if (normalized.includes('name change')) return label.replace(/name change/ig, '').trim() || label;
-  if (normalized.includes('aadhar card')) return 'Aadhar';
-  if (normalized.includes('aadhaar card')) return 'Aadhaar';
-  if (normalized.includes('pan card')) return 'PAN';
-  if (normalized.includes('health insurance')) return 'Insurance';
-
-  return label.length > 13 ? `${label.slice(0, 12).trim()}...` : label;
-};
-
 /**
  * Compact package card on the bundles theme: name, included-service count and
  * chips, backend bundle price (struck original only when the backend sends a
@@ -290,7 +245,6 @@ function BundleCard({
   const displayPrice = formatBundlePrice(price);
   const displayOldPrice = formatBundlePrice(oldPrice);
   const showOld = Boolean(displayOldPrice) && Number(String(oldPrice).replace(/[^0-9.]/g, '')) > Number(String(price).replace(/[^0-9.]/g, ''));
-  const shown = services.slice(0, 4);
 
   return (
     <TouchableOpacity
@@ -300,12 +254,7 @@ function BundleCard({
       accessibilityLabel={`${title}${services.length ? `, ${services.length} services` : ''}${displayPrice ? `, \u20B9${displayPrice}` : ''}`}
       style={[styles.cardOuter, { width }]}
     >
-      <LinearGradient
-        colors={theme.headerGradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.card, { borderColor: theme.border }]}
-      >
+      <View style={[styles.card, { backgroundColor: servicesTheme.isDark ? servicesTheme.colors.surface : '#FFFFFF', borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent' }]}>
         <View style={styles.cardTop}>
           <View style={styles.textContainer}>
             <Text style={[styles.cardTitle, { color: servicesTheme.colors.textStrong }]} numberOfLines={2}>
@@ -317,7 +266,7 @@ function BundleCard({
               </Text>
             ) : null}
           </View>
-          <View style={[styles.imageContainer, { backgroundColor: servicesTheme.isDark ? theme.iconBg : 'rgba(255,255,255,0.7)' }]}>
+          <View style={[styles.imageContainer, { backgroundColor: servicesTheme.isDark ? theme.iconBg : '#F3F4F6' }]}>
             <Image
               source={!imgError && imageUrl ? { uri: imageUrl } : fallbackImage}
               style={styles.bundleImage}
@@ -329,22 +278,6 @@ function BundleCard({
             />
           </View>
         </View>
-
-        {shown.length > 0 ? (
-          <View style={styles.chipRow}>
-            {shown.map((service) => (
-              <View key={service} style={[styles.serviceChip, { backgroundColor: servicesTheme.isDark ? theme.iconBg : '#FFFFFF' }]}>
-                <MaterialIcons name={getServiceIcon(service)} size={12} color={theme.primary} />
-                <Text style={[styles.serviceChipText, { color: servicesTheme.colors.text }]} numberOfLines={1}>
-                  {getShortServiceName(service)}
-                </Text>
-              </View>
-            ))}
-            {services.length > shown.length ? (
-              <Text style={[styles.moreChip, { color: servicesTheme.colors.muted }]}>+{services.length - shown.length}</Text>
-            ) : null}
-          </View>
-        ) : null}
 
         <View style={styles.footerRow}>
           <View style={styles.priceRow}>
@@ -364,7 +297,7 @@ function BundleCard({
             <MaterialIcons name="arrow-forward" size={14} color={theme.buttonText} />
           </View>
         </View>
-      </LinearGradient>
+      </View>
     </TouchableOpacity>
   );
 }
@@ -443,12 +376,18 @@ const styles = StyleSheet.create({
     gap: HOME_GRID_GAP,
   },
   cardOuter: {
-    borderRadius: SERVICE_RADIUS.card,
+    borderRadius: 20,
+    marginVertical: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
   },
   card: {
-    borderRadius: SERVICE_RADIUS.card,
+    borderRadius: 20,
     borderWidth: 1,
-    padding: 12,
+    padding: 16,
     overflow: 'hidden',
   },
   cardTop: {
@@ -468,31 +407,6 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     marginTop: 3,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
-  },
-  serviceChip: {
-    height: 26,
-    maxWidth: 120,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 8,
-    paddingHorizontal: 7,
-  },
-  serviceChipText: {
-    flexShrink: 1,
-    marginLeft: 4,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  moreChip: {
-    fontSize: 11.5,
-    fontWeight: '700',
   },
   footerRow: {
     flexDirection: 'row',
@@ -531,15 +445,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   imageContainer: {
-    width: 76,
-    height: 76,
-    borderRadius: 14,
+    width: 104,
+    height: 104,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bundleImage: {
-    width: 64,
-    height: 64,
+    width: 88,
+    height: 88,
   },
   loader: {
     marginVertical: 20,

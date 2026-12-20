@@ -75,40 +75,38 @@ export const DetailsHero = memo(function DetailsHero({
 
   return (
     <View style={[styles.hero, { backgroundColor: colors.surface }]}>
-      <View style={styles.heroHeading}>
-        <View style={[styles.heroArt, { backgroundColor: colors.surfaceAlt }]}>
-          {uri && !failed ? (
-            <Image source={{ uri }} style={styles.heroImage} resizeMode="contain"
-              onError={() => setFailed(true)} accessibilityIgnoresInvertColors />
-          ) : (
-            <MaterialCommunityIcons name={serviceIcons[theme.key] ?? 'view-grid-outline'} size={32} color={colors.primary} />
-          )}
-        </View>
-        <View style={styles.heroCopy}>
-          <Text style={[styles.heroTitle, { color: colors.text }]} accessibilityRole="header">{title}</Text>
-          {processingTime || rating ? (
-            <View style={styles.heroChips}>
-              {processingTime ? (
-                <View style={styles.chip}>
-                  <MaterialCommunityIcons name="clock-outline" size={16} color={colors.primary} />
-                  <Text style={[styles.chipText, { color: colors.muted }]}>{processingTime}</Text>
-                </View>
-              ) : null}
-              {rating ? (
-                <View style={styles.chip}>
-                  <MaterialCommunityIcons name="star" size={16} color="#E59A16" />
-                  <Text style={[styles.chipText, { color: colors.muted }]}>
-                    {rating.value.toFixed(1)} ({rating.count} review{rating.count === 1 ? '' : 's'})
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
+      <View style={[styles.heroArt, { backgroundColor: colors.surfaceAlt }]}>
+        {uri && !failed ? (
+          <Image source={{ uri }} style={styles.heroImage} resizeMode="contain"
+            onError={() => setFailed(true)} accessibilityIgnoresInvertColors />
+        ) : (
+          <MaterialCommunityIcons name={serviceIcons[theme.key] ?? 'view-grid-outline'} size={56} color={colors.primary} />
+        )}
+      </View>
+      <View style={styles.heroCopy}>
+        <Text style={[styles.heroTitle, { color: colors.text }]} accessibilityRole="header">{title}</Text>
+        {processingTime || rating ? (
+          <View style={styles.heroChips}>
+            {processingTime ? (
+              <View style={[styles.chip, { backgroundColor: colors.surfaceAlt }]}>
+                <MaterialCommunityIcons name="clock-outline" size={15} color={colors.text} />
+                <Text style={[styles.chipText, { color: colors.text }]}>{processingTime}</Text>
+              </View>
+            ) : null}
+            {rating ? (
+              <View style={[styles.chip, { backgroundColor: colors.surfaceAlt }]}>
+                <MaterialCommunityIcons name="star" size={15} color="#E59A16" />
+                <Text style={[styles.chipText, { color: colors.text }]}>
+                  {rating.value.toFixed(1)} ({rating.count} review{rating.count === 1 ? '' : 's'})
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
       {overview ? (
         <Text style={[styles.heroOverview, { color: colors.muted }]}
-          numberOfLines={longOverview && !expanded ? 3 : undefined}>
+          numberOfLines={longOverview && !expanded ? 2 : undefined}>
           {overview}
         </Text>
       ) : null}
@@ -603,7 +601,7 @@ export const BookingBar = memo(function BookingBar({
   return (
     <RNAnimated.View
       onLayout={onLayout}
-      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 8 + bottomOffset, opacity: footer.opacity }, footer.hidden && styles.barHidden]}
+      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 6 + bottomOffset, opacity: footer.opacity }, footer.hidden && styles.barHidden]}
     >
       {isEnquiryOnly ? (
         <ServiceCardPressable containerStyle={styles.barFull} style={[styles.barPrimary, { backgroundColor: theme.button }]} onPress={onEnquire}>
@@ -634,7 +632,7 @@ export const BookingBar = memo(function BookingBar({
               accessibilityState={{ disabled: addingToCart || !bookable, busy: addingToCart }}
               accessibilityLabel="Add to cart"
             >
-              {addingToCart ? <ActivityIndicator size="small" color={theme.primary} /> : <MaterialCommunityIcons name="cart-plus" size={22} color={theme.accentText} />}
+              {addingToCart ? <ActivityIndicator size="small" color={theme.primary} /> : <MaterialCommunityIcons name="cart-plus" size={20} color={theme.accentText} />}
             </ServiceCardPressable>
           ) : null}
           <ServiceCardPressable
@@ -657,17 +655,16 @@ const styles = StyleSheet.create({
   barHidden: { display: 'none' },
   struck: { textDecorationLine: 'line-through' },
   // hero
-  hero: { paddingHorizontal: DETAILS_MARGIN, paddingTop: 12, paddingBottom: 18 },
-  heroHeading: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  heroCopy: { flex: 1 },
-  heroTitle: { fontSize: 19, lineHeight: 25, fontWeight: '700', letterSpacing: -0.35 },
-  heroOverview: { fontSize: 14, lineHeight: 21, marginTop: 14 },
+  hero: { paddingHorizontal: DETAILS_MARGIN, paddingTop: 8, paddingBottom: 14 },
+  heroCopy: { marginTop: 14 },
+  heroTitle: { fontSize: 22, lineHeight: 29, fontFamily: 'Manrope', fontWeight: '800', letterSpacing: -0.3 },
+  heroOverview: { fontSize: 14, lineHeight: 21, marginTop: 10 },
   moreLink: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 6 },
-  heroChips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 5, marginTop: 7 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
-  chipText: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
-  heroArt: { width: 72, height: 72, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  heroImage: { width: 66, height: 66, borderRadius: 12 },
+  heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
+  chipText: { fontSize: 12.5, fontWeight: '600', flexShrink: 1 },
+  heroArt: { width: '100%', height: 190, borderRadius: 22, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  heroImage: { width: '72%', height: '86%', borderRadius: 12 },
   // variants
   block: { marginHorizontal: DETAILS_MARGIN, marginTop: 14, gap: 6 },
   blockHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
@@ -692,9 +689,9 @@ const styles = StyleSheet.create({
   toggle: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, minHeight: 36 },
   toggleText: { fontSize: 13, fontWeight: '700' },
   // summary
-  summary: { marginHorizontal: DETAILS_MARGIN, marginTop: 10, borderRadius: SERVICE_RADIUS.card, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12 },
+  summary: { marginHorizontal: DETAILS_MARGIN, marginTop: 12, borderRadius: 18, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 14 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 2 },
-  priceAmount: { fontSize: 22, fontWeight: '700' },
+  priceAmount: { fontSize: 24, fontFamily: 'Manrope', fontWeight: '800' },
   priceRegular: { fontSize: 14, textDecorationLine: 'line-through' },
   priceEnquiry: { fontSize: 17, fontWeight: '700' },
   priceDesc: { fontSize: 13.5, lineHeight: 19, marginTop: 8 },
@@ -702,10 +699,13 @@ const styles = StyleSheet.create({
   inlineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 8 },
   inlineText: { flex: 1, fontSize: 12.5, lineHeight: 17 },
   // sections
-  card: { marginHorizontal: DETAILS_MARGIN, marginTop: 10, borderRadius: SERVICE_RADIUS.card, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12 },
+  card: {
+    marginHorizontal: DETAILS_MARGIN, marginTop: 12, borderRadius: 18, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 14,
+    shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
+  },
   sectionIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 40 },
-  sectionTitle: { flex: 1, fontSize: 15, fontWeight: '700' },
+  sectionTitle: { flex: 1, fontSize: 15.5, fontFamily: 'Manrope', fontWeight: '700' },
   sectionBody: { marginTop: 10 },
   badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { fontSize: SERVICE_TYPE.badge, fontWeight: '700' },
@@ -750,15 +750,15 @@ const styles = StyleSheet.create({
   barRpCond: { fontSize: 10.5, fontWeight: '500' },
   bar: {
     position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: DETAILS_MARGIN, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: DETAILS_MARGIN, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth,
   },
   barPrice: { flex: 1 },
-  barPriceLabel: { fontSize: 11.5, marginTop: 1 },
-  barPriceValue: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  barCart: { width: 48, height: 48, borderRadius: SERVICE_RADIUS.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  barPrimary: { flexDirection: 'row', gap: 8, minHeight: 48, borderRadius: SERVICE_RADIUS.button, paddingHorizontal: 16, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  barPriceLabel: { fontSize: 11, marginTop: 0 },
+  barPriceValue: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  barCart: { width: 40, height: 40, borderRadius: SERVICE_RADIUS.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  barPrimary: { flexDirection: 'row', gap: 6, minHeight: 40, borderRadius: SERVICE_RADIUS.button, paddingHorizontal: 14, paddingVertical: 2, alignItems: 'center', justifyContent: 'center' },
   barAction: { maxWidth: '48%', flexShrink: 1 },
   barFull: { flex: 1 },
   barDisabled: { opacity: 0.45 },
-  barPrimaryText: { flexShrink: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  barPrimaryText: { flexShrink: 1, color: '#FFFFFF', fontSize: 14, fontWeight: '700', textAlign: 'center' },
 });
