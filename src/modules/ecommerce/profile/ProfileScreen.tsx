@@ -508,7 +508,10 @@ const ProfileScreen: React.FC = () => {
 
         <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
           <DarkModeRow isDark={isDark} theme={theme} onToggle={toggleTheme} />
-          <AccountRow icon="book-open-page-variant-outline" label={translateUi('profile:yourNotes')} isDark={isDark} theme={theme} last onPress={() => rootNavigation.navigate('App', { screen: 'TodoList' })} />
+          <AccountRow icon="book-open-page-variant-outline" label={translateUi('profile:yourNotes')} isDark={isDark} theme={theme} last={!(profileContext === 'dashboard' && gmcDetails)} onPress={() => rootNavigation.navigate('App', { screen: 'TodoList' })} />
+          {profileContext === 'dashboard' && gmcDetails ? (
+            <AccountRow icon="hand-heart-outline" label={translateUi('profile:mediclaim')} isDark={isDark} theme={theme} last onPress={() => rootNavigation.navigate('App', { screen: 'InssuranceStack' })} />
+          ) : null}
         </View>
         <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
           <AccountRow icon="account-outline" label={translateUi('profile:profileDetails')} isDark={isDark} theme={theme} onPress={() => openDetails()} />
