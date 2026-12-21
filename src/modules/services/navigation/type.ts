@@ -2,7 +2,9 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { NormalizedServiceData } from '../types/ServiceTypes';
 import type { BundleEnquiryField } from '../api/BundleAPI';
 
-export type HomeStackParamList = {
+import type { CleaningRestorationParamList } from '../../essential/cleaning-restoration/navigation';
+
+export type HomeStackParamList = CleaningRestorationParamList & {
   Home: undefined;
   ServiceCampaign: (
     { campaignId: number; contentId?: never; imageId?: never } |

@@ -118,6 +118,15 @@ export default function ServiceHomeStack() {
                 getComponent={() => require("../component/screens/SubmittedSuccessful").default}
             />
 
+            {/* ── Essentials: Cleaning & Restoration ──────────────────── */}
+            <Stack.Screen name="CleaningRestorationComingSoon" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationComingSoonScreen").default} />
+            <Stack.Screen name="CleaningRestorationCategories" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationCategoriesScreen").default} />
+            <Stack.Screen name="CleaningRestorationEnquiry" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationEnquiryScreen").default} />
+            <Stack.Screen name="CleaningRestorationConfirmation" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationConfirmationScreen").default} />
+            <Stack.Screen name="CleaningRestorationEnquiries" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationEnquiriesScreen").default} />
+            <Stack.Screen name="CleaningRestorationEnquiryDetail" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationEnquiryDetailScreen").default} />
+            <Stack.Screen name="CleaningRestorationPayment" getComponent={() => require("../../essential/cleaning-restoration/screens/CleaningRestorationPaymentScreen").default} />
+
             {/* ── Mutual Fund Calculators ─────────────────────────────── */}
             <Stack.Screen
                 name="MutualFundCalculators"

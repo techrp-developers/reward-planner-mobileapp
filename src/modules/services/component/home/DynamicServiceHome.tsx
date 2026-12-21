@@ -88,12 +88,12 @@ class SectionBoundary extends React.Component<BoundaryProps, BoundaryState> {
   }
 }
 
-export const HomeSectionView = memo(function HomeSectionView({ section }: { section: HomeSection }) {
-  const Renderer = SECTION_RENDERERS[section.renderer] as React.ComponentType<{ section: HomeSection }> | undefined;
+export const HomeSectionView = memo(function HomeSectionView({ section, showCleaning = false }: { section: HomeSection; showCleaning?: boolean }) {
+  const Renderer = SECTION_RENDERERS[section.renderer] as React.ComponentType<{ section: HomeSection; showCleaning?: boolean }> | undefined;
   if (!Renderer) return null;
   return (
     <SectionBoundary sectionKey={section.section_key} section={section}>
-      <Renderer section={section} />
+      {section.renderer === 'category_grid' ? <Renderer section={section} showCleaning={showCleaning} /> : <Renderer section={section} />}
     </SectionBoundary>
   );
 });
@@ -111,7 +111,11 @@ function DynamicServiceHome({ layout, refreshing, onRefresh, onScroll }: Props) 
   // The floating tab bar (with its RP button) plus the device's bottom inset, measured once.
   const tabsInset = useBottomTabsInset();
   const contentStyle = useMemo(() => ({ paddingBottom: Math.max(tabsInset, TAB_BAR_HEIGHT) + 24 }), [tabsInset]);
-  const renderItem = useCallback(({ item }: { item: HomeSection }) => <HomeSectionView section={item} />, []);
+  // The Cleaning & Restoration entry tile joins the first category grid only.
+  const firstGrid = layout.sections.find(section => section.renderer === 'category_grid');
+  const renderItem = useCallback(({ item }: { item: HomeSection }) => (
+    <HomeSectionView section={item} showCleaning={item === firstGrid} />
+  ), [firstGrid]);
 
   return (
     <FlatList

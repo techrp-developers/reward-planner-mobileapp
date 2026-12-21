@@ -331,7 +331,7 @@ export function SectionHeader({
       <Text style={[styles.sectionTitle, { color: textColor }]}>{title}</Text>
       {onViewAll ? (
         <TouchableOpacity
-          style={[styles.viewAllButton, { borderColor: isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.18)', backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F5F5F7' }]}
+          style={styles.viewAllButton}
           onPress={onViewAll}
           activeOpacity={0.7}
           hitSlop={{ top: 10, bottom: 10, left: 12, right: 10 }}
@@ -341,7 +341,7 @@ export function SectionHeader({
           <Text style={[styles.viewAllText, { color: viewAllColor }]}>
             View All
           </Text>
-          <MaterialCommunityIcons name="arrow-right" size={rs(15)} color={viewAllColor} />
+          <MaterialCommunityIcons name="chevron-right" size={rs(15)} color={viewAllColor} />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -960,7 +960,7 @@ const styles = StyleSheet.create({
   },
   viewAllButton: {
     flexDirection: 'row', alignItems: 'center', gap: rs(5),
-    borderRadius: 99, paddingHorizontal: rs(12), minHeight: rs(30), borderWidth: 1,
+    paddingLeft: rs(12), minHeight: rs(30),
   },
   viewAllText: {
     ...APP_BOLD_LABEL,

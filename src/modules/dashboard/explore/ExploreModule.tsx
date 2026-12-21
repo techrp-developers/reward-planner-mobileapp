@@ -166,10 +166,6 @@ const ExploreModule = () => {
     navigateToServiceModule(navigation);
   }, [navigation]);
 
-  const handleViewAllHealth = useCallback(() => {
-    navigation.navigate('HealthStack', { screen: 'Home' });
-  }, [navigation]);
-
   const handleHealthPress = useCallback(
     (tile: TileDef<HealthTileId>) => {
       const nav = navigation as any;
@@ -278,11 +274,7 @@ const ExploreModule = () => {
 
         {/* Essentials */}
         <View style={styles.sectionBlock}>
-          <SectionHeader
-            title="Essentials"
-            isDark={isDark}
-            onViewAll={handleViewAllServices}
-          />
+          <SectionHeader title="Essentials" isDark={isDark} />
           <ServiceCardRow
             tiles={ESSENTIALS_TILES}
             cardWidth={fourColCardWidth}
@@ -295,7 +287,7 @@ const ExploreModule = () => {
 
         {/* Discover Health */}
         <View style={styles.sectionHealth}>
-          <SectionHeader title="Discover Health" isDark={isDark} onViewAll={handleViewAllHealth} />
+          <SectionHeader title="Discover Health" isDark={isDark} />
           <HealthCardRow
             tiles={DISCOVER_HEALTH_TILES}
             cardWidth={fourColCardWidth}
