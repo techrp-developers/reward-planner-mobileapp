@@ -3,10 +3,10 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import type { HomeStackParamList } from '../../../services/navigation/type';
+import type { CleaningRestorationParamList } from '../navigation';
 import { Page, PrimaryButton } from '../components/CleaningRestorationShared';
 
-type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationComingSoon'>;
+type Props = NativeStackScreenProps<CleaningRestorationParamList, 'CleaningRestorationComingSoon'>;
 
 export default function CleaningRestorationComingSoonScreen({ navigation, route }: Props) {
   const { styles, visualColors } = useStyles();

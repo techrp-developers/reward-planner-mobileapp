@@ -181,11 +181,7 @@ describe('ExploreModule dashboard home experience', () => {
     act(() => {
       findByAccessibilityLabel(tree.root, 'Cleaning & Restoration').props.onPress();
     });
-    expect(mockNavigate).toHaveBeenCalledWith('Home', {
-      screen: 'ServicesModule',
-      params: { screen: 'CleaningRestorationCategories', params: undefined },
-      moduleName: 'Services',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('CleaningRestorationStack');
 
     // Discover Services -> Services Module routes using real id / name / display_type
     await act(async () => {

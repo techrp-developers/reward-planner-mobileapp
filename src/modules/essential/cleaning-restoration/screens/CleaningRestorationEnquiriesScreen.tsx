@@ -5,8 +5,8 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import type { HomeStackParamList } from '../../../services/navigation/type';
-import { useServiceAutoRefresh } from '../../../services/hooks/useServiceAutoRefresh';
+import type { CleaningRestorationParamList } from '../navigation';
+import { useScreenAutoRefresh } from '../../../common/hooks/useScreenAutoRefresh';
 import { getCustomerEnquiries, getCleaningRestorationError, type CustomerEnquiry } from '../api/cleaningRestorationAPI';
 import { serviceKindOf } from '../assets/cleaningRestorationAssets';
 import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
@@ -14,7 +14,7 @@ import { EnquiryStatusBadge, Page, PrimaryButton, useCommonStyles } from '../com
 import { enquiryPriceText, formatRupees } from '../utils/cleaningRestorationPricing';
 import { canShowPayNow } from '../utils/cleaningRestorationPayment';
 
-type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiries'>;
+type Props = NativeStackScreenProps<CleaningRestorationParamList, 'CleaningRestorationEnquiries'>;
 type Filter = 'all' | 'active' | 'closed';
 
 /** How often an open enquiry list or detail checks for status updates. */
@@ -130,7 +130,7 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
     refetchOnMount: 'always',
   });
   // Silent refresh while visible: on focus, app foreground, reconnect and every 20 s.
-  useServiceAutoRefresh(() => query.refetch(), {
+  useScreenAutoRefresh(() => query.refetch(), {
     intervalMs: ENQUIRY_REFRESH_MS,
     enabled: !query.isLoading && !query.isFetchingNextPage,
   });

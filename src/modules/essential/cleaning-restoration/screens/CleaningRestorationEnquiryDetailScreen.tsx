@@ -4,11 +4,11 @@ import { ActivityIndicator, Clipboard, Image, Pressable, RefreshControl, ScrollV
 import { useQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import type { HomeStackParamList } from '../../../services/navigation/type';
+import type { CleaningRestorationParamList } from '../navigation';
 import { getCustomerEnquiry, getCleaningRestorationError, type CustomerEnquiryDetail } from '../api/cleaningRestorationAPI';
 import { serviceKindOf } from '../assets/cleaningRestorationAssets';
 import { ENQUIRY_REFRESH_MS, EnquiryStatus, formatEnquiryDate } from './CleaningRestorationEnquiriesScreen';
-import { useServiceAutoRefresh } from '../../../services/hooks/useServiceAutoRefresh';
+import { useScreenAutoRefresh } from '../../../common/hooks/useScreenAutoRefresh';
 import CleaningRestorationArtwork, { artworkBackgroundFor } from '../components/CleaningRestorationArtwork';
 import ServiceArtwork from '../components/ServiceArtwork';
 import { Page, useCommonStyles } from '../components/CleaningRestorationShared';
@@ -17,7 +17,7 @@ import { PricingBreakdown, estimateRows } from '../components/CleaningRestoratio
 import { estimateHeadline, formatRupees } from '../utils/cleaningRestorationPricing';
 import { canShowPayNow, isBillPaid, isEnquiryPaid } from '../utils/cleaningRestorationPayment';
 
-type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiryDetail'>;
+type Props = NativeStackScreenProps<CleaningRestorationParamList, 'CleaningRestorationEnquiryDetail'>;
 type Stage = EnquiryStage;
 
 function answerValue(value: unknown): string {
@@ -42,7 +42,7 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
   // Keep the status current while the screen is open. Closed and cancelled
   // enquiries no longer change, so they only refresh on focus or foreground.
   const isFinal = isFinalStatus(query.data?.status);
-  useServiceAutoRefresh(() => query.refetch(), {
+  useScreenAutoRefresh(() => query.refetch(), {
     intervalMs: isFinal ? null : ENQUIRY_REFRESH_MS,
     enabled: !query.isLoading,
   });

@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useAuth } from '../../../common/auth/context/AuthContext';
 import api from '../../../common/auth/api/axios';
-import type { HomeStackParamList } from '../../../services/navigation/type';
+import type { CleaningRestorationParamList } from '../navigation';
 import {
   getCategoryForm,
   getCategoryFormWithPricing,
@@ -61,7 +61,7 @@ import {
 } from '../utils/cleaningRestorationPricing';
 import { footerContentPadding, lightPalette } from '../theme/cleaningRestorationTokens';
 
-type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiry'>;
+type Props = NativeStackScreenProps<CleaningRestorationParamList, 'CleaningRestorationEnquiry'>;
 type Address = {
   address_id: string | number;
   address1?: string;

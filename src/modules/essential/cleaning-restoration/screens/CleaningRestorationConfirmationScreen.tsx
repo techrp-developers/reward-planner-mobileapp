@@ -12,14 +12,14 @@ import {
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import type { HomeStackParamList } from '../../../services/navigation/type';
+import type { CleaningRestorationParamList } from '../navigation';
 import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
 import { Page, PrimaryButton, useCommonStyles } from '../components/CleaningRestorationShared';
 import { lightPalette } from '../theme/cleaningRestorationTokens';
 import { PricingBreakdown } from '../components/CleaningRestorationPricing';
 import { estimateHeadline, summaryRows } from '../utils/cleaningRestorationPricing';
 
-type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationConfirmation'>;
+type Props = NativeStackScreenProps<CleaningRestorationParamList, 'CleaningRestorationConfirmation'>;
 
 const TIMELINE = [
   { title: 'Enquiry received', detail: 'Your request is safely with us.' },
@@ -129,8 +129,8 @@ export default function CleaningRestorationConfirmationScreen({ navigation, rout
             ? navigation.navigate('CleaningRestorationEnquiryDetail', { enquiryId })
             : navigation.navigate('CleaningRestorationEnquiries')}
         />
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Done, return to Services" onPress={home} style={styles.done}>
-          <Text style={styles.doneText}>Back to Services</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Done, return to Cleaning & Restoration" onPress={home} style={styles.done}>
+          <Text style={styles.doneText}>Back to Cleaning & Restoration</Text>
         </TouchableOpacity>
       </ScrollView>
     </Page>

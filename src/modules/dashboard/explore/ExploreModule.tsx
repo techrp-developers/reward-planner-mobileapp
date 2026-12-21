@@ -178,7 +178,7 @@ const ExploreModule = () => {
   const handleServicePress = useCallback(
     (tile: TileDef<ServiceTileId>) => {
       if (tile.id === 'cleaning_restoration') {
-        navigateToServiceModule(navigation, 'CleaningRestorationCategories');
+        navigation.navigate('CleaningRestorationStack');
         return;
       }
       if (!(tile.id in SERVICE_KEYWORDS)) return;

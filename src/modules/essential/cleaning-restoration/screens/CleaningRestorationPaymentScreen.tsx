@@ -5,7 +5,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import RazorpayCheckout from 'react-native-razorpay';
-import type { HomeStackParamList } from '../../../services/navigation/type';
+import type { CleaningRestorationParamList } from '../navigation';
 import { useAuth } from '../../../common/auth/context/AuthContext';
 import {
   createEnquiryPaymentOrder,
@@ -17,11 +17,11 @@ import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork
 import { ErrorBanner, Page, PrimaryButton, useCommonStyles } from '../components/CleaningRestorationShared';
 import { createCareStyles, footerContentPadding, lightPalette } from '../theme/cleaningRestorationTokens';
 import { ENQUIRY_REFRESH_MS, formatEnquiryDate } from './CleaningRestorationEnquiriesScreen';
-import { useServiceAutoRefresh } from '../../../services/hooks/useServiceAutoRefresh';
+import { useScreenAutoRefresh } from '../../../common/hooks/useScreenAutoRefresh';
 import { formatRupees } from '../utils/cleaningRestorationPricing';
 import { isBillPaid, isCheckoutCancelled, paymentChoice, paymentErrorMessage, type PaymentChoice } from '../utils/cleaningRestorationPayment';
 
-type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationPayment'>;
+type Props = NativeStackScreenProps<CleaningRestorationParamList, 'CleaningRestorationPayment'>;
 type Notice = { tone: 'info' | 'error'; text: string };
 
 const COIN = '#B7791F';
@@ -74,7 +74,7 @@ export default function CleaningRestorationPaymentScreen({ navigation, route }: 
 
   // Keep the bill current while the screen is open (focus, foreground, every 20 s while payable),
   // but never while a payment is in progress.
-  useServiceAutoRefresh(() => query.refetch(), {
+  useScreenAutoRefresh(() => query.refetch(), {
     intervalMs: canPay ? ENQUIRY_REFRESH_MS : null,
     enabled: !query.isLoading && !paying,
   });

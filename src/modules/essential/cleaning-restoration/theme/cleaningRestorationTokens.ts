@@ -1,4 +1,4 @@
-import { useServicesTheme } from '../../../services/utils/useServicesTheme';
+import { useAppTheme } from '../../../../theme/ThemeContext';
 
 /** Reward Planners care palette (light). */
 export const lightPalette = {
@@ -106,6 +106,6 @@ export function createCareStyles<T>(create: (palette: typeof light) => T) {
     dark: { ...dark, styles: create(dark) },
   };
   return function useCareStyles() {
-    return useServicesTheme().isDark ? sheets.dark : sheets.light;
+    return useAppTheme().isDark ? sheets.dark : sheets.light;
   };
 }

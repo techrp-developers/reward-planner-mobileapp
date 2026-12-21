@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useQuery } from '@tanstack/react-query';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
-import type { HomeStackParamList } from '../../../services/navigation/type';
+import type { CleaningRestorationParamList } from '../navigation';
 import {
   getCleaningRestorationError,
   getProviderCategories,
@@ -21,7 +21,7 @@ import ServiceHeroBanner from '../components/ServiceHeroBanner';
 import ServiceSegmentedTabs from '../components/ServiceSegmentedTabs';
 import { createCareStyles } from '../theme/cleaningRestorationTokens';
 
-type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationCategories'>;
+type Props = NativeStackScreenProps<CleaningRestorationParamList, 'CleaningRestorationCategories'>;
 
 const STEPS = [
   { icon: 'gesture-tap', label: 'Pick an item' },

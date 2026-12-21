@@ -31,9 +31,8 @@ import {
   type CategoryDescriptor,
 } from '../../theme/serviceTheme';
 
-import CleaningRestorationCard from '../../../essential/cleaning-restoration/components/CleaningRestorationCard';
 
-type ExploreProps = { section: SectionOf<'category_grid'>; showCleaning?: boolean };
+type ExploreProps = { section: SectionOf<'category_grid'> };
 
 /**
  * Explore tile: a compact circle holding the category's
@@ -71,7 +70,7 @@ export function CategoryTile({ title, subtitle, image, category, tileColor, widt
   );
 }
 
-function DynamicExploreServices({ section, showCleaning }: ExploreProps) {
+function DynamicExploreServices({ section }: ExploreProps) {
   const { width } = useWindowDimensions();
   const openDestination = useServiceHomeNavigation();
   const columns = section.columns ?? 3;
@@ -107,14 +106,13 @@ function DynamicExploreServices({ section, showCleaning }: ExploreProps) {
             onPress={() => onPress(item)}
           />
         ))}
-        {showCleaning ? <CleaningRestorationCard width={tileWidth} /> : null}
       </View>
     </View>
   );
 }
 
-export default function ServicesHome({ section, showCleaning = false }: Partial<ExploreProps> = {}) {
-  return section ? <DynamicExploreServices section={section} showCleaning={showCleaning} /> : <LegacyServicesHome />;
+export default function ServicesHome({ section }: Partial<ExploreProps> = {}) {
+  return section ? <DynamicExploreServices section={section} /> : <LegacyServicesHome />;
 }
 
 /** Figma: 12 dp between tiles, 16 dp between rows. */

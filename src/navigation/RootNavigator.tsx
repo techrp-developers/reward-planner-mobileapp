@@ -52,6 +52,7 @@ export type AppStackParamList = {
   HealthStack: undefined;
   LoanStack: undefined;
   LabStack: { screen?: string; params?: any } | undefined;
+  CleaningRestorationStack: NavigatorScreenParams<import('../modules/essential/cleaning-restoration/navigation').CleaningRestorationParamList> | undefined;
   WellnessStack: { screen?: string; params?: any } | undefined;
   RewardStack: { moduleName?: string; resumeSetup?: boolean } | undefined;
   BBPSHomeStack: undefined;
@@ -204,6 +205,10 @@ function AppNavigator() {
       <AppStack.Screen
         name="LabStack"
         getComponent={() => require("../modules/lab/navigation/LabStack").default}
+      />
+      <AppStack.Screen
+        name="CleaningRestorationStack"
+        getComponent={() => require("../modules/essential/cleaning-restoration/CleaningRestorationStack").default}
       />
       <AppStack.Screen
         name="WellnessStack"
