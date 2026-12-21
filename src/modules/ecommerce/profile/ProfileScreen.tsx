@@ -125,7 +125,12 @@ const ProfileScreen: React.FC = () => {
   const tabBarInset = useBottomTabsInset();
 
   const [userInfo, setUserInfo]         = useState<UserInfo | null>(null);
-  const [gmcDetails, setGmcDetails]     = useState<any | null>(null);
+  const [gmcRecord, setGmcRecord] = useState<any | null>(null);
+  const accountId = isAuthenticated ? authUser?.user_id : undefined;
+  const gmcDetails = accountId && String(gmcRecord?.user_id) === String(accountId)
+    ? gmcRecord
+    : null;
+  const hasMediclaim = Boolean(gmcDetails);
   const [displayName, setDisplayName]   = useState('User');
   const [avatarUri, setAvatarUri]         = useState<string | null>(null);
   const [imageUploading, setImageUploading] = useState(false);
@@ -197,21 +202,14 @@ const ProfileScreen: React.FC = () => {
       const headers = await getAuthHeaders();
       if (!headers.Authorization) return;
 
-      const [res, gmcRes] = await Promise.all([
-        axios.get<{ success: boolean; data: UserInfo }>(
-          `${API_BASE_URL}/v1/auth/user-info`,
-          { headers }
-        ),
-        fetchGmcDetails().catch(() => ({ success: false, data: null }))
-      ]);
-
+      const res = await axios.get<{ success: boolean; data: UserInfo }>(
+        `${API_BASE_URL}/v1/auth/user-info`,
+        { headers }
+      );
 
       if (res.data?.success) {
         setUserInfo(res.data.data);
         setDisplayName(res.data.data.name);
-      }
-      if (gmcRes?.success) {
-        setGmcDetails(gmcRes.data);
       }
     } catch {
       const fallback = await getStoredUserName();
@@ -221,7 +219,21 @@ const ProfileScreen: React.FC = () => {
     }
   }, [isAuthenticated, authUser]);
 
-  useEffect(() => { loadUser(); }, [loadUser]);
+  useFocusEffect(useCallback(() => {
+    setGmcRecord(null);
+    setMediclaimCardModalVisible(false);
+    if (!accountId) return;
+
+    let active = true;
+    fetchGmcDetails()
+      .then(result => {
+        if (active && result?.success) setGmcRecord(result.data ?? null);
+      })
+      .catch(() => {
+        if (active) setGmcRecord(null);
+      });
+    return () => { active = false; };
+  }, [accountId]));
   useFocusEffect(useCallback(() => { loadUser(); }, [loadUser]));
 
   // ── Fetch orders ─────────────────────────────────────────────────────────
@@ -459,7 +471,13 @@ const ProfileScreen: React.FC = () => {
             <Image source={require('../../../assets/profile/visiting_card.png')} style={styles.cardTileImage} resizeMode="contain" />
             <Text style={[styles.menuText, { color: theme.text }]}>{translateUi('profile:visitingCard')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" style={[styles.cardTile, cardColor(isDark, theme)]} onPress={() => gmcDetails ? setMediclaimCardModalVisible(true) : Alert.alert(translateUi('profile:mediclaimCard'), translateUi('profile:noMediclaim'))}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !hasMediclaim }}
+            disabled={!hasMediclaim}
+            style={[styles.cardTile, cardColor(isDark, theme), !hasMediclaim && styles.disabledCardTile]}
+            onPress={() => setMediclaimCardModalVisible(true)}
+          >
             <Image source={require('../../../assets/profile/mediclaim.png')} style={styles.cardTileImage} resizeMode="contain" />
             <Text style={[styles.menuText, { color: theme.text }]}>{translateUi('profile:mediclaimCard')}</Text>
           </TouchableOpacity>
@@ -524,7 +542,7 @@ const ProfileScreen: React.FC = () => {
         </KeyboardAvoidingView>
       </Modal>
 
-      <Modal visible={mediclaimCardModalVisible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setMediclaimCardModalVisible(false)}>
+      <Modal visible={hasMediclaim && mediclaimCardModalVisible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setMediclaimCardModalVisible(false)}>
         <View style={styles.mediclaimModalBackdrop}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMediclaimCardModalVisible(false)} accessibilityLabel={translateUi('profile:closeMediclaim')} />
           <ScrollView style={styles.mediclaimModalContent} showsVerticalScrollIndicator={false}>
@@ -836,6 +854,7 @@ const styles = StyleSheet.create({
   menuText: { fontSize: 14, fontWeight: '600' },
   cardTiles: { flexDirection: 'row', gap: 16, marginBottom: 26 },
   cardTileImage: { width: 52, height: 52 },
+  disabledCardTile: { opacity: 0.4, elevation: 0, shadowOpacity: 0 },
   cardTile: { flex: 1, minHeight: 104, padding: 14, borderRadius: 22, justifyContent: 'space-between', gap: 16, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.14, shadowRadius: 9, elevation: 5 },
   versionText: { fontSize: 13, fontWeight: '500', textAlign: 'center', marginBottom: 16 },
   detailsBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },

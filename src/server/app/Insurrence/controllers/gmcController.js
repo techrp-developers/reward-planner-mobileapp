@@ -4,7 +4,10 @@ const { generateInvoicePDF } = require("../../../services/Invoice/pdf-service");
 class GmcController {
   async getGmcDetails(req, res) {
     try {
-      const userId = req.user?.user_id || 37;
+      const userId = req.user?.user_id;
+      if (!userId) {
+        return res.status(401).json({ success: false, message: "Authentication required" });
+      }
 
       const gmcDetails = await GmcModel.getByUserId(userId);
 
