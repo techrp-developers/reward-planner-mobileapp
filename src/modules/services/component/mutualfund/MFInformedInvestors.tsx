@@ -1,28 +1,22 @@
 import { useTranslation } from 'react-i18next';
-import React, { useRef, useState, useCallback, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
-    Image,
-    FlatList,
     TouchableOpacity,
     StyleSheet,
-    Dimensions,
     ActivityIndicator,
-    ViewToken,
 } from 'react-native';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/type';
 import {
     getMutualFundCategories,
     type MFArticleSummary,
 } from '../../api/MutualFundAPI';
+import ArticleRow from './ArticleRow';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_WIDTH = SCREEN_WIDTH - 48;
-const CARD_GAP = 12;
-const SNAP_INTERVAL = CARD_WIDTH + CARD_GAP;
 
 const INFORMED_CATEGORY_ID = 6;
 
@@ -32,15 +26,11 @@ interface Props {
     navigation: NativeStackNavigationProp<HomeStackParamList, 'MutualFundCalculators'>;
 }
 
-const ArticleSeparator = () => <View style={styles.separator} />;
-
 const MFInformedInvestors: React.FC<Props> = ({ navigation }) => {
   const { t: translateUi } = useTranslation('common');
     const servicesTheme = useServicesTheme();
     const [articles, setArticles] = useState<SliderArticle[]>([]);
     const [loading, setLoading] = useState(true);
-    const [_activeIndex, setActiveIndex] = useState(0);
-    const flatRef = useRef<FlatList<SliderArticle>>(null);
 
     useEffect(() => {
         getMutualFundCategories()
@@ -62,56 +52,22 @@ const MFInformedInvestors: React.FC<Props> = ({ navigation }) => {
             .finally(() => setLoading(false));
     }, []);
 
-    const onViewableItemsChanged = useCallback(
-        ({ viewableItems }: { viewableItems: ViewToken[] }) => {
-            if (viewableItems.length > 0 && viewableItems[0].index != null) {
-                setActiveIndex(viewableItems[0].index);
-            }
-        },
-        [],
-    );
 
-    const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 50 }).current;
-
-    // const goTo = (index: number) => {
-    //     flatRef.current?.scrollToIndex({ index, animated: true });
-    //     setActiveIndex(index);
-    // };
-
-    const renderItem = ({ item }: { item: SliderArticle }) => (
-        <View style={[styles.card, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border, shadowColor: servicesTheme.colors.shadow }]}>
-            <View style={styles.thumbContainer}>
-                <Image source={{ uri: item.thumbnail }} style={styles.thumb} resizeMode="cover" />
-                <View style={styles.thumbOverlay} />
-                <View style={styles.tagRow}>
-                    <View style={styles.tagBadge}>
-                        <Text style={styles.tagText}>INFORMED INVESTING</Text>
-                        <Text style={styles.tagSep}> · </Text>
-                        <Text style={styles.tagSection} numberOfLines={1}>{item.sectionTitle}</Text>
-                    </View>
-                </View>
-            </View>
-            <View style={styles.body}>
-                <Text style={[styles.title, { color: servicesTheme.colors.textStrong }]} numberOfLines={3}>{item.title}</Text>
-                <Text style={[styles.excerpt, { color: servicesTheme.colors.muted }]} numberOfLines={2}>{item.short_description}</Text>
-                <TouchableOpacity
-                    style={[styles.readMoreRow, { backgroundColor: servicesTheme.isDark ? '#111831' : '#EEF1FF' }]}
-                    onPress={() => navigation.navigate('ArticleDetails', {
-                        articleId: item.id,
-                        sectionId: item.sectionId,
-                    })}
-                >
-                    <Text style={styles.readMore}>{translateUi('common:readMore')}</Text>
-                    <Text style={styles.readMoreArrow}> ›</Text>
-                </TouchableOpacity>
-            </View>
-        </View>
+    const renderItem = (item: SliderArticle) => (
+        <ArticleRow
+            key={item.id}
+            title={item.title}
+            excerpt={item.short_description}
+            thumbnail={item.thumbnail}
+            tag={item.sectionTitle}
+            onPress={() => navigation.navigate('ArticleDetails', { articleId: item.id, sectionId: item.sectionId })}
+        />
     );
 
     if (loading) {
         return (
             <View style={styles.loaderContainer}>
-                <ActivityIndicator size="small" color={PURPLE} />
+                <ActivityIndicator size="small" color="#3545A3" />
             </View>
         );
     }
@@ -121,115 +77,35 @@ const MFInformedInvestors: React.FC<Props> = ({ navigation }) => {
     return (
         <View style={styles.section}>
             <View style={styles.header}>
-                <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>For the Informed Investor</Text>
-                <Text style={[styles.sectionSubtitle, { color: servicesTheme.colors.muted }]}>
-                    Explore fund types, goal planning, and retirement strategies to
-                    make smarter investment decisions.
-                </Text>
+                <View style={styles.headerRow}>
+                    <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]} numberOfLines={1}>For the Informed Investor</Text>
+                    <TouchableOpacity
+                        onPress={() => navigation.navigate('MFInvestorsDetail', { categoryId: INFORMED_CATEGORY_ID })}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={styles.viewAllLink}
+                    >
+                        <Text style={styles.viewAllText}>{translateUi('common:viewAll')}</Text>
+                        <MaterialCommunityIcons name="chevron-right" size={18} color="#3545A3" />
+                    </TouchableOpacity>
+                </View>
+                <Text style={[styles.sectionSubtitle, { color: servicesTheme.colors.muted }]}>Fund types, goal planning and retirement strategies for smarter decisions.</Text>
             </View>
 
-            <FlatList
-                ref={flatRef}
-                data={articles}
-                renderItem={renderItem}
-                keyExtractor={item => item.id.toString()}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                snapToInterval={SNAP_INTERVAL}
-                snapToAlignment="start"
-                decelerationRate="fast"
-                contentContainerStyle={styles.listContent}
-                ItemSeparatorComponent={ArticleSeparator}
-                onViewableItemsChanged={onViewableItemsChanged}
-                viewabilityConfig={viewabilityConfig}
-            />
-
-            {/* <View style={styles.dots}>
-                {articles.map((_, i) => (
-                    <TouchableOpacity key={i} onPress={() => goTo(i)} activeOpacity={0.8}>
-                        <View style={[styles.dot, i === activeIndex ? styles.dotActive : styles.dotInactive]} />
-                    </TouchableOpacity>
-                ))}
-            </View> */}
-
-            <TouchableOpacity
-                style={styles.viewAllBtn}
-                onPress={() => navigation.navigate('MFInvestorsDetail', { categoryId: INFORMED_CATEGORY_ID })}
-                activeOpacity={0.8}
-            >
-                <Text style={styles.viewAllText}>{translateUi('common:viewAll')}</Text>
-            </TouchableOpacity>
+            <View style={styles.list}>{articles.slice(0, 3).map(renderItem)}</View>
         </View>
     );
 };
 
 export default MFInformedInvestors;
 
-const PURPLE = '#3545A3';
-
 const styles = StyleSheet.create({
     loaderContainer: { height: 80, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
-    section: { marginBottom: 28 },
-    separator: { width: CARD_GAP },
-    header: { paddingHorizontal: 4, marginBottom: 16 },
-    sectionTitle: { fontSize: 20, fontWeight: '900', color: '#241C3B', letterSpacing: -0.4, marginBottom: 6 },
-    sectionSubtitle: { fontSize: 13, color: '#746B86', lineHeight: 20 },
-    listContent: { paddingLeft: 0, paddingRight: 8 },
-    card: {
-        width: CARD_WIDTH,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 24,
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: 'rgba(134,101,255,0.12)',
-        shadowColor: '#080B26',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
-        shadowRadius: 18,
-        elevation: 5,
-    },
-    thumbContainer: { height: 190, backgroundColor: '#E8ECFF', position: 'relative' },
-    thumb: { width: '100%', height: '100%' },
-    thumbOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(36,23,78,0.24)' },
-    tagRow: { position: 'absolute', top: 12, left: 12, right: 12 },
-    tagBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        backgroundColor: 'rgba(255,255,255,0.92)',
-        borderRadius: 999,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        maxWidth: '100%',
-    },
-    tagText: { fontSize: 9, fontWeight: '800', color: PURPLE, letterSpacing: 0.4 },
-    tagSep: { fontSize: 9, color: '#9CA3AF', fontWeight: '600' },
-    tagSection: { fontSize: 9, fontWeight: '600', color: '#374151', flexShrink: 1 },
-    body: { padding: 16 },
-    title: { fontSize: 16, fontWeight: '900', color: '#241C3B', lineHeight: 22, marginBottom: 8 },
-    excerpt: { fontSize: 12, color: '#746B86', lineHeight: 18, marginBottom: 14 },
-    readMoreRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        backgroundColor: '#EEF1FF',
-        borderRadius: 999,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-    },
-    readMore: { fontSize: 13, fontWeight: '900', color: PURPLE },
-    readMoreArrow: { fontSize: 15, color: PURPLE, fontWeight: '900' },
-    dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 14, gap: 6 },
-    dot: { borderRadius: 4, height: 6 },
-    dotActive: { width: 20, backgroundColor: PURPLE },
-    dotInactive: { width: 6, backgroundColor: '#D1D5DB' },
-    viewAllBtn: {
-        alignSelf: 'flex-start',
-        marginTop: 16,
-        backgroundColor: PURPLE,
-        paddingHorizontal: 20,
-        paddingVertical: 10,
-        borderRadius: 999,
-    },
-    viewAllText: { fontSize: 13, fontWeight: '900', color: '#FFFFFF', letterSpacing: 0.2 },
+    section: { marginBottom: 24 },
+    header: { marginBottom: 14 },
+    headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    sectionTitle: { flex: 1, fontSize: 18, fontFamily: 'Manrope', fontWeight: '800' },
+    sectionSubtitle: { fontSize: 13.5, fontFamily: 'Manrope', fontWeight: '500', lineHeight: 19, marginTop: 4 },
+    viewAllLink: { flexDirection: 'row', alignItems: 'center' },
+    viewAllText: { fontSize: 14, fontFamily: 'Manrope', fontWeight: '700', color: '#3545A3' },
+    list: { gap: 12 },
 });

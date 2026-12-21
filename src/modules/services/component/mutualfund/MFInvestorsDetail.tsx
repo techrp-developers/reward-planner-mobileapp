@@ -3,33 +3,27 @@ import React, { useEffect, useState } from 'react';
 import {
     View,
     Text,
-    Image,
-    FlatList,
     TouchableOpacity,
     StyleSheet,
-    Dimensions,
     ActivityIndicator,
     ScrollView,
     StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { HomeStackParamList } from '../../navigation/type';
 import {
     getMutualFundCategories,
-    type MFArticleSummary,
     type MFChildCategory,
 } from '../../api/MutualFundAPI';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import ArticleRow from './ArticleRow';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
+import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_WIDTH = SCREEN_WIDTH * 0.42;
-
-// ─────────────────────────────────────────────
-// TYPES
-// ─────────────────────────────────────────────
+const ACCENT = '#3545A3';
 
 type Tab = 'beginners' | 'informed';
 
@@ -38,148 +32,88 @@ interface Props {
     route: RouteProp<HomeStackParamList, 'MFInvestorsDetail'>;
 }
 
-// ─────────────────────────────────────────────
-// THEME per tab
-// ─────────────────────────────────────────────
-
-const THEME = {
+const TAB_COPY: Record<Tab, { label: string; title: string; subtitle: string }> = {
     beginners: {
-        accent: '#3545A3',
-        accentLight: '#E8F5F1',
-        borderBottom: '#E6F7F3',
-        bgPage: '#F7FDFB',
-        headerTitle: 'Mutual Fund for Beginners',
-        headerSubtitle: 'Simple guides to start investing with confidence',
+        label: 'Beginners',
+        title: 'Mutual Funds for Beginners',
+        subtitle: 'Simple guides to start investing with confidence.',
     },
     informed: {
-        accent: '#3545A3',
-        accentLight: '#E8ECFF',
-        borderBottom: '#F0EEFF',
-        bgPage: '#F8F7FF',
-        headerTitle: 'For the Informed Investor',
-        headerSubtitle: 'Explore fund types, goal planning & retirement strategies',
+        label: 'Informed',
+        title: 'For the Informed Investor',
+        subtitle: 'Fund types, goal planning and retirement strategies.',
     },
-} as const;
+};
 
-// ─────────────────────────────────────────────
-// PILL TOGGLE
-// ─────────────────────────────────────────────
-
-const PillToggle: React.FC<{
-    value: Tab;
-    onChange: (v: Tab) => void;
-}> = ({ value, onChange }) => {
-    const servicesTheme = useServicesTheme();
-
+// ── Segmented tabs ──────────────────────────────────────────────
+const Tabs: React.FC<{ value: Tab; onChange: (v: Tab) => void }> = ({ value, onChange }) => {
+    const t = useServicesTheme();
     return (
-    <View style={[toggle.container, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
-        {(['beginners', 'informed'] as Tab[]).map(tab => {
-            const label = tab === 'beginners' ? 'New to Mutual Funds' : 'More about Mutual Funds';
-            const isActive = value === tab;
-            return isActive ? (
-                <LinearGradient
-                    key={tab}
-                    colors={['#3545A3', '#080B26']}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={toggle.activeBtn}
-                >
-                    <Text style={toggle.activeText}>{label}</Text>
-                </LinearGradient>
-            ) : (
-                <TouchableOpacity
-                    key={tab}
-                    style={toggle.inactiveBtn}
-                    onPress={() => onChange(tab)}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[toggle.inactiveText, { color: servicesTheme.colors.muted }]}>{label}</Text>
-                </TouchableOpacity>
-            );
-        })}
-    </View>
+        <View style={[styles.tabs, { backgroundColor: t.colors.surfaceAlt }]}>
+            {(['beginners', 'informed'] as Tab[]).map(tab => {
+                const on = value === tab;
+                return (
+                    <TouchableOpacity
+                        key={tab}
+                        activeOpacity={0.8}
+                        onPress={() => onChange(tab)}
+                        style={[styles.tab, on && { backgroundColor: ACCENT }]}
+                    >
+                        <Text style={[styles.tabText, { color: on ? '#FFFFFF' : t.colors.muted }]}>
+                            {TAB_COPY[tab].label}
+                        </Text>
+                    </TouchableOpacity>
+                );
+            })}
+        </View>
     );
 };
 
-// ─────────────────────────────────────────────
-// ARTICLE CARD
-// ─────────────────────────────────────────────
-
-const ArticleCard: React.FC<{
-    item: MFArticleSummary;
-    accentLight: string;
-    onPress: () => void;
-}> = ({ item, accentLight, onPress }) => {
-    const servicesTheme = useServicesTheme();
-
-    return (
-    <TouchableOpacity style={[styles.card, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border, shadowColor: servicesTheme.colors.shadow }]} onPress={onPress} activeOpacity={0.88}>
-        <View style={[styles.thumbContainer, { backgroundColor: accentLight }]}>
-            <Image source={{ uri: item.thumbnail }} style={styles.thumb} resizeMode="cover" />
-        </View>
-        <View style={styles.cardBody}>
-            <Text style={[styles.cardTitle, { color: servicesTheme.colors.textStrong }]} numberOfLines={3}>{item.title}</Text>
-        </View>
-    </TouchableOpacity>
-    );
-};
-
-const CardSeparator = () => <View style={styles.cardSeparator} />;
-
-// ─────────────────────────────────────────────
-// SECTION ROW
-// ─────────────────────────────────────────────
-
+// ── Section ─────────────────────────────────────────────────────
 const SectionRow: React.FC<{
     section: MFChildCategory;
-    accent: string;
-    accentLight: string;
     onArticlePress: (articleId: number, sectionId: number) => void;
     onViewAll: (sectionId: number, sectionTitle: string) => void;
-}> = ({ section, accent, accentLight, onArticlePress, onViewAll }) => {
-  const { t: translateUi } = useTranslation('common');
-    const servicesTheme = useServicesTheme();
+}> = ({ section, onArticlePress, onViewAll }) => {
+    const { t: translateUi } = useTranslation('common');
+    const t = useServicesTheme();
 
     return (
-    <View style={styles.sectionRow}>
-        <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>{section.title}</Text>
-            <Text style={[styles.sectionCount, { color: servicesTheme.colors.muted }]}>{section.article_count} articles</Text>
+        <View style={styles.sectionRow}>
+            <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, { color: t.colors.textStrong }]} numberOfLines={1}>{section.title}</Text>
+                <TouchableOpacity
+                    onPress={() => onViewAll(section.id, section.title)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={styles.viewAll}
+                >
+                    <Text style={styles.viewAllText}>{translateUi('common:viewAll')}</Text>
+                    <MaterialCommunityIcons name="chevron-right" size={18} color={ACCENT} />
+                </TouchableOpacity>
+            </View>
+
+            <View style={styles.list}>
+                {section.articles.slice(0, 3).map(item => (
+                    <ArticleRow
+                        key={item.id}
+                        title={item.title}
+                        excerpt={item.short_description}
+                        thumbnail={item.thumbnail}
+                        onPress={() => onArticlePress(item.id, section.id)}
+                    />
+                ))}
+            </View>
         </View>
-
-        <FlatList
-            data={section.articles}
-            keyExtractor={item => item.id.toString()}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.cardListContent}
-            ItemSeparatorComponent={CardSeparator}
-            renderItem={({ item }) => (
-                <ArticleCard
-                    item={item}
-                    accentLight={accentLight}
-                    onPress={() => onArticlePress(item.id, section.id)}
-                />
-            )}
-        />
-
-        <TouchableOpacity
-            style={[styles.viewAllBtn, { backgroundColor: accent }]}
-            onPress={() => onViewAll(section.id, section.title)}
-            activeOpacity={0.8}
-        >
-            <Text style={styles.viewAllText}>{translateUi('common:viewAll')}</Text>
-        </TouchableOpacity>
-    </View>
     );
 };
 
-// ─────────────────────────────────────────────
-// MAIN SCREEN
-// ─────────────────────────────────────────────
-
+// ── Screen ──────────────────────────────────────────────────────
 const MFInvestorsDetail: React.FC<Props> = ({ navigation, route }) => {
-    const servicesTheme = useServicesTheme();
+    const t = useServicesTheme();
+  const tabInset = useBottomTabsInset();
+  const safeBottomInset = useSafeAreaInsets().bottom;
+  const bottomInset = tabInset > 0 ? tabInset : safeBottomInset;
+
     const { categoryId } = route.params;
 
     const [activeTab, setActiveTab] = useState<Tab>(categoryId === 6 ? 'informed' : 'beginners');
@@ -187,7 +121,7 @@ const MFInvestorsDetail: React.FC<Props> = ({ navigation, route }) => {
     const [informedSections, setInformedSections] = useState<MFChildCategory[]>([]);
     const [loading, setLoading] = useState(true);
 
-    const theme = THEME[activeTab];
+    const copy = TAB_COPY[activeTab];
     const sections = activeTab === 'beginners' ? beginnersSections : informedSections;
 
     useEffect(() => {
@@ -200,218 +134,70 @@ const MFInvestorsDetail: React.FC<Props> = ({ navigation, route }) => {
             .finally(() => setLoading(false));
     }, []);
 
-    const handleArticlePress = (articleId: number, sectionId: number) => {
-        navigation.navigate('ArticleDetails', { articleId, sectionId });
-    };
-
-    const handleViewAll = (sectionId: number, sectionTitle: string) => {
-        navigation.navigate('MFSectionArticles', { sectionId, sectionTitle });
-    };
-
     return (
-        <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]} edges={['top']}>
-            <StatusBar barStyle={servicesTheme.isDark ? "light-content" : "dark-content"} backgroundColor={servicesTheme.colors.surface} />
-
-            {/* Header */}
-            <View style={[styles.header, { backgroundColor: servicesTheme.colors.surface, borderBottomColor: servicesTheme.colors.divider, shadowColor: servicesTheme.colors.shadow }]}>
-                <TouchableOpacity
-                    onPress={() => navigation.goBack()}
-                    style={styles.backBtn}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
-                    <Text style={[styles.backIcon, { color: theme.accent }]}>‹</Text>
-                </TouchableOpacity>
-                <View style={styles.headerTextWrap}>
-                    <Text style={[styles.headerTitle, { color: servicesTheme.colors.textStrong }]}>{theme.headerTitle}</Text>
-                    <Text style={[styles.headerSubtitle, { color: servicesTheme.colors.muted }]}>{theme.headerSubtitle}</Text>
-                </View>
-            </View>
+        <View style={[styles.safeArea, { backgroundColor: t.colors.background }]}>
+            <StatusBar barStyle={t.isDark ? 'light-content' : 'dark-content'} backgroundColor={t.appTheme.card} />
+            <OrderHeading title="Learn" />
 
             {loading ? (
                 <View style={styles.loaderContainer}>
-                    <ActivityIndicator size="large" color={theme.accent} />
+                    <ActivityIndicator size="large" color={ACCENT} />
                 </View>
             ) : (
-                <ScrollView
-                    showsVerticalScrollIndicator={false}
-                    contentContainerStyle={styles.scrollContent}
-                >
-                    {/* Pill Toggle */}
-                    <View style={styles.toggleWrap}>
-                        <PillToggle value={activeTab} onChange={setActiveTab} />
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, { paddingBottom: 24 + bottomInset }]}>
+                    <View style={styles.intro}>
+                        <Text style={[styles.introTitle, { color: t.colors.textStrong }]}>{copy.title}</Text>
+                        <Text style={[styles.introSub, { color: t.colors.muted }]}>{copy.subtitle}</Text>
                     </View>
 
-                    {/* Sections */}
+                    <View style={styles.toggleWrap}>
+                        <Tabs value={activeTab} onChange={setActiveTab} />
+                    </View>
+
                     {sections.length === 0 ? (
                         <View style={styles.emptyWrap}>
-                            <Text style={[styles.emptyText, { color: servicesTheme.colors.muted }]}>No content available.</Text>
+                            <Text style={[styles.emptyText, { color: t.colors.muted }]}>No content available.</Text>
                         </View>
                     ) : (
                         sections.map(section => (
                             <SectionRow
                                 key={section.id}
                                 section={section}
-                                accent={theme.accent}
-                                accentLight={theme.accentLight}
-                                onArticlePress={handleArticlePress}
-                                onViewAll={handleViewAll}
+                                onArticlePress={(articleId, sectionId) => navigation.navigate('ArticleDetails', { articleId, sectionId })}
+                                onViewAll={(sectionId, sectionTitle) => navigation.navigate('MFSectionArticles', { sectionId, sectionTitle })}
                             />
                         ))
                     )}
-
-                    <View style={styles.footer} />
                 </ScrollView>
             )}
-        </SafeAreaView>
+        </View>
     );
 };
 
 export default MFInvestorsDetail;
 
-// ─────────────────────────────────────────────
-// STYLES
-// ─────────────────────────────────────────────
-
-const toggle = StyleSheet.create({
-    container: {
-        flexDirection: 'row',
-        backgroundColor: '#F3F4F6',
-        borderRadius: 50,
-        padding: 4,
-    },
-    activeBtn: {
-        flex: 1,
-        paddingVertical: 10,
-        paddingHorizontal: 8,
-        borderRadius: 50,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    inactiveBtn: {
-        flex: 1,
-        paddingVertical: 10,
-        paddingHorizontal: 8,
-        borderRadius: 50,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    activeText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#FFFFFF',
-        letterSpacing: 0.1,
-        textAlign: 'center',
-    },
-    inactiveText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#6B7280',
-        textAlign: 'center',
-    },
-});
-
 const styles = StyleSheet.create({
     safeArea: { flex: 1 },
-
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: 14,
-        backgroundColor: '#FFFFFF',
-        borderBottomWidth: 1,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
-    },
-    backBtn: { marginRight: 10, paddingRight: 4 },
-    backIcon: { fontSize: 28, fontWeight: '600', lineHeight: 30 },
-    headerTextWrap: { flex: 1 },
-    headerTitle: {
-        fontSize: 15,
-        fontWeight: '800',
-        color: '#1F2937',
-        letterSpacing: -0.3,
-    },
-    headerSubtitle: { fontSize: 11, color: '#9CA3AF', marginTop: 2 },
-
     loaderContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    scrollContent: { paddingBottom: 40 },
 
-    scrollContent: { paddingBottom: 20 },
+    intro: { paddingHorizontal: 16, paddingTop: 8 },
+    introTitle: { fontSize: 22, lineHeight: 29, fontFamily: 'Manrope', fontWeight: '800' },
+    introSub: { fontSize: 13.5, lineHeight: 19, fontFamily: 'Manrope', fontWeight: '500', marginTop: 4 },
 
-    toggleWrap: {
-        paddingHorizontal: 16,
-        paddingTop: 16,
-        paddingBottom: 20,
-    },
+    toggleWrap: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 22 },
+    tabs: { flexDirection: 'row', borderRadius: 999, padding: 4 },
+    tab: { flex: 1, minHeight: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+    tabText: { fontSize: 14, fontFamily: 'Manrope', fontWeight: '700' },
 
-    emptyWrap: { flex: 1, alignItems: 'center', paddingTop: 60 },
-    emptyText: { fontSize: 14, color: '#9CA3AF' },
+    emptyWrap: { alignItems: 'center', paddingTop: 60 },
+    emptyText: { fontSize: 14, fontFamily: 'Manrope', fontWeight: '500' },
 
-    sectionRow: { marginBottom: 28 },
-    sectionHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        marginBottom: 12,
-    },
-    sectionTitle: {
-        flex: 1,
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#1F2937',
-        letterSpacing: -0.2,
-    },
-    sectionCount: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#9CA3AF',
-    },
+    sectionRow: { marginBottom: 26 },
+    sectionHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 12, gap: 12 },
+    sectionTitle: { flex: 1, fontSize: 18, fontFamily: 'Manrope', fontWeight: '800' },
+    viewAll: { flexDirection: 'row', alignItems: 'center' },
+    viewAllText: { fontSize: 14, fontFamily: 'Manrope', fontWeight: '700', color: ACCENT },
 
-    cardListContent: { paddingHorizontal: 16, paddingBottom: 4 },
-    card: {
-        width: CARD_WIDTH,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 12,
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: '#EFEFEF',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.06,
-        shadowRadius: 6,
-        elevation: 2,
-    },
-    thumbContainer: {
-        width: '100%',
-        height: CARD_WIDTH * 0.7,
-    },
-    thumb: { width: '100%', height: '100%' },
-    cardBody: { padding: 10 },
-    cardTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#1F2937',
-        lineHeight: 17,
-    },
-
-    viewAllBtn: {
-        alignSelf: 'flex-start',
-        marginTop: 14,
-        marginHorizontal: 16,
-        paddingHorizontal: 20,
-        paddingVertical: 8,
-        borderRadius: 8,
-    },
-    viewAllText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#FFFFFF',
-        letterSpacing: 0.2,
-    },
-    cardSeparator: { width: 12 },
-    footer: { height: 40 },
+    list: { paddingHorizontal: 16, gap: 12 },
 });

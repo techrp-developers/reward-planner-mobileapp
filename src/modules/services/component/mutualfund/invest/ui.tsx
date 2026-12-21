@@ -1,18 +1,32 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StatusBar,
   StyleSheet, Text, TextInput, TextInputProps, TouchableOpacity, View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabsInset } from '../../../../../bottombar/BottomTabsInsetContext';
 import { useNavigation } from '@react-navigation/native';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import OrderHeading from '../../../../ecommerce/constants/heading/OrderHeading';
 import { useServicesTheme } from '../../../utils/useServicesTheme';
 import { toMFError } from '../../../api/MutualFundInvestAPI';
 
+/** MF module accent: the indigo used by the calculators. */
+export const MF_INDIGO = '#3545A3';
+
 export const useMF = () => {
   const t = useServicesTheme();
-  return t;
+  return React.useMemo(
+    () => ({
+      ...t,
+      colors: {
+        ...t.colors,
+        primary: MF_INDIGO,
+        primarySoft: t.isDark ? '#111831' : '#EEF1FF',
+        border: t.colors.borderSoft,
+      },
+    }),
+    [t],
+  );
 };
 
 /** Page frame: back arrow, title, optional pull-to-refresh. */
@@ -23,7 +37,6 @@ export function MFScreen({
   footer?: React.ReactNode; scroll?: boolean;
 }) {
   const t = useMF();
-  const navigation = useNavigation();
   // The app's bottom tab bar overlays Services screens; clear it when shown,
   // otherwise clear the system navigation bar / home indicator.
   const tabInset = useBottomTabsInset();
@@ -39,19 +52,14 @@ export function MFScreen({
     </ScrollView>
   ) : <View style={[s.content, s.flex, !footer && { paddingBottom: 16 + bottomInset }]}>{children}</View>;
   return (
-    <SafeAreaView style={[s.flex, { backgroundColor: t.colors.background }]} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle={t.isDark ? 'light-content' : 'dark-content'} backgroundColor={t.colors.background} />
-      <View style={[s.header, { borderBottomColor: t.colors.divider }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12} accessibilityLabel="Go back">
-          <MaterialCommunityIcons name="arrow-left" size={24} color={t.colors.text} />
-        </TouchableOpacity>
-        <Text style={[s.headerTitle, { color: t.colors.text }]} numberOfLines={1}>{title}</Text>
-      </View>
+    <View style={[s.flex, { backgroundColor: t.colors.background }]}>
+      <StatusBar barStyle={t.isDark ? 'light-content' : 'dark-content'} backgroundColor={t.colors.surface} />
+      <OrderHeading title={title} />
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {body}
         {footer ? <View style={[s.footer, { borderTopColor: t.colors.divider, backgroundColor: t.colors.background, paddingBottom: 16 + bottomInset }]}>{footer}</View> : null}
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -185,16 +193,20 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const request = useRef(0);
   const run = useCallback(async (pull = false) => {
+    const id = ++request.current;
     pull ? setRefreshing(true) : setLoading(true);
     try {
-      setData(await loader());
+      const result = await loader();
+      if (id !== request.current) return;
+      setData(result);
       setError(null);
     } catch (e) {
+      if (id !== request.current) return;
       setError(toMFError(e, 'Something went wrong.').message);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (id === request.current) { setLoading(false); setRefreshing(false); }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
@@ -217,17 +229,15 @@ export const inr = (v: string | null | undefined) => {
 const s = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: 16, paddingBottom: 32, gap: 12 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  headerTitle: { fontSize: 18, fontWeight: '700', flex: 1 },
   footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
-  card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
-  h: { fontSize: 16, fontWeight: '700' },
-  muted: { fontSize: 13, lineHeight: 18 },
-  btn: { borderWidth: 1, borderRadius: 12, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
-  btnText: { fontSize: 15, fontWeight: '700' },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 20, padding: 16, gap: 8, shadowColor: '#000000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12, elevation: 2 },
+  h: { fontSize: 17, fontFamily: 'Manrope', fontWeight: '800' },
+  muted: { fontSize: 13.5, lineHeight: 19, fontFamily: 'Manrope' },
+  btn: { borderWidth: 1, borderRadius: 26, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', minHeight: 52 },
+  btnText: { fontSize: 15.5, fontFamily: 'Manrope', fontWeight: '700' },
   field: { gap: 4 },
-  label: { fontSize: 12, fontWeight: '600' },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 15 },
+  label: { fontSize: 13, fontFamily: 'Manrope', fontWeight: '600' },
+  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15 },
   error: { color: '#DC2626', fontSize: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },

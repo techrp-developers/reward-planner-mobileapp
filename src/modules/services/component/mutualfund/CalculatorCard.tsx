@@ -1,14 +1,5 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
-  StyleSheet,
-  Platform,
-  ImageSourcePropType,
-} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { View, Text, Image, TouchableOpacity, StyleSheet, ImageSourcePropType } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 
@@ -23,146 +14,39 @@ export interface CalculatorItem {
 interface Props {
   item: CalculatorItem;
   onPress: () => void;
+  last?: boolean;
 }
 
-const CalculatorCard: React.FC<Props> = ({ item, onPress }) => {
-  const servicesTheme = useServicesTheme();
+/** Compact list row; rows are grouped inside one card by the parent. */
+const CalculatorCard: React.FC<Props> = ({ item, onPress, last }) => {
+  const t = useServicesTheme();
+  const c = t.colors;
 
   return (
-  <TouchableOpacity
-    activeOpacity={0.85}
-    style={[styles.card, { borderColor: servicesTheme.colors.border, shadowColor: servicesTheme.colors.shadow }]}
-    onPress={onPress}
-  >
-    <LinearGradient
-      colors={servicesTheme.isDark ? ['#18181B', '#111113'] : ['#FFFFFF', '#F7F3FF']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.cardInner}
+    <TouchableOpacity
+      activeOpacity={0.7}
+      onPress={onPress}
+      style={[styles.row, !last && { borderBottomColor: c.divider, borderBottomWidth: StyleSheet.hairlineWidth }]}
     >
-      <View style={styles.topRow}>
-        <View style={[styles.imageHalo, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }]}>
-          <Image source={item.image} style={styles.image} resizeMode="contain" />
-        </View>
-        <View style={[styles.quickBadge, { backgroundColor: servicesTheme.isDark ? '#18112A' : '#F0E9FF' }]}>
-          <MaterialCommunityIcons name="flash" size={10} color="#3545A3" />
-          <Text style={styles.quickBadgeText}>Tool</Text>
-        </View>
+      <View style={[styles.imageTile, { backgroundColor: t.isDark ? '#111831' : '#EEF1FF' }]}>
+        <Image source={item.image} style={styles.image} resizeMode="contain" />
       </View>
-
-      <Text style={[styles.title, { color: servicesTheme.colors.textStrong }]} numberOfLines={2}>
-        {item.title}
-      </Text>
-      <Text style={[styles.description, { color: servicesTheme.colors.muted }]} numberOfLines={3}>
-        {item.subtitle}
-      </Text>
-
-      <View style={[styles.calcRow, { borderTopColor: servicesTheme.colors.divider }]}>
-        <Text style={styles.calcText}>Calculate Now</Text>
-        <View style={styles.arrowCircle}>
-          <MaterialCommunityIcons name="arrow-right" size={14} color="#FFFFFF" />
-        </View>
+      <View style={styles.copy}>
+        <Text style={[styles.title, { color: c.textStrong }]} numberOfLines={1}>{item.title}</Text>
+        <Text style={[styles.description, { color: c.muted }]} numberOfLines={2}>{item.subtitle}</Text>
       </View>
-    </LinearGradient>
-  </TouchableOpacity>
+      <MaterialCommunityIcons name="chevron-right" size={22} color={c.muted} />
+    </TouchableOpacity>
   );
 };
 
 export default CalculatorCard;
 
 const styles = StyleSheet.create({
-  card: {
-    flex: 1,
-    borderRadius: 22,
-    minHeight: 170,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(124,58,237,0.10)',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#080B26',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.1,
-        shadowRadius: 16,
-      },
-      android: { elevation: 4 },
-    }),
-  },
-  cardInner: {
-    flex: 1,
-    padding: 14,
-    justifyContent: 'space-between',
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  imageHalo: {
-    width: 58,
-    height: 58,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(124,58,237,0.10)',
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#241C3B',
-    lineHeight: 18,
-    marginBottom: 7,
-    letterSpacing: -0.2,
-  },
-  description: {
-    fontSize: 11,
-    color: '#746B86',
-    lineHeight: 16,
-    flexShrink: 1,
-  },
-  image: {
-    width: 46,
-    height: 46,
-    flexShrink: 0,
-  },
-  quickBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#F0E9FF',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  quickBadgeText: {
-    color: '#3545A3',
-    fontSize: 9,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-  },
-  calcRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(124,58,237,0.10)',
-  },
-  calcText: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: '#3545A3',
-  },
-  arrowCircle: {
-    width: 25,
-    height: 25,
-    borderRadius: 13,
-    backgroundColor: '#3545A3',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  imageTile: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  image: { width: 30, height: 30 },
+  copy: { flex: 1 },
+  title: { fontSize: 15, lineHeight: 20, fontFamily: 'Manrope', fontWeight: '700' },
+  description: { fontSize: 12.5, lineHeight: 17, fontFamily: 'Manrope', fontWeight: '500', marginTop: 1 },
 });

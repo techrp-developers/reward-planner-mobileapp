@@ -9,9 +9,11 @@ import {
     StatusBar,
     ActivityIndicator,
     Dimensions,
-    Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -28,6 +30,9 @@ function ArticleDetails() {
     const route = useRoute<ArticleDetailsRouteProp>();
     const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
     const servicesTheme = useServicesTheme();
+    const tabInset = useBottomTabsInset();
+    const safeBottom = useSafeAreaInsets().bottom;
+    const bottomInset = tabInset > 0 ? tabInset : safeBottom;
     const { articleId, sectionId } = route.params;
 
     const [article, setArticle] = useState<MFArticleDetails | null>(null);
@@ -53,22 +58,9 @@ function ArticleDetails() {
     }), [servicesTheme.colors.muted, servicesTheme.colors.subtle, servicesTheme.colors.text, servicesTheme.colors.textStrong]);
 
     return (
-        <SafeAreaView style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]} edges={['top']}>
-            <StatusBar barStyle={servicesTheme.isDark ? "light-content" : "dark-content"} backgroundColor={servicesTheme.colors.surface} />
-
-            <View style={[styles.header, { backgroundColor: servicesTheme.colors.surface, borderBottomColor: servicesTheme.colors.divider, shadowColor: servicesTheme.colors.shadow }]}>
-                <TouchableOpacity
-                    onPress={() => navigation.goBack()}
-                    style={[styles.backBtn, { backgroundColor: servicesTheme.colors.surfaceAlt }]}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                    <Text style={[styles.backIcon, { color: servicesTheme.colors.text }]}>‹</Text>
-                </TouchableOpacity>
-                <Text style={[styles.headerTitle, { color: servicesTheme.colors.textStrong }]} numberOfLines={1}>
-                    {article ? article.title : 'Article'}
-                </Text>
-            </View>
+        <View style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
+            <StatusBar barStyle={servicesTheme.isDark ? 'light-content' : 'dark-content'} backgroundColor={servicesTheme.appTheme.card} />
+            <OrderHeading title="Article" />
 
             {loading ? (
                 <View style={styles.center}>
@@ -80,7 +72,8 @@ function ArticleDetails() {
                 </View>
             ) : (
                 <ScrollView
-                    contentContainerStyle={styles.scroll}
+                    style={styles.flex}
+                    contentContainerStyle={[styles.scroll, { paddingBottom: 90 + bottomInset }]}
                     showsVerticalScrollIndicator={false}
                 >
                     <Image
@@ -103,11 +96,20 @@ function ArticleDetails() {
                             }}
                         />
 
-                        {!!article.cta_text && <Text style={styles.ctaText}>{article.cta_text}</Text>}
                     </View>
                 </ScrollView>
             )}
-        </SafeAreaView>
+
+            {article ? (
+                <View pointerEvents="box-none" style={[styles.floatWrap, { bottom: 14 + bottomInset }]}>
+                    <TouchableOpacity style={styles.ctaBtn} activeOpacity={0.88} onPress={() => navigation.navigate('MFInvestHome')}>
+                        <MaterialCommunityIcons name="trending-up" size={18} color="#FFFFFF" />
+                        <Text style={styles.ctaText}>Ready to invest</Text>
+                        <MaterialCommunityIcons name="arrow-right" size={18} color="#FFFFFF" />
+                    </TouchableOpacity>
+                </View>
+            ) : null}
+        </View>
     );
 }
 
@@ -154,45 +156,6 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#FFFFFF',
     },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        backgroundColor: '#FFFFFF',
-        borderBottomWidth: 1,
-        borderBottomColor: '#F0F0F0',
-        ...Platform.select({
-            ios: {
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.06,
-                shadowRadius: 4,
-            },
-            android: { elevation: 2 },
-        }),
-    },
-    backBtn: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: '#F5F5F5',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 12,
-    },
-    backIcon: {
-        fontSize: 26,
-        color: '#1F2937',
-        lineHeight: 30,
-        marginTop: -2,
-    },
-    headerTitle: {
-        flex: 1,
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#1F2937',
-    },
     center: {
         flex: 1,
         alignItems: 'center',
@@ -231,17 +194,21 @@ const styles = StyleSheet.create({
         backgroundColor: '#F0F0F0',
         marginBottom: 16,
     },
+    flex: { flex: 1 },
+    floatWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
     ctaBtn: {
-        marginTop: 28,
-        backgroundColor: '#3545A3',
-        borderRadius: 14,
-        paddingVertical: 16,
+        flexDirection: 'row',
         alignItems: 'center',
+        gap: 8,
+        height: 46,
+        paddingHorizontal: 20,
+        borderRadius: 23,
+        backgroundColor: '#3545A3',
+        shadowColor: '#080B26',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.25,
+        shadowRadius: 12,
+        elevation: 6,
     },
-    ctaText: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#FFFFFF',
-        letterSpacing: 0.2,
-    },
+    ctaText: { fontSize: 15, fontFamily: 'Manrope', fontWeight: '700', color: '#FFFFFF' },
 });

@@ -16,11 +16,11 @@ const todayPlus = (days: number) => new Date(Date.now() + days * 86400000 + 5.5 
 export default function MFBuyScreen() {
   const t = useMF();
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
-  const { scheme } = useRoute<RouteProp<HomeStackParamList, 'MFBuy'>>().params;
+  const { scheme, frequencies = FREQUENCIES } = useRoute<RouteProp<HomeStackParamList, 'MFBuy'>>().params;
 
   const [mode, setMode] = useState<Mode>('LUMPSUM');
   const [amount, setAmount] = useState(scheme.min_purchase_amount ? String(Number(scheme.min_purchase_amount)) : '');
-  const [frequency, setFrequency] = useState('MONTHLY');
+  const [frequency, setFrequency] = useState(frequencies[0] || '');
   const [startDate, setStartDate] = useState(todayPlus(7));
   const [installments, setInstallments] = useState('12');
   const [mandateId, setMandateId] = useState<number | null>(null);
@@ -126,14 +126,14 @@ export default function MFBuyScreen() {
         <Muted>{scheme.scheme_type || scheme.scheme_code}</Muted>
         {scheme.min_purchase_amount ? <Muted>Minimum {inr(scheme.min_purchase_amount)}</Muted> : null}
       </Card>
-      <Chips<Mode> value={mode} onChange={setMode} options={[{ value: 'LUMPSUM', label: 'One-time' }, { value: 'SIP', label: 'Monthly SIP' }]} />
+      {frequencies.length > 0 && <Chips<Mode> value={mode} onChange={setMode} options={[{ value: 'LUMPSUM', label: 'One-time' }, { value: 'SIP', label: 'SIP' }]} />}
       <Field label="Amount (₹)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="5000" />
       {mode === 'LUMPSUM' ? (
         <Field label="Folio number (only if adding to an existing holding)" value={folio} onChangeText={setFolio} autoCapitalize="characters" />
       ) : (
         <Card>
           <Text style={{ color: t.colors.muted, fontSize: 12, fontWeight: '600' }}>Frequency</Text>
-          <Chips<string> value={frequency} onChange={setFrequency} options={FREQUENCIES.map(f => ({ value: f, label: f[0] + f.slice(1).toLowerCase() }))} />
+          <Chips<string> value={frequency} onChange={setFrequency} options={frequencies.map(f => ({ value: f, label: f[0] + f.slice(1).toLowerCase() }))} />
           <Field label="First instalment date (YYYY-MM-DD)" value={startDate} onChangeText={setStartDate} keyboardType="numbers-and-punctuation" maxLength={10} />
           <Field label="Number of instalments" value={installments} onChangeText={setInstallments} keyboardType="number-pad" />
           {mandates.length ? (

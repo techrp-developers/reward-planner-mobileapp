@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import CachedImage from '../../../common/components/CachedImage';
-import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
+import { isMutualFundCategory, useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeCategoryItem, HomeDestination, SectionOf } from '../../types/ServiceHomeTypes';
 import HomeSectionHeader, { HOME_COLORS, HOME_PAGE_MARGIN, HOME_SECTION_GAP } from './HomeSectionHeader';
 import { homeTilePastel } from '../../theme/homePastels';
@@ -161,13 +161,7 @@ function LegacyServicesHome() {
       return;
     }
 
-    // Mutual Fund category → open calculator grid directly
-    const categoryName = String(category?.name || '').toLowerCase();
-    if (
-      categoryName.includes('mutual fund') ||
-      categoryName.includes('mf calculator') ||
-      categoryName.includes('mutual fund calculator')
-    ) {
+    if (isMutualFundCategory(String(category?.name || ''))) {
       navigation.navigate('MutualFundCalculators');
       return;
     }

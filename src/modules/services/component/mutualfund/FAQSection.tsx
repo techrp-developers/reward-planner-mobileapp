@@ -8,7 +8,6 @@ import {
     FlatList,
     ActivityIndicator,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/type';
@@ -38,10 +37,12 @@ const FAQSection: React.FC<Props> = ({ navigation }) => {
             .finally(() => setLoading(false));
     }, []);
 
-    const renderCard = ({ item }: { item: MFCategory }) => (
+    const c = servicesTheme.colors;
+    const tint = servicesTheme.isDark ? '#111831' : '#EEF1FF';
+    const renderCard = ({ item, index }: { item: MFCategory; index: number }) => (
         <TouchableOpacity
-            style={[styles.card, { borderColor: servicesTheme.colors.border, shadowColor: servicesTheme.colors.shadow }]}
-            activeOpacity={0.82}
+            style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSoft }]}
+            activeOpacity={0.85}
             onPress={() =>
                 navigation.navigate('FAQListing', {
                     categoryId: item.id.toString(),
@@ -49,42 +50,28 @@ const FAQSection: React.FC<Props> = ({ navigation }) => {
                 })
             }
         >
-            <LinearGradient
-                colors={servicesTheme.isDark ? ['#18181B', '#111113'] : ['#FFFFFF', '#FBF8FF']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.cardGradient}
-            >
-                <View style={styles.cardContent}>
-                    <Text style={[styles.cardText, { color: servicesTheme.colors.text }]}>
-                        {item.title}
-                    </Text>
-                    <View style={[styles.chevronContainer, { backgroundColor: servicesTheme.isDark ? '#18112A' : 'rgba(134,101,255,0.08)' }]}>
-                        <MaterialCommunityIcons name="chevron-right" size={18} color="#3545A3" />
-                    </View>
-                </View>
-            </LinearGradient>
+            <View style={[styles.iconTile, { backgroundColor: tint }]}>
+                <MaterialCommunityIcons name={ICONS[index % ICONS.length]} size={22} color="#3545A3" />
+            </View>
+            <Text style={[styles.cardText, { color: c.textStrong }]} numberOfLines={3}>
+                {item.title}
+            </Text>
+            <View style={styles.cardFoot}>
+                <Text style={styles.cardLink}>Read answers</Text>
+                <MaterialCommunityIcons name="arrow-right" size={14} color="#3545A3" />
+            </View>
         </TouchableOpacity>
     );
 
     return (
         <View style={styles.container}>
-            <View style={styles.headingRow}>
-                <View>
-                    <Text style={[styles.eyebrow, { color: servicesTheme.colors.primary }]}>QUICK CLARITY</Text>
-                    <Text style={[styles.heading, { color: servicesTheme.colors.textStrong }]}>{translateUi('common:faq')}</Text>
-                </View>
-                <View style={[styles.headingIcon, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
-                    <MaterialCommunityIcons name="lightbulb-on-outline" size={18} color="#3545A3" />
-                </View>
+            <View style={styles.headingBlock}>
+                <Text style={[styles.heading, { color: c.textStrong }]}>{translateUi('common:faq')}</Text>
+                <Text style={[styles.subheading, { color: c.muted }]}>Quick answers to what investors ask most.</Text>
             </View>
 
             {loading ? (
-                <ActivityIndicator
-                    size="small"
-                    color="#3545A3"
-                    style={styles.loader}
-                />
+                <ActivityIndicator size="small" color="#3545A3" style={styles.loader} />
             ) : (
                 <FlatList
                     data={categories}
@@ -99,102 +86,37 @@ const FAQSection: React.FC<Props> = ({ navigation }) => {
     );
 };
 
+const ICONS = [
+    'book-open-page-variant-outline',
+    'lightbulb-on-outline',
+    'target',
+    'chart-line',
+    'shield-check-outline',
+    'bank-outline',
+];
+
 export default FAQSection;
 
 const styles = StyleSheet.create({
-    container: {
-        paddingBottom: 24,
-    },
-
-    headingRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 14,
-    },
-
-    eyebrow: {
-        fontSize: 10,
-        fontWeight: '900',
-        color: '#3545A3',
-        letterSpacing: 1.1,
-        marginBottom: 3,
-    },
-
-    heading: {
-        fontSize: 18,
-        fontWeight: '900',
-        color: '#241C3B',
-        letterSpacing: -0.4,
-    },
-
-    headingIcon: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: 'rgba(134,101,255,0.14)',
-    },
-
-    loader: {
-        marginTop: 16,
-    },
-
-    row: {
-        justifyContent: 'space-between',
-        marginBottom: 12,
-    },
-
+    container: { paddingBottom: 12 },
+    headingBlock: { marginBottom: 14 },
+    heading: { fontSize: 20, fontFamily: 'Manrope', fontWeight: '800' },
+    subheading: { fontSize: 13.5, lineHeight: 19, fontFamily: 'Manrope', fontWeight: '500', marginTop: 4 },
+    loader: { marginTop: 16 },
+    row: { gap: 12, marginBottom: 12 },
     card: {
-        flex: 0.485,
-        borderRadius: 18,
-        borderWidth: 1,
-        borderColor: 'rgba(134,101,255,0.12)',
-        overflow: 'hidden',
-        shadowColor: '#080B26',
-        shadowOffset: {
-            width: 0,
-            height: 4,
-        },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
+        flex: 1,
+        borderRadius: 20,
+        borderWidth: StyleSheet.hairlineWidth,
+        padding: 14,
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.06,
+        shadowRadius: 12,
         elevation: 2,
     },
-
-    cardGradient: {
-        paddingHorizontal: 13,
-        paddingVertical: 14,
-        minHeight: 88,
-        justifyContent: 'center',
-    },
-
-    cardContent: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        minHeight: 52,
-        gap: 8,
-    },
-
-    cardText: {
-        flex: 1,
-        fontSize: 13,
-        fontWeight: '800',
-        color: '#342B45',
-        lineHeight: 18,
-        paddingTop: 1,
-    },
-
-    chevronContainer: {
-        width: 24,
-        height: 24,
-        borderRadius: 12,
-        backgroundColor: 'rgba(134,101,255,0.08)',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 2,
-    },
+    iconTile: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+    cardText: { flex: 1, fontSize: 14.5, lineHeight: 20, fontFamily: 'Manrope', fontWeight: '700', minHeight: 40 },
+    cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 12 },
+    cardLink: { fontSize: 12.5, fontFamily: 'Manrope', fontWeight: '700', color: '#3545A3' },
 });

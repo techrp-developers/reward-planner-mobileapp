@@ -122,8 +122,11 @@ export type HomeStackParamList = {
   MFFatca: undefined;
   MFConsent: undefined;
   MFSchemes: undefined;
-  MFBuy: { scheme: import('../api/MutualFundInvestAPI').MFScheme };
-  MFPaymentStatus: { paymentId: number; orderId: number };
+  MFFund: {code: string};
+  MFPortfolio: undefined;
+  MFActivity: undefined;
+  MFBuy: { scheme: import('../api/MutualFundInvestAPI').MFScheme; frequencies?: string[] };
+  MFPaymentStatus: { paymentId: number; orderId?: number };
   MFOrders: undefined;
   MFOrderDetail: { orderId: number };
   MFPlans: undefined;

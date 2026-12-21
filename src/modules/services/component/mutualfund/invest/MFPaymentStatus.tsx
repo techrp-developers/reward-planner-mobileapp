@@ -27,7 +27,7 @@ export default function MFPaymentStatus() {
       title="Payment status"
       onRefresh={pull}
       refreshing={refreshing}
-      footer={<><Btn label="View order" onPress={() => navigation.replace('MFOrderDetail', { orderId })} />
+      footer={<>{orderId ? <Btn label="View order" onPress={() => navigation.replace('MFOrderDetail', { orderId })} /> : null}
         <Btn label="Back to invest home" variant="outline" onPress={() => navigation.navigate('MFInvestHome')} /></>}
     >
       {loading && !data ? <Loading /> : null}

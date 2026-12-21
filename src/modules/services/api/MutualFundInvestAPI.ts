@@ -28,13 +28,14 @@ export const toMFError = (error: unknown, fallback: string): MFApiError => {
   const e = error as AxiosLikeError;
   const body = e?.response?.data;
   const status = Number(e?.response?.status ?? 0);
+  if (body?.code === 'MF_NOT_CONFIGURED') return new MFApiError(status, body.code, 'Mutual fund investing is coming soon.');
   const message = status === 0 ? 'Network problem. Please check your connection.' : body?.message || e?.message || fallback;
   return new MFApiError(status, body?.code ?? null, message, body?.details?.field);
 };
 
 // ── Types ───────────────────────────────────────────────────────────
-export type StepState = 'DONE' | 'PENDING' | 'LOCKED' | 'FAILED' | 'VERIFYING';
-export type StepKey = 'UCC_REGISTRATION' | 'FATCA' | 'CONSENT' | 'AUTHORIZATION';
+export type StepState = 'DONE' | 'PENDING' | 'LOCKED' | 'FAILED' | 'VERIFYING' | 'INCLUDED' | 'IN_PROGRESS';
+export type StepKey = 'UCC_REGISTRATION' | 'FATCA' | 'CONSENT' | 'AUTHORIZATION' | 'ACTIVATION';
 
 export interface MFAccount {
   client_code: string;
@@ -51,6 +52,7 @@ export interface MFAccount {
 }
 export interface MFJourney {
   account: MFAccount | null;
+  terms?: Terms;
   ready_to_invest: boolean;
   next_step: { key: StepKey; action: string } | null;
   steps: { key: StepKey; state: StepState; action: string }[];
@@ -157,3 +159,41 @@ export const createXsip = (body: Record<string, unknown>, key: string) => create
 export const refreshPlan = (id: number) => call<MFPlan>(() => api.post(`${BASE}/plans/${id}/refresh`), 'Unable to refresh the SIP.');
 export const cancelPlan = (id: number, body: { reason_code: string; remarks?: string }) =>
   call<MFPlan>(() => api.post(`${BASE}/plans/${id}/cancel`, body), 'Unable to cancel the SIP.');
+
+interface Terms { required: boolean; accepted: boolean; version: string; url: string | null }
+export interface Fund {
+  scheme_code: string; name: string; category: string; option: string; plan: string;
+  nav: number | null; nav_date: string | null; purchase_allowed: boolean;
+  min_purchase_amount: number | null; returns: Record<string, number | null>;
+}
+interface Holding {
+  scheme_code: string; scheme_name: string; folio_no: string | null; units: number;
+  invested: number; current_value: number; gain: number; gain_percent: number | null;
+  needs_review: boolean; nav_source: string;
+}
+interface Activity {
+  type: 'ORDER' | 'MANDATE' | 'PLAN' | 'PAYMENT'; at: string; id: number; title: string;
+  subtitle: string | null; detail: string; amount: number | null; status_group: string;
+}
+type Master = {label: string; options: {code: string; label: string}[]};
+function read<T>(path: string, params?: object) {
+  return call<T>(() => api.get(BASE + path, {params}), 'Unable to load mutual fund data.');
+}
+export const getMasters = () => read<{ready_for_launch: boolean; groups: Record<string, Master>}>('/masters');
+export const acceptTerms = (version: string) => call(() => api.post(BASE + '/terms/accept', {version}), 'Unable to accept terms.');
+export const getFunds = (search: string, sort: string, offset: number) =>
+  read<{funds: Fund[]; total: number}>('/funds', {search: search || undefined, sort, limit: 15, offset});
+export const getWatchlist = () => read<Fund[]>('/watchlist');
+export const saveFund = (code: string, saved: boolean) =>
+  call(() => saved ? api.delete(BASE + '/watchlist/' + encodeURIComponent(code)) : api.post(BASE + '/watchlist', {scheme_code: code}), 'Unable to update watchlist.');
+export const getFund = (code: string) => read<Fund & {
+  sip: {frequency: string; min_amount: number | null}[];
+  rules: {purchase: {cutoff: string | null}};
+}>('/funds/' + encodeURIComponent(code));
+export const getNav = (code: string, range: string) =>
+  read<{points: {date: string; nav: number}[]}>('/schemes/' + encodeURIComponent(code) + '/nav', {range});
+export const getPortfolio = () => read<{
+  holdings: Holding[]; notes: unknown[];
+  totals: Pick<Holding, 'invested' | 'current_value' | 'gain' | 'gain_percent'>;
+}>('/portfolio');
+export const getActivity = (before?: string) => read<{events: Activity[]; next_before: string | null}>('/activity', {before, limit: 30});

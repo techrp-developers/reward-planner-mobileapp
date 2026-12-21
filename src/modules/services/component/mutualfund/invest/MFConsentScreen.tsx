@@ -54,7 +54,7 @@ export default function MFConsentScreen() {
         </Card>
       ) : null}
 
-      {data && state('CONSENT') !== 'LOCKED' ? (
+      {data && state('CONSENT') !== 'INCLUDED' && state('CONSENT') !== 'LOCKED' ? (
         <Card>
           <H>1. Consent</H>
           <Pill status={state('CONSENT') ?? 'PENDING'} />
@@ -73,11 +73,11 @@ export default function MFConsentScreen() {
         <Card>
           <H>2. Authorise on NSE</H>
           <Pill status={state('AUTHORIZATION') ?? 'PENDING'} />
-          {state('AUTHORIZATION') === 'DONE' ? <Muted>Your account is active.</Muted> : (
+          {state('AUTHORIZATION') === 'DONE' ? <Muted>{data.ready_to_invest ? 'Your account is active.' : 'Authorisation complete. Activation is pending.'}</Muted> : (
             <>
               <Muted>Approve your account on NSE's secure page, then come back and check your status.</Muted>
-              <Btn label="Open authorisation link" onPress={authorise} loading={busy === 'link'} disabled={state('CONSENT') !== 'DONE'} />
-              <Btn label="Send link by email / SMS" variant="outline" onPress={resend} loading={busy === 'resend'} disabled={state('CONSENT') !== 'DONE'} />
+              <Btn label="Open authorisation link" onPress={authorise} loading={busy === 'link'} disabled={!['DONE', 'INCLUDED'].includes(state('CONSENT') ?? '')} />
+              <Btn label="Send link by email / SMS" variant="outline" onPress={resend} loading={busy === 'resend'} disabled={!['DONE', 'INCLUDED'].includes(state('CONSENT') ?? '')} />
               <Btn label="I have authorised — check status" variant="outline" onPress={refresh} loading={busy === 'refresh'} />
             </>
           )}

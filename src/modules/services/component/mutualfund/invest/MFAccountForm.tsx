@@ -3,8 +3,8 @@ import { Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../../navigation/type';
-import { registerAccount, toMFError } from '../../../api/MutualFundInvestAPI';
-import { Btn, Card, Chips, ErrorBox, Field, H, MFScreen, Muted, useMF } from './ui';
+import { getMasters, registerAccount, toMFError } from '../../../api/MutualFundInvestAPI';
+import { Btn, Card, Chips, ErrorBox, Field, H, MFScreen, Muted, useLoad, Loading, useMF } from './ui';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -14,7 +14,7 @@ export default function MFAccountForm() {
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const { params } = useRoute<RouteProp<HomeStackParamList, 'MFAccountForm'>>();
   const [f, setF] = useState<Record<string, string>>({
-    pan: params?.pan ?? '', first: '', last: '', dob: '', gender: 'M', occupation: '01',
+    pan: params?.pan ?? '', first: '', last: '', dob: '', gender: 'M', occupation: '',
     address: '', city: '', state: '', pincode: '', email: '', mobile: '',
     acctType: 'SB', acctNo: '', ifsc: '', nominate: 'Y', nomName: '', nomRel: '', nomPct: '100',
   });
@@ -22,8 +22,25 @@ export default function MFAccountForm() {
   const [error, setError] = useState<string | null>(null);
   const set = (k: string) => (v: string) => setF(p => ({ ...p, [k]: v }));
 
+
+  const masters = useLoad(getMasters);
+  const [open, setOpen] = useState('');
+  const select = (field: string, group: string) => {
+    const list = masters.data?.groups[group];
+    if (!list) return null;
+    const options = list.options.filter(o => o.label).map(o => ({value:o.code, label:o.label}));
+    return <View style={{gap: 6}}>
+      <Muted>{list.label}</Muted>
+      <Btn variant="outline" label={options.find(o => o.value === f[field])?.label || 'Select'} onPress={() => setOpen(open === field ? '' : field)}/>
+      {open === field && <Chips value={f[field]} options={options} onChange={(value: string) => {set(field)(value); setOpen('');}}/>}
+    </View>;
+  };
+  if (!masters.data?.ready_for_launch) return <MFScreen title="Create account">
+    {masters.loading ? <Loading/> : <ErrorBox message={masters.error || 'Account opening is coming soon.'} onRetry={masters.reload}/>}
+  </MFScreen>;
+
   const submit = async () => {
-    const missing = ['pan', 'first', 'dob', 'address', 'city', 'state', 'pincode', 'email', 'mobile', 'acctNo', 'ifsc'].find(k => !f[k].trim());
+    const missing = ['occupation', 'pan', 'first', 'dob', 'address', 'city', 'state', 'pincode', 'email', 'mobile', 'acctNo', 'ifsc'].find(k => !f[k].trim());
     if (missing) return setError('Please fill in all the required fields.');
     if (!DATE_RE.test(f.dob)) return setError('Date of birth must be YYYY-MM-DD.');
     if (f.nominate === 'Y' && (!f.nomName.trim() || !f.nomRel.trim())) return setError('Enter the nominee name and relationship, or choose to opt out.');
@@ -63,8 +80,8 @@ export default function MFAccountForm() {
         <Field label="Last name" value={f.last} onChangeText={set('last')} autoCapitalize="characters" />
         <Field label="Date of birth * (YYYY-MM-DD)" value={f.dob} onChangeText={set('dob')} placeholder="1990-06-15" keyboardType="numbers-and-punctuation" maxLength={10} />
         <Text style={{ color: t.colors.muted, fontSize: 12, fontWeight: '600' }}>Gender</Text>
-        <Chips value={f.gender} onChange={set('gender')} options={[{ value: 'M', label: 'Male' }, { value: 'F', label: 'Female' }, { value: 'O', label: 'Other' }]} />
-        <Field label="Occupation code" value={f.occupation} onChangeText={set('occupation')} maxLength={2} keyboardType="number-pad" />
+        {select('gender','gender')}
+        {select('occupation','occupation')}
       </Card>
       <Card>
         <H>Contact</H>
@@ -73,23 +90,23 @@ export default function MFAccountForm() {
         <Field label="Address *" value={f.address} onChangeText={set('address')} maxLength={40} />
         <Field label="City *" value={f.city} onChangeText={set('city')} />
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <View style={{ flex: 1 }}><Field label="State code * (e.g. MA)" value={f.state} onChangeText={set('state')} autoCapitalize="characters" maxLength={2} /></View>
+          <View style={{ flex: 1 }}>{select('state','state')}</View>
           <View style={{ flex: 1 }}><Field label="Pincode *" value={f.pincode} onChangeText={set('pincode')} keyboardType="number-pad" maxLength={6} /></View>
         </View>
       </Card>
       <Card>
         <H>Bank account</H>
-        <Chips value={f.acctType} onChange={set('acctType')} options={[{ value: 'SB', label: 'Savings' }, { value: 'CB', label: 'Current' }, { value: 'NE', label: 'NRE' }, { value: 'NO', label: 'NRO' }]} />
+        {select('acctType','bank_account_type')}
         <Field label="Account number *" value={f.acctNo} onChangeText={set('acctNo')} keyboardType="number-pad" />
         <Field label="IFSC *" value={f.ifsc} onChangeText={v => set('ifsc')(v.toUpperCase())} autoCapitalize="characters" maxLength={11} />
       </Card>
       <Card>
         <H>Nominee</H>
-        <Chips value={f.nominate} onChange={set('nominate')} options={[{ value: 'Y', label: 'Add nominee' }, { value: 'N', label: 'Opt out' }]} />
+        {select('nominate','nomination_opt')}
         {f.nominate === 'Y' ? (
           <>
             <Field label="Nominee name *" value={f.nomName} onChangeText={set('nomName')} />
-            <Field label="Relationship *" value={f.nomRel} onChangeText={set('nomRel')} placeholder="MOTHER" autoCapitalize="characters" />
+            {select('nomRel','nominee_relationship')}
             <Field label="Share (%)" value={f.nomPct} onChangeText={set('nomPct')} keyboardType="number-pad" />
           </>
         ) : <Muted>Opting out of nomination is recorded with your consent.</Muted>}

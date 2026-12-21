@@ -191,6 +191,9 @@ export default function ServiceHomeStack() {
             <Stack.Screen name="MFAccountForm" getComponent={() => require("../component/mutualfund/invest/MFAccountForm").default} />
             <Stack.Screen name="MFFatca" getComponent={() => require("../component/mutualfund/invest/MFFatcaScreen").default} />
             <Stack.Screen name="MFConsent" getComponent={() => require("../component/mutualfund/invest/MFConsentScreen").default} />
+            <Stack.Screen name="MFFund" getComponent={() => require("../component/mutualfund/invest/Planner").MFFund} />
+            <Stack.Screen name="MFPortfolio" getComponent={() => require("../component/mutualfund/invest/Planner").MFPortfolio} />
+            <Stack.Screen name="MFActivity" getComponent={() => require("../component/mutualfund/invest/Planner").MFActivity} />
             <Stack.Screen name="MFSchemes" getComponent={() => require("../component/mutualfund/invest/MFSchemesScreen").default} />
             <Stack.Screen name="MFBuy" getComponent={() => require("../component/mutualfund/invest/MFBuyScreen").default} />
             <Stack.Screen name="MFPaymentStatus" getComponent={() => require("../component/mutualfund/invest/MFPaymentStatus").default} />
