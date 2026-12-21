@@ -475,11 +475,11 @@ const ProfileScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityState={{ disabled: !hasMediclaim }}
             disabled={!hasMediclaim}
-            style={[styles.cardTile, cardColor(isDark, theme), !hasMediclaim && styles.disabledCardTile]}
+            style={[styles.cardTile, cardColor(isDark, theme)]}
             onPress={() => setMediclaimCardModalVisible(true)}
           >
-            <Image source={require('../../../assets/profile/mediclaim.png')} style={styles.cardTileImage} resizeMode="contain" />
-            <Text style={[styles.menuText, { color: theme.text }]}>{translateUi('profile:mediclaimCard')}</Text>
+            <Image source={require('../../../assets/profile/mediclaim.png')} style={[styles.cardTileImage, !hasMediclaim && styles.disabledCardContent]} resizeMode="contain" />
+            <Text style={[styles.menuText, { color: theme.text }, !hasMediclaim && styles.disabledCardContent]}>{translateUi('profile:mediclaimCard')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -854,7 +854,7 @@ const styles = StyleSheet.create({
   menuText: { fontSize: 14, fontWeight: '600' },
   cardTiles: { flexDirection: 'row', gap: 16, marginBottom: 26 },
   cardTileImage: { width: 52, height: 52 },
-  disabledCardTile: { opacity: 0.4, elevation: 0, shadowOpacity: 0 },
+  disabledCardContent: { opacity: 0.4 },
   cardTile: { flex: 1, minHeight: 104, padding: 14, borderRadius: 22, justifyContent: 'space-between', gap: 16, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.14, shadowRadius: 9, elevation: 5 },
   versionText: { fontSize: 13, fontWeight: '500', textAlign: 'center', marginBottom: 16 },
   detailsBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
