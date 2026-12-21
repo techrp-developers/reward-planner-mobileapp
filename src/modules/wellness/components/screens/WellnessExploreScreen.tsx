@@ -252,8 +252,8 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
         {/* SINGLE SESSIONS */}
         {singleSessions.length > 0 ? (
           <View style={styles.section}>
-            <Text style={[styles.sectionEyebrow, { color: w.textSecondary }]}>
-              SINGLE SESSIONS
+            <Text style={[styles.sectionEyebrow, { color: w.text }]}>
+              Single sessions
             </Text>
 
             {singleSessions.map(service => {
@@ -275,6 +275,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                   ]}
                 >
                   <View style={styles.cardTopRow}>
+                    <MaterialCommunityIcons name="account-voice" size={rs(21)} color={w.text} />
                     <Text style={[styles.cardTitle, { color: w.text }]}>
                       {service.title}
                     </Text>
@@ -287,7 +288,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                     style={[styles.cardDesc, { color: w.textSecondary }]}
                     numberOfLines={2}
                   >
-                    {service.description} · {service.durationMinutes} min
+                    {service.description}
                   </Text>
 
                   <View style={styles.tagRow}>
@@ -315,17 +316,18 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                   </View>
 
                   <View style={[styles.cardFooterBar, { borderTopColor: w.divider }]}>
-                    <Text style={[styles.cardFooterDuration, { color: w.textMuted }]}>
-                      Confidential · Instant booking
+                    <MaterialCommunityIcons name="clock-outline" size={rs(16)} color={w.textSecondary} />
+                    <Text style={[styles.cardFooterDuration, { color: w.textSecondary }]}>
+                      {service.durationMinutes} min · Confidential
                     </Text>
-                    <View style={styles.cardActionHint}>
-                      <Text style={[styles.cardActionText, { color: w.text }]}>
+                    <View style={[styles.cardActionHint, { backgroundColor: w.neutralControl }]}>
+                      <Text style={[styles.cardActionText, { color: w.neutralControlText }]}>
                         Book
                       </Text>
                       <MaterialCommunityIcons
                         name="arrow-right"
                         size={rs(14)}
-                        color={w.text}
+                        color={w.neutralControlText}
                       />
                     </View>
                   </View>
@@ -338,8 +340,8 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
         {/* PACKAGES BY PRATYAYA */}
         {packageSessions.length > 0 ? (
           <View style={styles.section}>
-            <Text style={[styles.sectionEyebrow, { color: w.textSecondary }]}>
-              PACKAGES BY PRATYAYA
+            <Text style={[styles.sectionEyebrow, { color: w.text }]}>
+              Packages by Pratyaya
             </Text>
 
             {packageSessions.map(pkg => {
@@ -438,6 +440,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                   ]}
                 >
                   <View style={styles.cardTopRow}>
+                    <MaterialCommunityIcons name="layers-outline" size={rs(21)} color={w.text} />
                     <Text style={[styles.cardTitle, { color: w.text }]}>
                       {pkg.title} · {pkg.sessionsCount} sessions
                     </Text>
@@ -508,7 +511,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
       <WellnessBottomTabs
         activeTab="Explore"
         onSelectTab={handleTabPress}
-        onCenterPress={handleGoToDashboard}
+        onDashboardPress={handleGoToDashboard}
       />
     </SafeAreaView>
     </View>
@@ -536,18 +539,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
   },
   headerTitleCol: {
     flex: 1,
     gap: rs(2),
   },
   headerTitle: {
-    fontSize: fs(20),
+    fontSize: fs(17),
     fontWeight: '700',
     letterSpacing: -0.3,
   },
@@ -558,21 +556,16 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: rs(16),
+    borderRadius: rs(24),
     borderWidth: 1,
     paddingHorizontal: rs(14),
-    height: rs(48),
+    minHeight: rs(44),
     gap: rs(10),
     marginBottom: rs(14),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
   },
   searchInput: {
     flex: 1,
-    fontSize: fs(14.5),
+    fontSize: fs(14),
     paddingVertical: 0,
   },
   filterRow: {
@@ -582,58 +575,43 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: rs(16),
     paddingVertical: rs(9),
-    borderRadius: rs(20),
+    borderRadius: rs(10),
     borderWidth: 1,
   },
   filterChipText: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '600',
   },
   section: {
     marginBottom: rs(18),
   },
   sectionEyebrow: {
-    fontSize: fs(11.5),
+    fontSize: fs(16),
     fontWeight: '700',
-    letterSpacing: 0.7,
+    letterSpacing: -0.2,
     marginBottom: rs(12),
   },
   serviceCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1,
     padding: rs(16),
     marginBottom: rs(12),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 2,
   },
   serviceCardHighlighted: {
     borderWidth: 1.5,
   },
   packageCard: {
-    borderRadius: rs(20),
-    borderWidth: 1.5,
+    borderRadius: rs(14),
+    borderWidth: 1,
     padding: rs(16),
     marginBottom: rs(12),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    elevation: 3,
   },
   careHerCardShadow: {
     borderRadius: rs(20),
     marginBottom: rs(12),
-    shadowColor: '#365242',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 4,
   },
   careHerCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.38)',
     paddingHorizontal: rs(16),
@@ -672,7 +650,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     flex: 1,
-    fontSize: fs(16),
+    fontSize: fs(15),
     fontWeight: '700',
     lineHeight: rs(22),
   },
@@ -691,7 +669,7 @@ const styles = StyleSheet.create({
     gap: rs(8),
   },
   modeTag: {
-    borderRadius: rs(8),
+    borderRadius: rs(16),
     borderWidth: 1,
     paddingHorizontal: rs(10),
     paddingVertical: rs(5),
@@ -709,10 +687,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   cardFooterDuration: {
-    fontSize: fs(11.5),
+    flex: 1,
+    marginHorizontal: rs(6),
+    fontSize: fs(12),
     fontWeight: '500',
   },
   cardActionHint: {
+    minHeight: rs(34),
+    paddingHorizontal: rs(15),
+    borderRadius: rs(20),
     flexDirection: 'row',
     alignItems: 'center',
     gap: rs(4),
@@ -722,7 +705,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   emptyCard: {
-    borderRadius: rs(18),
+    borderRadius: rs(14),
     borderWidth: 1,
     padding: rs(24),
     alignItems: 'center',
@@ -745,7 +728,7 @@ const styles = StyleSheet.create({
     paddingVertical: rs(10),
   },
   resetBtnText: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '700',
   },
 });

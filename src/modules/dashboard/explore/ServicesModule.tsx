@@ -175,8 +175,12 @@ function ServicesModule({ onModulePress }: ServicesModuleProps) {
           });
         }
       } else if (module.route_key) {
-        if (module.route_key === 'HealthStack') {
-          navigation.navigate('HealthStack');
+        if (module.route_key === 'HealthStack' || module.route_key === 'WellnessStack') {
+          if (module.route_key === 'WellnessStack') {
+            navigation.navigate('WellnessStack', { screen: 'WellnessHome' });
+          } else {
+            navigation.navigate('HealthStack');
+          }
           navigationUnlockTimerRef.current = setTimeout(() => {
             isNavigatingRef.current = false;
             navigationUnlockTimerRef.current = null;

@@ -331,7 +331,7 @@ export default function WellnessHelpScreen({ navigation }: Props) {
       <WellnessBottomTabs
         activeTab="Help"
         onSelectTab={handleTabPress}
-        onCenterPress={handleGoToDashboard}
+        onDashboardPress={handleGoToDashboard}
       />
     </SafeAreaView>
     </View>
@@ -359,27 +359,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
   },
   screenTitle: {
-    fontSize: fs(20),
+    fontSize: fs(17),
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   emergencyCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1.5,
     padding: rs(18),
     marginBottom: rs(24),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    elevation: 3,
   },
   cardHeading: {
     fontSize: fs(16.5),
@@ -387,7 +377,7 @@ const styles = StyleSheet.create({
     marginBottom: rs(8),
   },
   emergencyCopy: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     lineHeight: rs(20),
     marginBottom: rs(14),
   },
@@ -406,13 +396,13 @@ const styles = StyleSheet.create({
   },
   helplineLeftText: {
     color: '#FFFFFF',
-    fontSize: fs(14.5),
+    fontSize: fs(14),
     fontWeight: '700',
     flex: 1,
   },
   helplineRightText: {
     color: '#FFFFFF',
-    fontSize: fs(14.5),
+    fontSize: fs(14),
     fontWeight: '700',
   },
   partnerHelplineBtn: {
@@ -435,7 +425,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   partnerHelplineSub: {
-    fontSize: fs(11.5),
+    fontSize: fs(12),
   },
   partnerPhoneWrap: {
     flexDirection: 'row',
@@ -455,17 +445,12 @@ const styles = StyleSheet.create({
     marginBottom: rs(12),
   },
   howItWorksCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1,
     padding: rs(18),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
   },
   howParagraph: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     lineHeight: rs(20),
     marginBottom: rs(14),
   },
@@ -484,14 +469,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: rs(16),
     paddingVertical: rs(16),
     marginBottom: rs(10),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
   },
   actionRowText: {
-    fontSize: fs(14.5),
+    fontSize: fs(14),
     fontWeight: '500',
     flex: 1,
   },

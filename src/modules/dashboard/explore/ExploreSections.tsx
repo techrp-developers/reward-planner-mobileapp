@@ -101,9 +101,9 @@ export const DISCOVER_PRODUCTS_TILES: readonly TileDef<ProductTileId>[] = [
 
 export const DISCOVER_HEALTH_TILES: readonly TileDef<HealthTileId>[] = [
   { id: 'labs', label: 'Labs', searchLabel: 'Labs', singleLine: true },
+  { id: 'wellness', label: 'Wellness', searchLabel: 'Wellness', singleLine: true },
   { id: 'gym', label: 'Gym', searchLabel: 'Gym', singleLine: true },
   { id: 'consultancy', label: 'Consultancy', searchLabel: 'Consultancy', singleLine: true },
-  { id: 'wellness', label: 'Wellness', searchLabel: 'Wellness', singleLine: true },
 ];
 
 export const TRAVEL_PLAY_TILES: readonly TileDef<TravelTileId>[] = [

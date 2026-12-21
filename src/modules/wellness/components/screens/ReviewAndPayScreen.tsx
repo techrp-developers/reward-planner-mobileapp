@@ -416,27 +416,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
   },
   headerTitle: {
-    fontSize: fs(20),
+    fontSize: fs(17),
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   summaryCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1,
     padding: rs(18),
     marginBottom: rs(20),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.07,
-    shadowRadius: 14,
-    elevation: 3,
   },
   summaryServiceTitle: {
     fontSize: fs(16),
@@ -451,10 +441,10 @@ const styles = StyleSheet.create({
     gap: rs(12),
   },
   detailLabel: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
   },
   detailValue: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '600',
     textAlign: 'right',
     flexShrink: 1,
@@ -470,7 +460,7 @@ const styles = StyleSheet.create({
     marginTop: rs(8),
   },
   totalLabel: {
-    fontSize: fs(15.5),
+    fontSize: fs(16),
     fontWeight: '700',
   },
   totalValue: {
@@ -481,7 +471,7 @@ const styles = StyleSheet.create({
     marginBottom: rs(16),
   },
   sectionTitle: {
-    fontSize: fs(15.5),
+    fontSize: fs(16),
     fontWeight: '700',
     marginBottom: rs(10),
   },
@@ -585,11 +575,6 @@ const styles = StyleSheet.create({
     height: rs(54),
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#3D5B47',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.24,
-    shadowRadius: 8,
-    elevation: 3,
   },
   payCtaPending: {
     opacity: 0.85,

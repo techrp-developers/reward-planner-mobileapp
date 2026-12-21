@@ -304,14 +304,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
   },
   headerTitle: {
-    fontSize: fs(20),
+    fontSize: fs(17),
     fontWeight: '700',
     letterSpacing: -0.3,
   },
@@ -342,11 +337,6 @@ const styles = StyleSheet.create({
     borderRadius: rs(32),
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 4,
   },
   heroTitle: {
     fontSize: fs(24),
@@ -361,15 +351,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: rs(10),
   },
   summaryCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1,
     padding: rs(18),
     marginBottom: rs(14),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.07,
-    shadowRadius: 14,
-    elevation: 3,
   },
   counsellorTopRow: {
     flexDirection: 'row',
@@ -382,7 +367,7 @@ const styles = StyleSheet.create({
     gap: rs(2),
   },
   counsellorName: {
-    fontSize: fs(15.5),
+    fontSize: fs(16),
     fontWeight: '700',
   },
   partnerName: {
@@ -396,10 +381,10 @@ const styles = StyleSheet.create({
     gap: rs(12),
   },
   detailLabel: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
   },
   detailValue: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '600',
     textAlign: 'right',
     flexShrink: 1,
@@ -442,14 +427,9 @@ const styles = StyleSheet.create({
     height: rs(54),
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#3D5B47',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.24,
-    shadowRadius: 8,
-    elevation: 3,
   },
   backHomeBtnText: {
-    fontSize: fs(15.5),
+    fontSize: fs(16),
     fontWeight: '700',
   },
 });

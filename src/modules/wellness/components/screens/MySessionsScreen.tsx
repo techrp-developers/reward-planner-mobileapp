@@ -800,7 +800,7 @@ export default function MySessionsScreen({ navigation, route }: Props) {
       <WellnessBottomTabs
         activeTab="Sessions"
         onSelectTab={handleTabPress}
-        onCenterPress={handleGoToDashboard}
+        onDashboardPress={handleGoToDashboard}
       />
     </SafeAreaView>
     </View>
@@ -828,14 +828,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
   },
   screenTitle: {
-    fontSize: fs(20),
+    fontSize: fs(17),
     fontWeight: '700',
     letterSpacing: -0.3,
   },
@@ -854,14 +849,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segmentBtnActive: {
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 1,
   },
   segmentLabel: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
   },
   segmentLabelActive: {
     fontWeight: '700',
@@ -894,15 +884,10 @@ const styles = StyleSheet.create({
     marginBottom: rs(14),
   },
   sessionCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1,
     padding: rs(16),
     marginBottom: rs(12),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 3,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -955,18 +940,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   joinVideoText: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '600',
   },
   cancelCard: {
-    borderRadius: rs(18),
+    borderRadius: rs(14),
     borderWidth: 1.5,
     padding: rs(18),
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    elevation: 2,
   },
   cancelTitle: {
     fontSize: fs(17),
@@ -980,7 +960,7 @@ const styles = StyleSheet.create({
     paddingVertical: rs(4),
   },
   cancelLabel: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
   },
   cancelValue: {
     fontSize: fs(14),
@@ -1014,7 +994,7 @@ const styles = StyleSheet.create({
     lineHeight: rs(17),
   },
   emptyCard: {
-    borderRadius: rs(18),
+    borderRadius: rs(14),
     borderWidth: 1,
     padding: rs(24),
     alignItems: 'center',
@@ -1037,7 +1017,7 @@ const styles = StyleSheet.create({
     paddingVertical: rs(11),
   },
   primaryPillText: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '700',
   },
   filterHeaderRow: {
@@ -1048,7 +1028,7 @@ const styles = StyleSheet.create({
     gap: rs(10),
   },
   filterHeaderText: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '700',
   },
   clearFilterPill: {
@@ -1058,7 +1038,7 @@ const styles = StyleSheet.create({
     paddingVertical: rs(5),
   },
   clearFilterText: {
-    fontSize: fs(11.5),
+    fontSize: fs(12),
     fontWeight: '600',
   },
   fullWidthBtn: {
