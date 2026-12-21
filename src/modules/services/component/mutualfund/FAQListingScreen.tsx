@@ -66,7 +66,7 @@ const ArticleCard: React.FC<{
       activeOpacity={0.85}
       onPress={onPress}
     >
-      <View style={[styles.thumbContainer, { backgroundColor: t.isDark ? '#111831' : '#EEF1FF' }]}>
+      <View style={[styles.thumbContainer, { backgroundColor: c.surfaceAlt }]}>
         <Image source={{ uri: item.thumbnail }} style={styles.thumbImage} resizeMode="contain" />
       </View>
 

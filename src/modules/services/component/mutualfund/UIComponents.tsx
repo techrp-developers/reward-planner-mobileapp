@@ -240,8 +240,8 @@ export const ResultCard: React.FC<ResultCardProps> = ({ items }) => {
     <View style={styles.resultCard}>
       {items.map((item, i) =>
         item.highlight ? (
-          <View key={i} style={[styles.resultRow, styles.resultHighlight, { backgroundColor: servicesTheme.isDark ? '#111831' : '#EEF1FF' }]}>
-            <Text style={[styles.resultLabel, { color: servicesTheme.colors.textStrong, fontWeight: '700' }]}>{item.label}</Text>
+          <View key={i} style={[styles.resultRow, styles.resultHighlight, { backgroundColor: '#171F59' }]}>
+            <Text style={[styles.resultLabel, { color: '#FFFFFF', fontWeight: '700' }]}>{item.label}</Text>
             <Text style={[styles.resultValue, styles.resultValueHighlight]}>{item.value}</Text>
           </View>
         ) : (
@@ -333,8 +333,8 @@ const styles = StyleSheet.create({
   sliderContainer: { marginBottom: 20 },
   sliderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   sliderLabel: { ...FONT, fontSize: 14, fontWeight: '600', flex: 1, paddingRight: 8 },
-  valuePill: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, backgroundColor: '#EEF1FF' },
-  valuePillText: { ...FONT, fontSize: 14, fontWeight: '800', color: PRIMARY },
+  valuePill: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, backgroundColor: '#171F59' },
+  valuePillText: { ...FONT, fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
 
   trackArea: { height: HIT, justifyContent: 'center' },
   trackBg: { position: 'absolute', left: 0, right: 0, height: TRACK_H, borderRadius: 999 },
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
   resultRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: BORDER_LIGHT },
   resultLabel: { ...FONT, fontSize: 14, fontWeight: '500', flex: 1, paddingRight: 8 },
   resultValue: { ...FONT, fontSize: 15, fontWeight: '700' },
-  resultValueHighlight: { fontSize: 17, color: PRIMARY, fontWeight: '800' },
+  resultValueHighlight: { fontSize: 17, color: '#FFFFFF', fontWeight: '800' },
 
   // ── Section header
   sectionHeader: { marginBottom: 16 },

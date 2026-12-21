@@ -38,7 +38,7 @@ const FAQSection: React.FC<Props> = ({ navigation }) => {
     }, []);
 
     const c = servicesTheme.colors;
-    const tint = servicesTheme.isDark ? '#111831' : '#EEF1FF';
+    const tint = '#171F59';
     const renderCard = ({ item, index }: { item: MFCategory; index: number }) => (
         <TouchableOpacity
             style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSoft }]}
@@ -51,7 +51,7 @@ const FAQSection: React.FC<Props> = ({ navigation }) => {
             }
         >
             <View style={[styles.iconTile, { backgroundColor: tint }]}>
-                <MaterialCommunityIcons name={ICONS[index % ICONS.length]} size={22} color="#3545A3" />
+                <MaterialCommunityIcons name={ICONS[index % ICONS.length]} size={22} color="#FFFFFF" />
             </View>
             <Text style={[styles.cardText, { color: c.textStrong }]} numberOfLines={3}>
                 {item.title}

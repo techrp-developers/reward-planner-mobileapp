@@ -57,7 +57,7 @@ const Tabs: React.FC<{ value: Tab; onChange: (v: Tab) => void }> = ({ value, onC
                         key={tab}
                         activeOpacity={0.8}
                         onPress={() => onChange(tab)}
-                        style={[styles.tab, on && { backgroundColor: ACCENT }]}
+                        style={[styles.tab, on && { backgroundColor: '#171F59' }]}
                     >
                         <Text style={[styles.tabText, { color: on ? '#FFFFFF' : t.colors.muted }]}>
                             {TAB_COPY[tab].label}

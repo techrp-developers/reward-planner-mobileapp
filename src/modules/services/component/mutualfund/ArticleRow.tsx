@@ -21,7 +21,7 @@ const ArticleRow: React.FC<Props> = ({ title, excerpt, thumbnail, tag, onPress }
       onPress={onPress}
       style={[styles.row, { backgroundColor: c.surface, borderColor: c.borderSoft }]}
     >
-      <View style={[styles.thumb, { backgroundColor: t.isDark ? '#111831' : '#EEF1FF' }]}>
+      <View style={[styles.thumb, { backgroundColor: c.surfaceAlt }]}>
         {thumbnail ? <Image source={{ uri: thumbnail }} style={styles.image} resizeMode="contain" /> : null}
       </View>
       <View style={styles.copy}>

@@ -32,8 +32,8 @@ export const CalculatorScreen: React.FC<Props> = ({ title, subtitle, icon, child
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.intro}>
-          <View style={[styles.introIcon, { backgroundColor: t.isDark ? '#111831' : '#EEF1FF' }]}>
-            <MaterialCommunityIcons name={icon} size={22} color="#3545A3" />
+          <View style={[styles.introIcon, { backgroundColor: '#171F59' }]}>
+            <MaterialCommunityIcons name={icon} size={22} color="#FFFFFF" />
           </View>
           <Text style={[styles.introText, { color: t.colors.muted }]}>{subtitle}</Text>
         </View>

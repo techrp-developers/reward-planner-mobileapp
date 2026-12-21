@@ -28,7 +28,7 @@ const CalculatorCard: React.FC<Props> = ({ item, onPress, last }) => {
       onPress={onPress}
       style={[styles.row, !last && { borderBottomColor: c.divider, borderBottomWidth: StyleSheet.hairlineWidth }]}
     >
-      <View style={[styles.imageTile, { backgroundColor: t.isDark ? '#111831' : '#EEF1FF' }]}>
+      <View style={[styles.imageTile, { backgroundColor: c.surfaceAlt }]}>
         <Image source={item.image} style={styles.image} resizeMode="contain" />
       </View>
       <View style={styles.copy}>

@@ -21,7 +21,7 @@ export const useMF = () => {
       colors: {
         ...t.colors,
         primary: MF_INDIGO,
-        primarySoft: t.isDark ? '#111831' : '#EEF1FF',
+        primarySoft: t.colors.surfaceAlt,
         border: t.colors.borderSoft,
       },
     }),
@@ -136,9 +136,9 @@ export function Chips<T extends string | number>({
           <TouchableOpacity
             key={String(o.value)}
             onPress={() => onChange(o.value)}
-            style={[s.chip, { borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.primarySoft : t.colors.surface }]}
+            style={[s.chip, { borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? '#171F59' : t.colors.surface }]}
           >
-            <Text style={{ color: on ? t.colors.primary : t.colors.text, fontWeight: on ? '700' : '500', fontSize: 13 }}>{o.label}</Text>
+            <Text style={{ color: on ? '#FFFFFF' : t.colors.text, fontWeight: on ? '700' : '500', fontSize: 13 }}>{o.label}</Text>
           </TouchableOpacity>
         );
       })}
