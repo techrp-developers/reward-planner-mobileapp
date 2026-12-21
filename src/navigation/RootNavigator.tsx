@@ -50,6 +50,9 @@ export type AppStackParamList = {
   InssuranceStack: undefined;
   ServiceStack: undefined;
   HealthStack: undefined;
+  LoanStack: undefined;
+  LabStack: { screen?: string; params?: any } | undefined;
+  WellnessStack: { screen?: string; params?: any } | undefined;
   RewardStack: { moduleName?: string; resumeSetup?: boolean } | undefined;
   BBPSHomeStack: undefined;
   Search: undefined;
@@ -193,6 +196,18 @@ function AppNavigator() {
       <AppStack.Screen
         name="HealthStack"
         getComponent={() => require("../modules/health/navigation/HealthHomeStack").default}
+      />
+      <AppStack.Screen
+        name="LoanStack"
+        getComponent={() => require("../modules/loan/navigation/LoanStack").default}
+      />
+      <AppStack.Screen
+        name="LabStack"
+        getComponent={() => require("../modules/lab/navigation/LabStack").default}
+      />
+      <AppStack.Screen
+        name="WellnessStack"
+        getComponent={() => require("../modules/wellness/navigation/WellnessStack").default}
       />
       <AppStack.Screen
         name="RewardStack"

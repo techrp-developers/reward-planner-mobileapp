@@ -30,6 +30,7 @@ import {
   TRAVEL_PLAY_TILES,
   TWO_COL_GAP,
   TravelPlayRow,
+  type HealthTileId,
   type ProductTileId,
   type ServiceTileId,
   type TileDef,
@@ -169,6 +170,15 @@ const ExploreModule = () => {
     navigation.navigate('HealthStack', { screen: 'Home' });
   }, [navigation]);
 
+  const handleHealthPress = useCallback(
+    (tile: TileDef<HealthTileId>) => {
+      const nav = navigation as any;
+      if (tile.id === 'labs') nav.navigate('LabStack', { screen: 'LabWidget', params: { title: 'Labs' } });
+      else if (tile.id === 'wellness') nav.navigate('WellnessStack', { screen: 'WellnessHome' });
+    },
+    [navigation],
+  );
+
   const handleServicePress = useCallback(
     (tile: TileDef<ServiceTileId>) => {
       if (!(tile.id in SERVICE_KEYWORDS)) return;
@@ -290,6 +300,8 @@ const ExploreModule = () => {
             tiles={DISCOVER_HEALTH_TILES}
             cardWidth={fourColCardWidth}
             isDark={isDark}
+            navigableIds={['labs', 'wellness']}
+            onPressTile={handleHealthPress}
           />
         </View>
 

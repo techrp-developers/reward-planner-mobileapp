@@ -16,9 +16,6 @@ import VenueHospitalOne from '../../assets/banners/venue-hospital-1.svg';
 import VenueHospitalTwo from '../../assets/banners/venue-hospital-2.svg';
 import WorldBloodDonorBanner from '../../assets/banners/world-blood-donor-banner.svg';
 import HealthcareAvatar from '../../assets/icons/healthcare-avatar.svg';
-import HealthBottomTabs, {
-  HEALTH_TAB_BAR_HEIGHT,
-} from '../HealthBottomTabs';
 import type { HealthStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<HealthStackParamList, 'EventsScreen'>;
@@ -68,27 +65,6 @@ export default function EventsScreen({ navigation }: Props) {
     navigation.goBack();
   }, [navigation]);
 
-  const handleHealthTabPress = useCallback(
-    (tab: 'Home' | 'Providers' | 'Events' | 'Profile') => {
-      if (tab === 'Home') {
-        navigation.navigate('Home');
-        return;
-      }
-
-      if (tab === 'Providers') {
-        navigation.navigate('ProvidersScreen');
-        return;
-      }
-
-      if (tab === 'Events') {
-        return;
-      }
-
-      navigation.getParent()?.navigate('Profile');
-    },
-    [navigation],
-  );
-
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
@@ -120,7 +96,7 @@ export default function EventsScreen({ navigation }: Props) {
         style={styles.screen}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: HEALTH_TAB_BAR_HEIGHT + bottomInset + 18 },
+          { paddingBottom: bottomInset + 24 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -247,8 +223,6 @@ export default function EventsScreen({ navigation }: Props) {
           </View>
         ))}
       </ScrollView>
-
-      <HealthBottomTabs activeTabKey="Events" onTabPress={handleHealthTabPress} />
     </SafeAreaView>
   );
 }
@@ -298,7 +272,6 @@ const styles = StyleSheet.create({
     color: '#075BC8',
     fontSize: 17,
     fontWeight: '800',
-    fontFamily: 'Manrope',
   },
   featureCard: {
     height: 600,
@@ -331,7 +304,6 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     fontWeight: '700',
     letterSpacing: 0.4,
-    fontFamily: 'Manrope',
     marginLeft: 4,
   },
   featureTitle: {
@@ -339,7 +311,6 @@ const styles = StyleSheet.create({
     fontSize: 19,
     lineHeight: 25,
     fontWeight: '800',
-    fontFamily: 'Manrope',
     marginBottom: 14,
     maxWidth: 235,
   },
@@ -348,7 +319,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 21,
     fontWeight: '500',
-    fontFamily: 'Manrope',
     marginBottom: 18,
     maxWidth: 336,
   },
@@ -369,7 +339,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 14,
     fontWeight: '600',
-    fontFamily: 'Manrope',
     marginLeft: 4,
   },
   registerButton: {
@@ -387,14 +356,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 15,
     fontWeight: '700',
-    fontFamily: 'Manrope',
   },
   sectionTitle: {
     color: '#111827',
     fontSize: 19,
     lineHeight: 32,
     fontWeight: '800',
-    fontFamily: 'Manrope',
     marginLeft: 14,
     marginBottom: 12,
   },
@@ -420,7 +387,6 @@ const styles = StyleSheet.create({
     flex: 1,
     color: '#0F172A',
     fontSize: 13,
-    fontFamily: 'Manrope',
     marginLeft: 6,
     paddingVertical: 0,
   },
@@ -440,7 +406,6 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     fontSize: 13,
     fontWeight: '700',
-    fontFamily: 'Manrope',
     marginLeft: 6,
   },
   upcomingCard: {
@@ -466,14 +431,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
     fontWeight: '700',
-    fontFamily: 'Manrope',
     marginBottom: 8,
   },
   upcomingDescription: {
     color: '#6B7280',
     fontSize: 12,
     lineHeight: 18,
-    fontFamily: 'Manrope',
     marginBottom: 10,
   },
   upcomingMetaRow: {
@@ -485,7 +448,6 @@ const styles = StyleSheet.create({
     color: '#4B5563',
     fontSize: 11.5,
     lineHeight: 16,
-    fontFamily: 'Manrope',
     marginLeft: 4,
   },
   upcomingButton: {
@@ -501,7 +463,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 15,
     fontWeight: '700',
-    fontFamily: 'Manrope',
   },
 });
 
