@@ -7,7 +7,7 @@ import appI18n from '../../../i18n';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getAppLocale } from '../../../i18n/format';
-import { Svg, Path } from 'react-native-svg';
+import api from '../../common/auth/api/axios';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   Image, ActivityIndicator, Alert, Animated, Easing, Modal, Platform, Linking, PermissionsAndroid, Switch,
@@ -103,57 +103,6 @@ const formatDate = (dateStr: string): string => {
   } catch { return dateStr; }
 };
 
-const CardPattern: React.FC = () => {
-  const lines: React.ReactNode[] = [];
-  const spacing = 28;
-  const height = 280;
-  const strokeColor = "rgba(255, 255, 255, 0.16)";
-  const strokeWidth = 0.6;
-
-  // Diagonal 1: Down and right
-  for (let i = -15; i < 25; i++) {
-    lines.push(
-      <Path
-        key={`d1-${i}`}
-        d={`M ${i * spacing} -20 L ${(i * spacing) + height} ${height}`}
-        stroke={strokeColor}
-        strokeWidth={strokeWidth}
-      />
-    );
-  }
-
-  // Diagonal 2: Up and right
-  for (let i = -15; i < 25; i++) {
-    lines.push(
-      <Path
-        key={`d2-${i}`}
-        d={`M ${i * spacing} ${height} L ${(i * spacing) + height} -20`}
-        stroke={strokeColor}
-        strokeWidth={strokeWidth}
-      />
-    );
-  }
-
-  // Vertical lines
-  for (let i = -5; i < 30; i++) {
-    lines.push(
-      <Path
-        key={`v-${i}`}
-        d={`M ${i * (spacing / 2)} -20 L ${i * (spacing / 2)} ${height}`}
-        stroke={strokeColor}
-        strokeWidth={strokeWidth}
-      />
-    );
-  }
-
-  return (
-    <Svg style={StyleSheet.absoluteFillObject} pointerEvents="none">
-      {lines}
-    </Svg>
-  );
-};
-
-// ── Component ─────────────────────────────────────────────────────────────────
 const ProfileScreen: React.FC = () => {
   const { t: translateUi } = useTranslation('common');
   const { t } = useTranslation('language');
@@ -191,9 +140,9 @@ const ProfileScreen: React.FC = () => {
   } | null>(null);
   const [deletionExitLoading, setDeletionExitLoading] = useState(false);
   const [visitCardQr, setVisitCardQr] = useState<string | null>(null);
-  const [visitCardHeaders, setVisitCardHeaders] = useState<Record<string, string>>({});
-  const [, setVisitCardLoading] = useState(false);
-  const [visitCardRequested, setVisitCardRequested] = useState(false);
+  const [qrReady, setQrReady] = useState(false);
+  const [qrFailed, setQrFailed] = useState(false);
+  const [qrAttempt, setQrAttempt] = useState(0);
   const [visitCardModalVisible, setVisitCardModalVisible] = useState(false);
   const [mediclaimCardModalVisible, setMediclaimCardModalVisible] = useState(false);
   const [visitCardExporting, setVisitCardExporting] = useState(false);
@@ -256,8 +205,6 @@ const ProfileScreen: React.FC = () => {
         fetchGmcDetails().catch(() => ({ success: false, data: null }))
       ]);
 
-      console.log('[Profile Debug] User Info API response:', res.data);
-      console.log('[Profile Debug] GMC API response:', gmcRes);
 
       if (res.data?.success) {
         setUserInfo(res.data.data);
@@ -377,23 +324,42 @@ const ProfileScreen: React.FC = () => {
   }, []);
 
   // ─────────────────────────────────────────────────────────────────────────
-  const loadVisitCardQr = useCallback(async (): Promise<string | null> => {
-    if (visitCardQr) return visitCardQr;
-    try {
-      setVisitCardLoading(true);
-      const headers = await getAuthHeaders();
-      if (!headers.Authorization) throw new Error('Please sign in again to view your visiting card.');
-      const qrUri = `${API_BASE_URL}/v1/auth/visit-card/qr`;
-      setVisitCardHeaders(headers as Record<string, string>);
-      setVisitCardQr(qrUri);
-      return qrUri;
-    } catch (error: any) {
-      Alert.alert(appI18n.t('profile:visitingCardUnavailable'), error?.message || 'Could not load your QR code. Please try again.');
-      return null;
-    } finally {
-      setVisitCardLoading(false);
-    }
-  }, [visitCardQr]);
+  useEffect(() => {
+    setQrReady(false);
+    setQrFailed(false);
+    setVisitCardQr(null);
+    if (!visitCardModalVisible || !isAuthenticated) return;
+
+    const controller = new AbortController();
+    const reader = new FileReader();
+    const fail = () => {
+      if (!controller.signal.aborted) setQrFailed(true);
+    };
+    reader.onerror = fail;
+    reader.onload = () => {
+      if (controller.signal.aborted) return;
+      // Native readers can report octet-stream even when the bytes are PNG.
+      const payload = typeof reader.result === 'string' ? reader.result.split(';base64,')[1] : undefined;
+      if (payload?.startsWith('iVBORw0KGgo')) {
+        setVisitCardQr(`data:image/png;base64,${payload}`);
+      } else {
+        fail();
+      }
+    };
+    api.get<Blob>('/v1/auth/visit-card/qr', {
+      responseType: 'blob',
+      headers: { Accept: 'image/png' },
+      timeout: 15000,
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (!controller.signal.aborted) reader.readAsDataURL(data);
+    }).catch(fail);
+    return () => {
+      controller.abort();
+      reader.onload = null;
+      reader.onerror = null;
+    };
+  }, [isAuthenticated, visitCardModalVisible, userInfo?.userId, qrAttempt]);
 
   const captureVisitCard = useCallback(async () => {
     if (!visitCardCaptureRef.current) throw new Error('The visiting card is not ready yet.');
@@ -442,13 +408,6 @@ const ProfileScreen: React.FC = () => {
   const handleVisitCardModalShown = useCallback(() => {
     Animated.timing(cardFlipAnimation, { toValue: 1, duration: 600, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [cardFlipAnimation]);
-
-  useEffect(() => {
-    if (!loading && isAuthenticated && !visitCardRequested) {
-      setVisitCardRequested(true);
-      loadVisitCardQr();
-    }
-  }, [isAuthenticated, loadVisitCardQr, loading, visitCardRequested]);
 
   if (loading) {
     return (
@@ -508,10 +467,7 @@ const ProfileScreen: React.FC = () => {
 
         <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
           <DarkModeRow isDark={isDark} theme={theme} onToggle={toggleTheme} />
-          <AccountRow icon="book-open-page-variant-outline" label={translateUi('profile:yourNotes')} isDark={isDark} theme={theme} last={!(profileContext === 'dashboard' && gmcDetails)} onPress={() => rootNavigation.navigate('App', { screen: 'TodoList' })} />
-          {profileContext === 'dashboard' && gmcDetails ? (
-            <AccountRow icon="hand-heart-outline" label={translateUi('profile:mediclaim')} isDark={isDark} theme={theme} last onPress={() => rootNavigation.navigate('App', { screen: 'InssuranceStack' })} />
-          ) : null}
+          <AccountRow icon="book-open-page-variant-outline" label={translateUi('profile:yourNotes')} isDark={isDark} theme={theme} last onPress={() => rootNavigation.navigate('App', { screen: 'TodoList' })} />
         </View>
         <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
           <AccountRow icon="account-outline" label={translateUi('profile:profileDetails')} isDark={isDark} theme={theme} onPress={() => openDetails()} />
@@ -571,47 +527,60 @@ const ProfileScreen: React.FC = () => {
       <Modal visible={mediclaimCardModalVisible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setMediclaimCardModalVisible(false)}>
         <View style={styles.mediclaimModalBackdrop}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMediclaimCardModalVisible(false)} accessibilityLabel={translateUi('profile:closeMediclaim')} />
-          <View style={styles.mediclaimModalContent}>
+          <ScrollView style={styles.mediclaimModalContent} showsVerticalScrollIndicator={false}>
             <View style={styles.mediclaimModalHeader}>
               <Text style={styles.mediclaimModalTitle}>{translateUi('profile:mediclaimCard')}</Text>
               <TouchableOpacity style={styles.mediclaimModalClose} onPress={() => setMediclaimCardModalVisible(false)}>
                 <MaterialCommunityIcons name="close" size={20} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
-            <LinearGradient colors={['#009AC7', '#007CA5', '#005B7F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.mediclaimPreviewCard}>
-              <CardPattern />
-              <View style={styles.pbCardUpperContent}>
-                <View style={styles.pbCardHeader}>
-                  <View style={styles.pbLogoRow}>
-                    <Text style={styles.pbLogoText}>policybazaar</Text>
-                    <View style={styles.pbDotComBox}><Text style={styles.pbDotComText}>.com</Text></View>
+            <LinearGradient
+              colors={['#123B50', '#075D70']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.mediclaimPreviewCard}
+            >
+              <View style={styles.policyBody}>
+                <View style={styles.policyHeader}>
+                  <View style={styles.policyIssuer}>
+                    <MaterialCommunityIcons name="shield-plus-outline" size={23} color="#C4F4F4" />
+                    <Text style={styles.policyIssuerName}>
+                      {gmcDetails?.policy_company_name || gmcDetails?.company_name || '—'}
+                    </Text>
                   </View>
-                  <View style={styles.pbActiveBadge}>
-                    <View style={styles.pbActiveIconCircle}><MaterialCommunityIcons name="check" size={8} color="#10B981" /></View>
-                    <Text style={styles.pbActiveText}>{translateUi('insurance:activePolicy')}</Text>
-                  </View>
+                  {gmcDetails ? (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      activeOpacity={0.8}
+                      hitSlop={5}
+                      style={styles.claimInsuranceButton}
+                      onPress={() => {
+                        setMediclaimCardModalVisible(false);
+                        rootNavigation.navigate('App', { screen: 'InssuranceStack' });
+                      }}
+                    >
+                      <Text style={styles.claimInsuranceText}>{translateUi('profile:claimInsurance')}</Text>
+                      <MaterialCommunityIcons name="arrow-top-right" size={16} color="#103C4C" />
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
-                <View style={styles.pbCardMiddle}>
-                  <View style={styles.pbMiddleLeft}>
-                    <Text style={styles.pbNameText}>{gmcDetails?.name || displayName}</Text>
-                    <Text style={styles.pbInsurerText}>{gmcDetails?.policy_company_name || 'Care Health Insurance'}</Text>
-                    <Text style={styles.pbPolicyLabel}>{translateUi('insurance:policyNo')}</Text>
-                    <Text style={styles.pbPolicyNoText}>{gmcDetails?.policy_number || 'N/A'}</Text>
-                  </View>
-                  <View style={styles.pbMiddleRight}>
-                    <View style={styles.pbOrbOuterRing}><View style={styles.pbOrbInnerRing}><View style={styles.pbShieldIconBox}><MaterialCommunityIcons name="shield" size={26} color="#FFFFFF" /></View></View></View>
-                  </View>
-                </View>
+                <Text style={styles.policyHolder}>{gmcDetails?.name || displayName}</Text>
+                <Text style={styles.policyType}>{gmcDetails?.policy_type || '—'}</Text>
               </View>
-              <View style={styles.pbBottomPanel}>
-                <View style={styles.pbBottomCol}><MaterialCommunityIcons name="card-account-details-outline" size={14} color="#005B7F" /><View style={styles.mediclaimFieldCopy}><Text style={styles.pbBottomLabel}>{translateUi('common:memberId')}</Text><Text style={styles.pbBottomVal}>{gmcDetails?.member_id || '—'}</Text></View></View>
-                <View style={styles.pbVerticalLine} />
-                <View style={styles.pbBottomCol}><MaterialCommunityIcons name="calendar-clock" size={14} color="#005B7F" /><View style={styles.mediclaimFieldCopy}><Text style={styles.pbBottomLabel}>{translateUi('common:validTill')}</Text><Text style={styles.pbBottomVal}>{gmcDetails?.valid_till || '—'}</Text></View></View>
-                <View style={styles.pbVerticalLine} />
-                <View style={styles.pbBottomCol}><MaterialCommunityIcons name="shield-check-outline" size={14} color="#EA580C" /><View style={styles.mediclaimFieldCopy}><Text style={styles.pbBottomLabel}>{translateUi('common:policyType')}</Text><Text style={styles.pbBottomVal} numberOfLines={1}>{gmcDetails?.policy_type || 'Group Card'}</Text></View></View>
+              <View style={[styles.policyFields, { backgroundColor: isDark ? '#161D22' : '#FFFFFF' }]}>
+                {[
+                  [translateUi('insurance:policyNo'), gmcDetails?.policy_number],
+                  [translateUi('common:memberId'), gmcDetails?.member_id],
+                  [translateUi('common:validTill'), gmcDetails?.valid_till],
+                ].map(([label, value]) => (
+                  <View key={label} style={styles.policyRow}>
+                    <Text style={[styles.policyLabel, { color: theme.secondaryText }]}>{label}</Text>
+                    <Text selectable style={[styles.policyValue, { color: theme.text }]}>{value || '—'}</Text>
+                  </View>
+                ))}
               </View>
             </LinearGradient>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
@@ -653,7 +622,25 @@ const ProfileScreen: React.FC = () => {
 
                   <View style={styles.businessQrCard}>
                     <View style={styles.businessQrBox}>
-                      {visitCardQr ? <Image source={{ uri: visitCardQr, headers: visitCardHeaders }} style={styles.businessQr} resizeMode="contain" /> : <ActivityIndicator color="#292929" />}
+                      {qrFailed ? (
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          style={styles.qrRetry}
+                          onPress={() => setQrAttempt(value => value + 1)}
+                        >
+                          <MaterialCommunityIcons name="refresh" size={24} color="#111111" />
+                          <Text style={styles.qrRetryLabel}>{translateUi('common:retry')}</Text>
+                        </TouchableOpacity>
+                      ) : visitCardQr ? (
+                        <Image
+                          source={{ uri: visitCardQr }}
+                          style={styles.businessQr}
+                          resizeMode="contain"
+                          fadeDuration={0}
+                          onLoad={() => setQrReady(true)}
+                          onError={() => { setQrReady(false); setQrFailed(true); }}
+                        />
+                      ) : <ActivityIndicator color="#292929" />}
                     </View>
                     <View style={styles.businessQrCopy}>
                       <Text style={styles.businessQrTitle}>{translateUi('profile:scanContact')}</Text>
@@ -661,12 +648,12 @@ const ProfileScreen: React.FC = () => {
                     </View>
                   </View>
 
-                  <View style={[styles.businessCardActions, visitCardActionsHidden && styles.businessCardActionsHidden]}>
-                    <TouchableOpacity style={styles.businessDownloadButton} onPress={handleDownloadVisitCard} disabled={visitCardExporting}>
+                  <View style={[styles.businessCardActions, !qrReady && styles.qrPending, visitCardActionsHidden && styles.businessCardActionsHidden]}>
+                    <TouchableOpacity style={styles.businessDownloadButton} onPress={handleDownloadVisitCard} disabled={visitCardExporting || !qrReady}>
                       {visitCardExporting ? <ActivityIndicator size="small" color="#FFFFFF" /> : <MaterialCommunityIcons name="download-outline" size={17} color="#FFFFFF" />}
                       <Text style={styles.businessShareText}>{translateUi('common:download')}</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.businessShareButton} onPress={handleShareVisitCard} disabled={visitCardExporting}>
+                    <TouchableOpacity style={styles.businessShareButton} onPress={handleShareVisitCard} disabled={visitCardExporting || !qrReady}>
                       <MaterialCommunityIcons name="share-variant-outline" size={17} color="#111111" />
                       <Text style={[styles.businessShareText, styles.businessShareTextDark]}>{translateUi('common:share')}</Text>
                     </TouchableOpacity>
@@ -869,12 +856,27 @@ const styles = StyleSheet.create({
   avatarImg:   { width: '100%', height: '100%' },
   avatarUploadOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 56, alignItems: 'center', justifyContent: 'center' },
   mediclaimModalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'center', paddingHorizontal: rs(16) },
-  mediclaimModalContent: { width: '100%' },
+  claimInsuranceButton: {
+    minHeight: 36, maxWidth: '100%', paddingHorizontal: 12, paddingVertical: 8,
+    borderRadius: 22, backgroundColor: '#E1FAF8', flexDirection: 'row',
+    alignItems: 'center', gap: 4,
+  },
+  claimInsuranceText: { color: '#103C4C', fontSize: fs(13), fontWeight: '700', flexShrink: 1 },
+  policyBody: { padding: 18 },
+  policyHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  policyIssuer: { flexDirection: 'row', flexGrow: 1, flexBasis: 120, alignItems: 'center', gap: 7 },
+  policyIssuerName: { flex: 1, color: '#D6F5F7', fontSize: fs(13), fontWeight: '600' },
+  policyHolder: { marginTop: 22, color: '#FFFFFF', fontSize: fs(19), fontWeight: '700' },
+  policyType: { marginTop: 4, color: '#D6F5F7', fontSize: fs(13) },
+  policyFields: { gap: 12, padding: 18 },
+  policyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  policyLabel: { flex: 2, fontSize: fs(13) },
+  policyValue: { flex: 3, textAlign: 'right', fontSize: fs(14), fontWeight: '600' },
+  mediclaimModalContent: { width: '100%', flexGrow: 0, maxHeight: '85%' },
   mediclaimModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: rs(12), paddingHorizontal: rs(4) },
   mediclaimModalTitle: { color: '#FFFFFF', fontSize: fs(18), fontWeight: '900' },
   mediclaimModalClose: { width: rs(38), height: rs(38), borderRadius: rs(19), alignItems: 'center', justifyContent: 'center', backgroundColor: '#27272A' },
-  mediclaimPreviewCard: { width: '100%', aspectRatio: 1.58, borderRadius: rs(22), overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  mediclaimFieldCopy: { marginLeft: rs(4), flex: 1 },
+  mediclaimPreviewCard: { width: '100%', borderRadius: rs(22), overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   cardModalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'flex-end' },
   cardModalSheet: { height: '90%', borderTopLeftRadius: rs(24), borderTopRightRadius: rs(24), paddingHorizontal: rs(16), paddingTop: rs(8), paddingBottom: rs(16), elevation: 20, backgroundColor: '#000000' },
   cardModalHandle: { width: rs(40), height: rs(4), borderRadius: rs(2), backgroundColor: '#71717A', opacity: 0.7, alignSelf: 'center', marginBottom: rs(8) },
@@ -908,7 +910,10 @@ const styles = StyleSheet.create({
   businessContactIcon: { width: rs(34), height: rs(34), borderRadius: rs(17), backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   businessContactText: { flex: 1, color: '#E5E5E5', fontSize: fs(13), fontWeight: '500', lineHeight: fs(19) },
   businessQrColumn: { alignItems: 'center', gap: rs(8), marginTop: rs(16) },
-  businessQrBox: { width: rs(104), height: rs(104), padding: rs(7), borderRadius: rs(16), backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  qrPending: { opacity: 0.45 },
+  qrRetry: { alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 4 },
+  qrRetryLabel: { color: '#111111', fontWeight: '600', fontSize: 13 },
+  businessQrBox: { width: rs(128), height: rs(128), padding: rs(10), borderRadius: rs(16), backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   businessQr: { width: '100%', height: '100%' },
   businessScanText: { color: '#A3A3A3', fontSize: fs(12), fontWeight: '600', textAlign: 'center' },
   businessCardActions: { width: '100%', flexDirection: 'row', gap: rs(10), marginTop: rs(16) },
@@ -972,170 +977,6 @@ const styles = StyleSheet.create({
   badgePurpleText: { fontSize: fs(10), fontWeight: '800', color: '#4338CA' },
 
   flex1:   { flex: 1 },
-  pbCardUpperContent: {
-    paddingHorizontal: rs(14),
-    paddingTop: rs(14),
-    flex: 1,
-    justifyContent: 'center',
-    marginBottom: rs(58),
-  },
-  pbCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: rs(8),
-  },
-  pbLogoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  pbLogoText: {
-    fontSize: fs(14),
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  pbDotComBox: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: rs(8),
-    paddingHorizontal: rs(4),
-    paddingVertical: rs(1),
-    marginLeft: rs(3),
-  },
-  pbDotComText: {
-    fontSize: fs(8),
-    fontWeight: '900',
-    color: '#005b7f',
-  },
-  pbActiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: rs(8),
-    paddingVertical: rs(3),
-    borderRadius: rs(12),
-  },
-  pbActiveIconCircle: {
-    width: rs(12),
-    height: rs(12),
-    borderRadius: rs(6),
-    backgroundColor: '#10B981',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: rs(4),
-  },
-  pbActiveText: {
-    fontSize: fs(9),
-    fontWeight: '800',
-    color: '#047857',
-  },
-  pbCardMiddle: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginVertical: rs(10),
-  },
-  pbMiddleLeft: {
-    flex: 1.5,
-  },
-  pbNameText: {
-    fontSize: fs(18),
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  pbInsurerText: {
-    fontSize: fs(12),
-    fontWeight: '700',
-    color: 'rgba(255, 255, 255, 0.9)',
-    marginTop: rs(2),
-  },
-  pbPolicyLabel: {
-    fontSize: fs(8),
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontWeight: '600',
-    marginTop: rs(8),
-    textTransform: 'uppercase',
-  },
-  pbPolicyNoText: {
-    fontSize: fs(10.5),
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginTop: rs(1),
-  },
-  pbMiddleRight: {
-    flex: 1,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  pbOrbOuterRing: {
-    width: rs(70),
-    height: rs(70),
-    borderRadius: rs(35),
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pbOrbInnerRing: {
-    width: rs(58),
-    height: rs(58),
-    borderRadius: rs(29),
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-  },
-  pbShieldIconBox: {
-    width: rs(46),
-    height: rs(46),
-    borderRadius: rs(23),
-    backgroundColor: '#6366F1',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#6366F1',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  pbBottomPanel: {
-    position: 'absolute',
-    bottom: -1,
-    left: 0,
-    right: 0,
-    height: rs(58),
-    backgroundColor: '#F8FAFC',
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    borderTopLeftRadius: rs(20),
-    borderTopRightRadius: rs(20),
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: rs(14),
-    alignItems: 'center',
-  },
-  pbBottomCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  pbBottomLabel: {
-    fontSize: fs(8),
-    color: '#64748B',
-    fontWeight: '600',
-  },
-  pbBottomVal: {
-    fontSize: fs(9.5),
-    color: '#1E293B',
-    fontWeight: '800',
-    marginTop: rs(1),
-  }, 
-  pbVerticalLine: {
-    width: 0.5,
-    height: rs(20),
-    backgroundColor: '#CBD5E1',
-    marginHorizontal: rs(4),
-  },
 });
 
 export default ProfileScreen;
