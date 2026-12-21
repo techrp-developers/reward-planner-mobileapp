@@ -26,7 +26,7 @@ const SVC_TAX_FILING_PNG = require('./assets/svc_tax_filing.png');
 const ESS_LAUNDRY_PNG = require('./assets/ess_laundry.png');
 const ESS_SALOON_PNG = require('./assets/ess_saloon.png');
 const ESS_HOUSE_CLEANING_PNG = require('./assets/ess_house_cleaning.png');
-const ESS_CAR_BIKE_WASH_PNG = require('./assets/ess_car_bike_wash.png');
+const ESS_CLEANING_RESTORATION_PNG = require('./assets/ess_cleaning_restoration.png');
 const PRODUCT_BEAUTY_PNG = require('./assets/product_beauty.png');
 const PRODUCT_FASHION_PNG = require('./assets/product_fashion.png');
 const PRODUCT_APPLIANCES_PNG = require('./assets/product_appliances.png');
@@ -59,7 +59,7 @@ export type ServiceTileId =
   | 'laundry'
   | 'saloon'
   | 'house_cleaning'
-  | 'car_bike_washes';
+  | 'cleaning_restoration';
 
 export type ProductTileId =
   | 'beauty'
@@ -86,10 +86,10 @@ export const DISCOVER_SERVICES_TILES: readonly TileDef<ServiceTileId>[] = [
 ];
 
 export const ESSENTIALS_TILES: readonly TileDef<ServiceTileId>[] = [
+  { id: 'cleaning_restoration', label: 'Cleaning &\nRestoration', searchLabel: 'Cleaning & Restoration' },
   { id: 'laundry', label: 'Laundry', searchLabel: 'Laundry', singleLine: true },
   { id: 'saloon', label: 'Salon', searchLabel: 'Saloon', singleLine: true },
   { id: 'house_cleaning', label: 'House\nCleaning', searchLabel: 'House Cleaning' },
-  { id: 'car_bike_washes', label: 'Car/Bike\nWashes', searchLabel: 'Car/Bike Washes' },
 ];
 
 export const DISCOVER_PRODUCTS_TILES: readonly TileDef<ProductTileId>[] = [
@@ -177,13 +177,13 @@ const SERVICE_CARD_SPECS: Record<ServiceTileId, CardSpec> = {
     box: { x: 11.6, y: 32.87, w: 64.52, h: 48.53 },
     img: { l: 0, t: -5.22, w: 64.52, h: 58.97 },
   },
-  car_bike_washes: {
+  cleaning_restoration: {
     baseW: 91.85,
     baseH: 101.52,
     radius: 9.67,
-    image: ESS_CAR_BIKE_WASH_PNG,
-    box: { x: 13.54, y: 24.17, w: 67.85, h: 55.94 },
-    img: { l: 0, t: -5.96, w: 67.85, h: 67.85 },
+    image: ESS_CLEANING_RESTORATION_PNG,
+    box: { x: 8, y: 13, w: 76, h: 76 },
+    img: { l: 0, t: 0, w: 76, h: 76 },
   },
 };
 
@@ -370,6 +370,7 @@ type ServiceCardRowProps = {
   cardWidth: number;
   aspectRatio: number;
   isDark: boolean;
+  navigableIds?: readonly ServiceTileId[];
   onPressTile?: (tile: TileDef<ServiceTileId>) => void;
 };
 
@@ -378,6 +379,7 @@ export function ServiceCardRow({
   cardWidth,
   aspectRatio,
   isDark,
+  navigableIds,
   onPressTile,
 }: ServiceCardRowProps) {
   const cardHeight = Math.round(cardWidth / aspectRatio);
@@ -389,6 +391,7 @@ export function ServiceCardRow({
   return (
     <View style={styles.fourColRow}>
       {tiles.map(tile => {
+        const enabled = onPressTile && (!navigableIds || navigableIds.includes(tile.id));
         const spec = SERVICE_CARD_SPECS[tile.id];
         const s = cardWidth / spec.baseW;
         const colors = tileColors(isDark);
@@ -397,8 +400,8 @@ export function ServiceCardRow({
           <TileWrapper
             key={tile.id}
             style={[styles.centeredColumn, { width: cardWidth }]}
-            onPress={onPressTile ? () => onPressTile(tile) : undefined}
-            accessibilityLabel={onPressTile ? tile.searchLabel : tile.searchLabel + ", coming soon"}
+            onPress={enabled ? () => onPressTile(tile) : undefined}
+            accessibilityLabel={enabled ? tile.searchLabel : tile.searchLabel + ", coming soon"}
           >
             <LinearGradient
               colors={colors}
@@ -406,10 +409,10 @@ export function ServiceCardRow({
               end={{ x: 0.5, y: 1 }}
               style={[
                 styles.cardFrame,
+                !enabled && styles.dimmed,
                 {
                   width: cardWidth,
                   height: cardHeight,
-                  opacity: onPressTile ? 1 : 0.48,
                   borderRadius: spec.radius * s,
                   borderColor,
                 },
@@ -441,14 +444,14 @@ export function ServiceCardRow({
                 />
               </View>
             </LinearGradient>
-            {!onPressTile && (
+            {!enabled && (
               <ComingSoon isDark={isDark} />
             )}
 
             <Text
-              style={[styles.tileLabel, { color: labelColor }]}
+              style={[styles.tileLabel, { color: labelColor }, !enabled && styles.disabledLabel]}
               numberOfLines={tile.singleLine ? 1 : 2}
-              adjustsFontSizeToFit={Boolean(tile.singleLine)}
+              adjustsFontSizeToFit={Boolean(tile.singleLine) || tile.id === 'cleaning_restoration'}
               minimumFontScale={0.85}
             >
               {tile.label}
@@ -751,7 +754,7 @@ export function HealthCardRow({
               {!isNavigable && <ComingSoon isDark={isDark} />}
             </View>
             <Text
-              style={[styles.healthLabel, { color: labelColor }]}
+              style={[styles.healthLabel, { color: labelColor }, !isNavigable && styles.disabledLabel]}
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.85}
@@ -879,7 +882,7 @@ export function TravelPlayRow({
                 },
               ]}
             >
-              <Text style={[styles.travelLabel, { color: badgeColor }]} adjustsFontSizeToFit numberOfLines={1}>
+              <Text style={[styles.travelLabel, { color: badgeColor }, !isNavigable && styles.disabledLabel]} adjustsFontSizeToFit numberOfLines={1}>
                 {tile.label}
               </Text>
               {isNavigable && (
@@ -910,7 +913,8 @@ export function TravelPlayRow({
 }
 
 const styles = StyleSheet.create({
-  dimmed: { opacity: 0.48 },
+  dimmed: { opacity: 0.36 },
+  disabledLabel: { opacity: 0.58 },
   badgeFrame: {
     position: 'absolute',
     top: -rs(4),

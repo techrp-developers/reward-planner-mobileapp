@@ -177,6 +177,10 @@ const ExploreModule = () => {
 
   const handleServicePress = useCallback(
     (tile: TileDef<ServiceTileId>) => {
+      if (tile.id === 'cleaning_restoration') {
+        navigateToServiceModule(navigation, 'CleaningRestorationCategories');
+        return;
+      }
       if (!(tile.id in SERVICE_KEYWORDS)) return;
       const config = SERVICE_KEYWORDS[tile.id as DiscoverServiceId];
       openServiceTile(navigation, serviceCategories, {
@@ -277,6 +281,8 @@ const ExploreModule = () => {
           <SectionHeader title="Essentials" isDark={isDark} />
           <ServiceCardRow
             tiles={ESSENTIALS_TILES}
+            navigableIds={['cleaning_restoration']}
+            onPressTile={handleServicePress}
             cardWidth={fourColCardWidth}
             aspectRatio={92 / 102}
             isDark={isDark}

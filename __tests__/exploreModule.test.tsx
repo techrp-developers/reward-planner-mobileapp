@@ -140,9 +140,11 @@ describe('ExploreModule dashboard home experience', () => {
     expect(renderedText).toContain('Insurance');
     expect(renderedText).toContain('Tax Filing');
     expect(renderedText).toContain('Laundry');
-    expect(renderedText).toContain('Saloon');
+    expect(renderedText).toContain('Salon');
     expect(renderedText).toContain('House Cleaning');
-    expect(renderedText).toContain('Car/Bike Washes');
+    expect(renderedText).not.toContain('Car/Bike Washes');
+    expect(renderedText).toContain('Cleaning & Restoration');
+    expect(renderedText.indexOf('Cleaning & Restoration')).toBeLessThan(renderedText.indexOf('Laundry'));
     expect(renderedText).toContain('Beauty');
     expect(renderedText).toContain('Electronics');
     expect(renderedText).toContain('Fashion');
@@ -169,14 +171,21 @@ describe('ExploreModule dashboard home experience', () => {
       'Laundry',
       'Saloon',
       'House Cleaning',
-      'Car/Bike Washes',
-      'Labs',
       'Gym',
       'Consultancy',
       'Turf Booking',
     ]) {
       expect(findTouchablesByLabel(tree.root, staticLabel)).toHaveLength(0);
     }
+
+    act(() => {
+      findByAccessibilityLabel(tree.root, 'Cleaning & Restoration').props.onPress();
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('Home', {
+      screen: 'ServicesModule',
+      params: { screen: 'CleaningRestorationCategories', params: undefined },
+      moduleName: 'Services',
+    });
 
     // Discover Services -> Services Module routes using real id / name / display_type
     await act(async () => {
@@ -271,7 +280,13 @@ describe('ExploreModule dashboard home experience', () => {
       moduleName: 'Product',
     });
 
-    // Discover Health -> Only Wellness navigates
+    // Discover Health
+    act(() => {
+      findByAccessibilityLabel(tree.root, 'Labs').props.onPress();
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('LabStack', {
+      screen: 'LabWidget', params: { title: 'Labs' },
+    });
     act(() => {
       findByAccessibilityLabel(tree.root, 'Wellness').props.onPress();
     });
@@ -325,7 +340,7 @@ describe('ExploreModule dashboard home experience', () => {
     });
     expect(mockNavigate).toHaveBeenCalledWith('Home', {
       screen: 'ProductModule',
-      params: { screen: 'CategoriesScreen', params: undefined },
+      params: { screen: 'Home', params: undefined },
       moduleName: 'Product',
     });
 
