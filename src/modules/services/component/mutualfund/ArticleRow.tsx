@@ -25,7 +25,7 @@ const ArticleRow: React.FC<Props> = ({ title, excerpt, thumbnail, tag, onPress }
         {thumbnail ? <Image source={{ uri: thumbnail }} style={styles.image} resizeMode="contain" /> : null}
       </View>
       <View style={styles.copy}>
-        {tag ? <Text style={styles.tag} numberOfLines={1}>{tag}</Text> : null}
+        {tag ? <Text style={[styles.tag, { color: t.isDark ? '#FFFFFF' : '#3545A3' }]} numberOfLines={1}>{tag}</Text> : null}
         <Text style={[styles.title, { color: c.textStrong }]} numberOfLines={2}>{title}</Text>
         {excerpt ? <Text style={[styles.excerpt, { color: c.muted }]} numberOfLines={2}>{excerpt}</Text> : null}
       </View>

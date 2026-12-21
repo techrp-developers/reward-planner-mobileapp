@@ -59,6 +59,7 @@ const ArticleCard: React.FC<{
 }> = ({ item, onPress }) => {
   const t = useServicesTheme();
   const c = t.colors;
+  const link = t.isDark ? '#FFFFFF' : '#3545A3';
 
   return (
     <TouchableOpacity
@@ -76,8 +77,8 @@ const ArticleCard: React.FC<{
           {item.short_description}
         </Text>
         <View style={styles.readBtn}>
-          <Text style={styles.readBtnText}>Read</Text>
-          <MaterialCommunityIcons name="arrow-right" size={14} color="#3545A3" />
+          <Text style={[styles.readBtnText, { color: link }]}>Read</Text>
+          <MaterialCommunityIcons name="arrow-right" size={14} color={link} />
         </View>
       </View>
     </TouchableOpacity>

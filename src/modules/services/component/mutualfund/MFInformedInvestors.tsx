@@ -84,8 +84,8 @@ const MFInformedInvestors: React.FC<Props> = ({ navigation }) => {
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         style={styles.viewAllLink}
                     >
-                        <Text style={styles.viewAllText}>{translateUi('common:viewAll')}</Text>
-                        <MaterialCommunityIcons name="chevron-right" size={18} color="#3545A3" />
+                        <Text style={[styles.viewAllText, { color: servicesTheme.isDark ? '#FFFFFF' : '#3545A3' }]}>{translateUi('common:viewAll')}</Text>
+                        <MaterialCommunityIcons name="chevron-right" size={18} color={servicesTheme.isDark ? '#FFFFFF' : '#3545A3'} />
                     </TouchableOpacity>
                 </View>
                 <Text style={[styles.sectionSubtitle, { color: servicesTheme.colors.muted }]}>Fund types, goal planning and retirement strategies for smarter decisions.</Text>

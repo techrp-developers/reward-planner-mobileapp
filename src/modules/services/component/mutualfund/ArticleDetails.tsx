@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
         height: 46,
         paddingHorizontal: 20,
         borderRadius: 23,
-        backgroundColor: '#3545A3',
+        backgroundColor: '#171F59',
         shadowColor: '#080B26',
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.25,

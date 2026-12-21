@@ -38,7 +38,7 @@ const FAQSection: React.FC<Props> = ({ navigation }) => {
     }, []);
 
     const c = servicesTheme.colors;
-    const tint = '#171F59';
+    const link = servicesTheme.isDark ? '#FFFFFF' : '#3545A3';
     const renderCard = ({ item, index }: { item: MFCategory; index: number }) => (
         <TouchableOpacity
             style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSoft }]}
@@ -50,15 +50,15 @@ const FAQSection: React.FC<Props> = ({ navigation }) => {
                 })
             }
         >
-            <View style={[styles.iconTile, { backgroundColor: tint }]}>
+            <View style={[styles.iconTile, { backgroundColor: TILE_COLORS[index % TILE_COLORS.length] }]}>
                 <MaterialCommunityIcons name={ICONS[index % ICONS.length]} size={22} color="#FFFFFF" />
             </View>
             <Text style={[styles.cardText, { color: c.textStrong }]} numberOfLines={3}>
                 {item.title}
             </Text>
             <View style={styles.cardFoot}>
-                <Text style={styles.cardLink}>Read answers</Text>
-                <MaterialCommunityIcons name="arrow-right" size={14} color="#3545A3" />
+                <Text style={[styles.cardLink, { color: link }]}>Read answers</Text>
+                <MaterialCommunityIcons name="arrow-right" size={14} color={link} />
             </View>
         </TouchableOpacity>
     );
@@ -85,6 +85,8 @@ const FAQSection: React.FC<Props> = ({ navigation }) => {
         </View>
     );
 };
+
+const TILE_COLORS = ['#171F59', '#0F766E', '#B45309', '#BE123C', '#5B21B6', '#166534'];
 
 const ICONS = [
     'book-open-page-variant-outline',

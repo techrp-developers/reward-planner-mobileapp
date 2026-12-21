@@ -87,8 +87,8 @@ const SectionRow: React.FC<{
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={styles.viewAll}
                 >
-                    <Text style={styles.viewAllText}>{translateUi('common:viewAll')}</Text>
-                    <MaterialCommunityIcons name="chevron-right" size={18} color={ACCENT} />
+                    <Text style={[styles.viewAllText, { color: t.isDark ? '#FFFFFF' : ACCENT }]}>{translateUi('common:viewAll')}</Text>
+                    <MaterialCommunityIcons name="chevron-right" size={18} color={t.isDark ? '#FFFFFF' : ACCENT} />
                 </TouchableOpacity>
             </View>
 
