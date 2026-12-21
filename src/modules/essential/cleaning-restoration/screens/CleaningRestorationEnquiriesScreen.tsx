@@ -1,16 +1,16 @@
+import CleaningBottomBar from '../components/CleaningBottomBar';
 import { createCareStyles, isFinalStatus } from '../theme/cleaningRestorationTokens';
 import React from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { CleaningRestorationParamList } from '../navigation';
 import { useScreenAutoRefresh } from '../../../common/hooks/useScreenAutoRefresh';
 import { getCustomerEnquiries, getCleaningRestorationError, type CustomerEnquiry } from '../api/cleaningRestorationAPI';
 import { serviceKindOf } from '../assets/cleaningRestorationAssets';
 import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
-import { EnquiryStatusBadge, Page, PrimaryButton, useCommonStyles } from '../components/CleaningRestorationShared';
+import { EnquiryStatusBadge, Page, useCommonStyles } from '../components/CleaningRestorationShared';
 import { enquiryPriceText, formatRupees } from '../utils/cleaningRestorationPricing';
 import { canShowPayNow } from '../utils/cleaningRestorationPayment';
 
@@ -113,11 +113,9 @@ const EnquiryCard = React.memo(function EnquiryCard({ item, onOpen, onPay }: { i
 export default function CleaningRestorationEnquiriesScreen({ navigation }: Props) {
   const { styles, CARE } = useStyles();
   const { styles: common } = useCommonStyles();
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const contentWidth = Math.min(width, 720);
   const [filter, setFilter] = React.useState<Filter>('all');
-  const [footerHeight, setFooterHeight] = React.useState(0);
   const query = useInfiniteQuery({
     queryKey: ['cleaning-restoration', 'enquiries'],
     queryFn: ({ pageParam }) => getCustomerEnquiries(pageParam, 20),
@@ -150,9 +148,23 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
   const openPayment = React.useCallback((enquiryId: string) => navigation.navigate('CleaningRestorationPayment', { enquiryId }), [navigation]);
 
   return (
-    <Page title="My enquiries" back={() => navigation.goBack()}>
+    <Page
+      title="My enquiries"
+      back={() => navigation.goBack()}
+      rightAction={
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="New enquiry"
+          hitSlop={6}
+          style={styles.newEnquiry}
+          onPress={() => navigation.popToTop()}
+        >
+          <MaterialCommunityIcons name="plus" size={22} color="#111111" />
+        </TouchableOpacity>
+      }
+    >
       <ScrollView
-        contentContainerStyle={[common.body, styles.content, { width: contentWidth, paddingBottom: footerHeight + 16 }]}
+        contentContainerStyle={[common.body, styles.content, { width: contentWidth, paddingBottom: 16 }]}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} />}
       >
         <View accessibilityRole="tablist" style={styles.filters}>
@@ -207,16 +219,13 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
           </View>
         )}
       </ScrollView>
-      <View onLayout={event => setFooterHeight(event.nativeEvent.layout.height)} style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        <View style={{ width: contentWidth - 32 }}>
-          <PrimaryButton label="New enquiry" icon="plus" arrow={false} onPress={() => navigation.navigate('CleaningRestorationCategories')} />
-        </View>
-      </View>
+      <CleaningBottomBar active="My enquiries" />
     </Page>
   );
 }
 
 const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
+  newEnquiry: { width: 36, height: 36, marginHorizontal: 6, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: CARE.accent },
   content: { alignSelf: 'center', paddingTop: 8 },
   center: { textAlign: 'center' },
   filters: { flexDirection: 'row', borderRadius: 14, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, padding: 3, marginBottom: 16 },
@@ -232,17 +241,17 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   skeletonLine: { height: 12, width: '70%', borderRadius: 6, backgroundColor: CARE.border },
   skeletonLineShort: { height: 10, width: '40%', borderRadius: 5, backgroundColor: CARE.border },
 
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, marginBottom: 12 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, marginBottom: 12 },
   cardPressed: { transform: [{ scale: 0.985 }], opacity: 0.94 },
   cardCopy: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  cardTitle: { flex: 1, color: CARE.text, fontSize: 16.5, lineHeight: 22, fontWeight: '700' },
+  cardTitle: { flex: 1, color: CARE.text, fontSize: 16, lineHeight: 22, fontWeight: '700' },
   cardSubtitle: { color: CARE.muted, fontSize: 14, lineHeight: 19, marginTop: 1 },
   referenceLabel: { color: CARE.muted, fontSize: 10.5, letterSpacing: 1, fontWeight: '700', marginTop: 8 },
   referenceValue: { color: CARE.text, fontSize: 16, lineHeight: 21, fontWeight: '700', marginTop: 1 },
-  price: { color: CARE.text, fontSize: 13.5, fontWeight: '700', marginTop: 4 },
+  price: { color: CARE.text, fontSize: 13, fontWeight: '700', marginTop: 4 },
   payPill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 36, marginTop: 10, paddingHorizontal: 14, borderRadius: 999, backgroundColor: '#111111' },
-  payPillText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
+  payPillText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   priceMuted: { color: CARE.muted, fontWeight: '600' },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   date: { color: CARE.muted, fontSize: 13.5 },
@@ -254,9 +263,8 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   emptyIllustration: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   emptyDisc: { position: 'absolute', width: 84, height: 84, borderRadius: 42, backgroundColor: CARE.accentSoft },
   emptyPaper: { width: 56, height: 56, borderRadius: 16, backgroundColor: CARE.surface, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { color: CARE.text, fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  emptyTitle: { color: CARE.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   loadMore: { minHeight: 50, alignItems: 'center', justifyContent: 'center', marginTop: 4, borderRadius: 14, backgroundColor: CARE.surfaceSoft },
   retryText: { color: CARE.text, fontWeight: '700' },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingTop: 12, backgroundColor: CARE.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARE.border },
 }));

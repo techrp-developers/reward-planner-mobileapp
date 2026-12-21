@@ -1,10 +1,12 @@
 import { useAppTheme } from '../../../../theme/ThemeContext';
 
+export const bannerYellow = { light: '#FFF7DA', main: '#FFEDB0', edge: '#FFE07E' };
+
 /** Reward Planners care palette (light). */
 export const lightPalette = {
-  brand: '#FFCC29', brandSelected: '#FFC928', ink: '#111111', text: '#12141C', muted: '#68707C',
-  canvas: '#FFFFFF', surface: '#F5F6F8', inactiveTab: '#F2F2F4', cream: '#FFF8E4',
-  selectedBorder: '#F3BD24', border: '#E8E8ED', info: '#FFF6DB', success: '#23864B', error: '#D32F2F',
+  brand: bannerYellow.main, brandSelected: bannerYellow.main, ink: '#111111', text: '#12141C', muted: '#68707C',
+  canvas: '#FFFFFF', surface: '#F5F6F8', inactiveTab: '#F2F2F4', cream: bannerYellow.light,
+  selectedBorder: bannerYellow.edge, border: '#E8E8ED', info: '#FFF6DB', success: '#23864B', error: '#D32F2F',
   disabled: '#9CA3AF', errorSurface: '#FDECEA', transparent: 'transparent',
   shoes: { background: '#FFF7CD', icon: '#7A5A00' }, leather: { background: '#FCEBDD', icon: '#6B4423' },
   bag: { background: '#FFF6E6', icon: '#5C4A2E' }, jacket: { background: '#E4F2FC', icon: '#28527A' },
@@ -34,14 +36,14 @@ export const statusColorFor = (status: string) =>
 export const FINAL_STATUSES = ['CLOSED', 'CANCELLED'];
 export const isFinalStatus = (status?: string) => FINAL_STATUSES.includes(String(status || '').trim().toUpperCase());
 
-export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, section: 32 };
-export const radii = { input: 14, chip: 14, card: 18, category: 18, hero: 22, button: 16, pill: 999 };
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, section: 24 };
+export const radii = { input: 12, chip: 10, card: 14, category: 14, hero: 16, button: 26, pill: 999 };
 export const typography = {
-  display: { fontSize: 24, lineHeight: 29, fontWeight: '800' as const, letterSpacing: -0.5 },
-  title: { fontSize: 19, lineHeight: 25, fontWeight: '700' as const, letterSpacing: -0.3 },
+  display: { fontSize: 16, lineHeight: 29, fontWeight: '700' as const, letterSpacing: -0.5 },
+  title: { fontSize: 17, lineHeight: 25, fontWeight: '700' as const, letterSpacing: -0.3 },
   heading: { fontSize: 16, lineHeight: 22, fontWeight: '600' as const },
-  body: { fontSize: 14.5, lineHeight: 21 },
-  caption: { fontSize: 12.5, lineHeight: 17 },
+  body: { fontSize: 14, lineHeight: 21 },
+  caption: { fontSize: 13, lineHeight: 17 },
 };
 export const elevation = {
   card: { shadowColor: lightPalette.ink, shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
@@ -77,7 +79,7 @@ export const visualColors = {
   cF1F0EC: '#F1F0EC',
   cF5F4F0: '#F5F4F0',
   cF8E8B9: '#F8E8B9',
-  cFFCC43: '#FFCC43',
+  cFFCC43: bannerYellow.main,
   cFFFFFF: '#FFFFFF',
 };
 
@@ -87,14 +89,14 @@ const light = { CARE, visualColors, isDark: false };
 const dark = {
   isDark: true,
   CARE: {
-    ...CARE, surface: '#18181B', surfaceSoft: '#27272D', card: '#222227', text: '#FFFFFF',
+    ...CARE, surface: '#000000', surfaceSoft: '#1C1C20', card: '#151518', text: '#FFFFFF',
     muted: '#B9B9C2', border: '#3A3A42', accentSoft: '#3A3020', inactiveTab: '#27272D',
-    info: '#3A3020', error: '#FFADA6', success: '#34D399', ink: '#FFCC29', onInk: '#111111',
+    info: '#3A3020', error: '#FFADA6', success: '#34D399', ink: bannerYellow.main, onInk: '#111111',
   },
   visualColors: {
     ...visualColors, cFFFFFF: '#222227', c596C51: '#BDDBB5',
-    c755A16: '#FFDA80', c766020: '#FFDA80', c77652F: '#FFDA80',
-    c7B5B12: '#FFDA80', c7B6A3C: '#FFDA80', c8A6A1C: '#FFDA80',
+    c755A16: bannerYellow.main, c766020: bannerYellow.main, c77652F: bannerYellow.main,
+    c7B5B12: bannerYellow.main, c7B6A3C: bannerYellow.main, c8A6A1C: bannerYellow.main,
     cF1F0EC: '#2E2E35', cF5F4F0: '#27272D', cE8E6DF: '#3A3A42',
   },
 };

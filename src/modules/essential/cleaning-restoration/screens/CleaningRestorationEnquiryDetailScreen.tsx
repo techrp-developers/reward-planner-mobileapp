@@ -222,7 +222,7 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
     const amount = bill?.payableWithMaxCoins ?? bill?.totalAmount;
     return (
       <View style={[styles.payCard, styles.dueCard]}>
-        <View style={styles.payIcon}><MaterialCommunityIcons name="receipt-text-check-outline" size={22} color="#111111" /></View>
+        <View style={styles.payIcon}><MaterialCommunityIcons name="file-check-outline" size={22} color="#111111" /></View>
         <View style={styles.payCopy}>
           <Text style={styles.payTitle}>Service complete</Text>
           <Text style={styles.payText}>{typeof bill?.totalAmount === 'number' ? `Final bill ${formatRupees(bill.totalAmount)}${amount !== undefined && amount < bill.totalAmount ? ` · pay ${formatRupees(amount)} with coins` : ''}` : 'Your final bill is ready'}</Text>
@@ -277,21 +277,21 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   center: { minHeight: 220, justifyContent: 'center', alignItems: 'center', gap: 12 },
   centerText: { textAlign: 'center' },
   empty: { minHeight: 240, justifyContent: 'center', alignItems: 'center', gap: 10, padding: 20, backgroundColor: CARE.surfaceSoft, borderRadius: 18 },
-  emptyTitle: { color: CARE.text, fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  emptyTitle: { color: CARE.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   retryText: { color: CARE.text, fontWeight: '700' },
 
   summary: { flexDirection: 'row', alignItems: 'center', borderRadius: 22, paddingLeft: 20, paddingRight: 10, paddingVertical: 18, marginBottom: 12, overflow: 'hidden' },
   summaryCopy: { flex: 1, paddingRight: 8 },
-  summaryTitle: { color: lightPalette.ink, fontSize: 23, lineHeight: 28, fontWeight: '800', letterSpacing: -0.4 },
+  summaryTitle: { color: lightPalette.ink, fontSize: 17, lineHeight: 28, fontWeight: '700', letterSpacing: -0.4 },
   referenceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
-  reference: { color: lightPalette.ink, fontSize: 18, fontWeight: '600', flexShrink: 1 },
+  reference: { color: lightPalette.ink, fontSize: 16, fontWeight: '600', flexShrink: 1 },
   copyButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  summaryDate: { color: '#4B4F58', fontSize: 14.5, marginTop: 2 },
+  summaryDate: { color: '#4B4F58', fontSize: 14, marginTop: 2 },
   statusRow: { marginTop: 12 },
 
-  card: { padding: 16, marginBottom: 12, borderRadius: 18, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card },
-  cardTitle: { color: CARE.text, fontSize: 18, lineHeight: 24, fontWeight: '700', marginBottom: 10 },
+  card: { padding: 16, marginBottom: 12, borderRadius: 14, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card },
+  cardTitle: { color: CARE.text, fontSize: 16, lineHeight: 24, fontWeight: '700', marginBottom: 10 },
   payCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 12, borderRadius: 18 },
   dueCard: { backgroundColor: '#FFF3CF' },
   paidCard: { backgroundColor: '#DDF3EE' },
@@ -299,11 +299,11 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   payIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: CARE.accent, alignItems: 'center', justifyContent: 'center' },
   paidIcon: { backgroundColor: '#0F7560' },
   payCopy: { flex: 1 },
-  payTitle: { color: '#111111', fontSize: 16, fontWeight: '800' },
+  payTitle: { color: '#111111', fontSize: 16, fontWeight: '700' },
   payText: { color: '#4B4F58', fontSize: 13, lineHeight: 18, marginTop: 2 },
   payLink: { color: '#0F7560', fontSize: 14, fontWeight: '700' },
   payButton: { minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#111111', alignItems: 'center', justifyContent: 'center' },
-  payButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  payButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
 
   stage: { flexDirection: 'row', gap: 12 },
   stageRail: { width: 24, alignItems: 'center' },
@@ -322,7 +322,7 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
 
   estimateHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 6 },
   estimateTitle: { flex: 1, color: CARE.muted, fontSize: 13.5 },
-  estimateAmount: { color: CARE.text, fontSize: 22, fontWeight: '800' },
+  estimateAmount: { color: CARE.text, fontSize: 17, fontWeight: '700' },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingVertical: 3 },
   detailIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center' },
   detailText: { flex: 1, color: CARE.text, fontSize: 15, lineHeight: 20 },

@@ -36,7 +36,7 @@ export default function CleaningRestorationComingSoonScreen({ navigation, route 
 const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   content: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, paddingBottom: 40 },
   art: { width: 96, height: 96, borderRadius: 28, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 24 },
-  title: { color: CARE.text, fontSize: 24, lineHeight: 31, fontWeight: '700', textAlign: 'center', marginBottom: 12 },
+  title: { color: CARE.text, fontSize: 16, lineHeight: 31, fontWeight: '700', textAlign: 'center', marginBottom: 12 },
   body: { color: CARE.muted, fontSize: 16, lineHeight: 24, textAlign: 'center', marginBottom: 20 },
   action: { marginTop: 24 },
 }));

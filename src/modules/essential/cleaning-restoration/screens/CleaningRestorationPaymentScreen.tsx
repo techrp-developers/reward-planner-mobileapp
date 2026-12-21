@@ -152,7 +152,7 @@ export default function CleaningRestorationPaymentScreen({ navigation, route }: 
     if (!bill.billAvailable) {
       return (
         <View style={styles.empty}>
-          <MaterialCommunityIcons name="receipt-text-clock-outline" size={36} color={CARE.muted} />
+          <MaterialCommunityIcons name="receipt" size={36} color={CARE.muted} />
           <Text style={styles.emptyTitle}>No bill yet</Text>
           <Text style={[common.muted, styles.center]}>{bill.message || 'Your bill will be shared after the service is complete.'}</Text>
         </View>
@@ -341,7 +341,7 @@ const useStyles = createCareStyles(({ CARE, isDark }) => StyleSheet.create({
   center: { textAlign: 'center' },
   loading: { minHeight: 240, alignItems: 'center', justifyContent: 'center', gap: 12 },
   empty: { minHeight: 240, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 20, borderRadius: 18, backgroundColor: CARE.surfaceSoft },
-  emptyTitle: { color: CARE.text, fontSize: 18, fontWeight: '700' },
+  emptyTitle: { color: CARE.text, fontSize: 16, fontWeight: '700' },
   retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   retryText: { color: CARE.text, fontWeight: '700' },
 
@@ -350,16 +350,16 @@ const useStyles = createCareStyles(({ CARE, isDark }) => StyleSheet.create({
   heroIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: CARE.accent, alignItems: 'center', justifyContent: 'center' },
   heroIconPaid: { backgroundColor: '#0F7560' },
   heroCopy: { flex: 1 },
-  heroTitle: { color: lightPalette.ink, fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.3 },
+  heroTitle: { color: lightPalette.ink, fontSize: 17, lineHeight: 24, fontWeight: '700', letterSpacing: -0.3 },
   heroText: { color: '#4B4F58', fontSize: 14, lineHeight: 20, marginTop: 2 },
-  heroRef: { color: '#4B4F58', fontSize: 12.5, fontWeight: '600', marginTop: 6 },
+  heroRef: { color: '#4B4F58', fontSize: 13, fontWeight: '600', marginTop: 6 },
 
-  card: { padding: 16, marginBottom: 12, borderRadius: 18, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card },
+  card: { padding: 16, marginBottom: 12, borderRadius: 14, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card },
   cardTitle: { color: CARE.text, fontSize: 17, fontWeight: '700', marginBottom: 8 },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   itemCopy: { flex: 1 },
   itemName: { color: CARE.text, fontSize: 15, fontWeight: '700' },
-  itemMeta: { color: CARE.muted, fontSize: 12.5, marginTop: 2 },
+  itemMeta: { color: CARE.muted, fontSize: 13, marginTop: 2 },
   itemPrice: { color: CARE.text, fontSize: 15, fontWeight: '700' },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 5 },
   lineLabel: { flex: 1, color: CARE.muted, fontSize: 14 },
@@ -367,22 +367,22 @@ const useStyles = createCareStyles(({ CARE, isDark }) => StyleSheet.create({
   saving: { color: CARE.success },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: CARE.border, marginVertical: 8 },
   totalLabel: { flex: 1, color: CARE.text, fontSize: 16, fontWeight: '700' },
-  totalValue: { color: CARE.text, fontSize: 18, fontWeight: '800' },
-  payValue: { color: CARE.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.4 },
+  totalValue: { color: CARE.text, fontSize: 16, fontWeight: '700' },
+  payValue: { color: CARE.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.4 },
   billNote: { color: CARE.muted, fontSize: 13, lineHeight: 18, marginTop: 8 },
 
   coinCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: isDark ? CARE.card : '#FFFBEF', borderColor: isDark ? CARE.border : '#F3DFA2' },
   coinIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: isDark ? '#3A3020' : '#FFF1C7', alignItems: 'center', justifyContent: 'center' },
   coinCopy: { flex: 1 },
   coinTitle: { color: CARE.text, fontSize: 15.5, fontWeight: '700' },
-  coinText: { color: CARE.muted, fontSize: 12.5, marginTop: 2 },
+  coinText: { color: CARE.muted, fontSize: 13, marginTop: 2 },
   coinHint: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 4, marginBottom: 12 },
   coinHintText: { flex: 1, color: CARE.muted, fontSize: 13, lineHeight: 18 },
   secure: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 4, marginTop: 2 },
-  secureText: { flex: 1, color: CARE.muted, fontSize: 12.5, lineHeight: 18 },
+  secureText: { flex: 1, color: CARE.muted, fontSize: 13, lineHeight: 18 },
 
   footer: { paddingTop: 12, paddingHorizontal: 16, backgroundColor: CARE.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARE.border },
   footerInner: { alignSelf: 'center', gap: 8 },
   info: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, backgroundColor: CARE.info },
-  infoText: { flex: 1, color: CARE.text, fontSize: 13.5, fontWeight: '600' },
+  infoText: { flex: 1, color: CARE.text, fontSize: 13, fontWeight: '600' },
 }));
