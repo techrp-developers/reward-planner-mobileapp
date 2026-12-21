@@ -199,6 +199,13 @@ const ExploreModule = () => {
 
   const handleHealthPress = useCallback(
     (tile: TileDef<HealthTileId>) => {
+      if (tile.id === 'labs') {
+        navigation.navigate('LabStack', {
+          screen: 'LabWidget',
+          params: { title: 'Labs' },
+        });
+        return;
+      }
       if (tile.id === 'wellness') {
         navigation.navigate('WellnessStack', { screen: 'WellnessHome' });
       }
@@ -300,7 +307,7 @@ const ExploreModule = () => {
             tiles={DISCOVER_HEALTH_TILES}
             cardWidth={fourColCardWidth}
             isDark={isDark}
-            navigableIds={['wellness']}
+            navigableIds={['labs', 'wellness']}
             onPressTile={handleHealthPress}
           />
         </View>

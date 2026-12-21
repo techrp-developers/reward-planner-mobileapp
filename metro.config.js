@@ -14,6 +14,27 @@ module.exports = mergeConfig(defaultConfig, {
   // Watchman is installed for faster file-change detection.
   transformer: {
     babelTransformerPath: require.resolve("react-native-svg-transformer"),
+    getTransformOptions: async () => ({
+      transform: {
+        experimentalImportSupport: false,
+        inlineRequires: true,
+      },
+    }),
+  },
+
+  server: {
+    enhanceMiddleware: (metroMiddleware, metroServer) => {
+      const baseMiddleware = defaultConfig.server?.enhanceMiddleware
+        ? defaultConfig.server.enhanceMiddleware(metroMiddleware, metroServer)
+        : metroMiddleware;
+      return (req, res, next) => {
+        // Skip gzip compression on the large dev bundle to avoid 60s+ timeouts over ADB.
+        if (req.url && req.url.includes(".bundle")) {
+          delete req.headers["accept-encoding"];
+        }
+        return baseMiddleware(req, res, next);
+      };
+    },
   },
 
   resolver: {

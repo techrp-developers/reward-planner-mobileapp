@@ -122,7 +122,7 @@ describe('ExploreModule dashboard home experience', () => {
     mockFetchSearchSuggestions.mockResolvedValue({ suggestions: [] });
   });
 
-  it('navigates Discover Services, Discover Products, Wellness, and Bus Booking while keeping static tiles non-navigable', async () => {
+  it('navigates Discover Services, Discover Products, Labs, Wellness, and Bus Booking while keeping static tiles non-navigable', async () => {
     let tree!: TestRenderer.ReactTestRenderer;
     await act(async () => {
       tree = TestRenderer.create(<ExploreModule />);
@@ -170,7 +170,6 @@ describe('ExploreModule dashboard home experience', () => {
       'Saloon',
       'House Cleaning',
       'Car/Bike Washes',
-      'Labs',
       'Gym',
       'Consultancy',
       'Turf Booking',
@@ -271,7 +270,15 @@ describe('ExploreModule dashboard home experience', () => {
       moduleName: 'Product',
     });
 
-    // Discover Health -> Only Wellness navigates
+    // Discover Health -> Labs opens standalone LabStack widget; Wellness opens WellnessHome
+    act(() => {
+      findByAccessibilityLabel(tree.root, 'Labs').props.onPress();
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('LabStack', {
+      screen: 'LabWidget',
+      params: { title: 'Labs' },
+    });
+
     act(() => {
       findByAccessibilityLabel(tree.root, 'Wellness').props.onPress();
     });

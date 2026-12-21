@@ -21,6 +21,8 @@ export function useAuthReducedMotion() {
   return reducedMotion;
 }
 
+const AUTH_VISIBLE_STYLE = { opacity: 1, transform: [{ translateY: 0 }] } as const;
+
 export function AuthEntrance({ children, delay, enabled, reducedMotion }: {
   children: React.ReactNode;
   delay: number;
@@ -28,22 +30,33 @@ export function AuthEntrance({ children, delay, enabled, reducedMotion }: {
   reducedMotion: boolean;
 }) {
   const progress = useSharedValue(enabled && !reducedMotion ? 0 : 1);
+  const [settled, setSettled] = useState(!enabled || reducedMotion);
   useEffect(() => {
     if (!enabled || reducedMotion) {
       cancelAnimation(progress);
       progress.value = 1;
+      setSettled(true);
       return;
     }
+    setSettled(false);
     progress.value = withDelay(delay, withTiming(1, {
       duration: 420, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System,
     }));
-    return () => cancelAnimation(progress);
+    // Guarantee content never stays invisible if worklets initialize late or stall on cold boot.
+    const fallback = setTimeout(() => {
+      progress.value = 1;
+      setSettled(true);
+    }, delay + 600);
+    return () => {
+      clearTimeout(fallback);
+      cancelAnimation(progress);
+    };
   }, [delay, enabled, progress, reducedMotion]);
   const style = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [{ translateY: (1 - progress.value) * 16 }],
   }));
-  return <Animated.View style={style}>{children}</Animated.View>;
+  return <Animated.View style={[style, settled && AUTH_VISIBLE_STYLE]}>{children}</Animated.View>;
 }
 
 export function AuthPressable({ children, onPressIn, onPressOut, disabled, ...props }: TouchableOpacityProps) {

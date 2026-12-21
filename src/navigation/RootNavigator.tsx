@@ -37,6 +37,7 @@ export type AppStackParamList = {
   LoanStack: undefined;
   ServiceStack: undefined;
   HealthStack: undefined;
+  LabStack: { screen?: string; params?: any } | undefined;
   WellnessStack: { screen?: string; params?: any } | undefined;
   RewardStack: undefined;
   BBPSHomeStack: undefined;
@@ -185,6 +186,10 @@ function AppNavigator() {
       <AppStack.Screen
         name="HealthStack"
         getComponent={() => require("../modules/health/navigation/HealthHomeStack").default}
+      />
+      <AppStack.Screen
+        name="LabStack"
+        getComponent={() => require("../modules/lab/navigation/LabStack").default}
       />
       <AppStack.Screen
         name="WellnessStack"
