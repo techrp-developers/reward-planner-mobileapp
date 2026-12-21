@@ -197,7 +197,9 @@ function CartScreen() {
       queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
       setError('');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unable to fetch cart items.';
+      // CartAPI rethrows the server's JSON body ({ success, message }), which is not an Error.
+      const serverMessage = (err as { message?: unknown } | null)?.message;
+      const message = typeof serverMessage === 'string' && serverMessage ? serverMessage : 'Unable to fetch cart items.';
       setError(message);
     } finally {
       setLoading(false);

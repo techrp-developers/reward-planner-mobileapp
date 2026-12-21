@@ -248,6 +248,7 @@ class ServiceCartController {
         },
       });
     } catch (err) {
+      console.error("getCart failed:", err);
       res.status(500).json({ success: false, message: err.message });
     }
   }
