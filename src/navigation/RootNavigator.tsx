@@ -70,6 +70,7 @@ export type AppStackParamList = {
   TodoList: undefined;
   Chat: undefined;
   Quiz: undefined;
+  Sudoku: undefined;
 };
 
 export type RootStackParamList = {
@@ -120,6 +121,10 @@ function AppNavigator() {
     >
 
       <AppStack.Screen name="Dashboard" component={Dashbord} />
+      <AppStack.Screen
+        name="Sudoku"
+        getComponent={() => require("../modules/games/screens/SudokuScreen").default}
+      />
       <AppStack.Screen name="AppLanguage" component={AppLanguageScreen} />
       <AppStack.Screen
         name="Quiz"
