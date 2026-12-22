@@ -39,7 +39,7 @@ type Game = Move & {
   seconds: number;
   hints: number;
 };
-type Page = 'home' | 'play' | 'pause' | 'result' | 'leaders';
+type Page = 'home' | 'play' | 'pause' | 'result' | 'leaders' | 'help';
 const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const time = (s: number) =>
   [Math.floor(s / 60), s % 60].map(n => String(n).padStart(2, '0')).join(':');
@@ -109,6 +109,7 @@ export default function SudokuScreen() {
     if (busy) return;
     warn('');
     if (page === 'home') navigation.goBack();
+    else if (page === 'help') show(helpFrom);
     else show(page === 'play' ? 'pause' : 'home');
   }
   useEffect(() => {
@@ -333,14 +334,20 @@ export default function SudokuScreen() {
       ],
     );
   }
+  const [helpFrom, setHelpFrom] = useState<'play' | 'home'>('home');
   function help() {
-    Alert.alert(
-      'How to play',
-      'Use 1–9 once in each row, column and 3 × 3 box. Red numbers mark repeats.\n\nNumpad: select a cell, then tap a digit. Single Num: choose a digit, then tap cells to place it. Use the pencil for notes, × to erase, and the bulb for a hint.\n\nEasy, Medium, Hard and Expert earn 1, 2, 4 and 7 base points. Finish in under 2, 5 or 10 minutes for 5, 3 or 2 extra points. Later finishes earn 1 extra point.',
-    );
+    setHelpFrom(playing ? 'play' : 'home');
+    show('help');
   }
+  const section = {gap:14,flexGrow:1,paddingHorizontal:4,paddingBottom:12};
+  const panel = {gap:16,padding:16,backgroundColor:c.peer,borderRadius:20};
+  const headline = {color:c.text,fontSize:31,fontWeight:'800',letterSpacing:-1} as const;
+  const caption = {color:c.blue,fontSize:11,fontWeight:'700',letterSpacing:1.6} as const;
+  const subtitle = {color:c.text,fontSize:16,fontWeight:'700',letterSpacing:-0.3} as const;
   const heading = playing
     ? time(game?.seconds || 0)
+    : page === 'help'
+    ? 'How to play'
     : page === 'leaders'
     ? 'Leaderboard'
     : page === 'pause'
@@ -360,6 +367,7 @@ export default function SudokuScreen() {
         backgroundColor={c.bg}
       />
       <ScrollView
+        key={page}
         contentContainerStyle={{
           flexGrow: 1,
           width: '100%',
@@ -419,25 +427,26 @@ export default function SudokuScreen() {
         >
           {page === 'home' && (
             <>
-              <View style={[center, { gap: 9 }]}>
+              <View style={[center, { gap: 6 }]}>
                 <View
                   style={{
-                    width: 150,
+                    width: 126,
                     padding: 9,
-                    borderRadius: 31,
+                    marginBottom: 12,
+                    borderRadius: 27,
                     backgroundColor: c.peer,
                     flexDirection: 'row',
                     flexWrap: 'wrap',
                   }}
                 >
-                  {[3, 7, 5, 1, 0, 0, 0, 1, 2].map((n, i) => (
+                  {[3, 7, 5, 4, 0, 0, 0, 1, 2].map((n, i) => (
                     <View
                       key={i}
                       style={[
                         center,
                         {
-                          width: 44,
-                          height: 44,
+                          width: 36,
+                          height: 36,
                           borderColor: c.line,
                           borderBottomWidth: i < 6 ? 1 : 0,
                           borderRightWidth: i % 3 !== 2 ? 1 : 0,
@@ -448,9 +457,9 @@ export default function SudokuScreen() {
                         style={[
                           center,
                           {
-                            width: 36,
-                            height: 36,
-                            borderRadius: 18,
+                            width: 30,
+                            height: 30,
+                            borderRadius: 15,
                             backgroundColor:
                               i === 6 || i === 7
                                 ? c.accent
@@ -462,7 +471,8 @@ export default function SudokuScreen() {
                       >
                         <Text
                           style={{
-                            fontSize: 22,
+                            fontSize: 18,
+                            fontWeight: '600',
                             color: i === 7 ? c.on : c.text,
                           }}
                         >
@@ -475,38 +485,132 @@ export default function SudokuScreen() {
                 <Text
                   style={{
                     color: c.text,
-                    fontSize: 44,
-                    fontWeight: '700',
-                    letterSpacing: -1.4,
+                    fontSize: 48,
+                    fontWeight: '800',
+                    letterSpacing: -2,
+                    includeFontPadding: false,
                   }}
                 >
                   Sudoku
                 </Text>
-                <Text style={label}>Classic Puzzle Game</Text>
+                <Text
+                  style={{
+                    color: c.blue,
+                    fontSize: 12,
+                    fontWeight: '600',
+                    letterSpacing: 2.2,
+                  }}
+                >
+                  CLASSIC PUZZLE
+                </Text>
               </View>
-              <View style={{ gap: 14 }}>
-                <Text style={[label, { textAlign: 'center' }]}>
+              <View style={{ gap: 12, width: '94%', alignSelf: 'center' }}>
+                <Text
+                  style={{
+                    color: c.muted,
+                    fontWeight: '500',
+                    fontSize: 15,
+                    textAlign: 'center',
+                  }}
+                >
                   Choose difficulty
                 </Text>
-                <View style={row}>
+                <View
+                  style={[
+                    row,
+                    {
+                      gap: 2,
+                      backgroundColor: c.peer,
+                      padding: 4,
+                      borderRadius: 15,
+                    },
+                  ]}
+                >
                   {levels.map(l => (
-                    <React.Fragment key={l}>
-                      {button(
-                        l[0].toUpperCase() + l.slice(1),
-                        () => choose(l),
-                        level === l,
-                        true,
-                      )}
-                    </React.Fragment>
+                    <Pressable
+                      key={l}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: level === l }}
+                      onPress={() => choose(l)}
+                      style={[
+                        center,
+                        {
+                          flex: 1,
+                          minHeight: 42,
+                          borderRadius: 11,
+                          backgroundColor:
+                            level === l ? c.accent : 'transparent',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: level === l ? c.on : c.muted,
+                          fontSize: 14,
+                          fontWeight: level === l ? '700' : '500',
+                          textTransform: 'capitalize',
+                        }}
+                      >
+                        {l}
+                      </Text>
+                    </Pressable>
                   ))}
                 </View>
-                <View style={{ height: 4 }} />
-                {game &&
-                  button(
-                    'Resume  ·  ' + game.level + '  ' + time(game.seconds),
-                    () => show('play'),
-                  )}
-                {button('New Game', start)}
+                {game && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => show('play')}
+                    style={({ pressed }) => [
+                      row,
+                      {
+                        paddingHorizontal: 18,
+                        minHeight: 54,
+                        borderRadius: 17,
+                        borderWidth: 1,
+                        borderColor: c.line,
+                        opacity: pressed ? 0.65 : 1,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{ fontSize: 17, fontWeight: '600', color: c.text }}
+                    >
+                      Resume
+                    </Text>
+                    <Text
+                      style={{
+                        color: c.muted,
+                        fontSize: 14,
+                        textTransform: 'capitalize',
+                        fontVariant: ['tabular-nums'],
+                      }}
+                    >
+                      {game.level} · {time(game.seconds)}
+                    </Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={start}
+                  style={({ pressed }) => [
+                    row,
+                    {
+                      justifyContent: 'center',
+                      gap: 10,
+                      minHeight: 56,
+                      backgroundColor: c.accent,
+                      borderRadius: 17,
+                      opacity: pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{ fontSize: 18, fontWeight: '700', color: c.on }}
+                  >
+                    New Game
+                  </Text>
+                  <Icon name="arrow-right" size={20} color={c.on} />
+                </Pressable>
               </View>
               <View style={[row, { justifyContent: 'space-evenly' }]}>
                 {tool('trophy-outline', 'Leaderboard', leaderboard)}
@@ -771,48 +875,248 @@ export default function SudokuScreen() {
             </View>
           )}
           {page === 'leaders' && (
-            <View style={{ gap: 16, flex: 1, paddingHorizontal: 6 }}>
-              <Text style={label}>Top 10 · All time</Text>
-              {!busy && !leaders.length && !error && (
-                <Text style={label}>
-                  Finish a puzzle to claim the first spot.
-                </Text>
-              )}
-              {leaders.map((l, i) => (
-                <View
-                  key={l.user_id}
-                  style={[
-                    row,
-                    {
-                      borderBottomWidth: 1,
-                      borderBottomColor: c.grid,
-                      paddingBottom: 14,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: c.blue, fontSize: 18, width: 42 }}>
-                    #{i + 1}
+            <View style={section}>
+              <View style={[center, { gap: 6, paddingVertical: 12 }]}>
+                <Icon name="trophy-outline" color={c.blue} size={46} />
+                <Text style={headline}>Top 10</Text>
+                <Text style={caption}>ALL TIME · SUDOKU</Text>
+              </View>
+              {!busy && !error && !leaders.length && (
+                <View style={[panel, center]}>
+                  <Text style={subtitle}>No scores yet</Text>
+                  <Text style={label}>
+                    Solve a puzzle to take the first spot.
                   </Text>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      numberOfLines={1}
-                      style={{ fontSize: 17, color: c.text }}
-                    >
-                      {l.username}
-                      {String(l.user_id) === String(user?.user_id)
-                        ? ' (you)'
-                        : ''}
-                    </Text>
-                    <Text style={label}>{l.total_games} solved</Text>
-                  </View>
-                  <Text style={{ fontSize: 17, color: c.blue }}>
-                    {l.total_points} pts
-                  </Text>
+                  {button('Choose a puzzle', back, true)}
                 </View>
-              ))}
-              {button(error ? 'Retry' : 'Refresh', leaderboard)}
+              )}
+              {leaders.map((player, i) => {
+                const mine = String(player.user_id) === String(user?.user_id);
+                const medal = (
+                  isDark
+                    ? ['#F3CA69', '#D5DCEA', '#E5AC88']
+                    : ['#925E00', '#536477', '#9E532B']
+                )[i];
+                return (
+                  <View
+                    key={player.user_id}
+                    style={[
+                      row,
+                      {
+                        padding: 14,
+                        borderRadius: 18,
+                        backgroundColor: mine || !i ? c.peer : c.bg,
+                        borderWidth: 1,
+                        borderColor: mine ? c.accent : c.grid,
+                        gap: 10,
+                      },
+                    ]}
+                  >
+                    <View style={[center, { width: 34 }]}>
+                      {i < 3 && (
+                        <Icon name="medal-outline" size={22} color={medal} />
+                      )}
+                      <Text
+                        style={{ fontWeight: '700', color: medal || c.muted }}
+                      >
+                        #{i + 1}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <View style={[row, { justifyContent: 'flex-start' }]}>
+                        <Text
+                          numberOfLines={1}
+                          style={[subtitle, { flexShrink: 1 }]}
+                        >
+                          {player.username}
+                        </Text>
+                        {mine && <Text style={caption}>YOU</Text>}
+                      </View>
+                      <Text style={label}>
+                        {player.total_games}{' '}
+                        {Number(player.total_games) === 1
+                          ? 'puzzle'
+                          : 'puzzles'}{' '}
+                        solved
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text
+                        style={{
+                          color: c.text,
+                          fontSize: 22,
+                          fontWeight: '800',
+                        }}
+                      >
+                        {player.total_points}
+                      </Text>
+                      <Text style={caption}>PTS</Text>
+                    </View>
+                  </View>
+                );
+              })}
+              {!busy && button(error ? 'Retry' : 'Refresh', leaderboard)}
             </View>
           )}
+          {page === 'help' && (
+            <View style={section}>
+              <View style={[center, { gap: 7, paddingVertical: 10 }]}>
+                <Text style={caption}>THE BASICS</Text>
+                <Text style={headline}>One of each digit</Text>
+                <Text style={[label, { textAlign: 'center', maxWidth: 320 }]}>
+                  Fill the grid so every row, column and 3 × 3 box contains 1
+                  through 9 exactly once.
+                </Text>
+              </View>
+              <View style={[row, { justifyContent: 'space-around' }]}>
+                {['Row', 'Column', 'Box'].map((name, index) => (
+                  <View
+                    key={name}
+                    accessible
+                    accessibilityLabel={name}
+                    style={[center, { gap: 8 }]}
+                  >
+                    <View
+                      style={{
+                        width: 81,
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      {Array.from({ length: 81 }, (_, i) => {
+                        const r = Math.floor(i / 9),
+                          col = i % 9;
+                        const highlight =
+                          index === 0
+                            ? r === 4
+                            : index === 1
+                            ? col === 4
+                            : Math.abs(r - 4) <= 1 && Math.abs(col - 4) <= 1;
+                        return (
+                          <View
+                            key={i}
+                            style={{ width: 9, height: 9, padding: 0.8 }}
+                          >
+                            <View
+                              style={{
+                                flex: 1,
+                                borderRadius: 1.5,
+                                backgroundColor: highlight ? c.accent : c.grid,
+                              }}
+                            />
+                          </View>
+                        );
+                      })}
+                    </View>
+                    <Text style={subtitle}>{name}</Text>
+                  </View>
+                ))}
+              </View>
+              <View style={panel}>
+                <Text style={caption}>PLAYING THE GRID</Text>
+                {[
+                  [
+                    'dialpad',
+                    'Numpad',
+                    'Tap an empty cell, then a digit. Starting numbers stay fixed. Red digits mark repeats.',
+                  ],
+                  [
+                    'numeric-1-circle-outline',
+                    'Single Num',
+                    'Pick a digit first, then tap each cell where it belongs.',
+                  ],
+                  [
+                    'pencil-outline',
+                    'Notes',
+                    'Turn on the pencil to mark possible digits. Tap a candidate again to remove it.',
+                  ],
+                  [
+                    'undo',
+                    'Erase and undo',
+                    'Use × to clear a cell or the curved arrow to undo your last move.',
+                  ],
+                  [
+                    'lightbulb-outline',
+                    'Hint',
+                    'Select an editable cell and tap the bulb to reveal its answer.',
+                  ],
+                  [
+                    'pause-circle-outline',
+                    'Pause and resume',
+                    'Pause to stop the clock. Resume your saved puzzle on this device.',
+                  ],
+                ].map(([icon, name, detail]) => (
+                  <View
+                    key={name}
+                    style={[row, { alignItems: 'flex-start', gap: 12 }]}
+                  >
+                    <Icon name={icon} size={22} color={c.blue} />
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={subtitle}>{name}</Text>
+                      <Text style={label}>{detail}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+              <View style={panel}>
+                <Text style={caption}>SCORING</Text>
+                <Text style={subtitle}>Base points + speed bonus</Text>
+                <Text style={label}>
+                  When the grid is full and has no repeats, tap Finish puzzle to
+                  check your solution.
+                </Text>
+                <View style={row}>
+                  {levels.map((l, i) => (
+                    <View key={l} style={[center, { flex: 1, gap: 3 }]}>
+                      <Text
+                        style={{
+                          fontWeight: '800',
+                          fontSize: 22,
+                          color: c.blue,
+                        }}
+                      >
+                        {[1, 2, 4, 7][i]}
+                      </Text>
+                      <Text
+                        style={[
+                          label,
+                          { textTransform: 'capitalize', fontSize: 13 },
+                        ]}
+                      >
+                        {l}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                {[
+                  'Under 2 minutes',
+                  '2 to under 5 minutes',
+                  '5 to under 10 minutes',
+                  '10 minutes or more',
+                ].map((text, i) => (
+                  <View
+                    key={text}
+                    style={[
+                      row,
+                      {
+                        borderTopWidth: 1,
+                        borderColor: c.grid,
+                        paddingTop: 10,
+                      },
+                    ]}
+                  >
+                    <Text style={label}>{text}</Text>
+                    <Text style={subtitle}>+{[5, 3, 2, 1][i]}</Text>
+                  </View>
+                ))}
+              </View>
+              {button(
+                helpFrom === 'play' ? 'Back to puzzle' : 'Back to menu',
+                back,
+                true,
+              )}
+            </View>
+          )}{' '}
         </View>
       </ScrollView>
     </SafeAreaView>
