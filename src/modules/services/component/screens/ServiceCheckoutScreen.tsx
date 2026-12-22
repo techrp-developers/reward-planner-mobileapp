@@ -440,11 +440,12 @@ const serviceCheckoutQueryKey = (
   redeemCoins = 0,
   bookingRefs = '',
   bundleId?: number,
+  cartIdentity?: string,
 ) => {
   if (mode === 'buy_now') {
     return [...SERVICE_CHECKOUT_QUERY_KEY, 'buy-now', String(service_id ?? ''), String(variant_id ?? ''), String(bundleId ?? ''), redeemCoins, bookingRefs] as const;
   }
-  return [...SERVICE_CHECKOUT_QUERY_KEY, 'cart', redeemCoins] as const;
+  return [...SERVICE_CHECKOUT_QUERY_KEY, 'cart', cartIdentity, redeemCoins] as const;
 };
 
 /**
@@ -455,7 +456,7 @@ const serviceCheckoutQueryKey = (
 const checkoutTarget = (key: readonly unknown[]) =>
   key[SERVICE_CHECKOUT_QUERY_KEY.length] === 'buy-now'
     ? key.slice(0, SERVICE_CHECKOUT_QUERY_KEY.length + 4).join('|')
-    : key.slice(0, SERVICE_CHECKOUT_QUERY_KEY.length + 1).join('|');
+    : key.slice(0, SERVICE_CHECKOUT_QUERY_KEY.length + 2).join('|');
 
 /**
  * Unpaid orders placed in this app session, by checkout identity. Place Order has no
@@ -506,13 +507,14 @@ export default function ServiceCheckoutScreen({
     booking_refs,
   } = params;
   const mode = routeMode === 'buy_now' ? 'buy_now' : 'cart';
+  const cartIds = mode === 'cart' ? params.cart_item_ids : undefined;
   const bookingRefsKey = (booking_refs ?? (booking_ref ? [booking_ref] : [])).join(',');
 
   const { isAuthenticated, user } = useAuth();
   const alert = useAlert();
   // Identifies this checkout for the unresolved-order guard.
   const checkoutIdentity = mode === 'cart'
-    ? `cart:${user?.user_id ?? 0}`
+    ? `cart:${user?.user_id ?? 0}:${cartIds?.join(',') ?? 'all'}`
     : `bn:${user?.user_id ?? 0}:${service_id ?? ''}:${variant_id ?? ''}:${bundle_id ?? ''}:${bookingRefsKey}`;
   // Place Order got no response (network): the booking may exist. Never retry blindly.
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
@@ -568,8 +570,8 @@ export default function ServiceCheckoutScreen({
 
   // ── checkout/buy-now preview query ─────────────────────────────────────────
   const checkoutQueryKey = useMemo(
-    () => serviceCheckoutQueryKey(mode, service_id, variant_id, redeemCoinsForRequest, bookingRefsKey, bundle_id),
-    [bookingRefsKey, bundle_id, mode, redeemCoinsForRequest, service_id, variant_id],
+    () => serviceCheckoutQueryKey(mode, service_id, variant_id, redeemCoinsForRequest, bookingRefsKey, bundle_id, checkoutIdentity),
+    [checkoutIdentity, bookingRefsKey, bundle_id, mode, redeemCoinsForRequest, service_id, variant_id],
   );
 
   const {
@@ -598,7 +600,7 @@ export default function ServiceCheckoutScreen({
         }
         return Promise.resolve({ data: { items: [], summary: {} } });
       }
-      return getCheckoutPreview(redeemCoinsForRequest);
+      return getCheckoutPreview(redeemCoinsForRequest, cartIds);
     },
     enabled: isAuthenticated && (!embedded || active),
     staleTime: 30 * 1000,
@@ -712,7 +714,7 @@ export default function ServiceCheckoutScreen({
       return;
     }
     if (mode === 'cart') {
-      navigation.navigate('BookingDetails', { mode: 'cart', editLineId });
+      navigation.navigate('BookingDetails', { mode: 'cart', cart_item_ids: cartIds, editLineId });
     } else if (bundle_id) {
       navigation.navigate('BookingDetails', {
         mode: 'bundle',
@@ -723,7 +725,7 @@ export default function ServiceCheckoutScreen({
     } else if (service_id && variant_id) {
       navigation.navigate('BookingDetails', { mode: 'buy_now', serviceId: service_id, variantId: variant_id, editLineId });
     }
-  }, [bundle_id, embedded, mode, navigation, onEditDetails, routeSelectedItems, service_id, variant_id]);
+  }, [cartIds, bundle_id, embedded, mode, navigation, onEditDetails, routeSelectedItems, service_id, variant_id]);
 
   const addressLine = address
     ? [address.address1, address.city, address.state ?? address.state_name, address.zipcode]
@@ -854,7 +856,7 @@ export default function ServiceCheckoutScreen({
           expected_payable: expectedPayable,
         });
       } else {
-        orderRes = await placeCartOrder({ address_id, redeem_coins: redeemCoinsForRequest, expected_payable: expectedPayable });
+        orderRes = await placeCartOrder({ cart_item_ids: cartIds, address_id, redeem_coins: redeemCoinsForRequest, expected_payable: expectedPayable });
       }
 
       // Check for explicit API failure
@@ -907,6 +909,10 @@ export default function ServiceCheckoutScreen({
 
       __DEV__ && console.log("✅ Order created successfully:", { numeric_order_id, parent_order_id, mode });
 
+      if (mode === 'cart') {
+        void queryClient.invalidateQueries({ queryKey: ['service-booking'] , refetchType: 'none' });
+        void queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY, refetchType: 'none' });
+      }
       // Place Order consumed the drafts and froze the booking on the order.
       sentRefs.forEach(forgetBookingRefValue);
       await queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
@@ -1173,7 +1179,7 @@ export default function ServiceCheckoutScreen({
           alert.error?.("Error", err.message || "We couldn't place your booking. Please try again.");
       }
     }
-  }, [mode, service_id, variant_id, bundle_id, routeSelectedItems, address, navigation, placing, alert, items, queryClient, refetchCheckout, redeemCoinsForRequest, bookingProblem, openBookingDetails, bookingItems, summary.finalPayable, booking_ref, booking_refs, checkoutData, checkoutIdentity, isCheckoutFetching, isPreviewPlaceholder, payBlockReason, previewUpdatedAt, completePayment]);
+  }, [cartIds, mode, service_id, variant_id, bundle_id, routeSelectedItems, address, navigation, placing, alert, items, queryClient, refetchCheckout, redeemCoinsForRequest, bookingProblem, openBookingDetails, bookingItems, summary.finalPayable, booking_ref, booking_refs, checkoutData, checkoutIdentity, isCheckoutFetching, isPreviewPlaceholder, payBlockReason, previewUpdatedAt, completePayment]);
   const handleRemoveFromCheckout = useCallback(async (item: ServicePreviewItem) => {
     if (mode !== 'cart' || !item.id) return;
     if (removingId === item.id) return;
@@ -1202,8 +1208,12 @@ export default function ServiceCheckoutScreen({
       }
       // ✅ Invalidate both caches; active checkout query will refetch automatically.
       await queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
-      await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY });
-
+      if (cartIds) {
+        await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY, refetchType: 'none' });
+        navigation.navigate('CartScreen');
+      } else {
+        await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY });
+      }
     } catch {
       console.error("❌ Failed to remove item");
       // Revert optimistic state when backend removal fails.
@@ -1212,7 +1222,7 @@ export default function ServiceCheckoutScreen({
     } finally {
       setRemovingId(null);
     }
-  }, [mode, queryClient, removingId, alert]);
+  }, [mode, queryClient, removingId, alert, cartIds, navigation]);
 
   // ── loading skeleton ───────────────────────────────────────────────────────
   const isLoading =
@@ -1444,7 +1454,7 @@ export default function ServiceCheckoutScreen({
         label="Pay Now"
         loading={placing}
         // No pay while pricing loads, details are incomplete or the address is missing.
-        disabled={isCheckoutFetching || isPreviewPlaceholder || Boolean(bookingProblem) || Boolean(payBlockReason) || !address || summary.finalPayable === null}
+        disabled={Boolean(checkoutError) || isCheckoutFetching || isPreviewPlaceholder || Boolean(bookingProblem) || Boolean(payBlockReason) || !address || summary.finalPayable === null}
         onPress={handlePlaceOrder}
         bottomOffset={stickyCTA.bottomOffset}
         onLayout={stickyCTA.onCtaLayout}

@@ -48,6 +48,8 @@ export type HomeStackParamList = {
   SearchScreen: undefined;
     WishList: undefined;
   OrderStepUI: {
+    cart_item_ids?: number[];
+    use_rewards?: boolean;
     mode?: 'cart' | 'buy_now';
     product_id?: number;
     variant_id?: number;

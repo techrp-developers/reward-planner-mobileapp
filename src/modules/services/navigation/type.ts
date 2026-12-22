@@ -154,6 +154,7 @@ export type HomeStackParamList = {
       };
 
   ServiceCheckoutScreen: {
+    cart_item_ids?: number[];
     mode?: 'buy_now' | 'cart';
     service_id?: number;
     variant_id?: number;
@@ -169,7 +170,7 @@ export type HomeStackParamList = {
   /** Booking Details: who the service is for + the published booking form, per line. */
   BookingDetails:
     | { mode: 'buy_now'; serviceId: number; variantId: number; title?: string; editLineId?: string }
-    | { mode: 'cart'; editLineId?: string }
+    | { mode: 'cart'; cart_item_ids?: number[]; editLineId?: string }
     | { mode: 'bundle'; bundleId: number; selectedItems: number[]; editLineId?: string };
   /** Shown only after the server has verified payment. */
   BookingSuccess: {

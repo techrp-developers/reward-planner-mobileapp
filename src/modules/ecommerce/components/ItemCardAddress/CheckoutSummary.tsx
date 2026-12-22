@@ -13,6 +13,7 @@ import { useAppTheme } from '../../../../theme/ThemeContext'
 type Nav = NativeStackNavigationProp<HomeStackParamList>
 
 type Props = {
+  disabled?: boolean
   address?: any
   total: number
   count?: number
@@ -24,6 +25,7 @@ type Props = {
 }
 
 export default function CheckoutSummary({
+  disabled = false,
   total,
   earnText,
   onProceedToBuy,
@@ -55,7 +57,8 @@ export default function CheckoutSummary({
 
           <TouchableOpacity
             activeOpacity={0.9}
-            style={styles.button}
+            disabled={disabled}
+            style={[styles.button, disabled && { opacity: 0.45 }]}
             onPress={() => (onProceedToBuy ? onProceedToBuy() : navigation.navigate('OrderStepUI'))}
           >
             <Text style={styles.buttonText}>Proceed to Pay</Text>
