@@ -1,10 +1,13 @@
+import appI18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Modal,
-  SafeAreaView,
+  Platform,
+  KeyboardAvoidingView,
   ScrollView,
   Share,
   StatusBar,
@@ -15,10 +18,12 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import LinearGradient from "react-native-linear-gradient";
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AddressHeader from '../components/ItemCardAddress/AddressHeader';
 import { useAppTheme } from "../../../theme/ThemeContext";
+import BottomTabs, { TAB_BAR_HEIGHT, type TabKey } from "../../../bottombar/BottomTabs";
 
 import {
   addTodo,
@@ -31,10 +36,14 @@ import {
   deleteMultipleTodosApi,
 } from "../api/ProfileApi";
 import {
-  cancelTodoReminder,
-  ensureExactAlarmPermission,
-  scheduleTodoReminder,
-} from "../../../services/NotificationService";
+  canUseDeviceAlarms,
+  openTodoAlarmSettings,
+  syncTodoAlarmsSafely,
+} from "../../common/notifications/todoAlarms";
+import ReminderTimePicker, {
+  formatReminderParts,
+  parseReminderParts,
+} from "./ReminderTimePicker";
 
 type Todo = {
   id: string;
@@ -50,7 +59,7 @@ type Todo = {
   status?: string;
 };
 
-type TimeTarget = "start" | "end" | "reminder";
+type TimeTarget = "start" | "end";
 type FilterType = "ALL" | "TODAY" | "PENDING" | "COMPLETED";
 type DateItem = {
   dateKey: string;
@@ -59,13 +68,13 @@ type DateItem = {
   isToday?: boolean;
 };
 
-const PRIMARY = "#4F46E5";
-const PRIMARY_DARK = "#111827";
+const PRIMARY = "#292929";
+const PRIMARY_DARK = "#292929";
 
-const PINK_SOFT = "#EEF2FF";
-const PINK_BORDER = "#E5E7EB";
+const PINK_SOFT = "#F0F0F0";
+const PINK_BORDER = "#D4D4D4";
 
-const PAGE_BG = "#F8FAFC";
+const PAGE_BG = "#F5F5F5";
 const CARD_BG = "#FFFFFF";
 const TEXT_DARK = "#111111";
 const TEXT_MUTED = "#777777";
@@ -97,31 +106,13 @@ const getDayName = (date: Date) => {
   return date.toLocaleDateString("en-US", { weekday: "short" });
 };
 
-const buildTimeOptions = () => {
-  const options: string[] = [];
-
-  for (let hour = 0; hour <= 23; hour++) {
-    ["00", "10", "20", "30", "40", "50"].forEach(min => {
-      const date = new Date();
-      date.setHours(hour);
-      date.setMinutes(Number(min));
-
-      options.push(
-        date.toLocaleTimeString("en-US", {
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true,
-        })
-      );
-    });
-  }
-
-  return options;
-};
-
 const TodoListScreen = () => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
-  const route = useRoute<any>();
+  const insets = useSafeAreaInsets();
+  const handleFooterPress = useCallback((tab: TabKey) => {
+    if (tab === "Chat") navigation.navigate("Chat");
+  }, [navigation]);
   const { isDark, theme } = useAppTheme();
   const { width: windowWidth } = useWindowDimensions();
   const dateListRef = useRef<FlatList<DateItem>>(null);
@@ -151,6 +142,7 @@ const TodoListScreen = () => {
   const [alarmModalVisible, setAlarmModalVisible] = useState(false);
   const [timePickerVisible, setTimePickerVisible] = useState(false);
   const [timeTarget, setTimeTarget] = useState<TimeTarget>("start");
+  const [draftTime, setDraftTime] = useState("");
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [startTime, setStartTime] = useState("");
@@ -163,31 +155,27 @@ const TodoListScreen = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const timeOptions = useMemo(() => buildTimeOptions(), []);
   const themed = useMemo(
     () =>
       StyleSheet.create({
-        screen: { backgroundColor: isDark ? "#0B1120" : "#F6F5FA" },
+        screen: { backgroundColor: isDark ? "#09090B" : "#F5F5F5" },
         surface: {
-          backgroundColor: isDark ? "#1F2937" : CARD_BG,
-          borderColor: isDark ? "#374151" : "#E7E5EE",
+          backgroundColor: isDark ? "#18181B" : CARD_BG,
+          borderColor: isDark ? "#404040" : "#DDDDDD",
         },
         text: { color: theme.text },
-        accentText: { color: isDark ? "#FFFFFF" : "#111827" },
+        accentText: { color: isDark ? "#FFFFFF" : "#292929" },
         mutedText: { color: theme.secondaryText },
-        secondaryText: { color: isDark ? "#D1D5DB" : "#444444" },
-        completedSurface: { backgroundColor: isDark ? "#111827" : "#F3F3F3" },
+        secondaryText: { color: isDark ? "#D4D4D4" : "#444444" },
+        completedSurface: { backgroundColor: isDark ? "#292929" : "#F3F3F3" },
         overlay: { backgroundColor: isDark ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.15)" },
-        divider: { borderBottomColor: isDark ? "#374151" : "#EEEEEE" },
-        softButton: { backgroundColor: isDark ? "#374151" : "#F1EFF8" },
+        divider: { borderBottomColor: isDark ? "#404040" : "#EEEEEE" },
+        softButton: { backgroundColor: isDark ? "#404040" : "#F0F0F0" },
       }),
     [isDark, theme.secondaryText, theme.text],
   );
-  const placeholderColor = isDark ? "#9CA3AF" : TEXT_MUTED;
-  const accentColor = isDark ? "#FFFFFF" : "#111827";
-  const headerColors = isDark
-    ? ["#18181B", "#27233A", "#4338CA"]
-    : ["#111827", "#312E81", "#4F46E5"];
+  const placeholderColor = isDark ? "#A3A3A3" : TEXT_MUTED;
+  const accentColor = isDark ? "#FFFFFF" : "#292929";
 
   const normalizeTodos = useCallback((apiTodos: any[]): Todo[] => {
     return (apiTodos || []).map(item => ({
@@ -222,17 +210,14 @@ const TodoListScreen = () => {
 
       const res = await fetchTodosByDate(createdBy, dateForApi, apiFilter);
 
-      const normalizedTodos = normalizeTodos(res?.data || []);
-      setTodos(normalizedTodos);
-      return normalizedTodos;
+      setTodos(normalizeTodos(res?.data || []));
     } catch (error: any) {
       Alert.alert(
-        "Todo",
+        appI18n.t('common:todo'),
         error?.response?.data?.message ||
           error?.message ||
           "Failed to load todos"
       );
-      return [];
     } finally {
       setLoading(false);
     }
@@ -241,19 +226,6 @@ const TodoListScreen = () => {
   useEffect(() => {
     fetchTodos();
   }, [fetchTodos]);
-
-  useEffect(() => {
-    const referenceId = String(
-      route.params?.referenceId || route.params?.reference_id || ""
-    ).trim();
-
-    if (!referenceId) return;
-
-    const matchedTodo = todos.find(todo => todo.id === referenceId);
-    if (matchedTodo) {
-      setSelectedTodoId(matchedTodo.id);
-    }
-  }, [route.params, todos]);
 
   const pastDates = useMemo(() => {
     const arr = [];
@@ -350,82 +322,6 @@ const TodoListScreen = () => {
     setShowCheckbox(false);
   };
 
-  const showAlarmPermissionPrompt = useCallback(() => {
-    Alert.alert(
-      "Allow exact alarms",
-      "Task save ho gaya, lekin exact-time alarm ke liye Android Alarms & reminders permission allow karna hoga.",
-      [
-        { text: "Later" },
-        {
-          text: "Open Settings",
-          onPress: () => {
-            ensureExactAlarmPermission();
-          },
-        },
-      ]
-    );
-  }, []);
-
-  const syncLocalTodoAlarm = useCallback(
-    async (todo: Todo | undefined, reminderOverride?: string | null) => {
-      if (!todo) return;
-
-      const reminderValue = (reminderOverride ?? todo.reminder ?? "").trim();
-
-      if (!reminderValue) {
-        await cancelTodoReminder(todo.id);
-        return;
-      }
-
-      const result = await scheduleTodoReminder({
-        todoId: todo.id,
-        title: todo.title,
-        subtitle: todo.subtitle,
-        taskDate: todo.date,
-        reminderTime: reminderValue,
-        referenceId: todo.id,
-      });
-
-      if (!result.scheduled && "reason" in result) {
-        const reason = result.reason;
-
-        if (reason === "missing_alarm_permission") {
-          showAlarmPermissionPrompt();
-        } else if (reason === "past_datetime") {
-          Alert.alert(
-            "Reminder not scheduled",
-            "Reminder time past mein hai, isliye local exact alarm schedule nahin hua."
-          );
-        } else if (reason === "invalid_datetime") {
-          Alert.alert(
-            "Invalid reminder time",
-            "Reminder time `10:30 AM` format mein save karein."
-          );
-        }
-      }
-    },
-    [showAlarmPermissionPrompt]
-  );
-
-  const findSavedTodo = useCallback(
-    (items: Todo[], payload: {
-      task_date: string;
-      start_time: string;
-      end_time: string;
-      title: string;
-      subtitle: string;
-    }) => {
-      return items.find(todo =>
-        todo.date === payload.task_date &&
-        todo.startTime === payload.start_time &&
-        todo.endTime === payload.end_time &&
-        todo.title === payload.title &&
-        (todo.subtitle || "") === (payload.subtitle || "")
-      );
-    },
-    []
-  );
-
   const applyFilter = (type: FilterType) => {
     setFilterType(type);
 
@@ -465,20 +361,36 @@ const TodoListScreen = () => {
     setModalVisible(true);
   };
 
+  // Device alarms can't ring without notification + exact-alarm access, so
+  // offer the settings screen instead of silently falling back to push only.
+  const warnIfAlarmsBlocked = (deviceAlarm: boolean, hasReminder: boolean) => {
+    if (Platform.OS !== "android" || deviceAlarm || !hasReminder) return;
+
+    Alert.alert(
+      "Allow alarms",
+      "Allow notifications and \"Alarms & reminders\" so this reminder rings on your phone. You'll still get a push notification until then.",
+      [
+        { text: "Not now", style: "cancel" },
+        { text: "Open settings", onPress: () => { openTodoAlarmSettings().catch(() => {}); } },
+      ]
+    );
+  };
+
   const saveTodo = async () => {
     try {
       if (!title.trim()) {
-        Alert.alert("Todo", "Please enter task title");
+        Alert.alert(translateUi('common:todo'), "Please enter task title");
         return;
       }
 
       if (!startTime || !endTime) {
-        Alert.alert("Todo", "Please select start and end time");
+        Alert.alert(translateUi('common:todo'), "Please select start and end time");
         return;
       }
 
       setSaving(true);
 
+      const deviceAlarm = reminderTime ? await canUseDeviceAlarms() : false;
       const payload = {
         created_by: createdBy,
         task_date: selectedDate,
@@ -487,6 +399,7 @@ const TodoListScreen = () => {
         title: title.trim(),
         subtitle: subtitle.trim(),
         reminder_time: reminderTime || null,
+        device_alarm: deviceAlarm,
       };
 
       if (editingId) {
@@ -497,15 +410,12 @@ const TodoListScreen = () => {
 
       setModalVisible(false);
       resetSelection();
-      const refreshedTodos = await fetchTodos();
-      const savedTodo = editingId
-        ? refreshedTodos.find(todo => todo.id === editingId)
-        : findSavedTodo(refreshedTodos, payload);
-
-      await syncLocalTodoAlarm(savedTodo, payload.reminder_time);
+      await fetchTodos();
+      syncTodoAlarmsSafely();
+      warnIfAlarmsBlocked(deviceAlarm, Boolean(reminderTime));
     } catch (error: any) {
       Alert.alert(
-        "Todo",
+        translateUi('common:todo'),
         error?.response?.data?.message ||
           error?.message ||
           "Failed to save todo"
@@ -519,19 +429,19 @@ const TodoListScreen = () => {
     if (!selectedTodo) return;
 
     Alert.alert("Delete Task", "Are you sure you want to delete this task?", [
-      { text: "Cancel" },
+      { text: translateUi('common:cancel') },
       {
-        text: "Delete",
+        text: translateUi('common:delete'),
         style: "destructive",
         onPress: async () => {
           try {
-            await cancelTodoReminder(selectedTodo.id);
             await deleteTodoApi(selectedTodo.id, createdBy);
             resetSelection();
             await fetchTodos();
+            syncTodoAlarmsSafely();
           } catch (error: any) {
             Alert.alert(
-              "Todo",
+              translateUi('common:todo'),
               error?.response?.data?.message ||
                 error?.message ||
                 "Failed to delete todo"
@@ -546,19 +456,19 @@ const TodoListScreen = () => {
     if (selectedTodoIds.length === 0) return;
 
     Alert.alert("Delete Tasks", "Delete all selected tasks?", [
-      { text: "Cancel" },
+      { text: translateUi('common:cancel') },
       {
-        text: "Delete",
+        text: translateUi('common:delete'),
         style: "destructive",
         onPress: async () => {
           try {
-            await Promise.all(selectedTodoIds.map(id => cancelTodoReminder(id)));
             await deleteMultipleTodosApi(selectedTodoIds, createdBy);
             resetSelection();
             await fetchTodos();
+            syncTodoAlarmsSafely();
           } catch (error: any) {
             Alert.alert(
-              "Todo",
+              translateUi('common:todo'),
               error?.response?.data?.message ||
                 error?.message ||
                 "Failed to delete selected todos"
@@ -591,13 +501,13 @@ const TodoListScreen = () => {
     if (!selectedTodo) return;
 
     try {
-      await cancelTodoReminder(selectedTodo.id);
       await completeTodoApi(selectedTodo.id, createdBy);
       resetSelection();
       await fetchTodos();
+      syncTodoAlarmsSafely();
     } catch (error: any) {
       Alert.alert(
-        "Todo",
+        translateUi('common:todo'),
         error?.response?.data?.message ||
           error?.message ||
           "Failed to complete todo"
@@ -609,13 +519,13 @@ const TodoListScreen = () => {
     if (selectedTodoIds.length === 0) return;
 
     try {
-      await Promise.all(selectedTodoIds.map(id => cancelTodoReminder(id)));
       await completeMultipleTodosApi(selectedTodoIds, createdBy);
       resetSelection();
       await fetchTodos();
+      syncTodoAlarmsSafely();
     } catch (error: any) {
       Alert.alert(
-        "Todo",
+        translateUi('common:todo'),
         error?.response?.data?.message ||
           error?.message ||
           "Failed to complete selected todos"
@@ -648,7 +558,9 @@ const TodoListScreen = () => {
       return;
     }
 
-    setReminderTime(selectedTodo.reminder || "");
+    // Start from the saved reminder, or a few minutes from now, so the
+    // dropdowns always hold a complete time.
+    setReminderTime(formatReminderParts(parseReminderParts(selectedTodo.reminder)));
     setAlarmModalVisible(true);
   };
 
@@ -656,17 +568,19 @@ const TodoListScreen = () => {
     if (!selectedTodo) return;
 
     try {
+      const deviceAlarm = reminderTime ? await canUseDeviceAlarms() : false;
+
       await updateTodoReminder(
         selectedTodo.id,
         createdBy,
-        reminderTime.trim()
+        reminderTime || "No reminder time",
+        deviceAlarm
       );
 
       setAlarmModalVisible(false);
-      const refreshedTodos = await fetchTodos();
-      const updatedTodo = refreshedTodos.find(todo => todo.id === selectedTodo.id);
-
-      await syncLocalTodoAlarm(updatedTodo, reminderTime);
+      await fetchTodos();
+      syncTodoAlarmsSafely();
+      warnIfAlarmsBlocked(deviceAlarm, Boolean(reminderTime));
     } catch (error: any) {
       Alert.alert(
         "Reminder",
@@ -679,16 +593,15 @@ const TodoListScreen = () => {
 
   const openTimePicker = (target: TimeTarget) => {
     setTimeTarget(target);
+    setDraftTime(formatReminderParts(parseReminderParts(target === "start" ? startTime : endTime), true));
     setTimePickerVisible(true);
   };
 
   const selectTime = (value: string) => {
     if (timeTarget === "start") {
       setStartTime(value);
-    } else if (timeTarget === "end") {
-      setEndTime(value);
     } else {
-      setReminderTime(value);
+      setEndTime(value);
     }
 
     setTimePickerVisible(false);
@@ -760,56 +673,34 @@ const TodoListScreen = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, themed.screen]}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor={headerColors[0]}
+    <View style={[styles.safeArea, themed.screen]}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#202020" : "#F1F1F1"} />
+      <AddressHeader
+        title={translateUi('common:todo')}
+        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Dashboard"))}
       />
-
-      <LinearGradient
-        colors={headerColors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.header}
-      >
+      <View style={styles.header}>
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => setMenuVisible(true)}>
-            <MaterialCommunityIcons name="view-grid" size={20} color="#fff" />
-          </TouchableOpacity>
-
-          <Text style={styles.headerDate}>{formatHeaderDate(selectedDate)}</Text>
-
+          <Text style={[styles.headerDate, themed.text]}>{formatHeaderDate(selectedDate)}</Text>
           <View style={styles.headerActions}>
-            <TouchableOpacity
-              style={styles.headerActionBtn}
-              onPress={() => navigation.navigate("Dashboard")}
-            >
-              <MaterialCommunityIcons name="home" size={21} color="#fff" />
+            <TouchableOpacity accessibilityLabel="Filter tasks" style={[styles.headerActionBtn, themed.surface]} onPress={() => setMenuVisible(true)}>
+              <MaterialCommunityIcons name="filter-variant" size={20} color={accentColor} />
             </TouchableOpacity>
-
-            <TouchableOpacity style={styles.headerActionBtn} onPress={openAlarmModal}>
-              <MaterialCommunityIcons name="alarm" size={22} color="#fff" />
+            <TouchableOpacity accessibilityLabel="Set reminder" style={[styles.headerActionBtn, themed.surface]} onPress={openAlarmModal}>
+              <MaterialCommunityIcons name="alarm" size={22} color={accentColor} />
             </TouchableOpacity>
           </View>
         </View>
-
         <View style={styles.todayRow}>
           <View>
-            <Text style={styles.todayText}>
-              {filterType === "TODAY"
-                ? "Today"
-                : selectedDate === todayKey
-                ? "Today"
-                : "Tasks"}
-            </Text>
-            <Text style={styles.taskCount}>{filteredTodos.length} Tasks</Text>
+            <Text style={[styles.todayText, themed.text]}>{selectedDate === todayKey ? "Today" : "Tasks"}</Text>
+            <Text style={[styles.taskCount, themed.mutedText]}>{filteredTodos.length} Tasks</Text>
           </View>
-
           <TouchableOpacity style={styles.addButton} onPress={openAddModal}>
-            <Text style={styles.addButtonText}>Add New</Text>
+            <Text style={styles.addButtonText}>+ Add New</Text>
           </TouchableOpacity>
         </View>
-      </LinearGradient>
+      </View>
 
       <View style={[styles.body, themed.screen]}>
         <View style={styles.dateStripWrapper}>
@@ -840,19 +731,19 @@ const TodoListScreen = () => {
         {selectedTodo && !showCheckbox && !selectedTodo.completed && (
           <View style={[styles.actionBar, themed.surface]}>
             <TouchableOpacity onPress={openEditModal}>
-              <Text style={[styles.actionText, themed.accentText]}>Edit</Text>
+              <Text style={[styles.actionText, themed.accentText]}>{translateUi('common:edit')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={shareTodo}>
-              <Text style={[styles.actionText, themed.accentText]}>Share</Text>
+              <Text style={[styles.actionText, themed.accentText]}>{translateUi('common:share')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleDeleteTodo}>
-              <Text style={styles.deleteText}>Delete</Text>
+              <Text style={styles.deleteText}>{translateUi('common:delete')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleCompleteTodo}>
-              <Text style={styles.completeText}>Done</Text>
+              <Text style={[styles.completeText, themed.accentText]}>{translateUi('common:done')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -860,15 +751,15 @@ const TodoListScreen = () => {
         {showCheckbox && selectedTodoIds.length > 0 && (
           <View style={[styles.actionBar, themed.surface]}>
             <TouchableOpacity onPress={shareSelectedTodos}>
-              <Text style={[styles.actionText, themed.accentText]}>Share</Text>
+              <Text style={[styles.actionText, themed.accentText]}>{translateUi('common:share')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleDeleteSelectedTodos}>
-              <Text style={styles.deleteText}>Delete</Text>
+              <Text style={styles.deleteText}>{translateUi('common:delete')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleCompleteSelectedTodos}>
-              <Text style={styles.completeText}>Done</Text>
+              <Text style={styles.completeText}>{translateUi('common:done')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -912,7 +803,7 @@ const TodoListScreen = () => {
           </View>
         )}
 
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: TAB_BAR_HEIGHT }}>
           {filteredTodos.map(todo => {
             const active = selectedTodoId === todo.id;
             const isChecked = selectedTodoIds.includes(todo.id);
@@ -973,7 +864,7 @@ const TodoListScreen = () => {
                   </Text>
 
                   {todo.reminder ? (
-                    <Text style={[styles.reminderText, themed.accentText]}>
+                    <Text style={[styles.reminderText, themed.accentText, active && !showCheckbox && styles.selectedTaskText]}>
                       Alarm: {todo.reminder}
                     </Text>
                   ) : null}
@@ -981,7 +872,7 @@ const TodoListScreen = () => {
 
                 {showCheckbox && (
                   <View
-                    style={[styles.checkbox, isChecked && styles.checkedBox]}
+                    style={[styles.checkbox, { borderColor: accentColor }, isChecked && styles.checkedBox]}
                   >
                     {isChecked && (
                       <MaterialCommunityIcons
@@ -998,13 +889,13 @@ const TodoListScreen = () => {
         </ScrollView>
       </View>
 
-      <Modal visible={menuVisible} transparent animationType="fade">
+      <Modal visible={menuVisible} transparent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
         <TouchableOpacity
           style={[styles.menuOverlay, themed.overlay]}
           activeOpacity={1}
           onPress={() => setMenuVisible(false)}
         >
-          <View style={[styles.menuBox, themed.surface]}>
+          <View style={[styles.menuBox, themed.surface, { top: insets.top + 64, left: undefined, right: 16 }]}>
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => applyFilter("ALL")}
@@ -1056,30 +947,12 @@ const TodoListScreen = () => {
         </TouchableOpacity>
       </Modal>
 
-      <Modal visible={modalVisible} transparent animationType="slide">
+      <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
         <View style={[styles.createTaskModal, themed.screen]}>
-          <SafeAreaView style={[styles.createTaskContainer, themed.screen]}>
-            <View style={[styles.createTaskHeader, themed.surface]}>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <MaterialCommunityIcons
-                  name="arrow-left"
-                  size={22}
-                  color={theme.text}
-                />
-              </TouchableOpacity>
-
-              <Text style={[styles.createTaskTitle, themed.text]}>
-                {editingId ? "Edit Task" : "Create Task"}
-              </Text>
-
-              <MaterialCommunityIcons
-                name="calendar-clock"
-                size={22}
-                color={theme.text}
-              />
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
+          <View style={[styles.createTaskContainer, themed.screen]}>
+            <AddressHeader title={editingId ? "Edit Task" : "Create Task"} onBack={() => setModalVisible(false)} />
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}>
               <View style={[styles.calendarBox, themed.surface]}>
                 <View style={styles.calendarHeader}>
                   <TouchableOpacity onPress={() => changeCalendarMonth("prev")}>
@@ -1128,7 +1001,7 @@ const TodoListScreen = () => {
                         onPress={() => setSelectedDate(dateKey)}
                         style={[
                           styles.calendarDateCell,
-                          isToday && !active && styles.calendarTodayCell,
+                          isToday && !active && [styles.calendarTodayCell, themed.softButton],
                           active && styles.calendarDateActive,
                         ]}
                       >
@@ -1210,69 +1083,60 @@ const TodoListScreen = () => {
                 )}
               </TouchableOpacity>
             </ScrollView>
-          </SafeAreaView>
+            </KeyboardAvoidingView>
+          </View>
         </View>
       </Modal>
 
-      <Modal visible={timePickerVisible} transparent animationType="fade">
+      <Modal visible={timePickerVisible} transparent animationType="fade" onRequestClose={() => setTimePickerVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.timePickerModal, themed.surface]}>
             <Text style={[styles.modalTitle, themed.text]}>
               Select {timeTarget === "start" ? "Start" : "End"} Time
             </Text>
 
-            <ScrollView style={styles.timeList}>
-              {timeOptions.map(item => (
-                <TouchableOpacity
-                  key={item}
-                  style={[styles.timeOption, themed.divider]}
-                  onPress={() => selectTime(item)}
-                >
-                  <Text style={[styles.timeOptionText, themed.text]}>{item}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <ReminderTimePicker
+              value={draftTime}
+              onChange={setDraftTime}
+              isDark={isDark}
+              textColor={theme.text}
+              showSeconds
+              previewLabel={timeTarget === "start" ? "Starts at" : "Ends at"}
+            />
 
-            <TouchableOpacity
-              style={[styles.cancelFullButton, themed.softButton]}
-              onPress={() => setTimePickerVisible(false)}
-            >
-              <Text style={[styles.cancelText, themed.text]}>Cancel</Text>
-            </TouchableOpacity>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setTimePickerVisible(false)}
+              >
+                <Text style={[styles.cancelText, themed.text]}>{translateUi('common:cancel')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.saveBtn} onPress={() => selectTime(draftTime)}>
+                <Text style={styles.saveText}>Set Time</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
 
-      <Modal visible={alarmModalVisible} transparent animationType="fade">
+      <Modal visible={alarmModalVisible} transparent animationType="fade" onRequestClose={() => setAlarmModalVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, themed.surface]}>
             <Text style={[styles.modalTitle, themed.text]}>Set Alarm Reminder</Text>
 
-            <TouchableOpacity
-              style={[styles.input, themed.surface, styles.timePickerTrigger]}
-              onPress={() => openTimePicker("reminder")}
-            >
-              <Text
-                style={[
-                  styles.timePickerTriggerText,
-                  { color: reminderTime ? theme.text : placeholderColor },
-                ]}
-              >
-                {reminderTime || "Select reminder time"}
-              </Text>
-              <MaterialCommunityIcons
-                name="clock-outline"
-                size={20}
-                color={theme.text}
-              />
-            </TouchableOpacity>
+            <ReminderTimePicker
+              value={reminderTime}
+              onChange={setReminderTime}
+              isDark={isDark}
+              textColor={theme.text}
+            />
 
             <View style={styles.modalActions}>
               <TouchableOpacity
                 style={styles.cancelBtn}
                 onPress={() => setAlarmModalVisible(false)}
               >
-                <Text style={[styles.cancelText, themed.text]}>Cancel</Text>
+                <Text style={[styles.cancelText, themed.text]}>{translateUi('common:cancel')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.saveBtn} onPress={saveReminder}>
@@ -1282,7 +1146,14 @@ const TodoListScreen = () => {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+
+      <BottomTabs
+        isDashboard
+        activeTabKey="Notes"
+        onTabPress={handleFooterPress}
+        onCenterPress={() => navigation.navigate("Dashboard")}
+      />
+    </View>
   );
 };
 
@@ -1295,30 +1166,15 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    height: 215,
-    backgroundColor: PRIMARY,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-    borderBottomLeftRadius: 34,
-    borderBottomRightRadius: 34,
-
-    shadowColor: PRIMARY_DARK,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 7,
-
-    overflow: "hidden",
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
 
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 30,
+    marginTop: 0,
   },
 
   headerDate: {
@@ -1332,9 +1188,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerActionBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.14)",
@@ -1343,7 +1199,7 @@ const styles = StyleSheet.create({
   },
 
   todayRow: {
-    marginTop: 42,
+    marginTop: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1351,21 +1207,21 @@ const styles = StyleSheet.create({
 
   todayText: {
     color: "#fff",
-    fontSize: 27,
-    fontWeight: "500",
+    fontSize: 17,
+    fontWeight: "700",
   },
 
   taskCount: {
-    color: "#F6EAFE",
-    fontSize: 11,
+    color: "#737373",
+    fontSize: 13,
     marginTop: 2,
   },
 
   addButton: {
-    backgroundColor: "#F8F2FC",
+    backgroundColor: "#292929",
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingVertical: 12,
+    borderRadius: 999,
     shadowColor: PRIMARY_DARK,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.16,
@@ -1374,7 +1230,7 @@ const styles = StyleSheet.create({
   },
 
   addButtonText: {
-    color: "#111827",
+    color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 13,
   },
@@ -1389,7 +1245,7 @@ const styles = StyleSheet.create({
   },
 
   dateStripWrapper: {
-    marginTop: -18,
+    marginTop: 0,
     marginBottom: 10,
     zIndex: 10,
   },
@@ -1445,7 +1301,7 @@ const styles = StyleSheet.create({
 
   dateDay: {
     color: "#555",
-    fontSize: 11,
+    fontSize: 13,
     marginTop: 2,
   },
 
@@ -1473,19 +1329,19 @@ const styles = StyleSheet.create({
   actionText: {
     color: PRIMARY,
     fontWeight: "700",
-    fontSize: 12,
+    fontSize: 13,
   },
 
   deleteText: {
     color: "#DC2626",
     fontWeight: "700",
-    fontSize: 12,
+    fontSize: 13,
   },
 
   completeText: {
-    color: "#16A34A",
+    color: "#595959",
     fontWeight: "700",
-    fontSize: 12,
+    fontSize: 13,
   },
 
   myTaskHeader: {
@@ -1498,7 +1354,7 @@ const styles = StyleSheet.create({
   },
 
   myTaskTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "700",
     color: TEXT_DARK,
   },
@@ -1519,7 +1375,7 @@ const styles = StyleSheet.create({
 
   loadingText: {
     color: TEXT_MUTED,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "500",
   },
 
@@ -1537,7 +1393,7 @@ const styles = StyleSheet.create({
   },
 
   emptyText: {
-    fontSize: 12,
+    fontSize: 13,
     color: TEXT_MUTED,
     marginTop: 4,
   },
@@ -1580,7 +1436,7 @@ const styles = StyleSheet.create({
   },
 
   taskTime: {
-    fontSize: 10,
+    fontSize: 13,
     color: "#333",
   },
 
@@ -1595,13 +1451,13 @@ const styles = StyleSheet.create({
   },
 
   taskSubtitle: {
-    fontSize: 10,
+    fontSize: 13,
     color: "#444",
     marginTop: 3,
   },
 
   reminderText: {
-    fontSize: 9,
+    fontSize: 13,
     color: PRIMARY,
     marginTop: 3,
     fontWeight: "700",
@@ -1677,23 +1533,6 @@ const styles = StyleSheet.create({
     backgroundColor: PAGE_BG,
   },
 
-  createTaskHeader: {
-    height: 54,
-    backgroundColor: CARD_BG,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: PINK_BORDER,
-  },
-
-  createTaskTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: TEXT_DARK,
-  },
-
   calendarBox: {
     marginHorizontal: 12,
     marginTop: 12,
@@ -1733,7 +1572,7 @@ const styles = StyleSheet.create({
   weekText: {
     width: "14.2%",
     textAlign: "center",
-    fontSize: 10,
+    fontSize: 13,
     color: TEXT_MUTED,
   },
 
@@ -1762,7 +1601,7 @@ const styles = StyleSheet.create({
   },
 
   calendarDateText: {
-    fontSize: 11,
+    fontSize: 13,
     color: TEXT_DARK,
   },
 
@@ -1787,7 +1626,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
     height: 44,
-    fontSize: 12,
+    fontSize: 13,
     color: TEXT_DARK,
     backgroundColor: CARD_BG,
   },
@@ -1801,7 +1640,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 10,
     height: 80,
-    fontSize: 12,
+    fontSize: 13,
     color: TEXT_DARK,
     textAlignVertical: "top",
     backgroundColor: CARD_BG,
@@ -1829,7 +1668,7 @@ const styles = StyleSheet.create({
 
   timePickerText: {
     color: TEXT_DARK,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
   },
 
@@ -1839,7 +1678,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     height: 46,
     backgroundColor: PRIMARY,
-    borderRadius: 14,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: PRIMARY,
@@ -1887,57 +1726,10 @@ const styles = StyleSheet.create({
   },
 
   modalTitle: {
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: "700",
     marginBottom: 14,
     color: TEXT_DARK,
-  },
-
-  timeList: {
-    maxHeight: 350,
-  },
-
-  timeOption: {
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#EEE",
-  },
-
-  timeOptionText: {
-    fontSize: 15,
-    color: TEXT_DARK,
-  },
-
-  cancelFullButton: {
-    marginTop: 12,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: PINK_SOFT,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  input: {
-    backgroundColor: CARD_BG,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 12,
-    color: TEXT_DARK,
-    borderWidth: 1,
-    borderColor: PINK_BORDER,
-  },
-
-  timePickerTrigger: {
-    minHeight: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-
-  timePickerTriggerText: {
-    fontSize: 15,
-    flex: 1,
   },
 
   modalActions: {
@@ -1960,7 +1752,7 @@ const styles = StyleSheet.create({
     backgroundColor: PRIMARY,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    borderRadius: 12,
+    borderRadius: 999,
   },
 
   saveText: {

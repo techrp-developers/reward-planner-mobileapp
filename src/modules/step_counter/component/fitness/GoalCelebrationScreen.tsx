@@ -16,18 +16,15 @@ import type { FitnessStackParamList } from "../../navigation/RewardHomeStack";
 import type { GoalSyncData, UnlockedAchievement } from "../../api/Stepsapi";
 
 // ─── SVG Imports ─────────────────────────────────────────────────────────────
-import Walking_Enthusiast from "../../assets/StepCount/Walking_Enthusiast.svg";
-import Streak_Keeper from "../../assets/StepCount/Streak_Keeper.svg";
-import Trailblazer from "../../assets/StepCount/Trailblazer.svg";
-import Sunrise_Strider from "../../assets/StepCount/Sunrise_Strider.svg";
-
-import icon_Walking_Enthusiast from "../../assets/StepCount/Achivement_icon(2).svg";
-import icon_Streak_Keeper from "../../assets/StepCount/Achivement_icon(3).svg";
-import icon_Trailblazer from "../../assets/StepCount/Achivement_icon(4).svg";
-import icon_Sunrise_Strider from "../../assets/StepCount/Achivement_icon(1).svg";
+import { achievementArtwork } from "./achievementArtwork";
+import i18n from "../../../../i18n";
+import { translateSourceText } from "../../../../i18n/sourceText";
+import { Trans } from "react-i18next";
+import { formatNumber } from "../../../../i18n/format";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-export type AchievementCategory = "walking" | "streak" | "trail" | "sunrise";
+export type AchievementCategory = keyof typeof achievementArtwork;
 
 // Dashboard renders this as a bare overlay (response + onDismiss) instead of
 // navigating to it as a registered screen, so route/navigation are never
@@ -55,32 +52,28 @@ const ACHIEVEMENT_CONFIG: Record<
   }
 > = {
   walking: {
-    BadgeSvg: Walking_Enthusiast,
-    IconSvg: icon_Walking_Enthusiast,
+    ...achievementArtwork.walking,
     label: "WALKING ENTHUSIAST",
     gradient: ["#C4A8F8", "#9B6FF5"],
     headline: "Great pace! You logged amazing steps today",
     subtext: (steps) => `You've walked ${steps.toLocaleString()} steps.`,
   },
   streak: {
-    BadgeSvg: Streak_Keeper,
-    IconSvg: icon_Streak_Keeper,
+    ...achievementArtwork.streak,
     label: "STREAK KEEPER",
     gradient: ["#FFD57A", "#FFA73B"],
     headline: "Your {streak}-day streak has been successfully completed",
     subtext: () => "",
   },
   trail: {
-    BadgeSvg: Trailblazer,
-    IconSvg: icon_Trailblazer,
+    ...achievementArtwork.trail,
     label: "TRAILBLAZER",
     gradient: ["#FF8ED4", "#FF4FB8"],
     headline: "Awesome walk! You explored new ground today",
     subtext: (steps) => `You've walked ${steps.toLocaleString()} steps.`,
   },
   sunrise: {
-    BadgeSvg: Sunrise_Strider,
-    IconSvg: icon_Sunrise_Strider,
+    ...achievementArtwork.sunrise,
     label: "SUNRISE STRIDER",
     gradient: ["#BFEF5E", "#7BC720"],
     headline: "Early mover! You kicked off the day with strong steps",
@@ -231,6 +224,7 @@ const BlastParticle: React.FC<{ angle: number; delay: number; color: string }> =
 
 // ─── Ring Pulse ───────────────────────────────────────────────────────────────
 const RingPulse: React.FC = () => {
+  const { styles } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
   const scaleRef   = useRef(new Animated.Value(0.5));
   const opacityRef = useRef(new Animated.Value(0.8));
 
@@ -263,7 +257,9 @@ const RingPulse: React.FC = () => {
 };
 
 // ─── Blast Effect ─────────────────────────────────────────────────────────────
-const BlastEffect: React.FC = () => (
+const BlastEffect: React.FC = () => {
+  const { styles } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
+  return (
   <View style={styles.blastContainer} pointerEvents="none">
     {Array.from({ length: BLAST_COUNT }).map((_, i) => (
       <BlastParticle
@@ -274,13 +270,15 @@ const BlastEffect: React.FC = () => (
       />
     ))}
   </View>
-);
+  );
+};
 
 // ─── Stats Row ────────────────────────────────────────────────────────────────
 const StatsRow: React.FC<{ summary: NonNullable<GoalSyncData["overallSummary"]> }> = ({ summary }) => {
+  const { styles } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
   const stats = [
     { icon: "👣", label: "Steps",    value: summary.steps.toLocaleString() },
-    { icon: "🔥", label: "Calories", value: `${summary.calories}` },
+    { icon: "🔥", label: i18n.t("stepCounter:r2.calories"), value: `${summary.calories}` },
     { icon: "📍", label: "Distance", value: `${summary.distance_km} km` },
     { icon: "⏱️", label: "Active",   value: `${summary.active_minutes} min` },
   ];
@@ -308,6 +306,7 @@ const AchievementCard: React.FC<{
   fadeAnim: Animated.Value;
   showBlast: boolean;
 }> = ({ response, achievementIndex, onNext, isLast, scaleAnim, fadeAnim, showBlast }) => {
+  const { styles } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
   const category    = detectCategory(response, achievementIndex);
   const config      = ACHIEVEMENT_CONFIG[category];
   const achievement = response.unlockedAchievements?.[achievementIndex];
@@ -316,8 +315,8 @@ const AchievementCard: React.FC<{
 
   const headline =
     category === "streak"
-      ? config.headline.replace("{streak}", String(response.currentStreak ?? 0))
-      : config.headline;
+      ? translateSourceText("stepCounter", config.headline).replace("{streak}", String(response.currentStreak ?? 0))
+      : translateSourceText("stepCounter", config.headline);
 
   const { BadgeSvg } = config;
 
@@ -327,7 +326,7 @@ const AchievementCard: React.FC<{
     >
       <View style={styles.cardHeader}>
         <View style={styles.headerDividerLeft} />
-        <Text style={styles.categoryLabel}>{config.label}</Text>
+        <Text style={styles.categoryLabel}>{translateSourceText("stepCounter", config.label)}</Text>
         <View style={styles.headerDividerRight} />
       </View>
 
@@ -347,7 +346,9 @@ const AchievementCard: React.FC<{
         <RingPulse />
         <BadgeSvg width={190} height={210} />
         <View style={styles.badgeOverlay}>
-          <Text style={styles.badgeValue}>{badgeValue}</Text>
+          <Text style={styles.badgeValue} numberOfLines={1} adjustsFontSizeToFit>
+            {badgeValue || (steps > 0 ? formatNumber(steps) : "✓")}
+          </Text>
         </View>
       </View>
 
@@ -356,8 +357,7 @@ const AchievementCard: React.FC<{
       {response.overallSummary ? (
         config.subtext(steps) !== "" && (
           <Text style={styles.subtext}>
-            You've walked{" "}
-            <Text style={styles.subtextHighlight}>{steps.toLocaleString()} steps.</Text>
+            <Trans i18nKey="stepCounter:r2.youWalked" values={{ steps: formatNumber(steps) }} components={{ b: <Text style={styles.subtextHighlight} /> }} />
           </Text>
         )
       ) : achievement?.description ? (
@@ -377,7 +377,7 @@ const AchievementCard: React.FC<{
       {response.overallSummary && <StatsRow summary={response.overallSummary} />}
 
       <TouchableOpacity style={styles.ctaBtn} onPress={onNext} activeOpacity={0.85}>
-        <Text style={styles.ctaBtnText}>{isLast ? "Awesome! 🎉" : "Next Achievement →"}</Text>
+        <Text style={styles.ctaBtnText}>{isLast ? i18n.t("stepCounter:r2.awesome") : i18n.t("stepCounter:r2.nextAchievement")}</Text>
       </TouchableOpacity>
     </Animated.View>
   );
@@ -385,6 +385,7 @@ const AchievementCard: React.FC<{
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 const GoalCelebrationScreen: React.FC<Props> = (props) => {
+  const { styles } = useStepStyles(VD_LIGHT, VD_DARK, createStyles);
   const response = isDirectProps(props) ? props.response : props.route.params.response;
 
   // When used as a real navigated screen, "dismiss" means go back to the
@@ -488,7 +489,7 @@ const GoalCelebrationScreen: React.FC<Props> = (props) => {
 
         <View style={styles.totalRewardRow}>
           <Text style={styles.totalRewardText}>
-            Total reward today:{" "}
+            {i18n.t("stepCounter:ui.totalReward")}{" "}
             <Text style={styles.totalRewardCoins}>🪙 {response.reward} coins</Text>
           </Text>
         </View>
@@ -502,24 +503,43 @@ export default GoalCelebrationScreen;
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 // ─── Step counter dark palette ────────────────────────────────────────────────
-const VD = {
-  bg0:         "#070A16",
-  bg1:         "#111735",
-  bg2:         "#201A3F",
-  accent:      "#8EA2FF",
+const VD_DARK = {
+  bg0:         steel.bg,
+  bg1:         steel.panel,
+  bg2:         steel.bg,
+  accent:      steel.blue,
   accentDark:  "#EEF1FF",
-  accentFaint: "rgba(142,162,255,0.12)",
+  accentFaint: "rgba(159,202,235,0.12)",
   accentDim:   "rgba(105,118,178,0.44)",
-  cardBg:      "rgba(255,255,255,0.075)",
-  cardBorder:  "rgba(174,188,255,0.16)",
+  cardBg:      steel.panel,
+  cardBorder:  "rgba(159,202,235,0.16)",
   white:       "#FFFFFF",
-  whiteMid:    "#CDD2EA",
-  whiteLow:    "#979EBC",
+  whiteMid:    steel.silver,
+  whiteLow:    steel.muted,
   whiteGhost:  "rgba(255,255,255,0.055)",
   warning:     "#F5B86B",
 };
 
-const styles = StyleSheet.create({
+type Palette = typeof VD_DARK;
+
+const VD_LIGHT: Palette = {
+  bg0: daylight.bg,
+  bg1: "#EEF4FF",
+  bg2: daylight.bg,
+  accent: daylight.blue,
+  accentDark: daylight.blue,
+  accentFaint: "rgba(66,107,255,0.10)",
+  accentDim: "rgba(66,107,255,0.22)",
+  cardBg: "#FFFFFF",
+  cardBorder: daylight.edge,
+  white: daylight.ink,
+  whiteMid: daylight.muted,
+  whiteLow: daylight.muted,
+  whiteGhost: daylight.raised,
+  warning: "#C27C00",
+};
+
+const createStyles = (VD: Palette) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: VD.bg0,

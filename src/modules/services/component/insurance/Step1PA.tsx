@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from "react";
 import {
   Image,
@@ -30,6 +31,7 @@ type Props = {
 };
 
 export default function Step1PA({ data, setData, onNext }: Props) {
+  const { t: translateUi } = useTranslation('common');
   const servicesTheme = useServicesTheme();
   const selectedGender = data.gender || "Male";
   const selfIcon = selectedGender === "Male" ? Husband : Wife;
@@ -59,7 +61,7 @@ export default function Step1PA({ data, setData, onNext }: Props) {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
       <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F7F3FF", "#EFE7FF", "#EDE9FE"]}
+        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.backgroundGradient}
@@ -80,7 +82,7 @@ export default function Step1PA({ data, setData, onNext }: Props) {
                 >
                   {isActive && (
                     <LinearGradient
-                      colors={["#8665FF", "#6C4AB6"]}
+                      colors={["#6026B5", "#6C4AB6"]}
                       style={StyleSheet.absoluteFill}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
@@ -104,7 +106,7 @@ export default function Step1PA({ data, setData, onNext }: Props) {
               styles.card,
               styles.cardActive,
               {
-                backgroundColor: servicesTheme.isDark ? "#18112A" : "#FFFFFF",
+                backgroundColor: servicesTheme.isDark ? "#2B1E40" : "#FFFFFF",
                 borderColor: servicesTheme.colors.primary,
                 shadowColor: servicesTheme.colors.shadow,
               },
@@ -125,7 +127,7 @@ export default function Step1PA({ data, setData, onNext }: Props) {
           borderTopColor: servicesTheme.colors.divider,
         },
       ]}>
-        <GradientButton title="Continue" onPress={handleContinue} />
+        <GradientButton title={translateUi('common:continue')} onPress={handleContinue} />
       </View>
       </LinearGradient>
     </SafeAreaView>
@@ -165,7 +167,7 @@ const styles = StyleSheet.create({
   },
   genderOptionActive: {
     elevation: 4,
-    shadowColor: "#8665FF",
+    shadowColor: "#6026B5",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.18,
     shadowRadius: 8,
@@ -197,7 +199,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   cardActive: {
-    borderColor: "#8665FF",
+    borderColor: "#6026B5",
     backgroundColor: "#FFFF",
   },
   iconCircle: {

@@ -1,166 +1,258 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
   Platform,
-  Pressable,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQuery } from '@tanstack/react-query';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useNavigation } from '@react-navigation/native';
-import { useFocusEffect } from '@react-navigation/native';
-import HeaderComponent, { type SearchOverlayState } from '../header/HeaderComponent';
-import SearchDropdown from '../header/SearchDropdown';
+
+import api from '../../common/auth/api/axios';
 import { useAuth } from '../../common/auth/context/AuthContext';
-import { getAuthHeaders } from '../../common/auth/api/AuthAPI';
-import axios from 'axios';
-import Home_Chart from '../stepcount/Home_Chart';
-import ModuleBanner from '../explore/ModuleBanner';
-import { rs, fs } from '../../../utils/responsive';
-import ServicesModule, { type ExploreServiceTab } from '../explore/ServicesModule';
-import RewardsOverview from '../reward/Rewardsoverview';
-// import BottomTabs, { TAB_BAR_HEIGHT } from '../../ecommerce/navigation/BottomTabs';
-import { useCart } from '../../ecommerce/context/CartContext';
-import type { TabKey } from '../../../bottombar/BottomTabs';
+import { normalizeLocalCmsImageUrl } from '../../../config/apiConfig';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import BottomTabs, { TAB_BAR_HEIGHT } from '../../../bottombar/BottomTabs';
-import BirthdayCarousel from '../birthday/BirthdayCarousel';
-import type { BirthdayEmployee } from '../birthday/types';
+import { fs, rs } from '../../../utils/responsive';
+import { useStepTracker } from '../../step_counter/component/StepCode/useStepTracker';
+import {
+  fetchDashboard,
+  fetchTodaySummary,
+} from '../../step_counter/api/DashboardAPI';
+import { fitnessQueryKeys } from '../../step_counter/api/fitnessQueryKeys';
+import { fetchWalletBalance } from '../../ecommerce/api/WalleteAPI';
+import { useChatUnreadCount } from '../../chat/hooks/useChatUnreadCount';
+import StatusTray from '../../status/components/StatusTray';
+import GamesDrawer from '../../games/components/GamesDrawer';
+import { getNotificationBadge } from '../notification/NotificationAPI';
+import DashboardHeader from '../header/DashboardHeader';
+import RadialTargetGauge from './RadialTargetGauge';
+import FitnessMetricGrid from './FitnessMetricGrid';
+import SlideToExplore from './SlideToExplore';
+import HighlightsSection from '../birthday/HighlightsSection';
+import type { HighlightItem } from '../birthday/types';
+import {
+  computeDashboardFitnessMetrics,
+  DEFAULT_GOAL_STEPS,
+} from './fitnessMetrics';
 
-const MODULE_ROUTE: Record<ExploreServiceTab, string> = {
-  Product: 'ProductModule',
-  Services: 'ServicesModule',
-  Payments: 'PaymentsModule',
-  DineOut: 'DineOutModule',
-};
+// Highlights (birthdays, HR announcements). Empty until the backend feed is connected;
+// the block hides itself while this list is empty.
+const HIGHLIGHTS: HighlightItem[] = [];
 
-const MODULE_LAUNCH_COLOR: Record<ExploreServiceTab, string> = {
-  Product: '#5F341A',
-  Services: '#4F6BFF',
-  Payments: '#7C3AED',
-  DineOut: '#DC2626',
-};
+const DASHBOARD_HEADER_CACHE_TTL_MS = 10 * 60 * 1000;
+const STEP_REFRESH_INTERVAL_MS = 30 * 1000;
 
 type DashboardHeaderCache = {
+  userId: number | string | undefined;
   userName: string;
   userImage: string | null;
   companyLogo: string | null;
-  thought: string;
   stepGoal: number;
-  birthdays: BirthdayEmployee[];
+  userSteps: number;
+  heartRate: number | null;
   fetchedAt: number;
 };
 
-const DASHBOARD_HEADER_CACHE_TTL_MS = 10 * 60 * 1000;
 let dashboardHeaderCache: DashboardHeaderCache | null = null;
-
-const MemoHomeChart = memo(Home_Chart);
-const MemoServicesModule = memo(ServicesModule);
-const MemoModuleBanner = memo(ModuleBanner);
-const MemoRewardsOverview = memo(RewardsOverview);
-const MemoBirthdayCarousel = memo(BirthdayCarousel);
 
 function Dashbord() {
   const { isDark } = useAppTheme();
-  const iconSize = rs(26);
   const navigation = useNavigation<any>();
-  const { totalQuantity } = useCart();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const { isAuthenticated, user } = useAuth();
+  const { totalSteps, steps, refreshSteps } = useStepTracker();
+  const chatUnreadCount = useChatUnreadCount(isAuthenticated);
+
+  const matchingCache =
+    dashboardHeaderCache &&
+    dashboardHeaderCache.userId === user?.user_id &&
+    Date.now() - dashboardHeaderCache.fetchedAt < DASHBOARD_HEADER_CACHE_TTL_MS
+      ? dashboardHeaderCache
+      : null;
 
   const [headerUserName, setHeaderUserName] = useState<string>(
-    () => dashboardHeaderCache?.userName ?? user?.name ?? 'User',
+    () => matchingCache?.userName ?? user?.name ?? 'User',
   );
   const [headerUserImage, setHeaderUserImage] = useState<string | null>(
-    () => dashboardHeaderCache?.userImage ?? null,
+    () => matchingCache?.userImage ?? null,
   );
   const [headerCompanyLogo, setHeaderCompanyLogo] = useState<string | null>(
-    () => dashboardHeaderCache?.companyLogo ?? null,
+    () => matchingCache?.companyLogo ?? null,
   );
-  const [thought, setThought] = useState<string>(() => dashboardHeaderCache?.thought ?? '');
   const [stepGoal, setStepGoal] = useState<number>(() => {
-    if (dashboardHeaderCache?.stepGoal) return dashboardHeaderCache.stepGoal;
+    if (matchingCache?.stepGoal) return matchingCache.stepGoal;
     const initialGoal = Number((user as any)?.steps?.goal_steps);
-    return Number.isFinite(initialGoal) && initialGoal > 0 ? initialGoal : 5000;
+    return Number.isFinite(initialGoal) && initialGoal > 0 ? initialGoal : DEFAULT_GOAL_STEPS;
   });
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchOverlay, setSearchOverlay] = useState<SearchOverlayState | null>(null);
-  const [searchDismissSignal, setSearchDismissSignal] = useState(0);
-  const [birthdays, setBirthdays] = useState<BirthdayEmployee[]>(
-    () => dashboardHeaderCache?.birthdays ?? [],
+  const [userSteps, setUserSteps] = useState<number>(() => {
+    if (matchingCache?.userSteps) return matchingCache.userSteps;
+    const initialSteps = Number((user as any)?.steps?.steps);
+    return Number.isFinite(initialSteps) && initialSteps > 0 ? Math.round(initialSteps) : 0;
+  });
+  const [heartRate, setHeartRate] = useState<number | null>(
+    () => matchingCache?.heartRate ?? null,
   );
-  const [openingModule, setOpeningModule] = useState<ExploreServiceTab | null>(null);
-  const hasBirthdays = birthdays.length > 0;
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isSlidingExplore, setIsSlidingExplore] = useState(false);
+  const [sliderResetKey, setSliderResetKey] = useState(0);
 
-  const loadHeaderInfo = useCallback(async () => {
+  useEffect(() => {
+    if (!isAuthenticated) {
+      dashboardHeaderCache = null;
+      setHeaderUserName('User');
+      setHeaderUserImage(null);
+      setHeaderCompanyLogo(null);
+      setStepGoal(DEFAULT_GOAL_STEPS);
+      setUserSteps(0);
+      setHeartRate(null);
+      return;
+    }
+
+    if (dashboardHeaderCache && dashboardHeaderCache.userId !== user?.user_id) {
+      dashboardHeaderCache = null;
+      setHeaderUserName(user?.name ?? 'User');
+      setHeaderUserImage(null);
+      setHeaderCompanyLogo(null);
+      setUserSteps(0);
+      setHeartRate(null);
+    }
+  }, [isAuthenticated, user?.name, user?.user_id]);
+
+  const { data: notificationBadge, refetch: refetchNotificationBadge } = useQuery({
+    queryKey: ['notification', 'badge', user?.user_id],
+    queryFn: getNotificationBadge,
+    enabled: isAuthenticated,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  const unreadNotifications = notificationBadge?.success
+    ? Number(notificationBadge.count || 0)
+    : 0;
+
+  const { data: walletBalanceResponse, refetch: refetchWalletBalance } = useQuery({
+    queryKey: ['dashboard', 'header-wallet-balance', user?.user_id],
+    queryFn: fetchWalletBalance,
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  const { data: todaySummaryResponse, refetch: refetchTodaySummary } = useQuery({
+    queryKey: fitnessQueryKeys.todaySummary(),
+    queryFn: fetchTodaySummary,
+    enabled: isAuthenticated,
+    staleTime: 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  const { data: dashboardOverviewResponse, refetch: refetchDashboardOverview } = useQuery({
+    queryKey: fitnessQueryKeys.dashboard(),
+    queryFn: fetchDashboard,
+    enabled: isAuthenticated,
+    staleTime: 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  const rewardPoints = Number(walletBalanceResponse?.data?.balance ?? 0);
+
+  const loadHeaderInfo = useCallback(async (force = false) => {
     if (!isAuthenticated) return;
 
     if (
+      !force &&
       dashboardHeaderCache &&
+      dashboardHeaderCache.userId === user?.user_id &&
       Date.now() - dashboardHeaderCache.fetchedAt < DASHBOARD_HEADER_CACHE_TTL_MS
     ) {
       setHeaderUserName(dashboardHeaderCache.userName);
       setHeaderUserImage(dashboardHeaderCache.userImage);
       setHeaderCompanyLogo(dashboardHeaderCache.companyLogo);
-      setThought(dashboardHeaderCache.thought);
       setStepGoal(dashboardHeaderCache.stepGoal);
-      setBirthdays(dashboardHeaderCache.birthdays);
+      setUserSteps(dashboardHeaderCache.userSteps);
+      setHeartRate(dashboardHeaderCache.heartRate);
       return;
     }
 
     try {
-      const headers = await getAuthHeaders();
-      if (!headers.Authorization) return;
+      const userRes = await api.get<{ success: boolean; data: any }>('/v1/auth/user-info');
+      if (!userRes.data?.success) return;
 
-      const userRes = await axios.get<{ success: boolean; data: any }>(
-        'https://rewardplanners.com/api/crm/v1/auth/user-info',
-        { headers },
-      );
+      const d = userRes.data.data ?? {};
+      const nextUserName = String(d.name || user?.name || 'User').trim() || 'User';
+      const nextUserImage = normalizeLocalCmsImageUrl(d.userImage);
+      const nextCompanyLogo = normalizeLocalCmsImageUrl(d.company?.logo);
+      const apiStepGoal = Number(d.steps?.goal_steps);
+      const nextStepGoal =
+        Number.isFinite(apiStepGoal) && apiStepGoal > 0 ? Math.round(apiStepGoal) : DEFAULT_GOAL_STEPS;
+      const apiUserSteps = Number(d.steps?.steps);
+      const nextUserSteps =
+        Number.isFinite(apiUserSteps) && apiUserSteps > 0 ? Math.round(apiUserSteps) : 0;
+      const rawHeartRate = Number(d.health?.heart_rate ?? d.heart_rate);
+      const nextHeartRate =
+        Number.isFinite(rawHeartRate) && rawHeartRate > 0 ? Math.round(rawHeartRate) : null;
 
-      if (userRes.data?.success) {
-        const d = userRes.data.data;
-        if (d.name)          setHeaderUserName((prev) => (prev === d.name ? prev : d.name));
-        if (d.userImage)     setHeaderUserImage((prev) => (prev === d.userImage ? prev : d.userImage));
-        if (d.company?.logo) setHeaderCompanyLogo((prev) => (prev === d.company.logo ? prev : d.company.logo));
-        if (d.thought)       setThought((prev) => (prev === d.thought ? prev : d.thought));
+      setHeaderUserName((prev) => (prev === nextUserName ? prev : nextUserName));
+      setHeaderUserImage((prev) => (prev === nextUserImage ? prev : nextUserImage));
+      setHeaderCompanyLogo((prev) => (prev === nextCompanyLogo ? prev : nextCompanyLogo));
+      setStepGoal((prev) => (prev === nextStepGoal ? prev : nextStepGoal));
+      setUserSteps((prev) => (prev === nextUserSteps ? prev : nextUserSteps));
+      setHeartRate((prev) => (prev === nextHeartRate ? prev : nextHeartRate));
 
-        const apiStepGoal = Number(d.steps?.goal_steps);
-        if (Number.isFinite(apiStepGoal) && apiStepGoal > 0) {
-          setStepGoal((prev) => (prev === apiStepGoal ? prev : apiStepGoal));
-        }
+      dashboardHeaderCache = {
+        userId: user?.user_id,
+        userName: nextUserName,
+        userImage: nextUserImage,
+        companyLogo: nextCompanyLogo,
+        stepGoal: nextStepGoal,
+        userSteps: nextUserSteps,
+        heartRate: nextHeartRate,
+        fetchedAt: Date.now(),
+      };
+    } catch {
+      // Keep cached/fallback user values when network is temporarily unavailable.
+    }
+  }, [isAuthenticated, user?.name, user?.user_id]);
 
-        const raw: any[] = Array.isArray(d.birthday_employees) ? d.birthday_employees : [];
-        const mappedBirthdays = raw.map((b) => ({
-          id:          b.employeeId,
-          name:        b.name,
-          designation: b.role,
-          department:  b.department,
-          photo:       b.image ?? null,
-        }));
-        setBirthdays((prev) => (
-          JSON.stringify(prev) === JSON.stringify(mappedBirthdays) ? prev : mappedBirthdays
-        ));
+  useFocusEffect(
+    useCallback(() => {
+      loadHeaderInfo();
+      setSliderResetKey((k) => k + 1);
+      setIsSlidingExplore(false);
 
-        dashboardHeaderCache = {
-          userName: d.name || headerUserName,
-          userImage: d.userImage ?? headerUserImage,
-          companyLogo: d.company?.logo ?? headerCompanyLogo,
-          thought: d.thought ?? thought,
-          stepGoal:
-            Number.isFinite(Number(d.steps?.goal_steps)) && Number(d.steps?.goal_steps) > 0
-              ? Number(d.steps.goal_steps)
-              : stepGoal,
-          birthdays: mappedBirthdays,
-          fetchedAt: Date.now(),
-        };
+      Promise.resolve(refreshSteps()).catch(() => {});
+      if (isAuthenticated) {
+        refetchTodaySummary();
+        refetchDashboardOverview();
       }
-    } catch { }
-  }, [headerCompanyLogo, headerUserImage, headerUserName, isAuthenticated, stepGoal, thought]);
 
-  // Warm the ecommerce route shortly after the first dashboard paint. A timer
-  // is intentional here: InteractionManager may never become idle while the
-  // dashboard has looping animations, leaving the first Product tap cold.
+      const pollTimer = setInterval(() => {
+        Promise.resolve(refreshSteps()).catch(() => {});
+      }, STEP_REFRESH_INTERVAL_MS);
+
+      return () => clearInterval(pollTimer);
+    }, [
+      isAuthenticated,
+      loadHeaderInfo,
+      refetchDashboardOverview,
+      refetchTodaySummary,
+      refreshSteps,
+    ]),
+  );
+
+  // Warm secondary module bundles shortly after first dashboard paint so
+  // exploring modules stays responsive.
   useEffect(() => {
     const ecommerceWarmupTimer = setTimeout(() => {
       require('../../ecommerce/navigation/HomeStack');
@@ -175,7 +267,7 @@ function Dashbord() {
         prefetchBestSellerSection(),
         prefetchTopRatedSection(),
       ]).catch(() => {
-        // Navigation must remain available even if background warmup fails.
+        // Navigation remains available even if background warmup fails.
       });
     }, 350);
 
@@ -184,6 +276,12 @@ function Dashbord() {
       require('../../services/component/screens/HomeScreen');
       require('../../bbps/navigation/BBPSHomeStack');
       require('../../bbps/screen/HomePage');
+      Promise.allSettled([
+        require('../../services/component/home/ServicesHome').prefetchServiceCategories(),
+        require('../../bbps/component/home/ReachargeBill').prefetchBillCategories(),
+      ]).catch(() => {
+        // Ignore warmup failures.
+      });
       require('../../step_counter/navigation/RewardHomeStack');
       require('../../step_counter/component/fitness/StepWelcome');
       require('../../ecommerce/constants/ComingSoon');
@@ -195,223 +293,213 @@ function Dashbord() {
     };
   }, []);
 
-  useFocusEffect(useCallback(() => { loadHeaderInfo(); }, [loadHeaderInfo]));
+  const todaySummary = todaySummaryResponse?.success
+    ? todaySummaryResponse.data
+    : undefined;
+  const dashboardOverview = dashboardOverviewResponse?.success
+    ? dashboardOverviewResponse.data
+    : undefined;
 
-  const handleTabPress = useCallback(
-    (tab: TabKey) => {
-      switch (tab) {
-        case 'Notes':
-          navigation.navigate('TodoList');
-          break;
-        case 'Cart':
-          navigation.navigate('Cart');
-          break;
-        case 'Search':
-          navigation.navigate('GlobalSearchScreen');
-          break;
-        case 'Profile':
-          navigation.navigate('Profile', { context: 'dashboard' });
-          break;
-        // 'Home' is Dashboard itself — already here, no-op
-      }
-    },
-    [navigation],
+  const {
+    currentSteps,
+    targetSteps,
+    progressPercent,
+    calories,
+    goalCalories,
+    activeMinutes,
+    goalActiveMinutes,
+  } = useMemo(
+    () =>
+      computeDashboardFitnessMetrics({
+        liveSteps: steps || totalSteps,
+        todaySummary,
+        dashboardOverview,
+        userInfoGoalSteps: stepGoal,
+        userInfoSteps: userSteps,
+      }),
+    [dashboardOverview, stepGoal, steps, todaySummary, totalSteps, userSteps],
   );
 
-  const handleCenterPress = useCallback(() => {
-    navigation.navigate('Dashboard');
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.allSettled([
+        refreshSteps(),
+        loadHeaderInfo(true),
+        isAuthenticated ? refetchTodaySummary() : Promise.resolve(),
+        isAuthenticated ? refetchDashboardOverview() : Promise.resolve(),
+        isAuthenticated ? refetchWalletBalance() : Promise.resolve(),
+        isAuthenticated ? refetchNotificationBadge() : Promise.resolve(),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [
+    isAuthenticated,
+    loadHeaderInfo,
+    refetchDashboardOverview,
+    refetchNotificationBadge,
+    refetchTodaySummary,
+    refetchWalletBalance,
+    refreshSteps,
+  ]);
+
+  const gaugeSize = useMemo(
+    () => Math.max(rs(188), Math.min(rs(232), Math.round(windowHeight * 0.27))),
+    [windowHeight],
+  );
+
+  const handleOpenProfile = useCallback(() => {
+    navigation.navigate('Profile', { context: 'dashboard' });
   }, [navigation]);
 
-  const dismissSearch = useCallback(() => {
-    if (!isSearchOpen) return;
-    setSearchDismissSignal((value) => value + 1);
-  }, [isSearchOpen]);
+  const handleOpenNotifications = useCallback(() => {
+    navigation.navigate('Notification');
+  }, [navigation]);
 
-  const handleExploreModulePress = useCallback(
-    (tab: ExploreServiceTab) => {
-      const target = MODULE_ROUTE[tab];
-      if (!target) return;
+  const handleOpenWallet = useCallback(() => {
+    navigation.navigate('WalletHistory');
+  }, [navigation]);
 
-      setOpeningModule(tab);
-      navigation.navigate('Home', {
-        screen: target,
-        params: { moduleName: tab },
-        moduleName: tab,
-      });
+  const handleOpenChat = useCallback(() => {
+    navigation.navigate('Chat');
+  }, [navigation]);
 
-      setTimeout(() => {
-        setOpeningModule((current) => (current === tab ? null : current));
-      }, 450);
-    },
-    [navigation],
+  const handleOpenStepTracker = useCallback(() => {
+    navigation.navigate('RewardStack');
+  }, [navigation]);
+
+  const handleOpenHealth = useCallback(() => {
+    navigation.navigate('HealthStack', { screen: 'Home' });
+  }, [navigation]);
+
+  const handleSlideToExplore = useCallback(() => {
+    navigation.navigate('ExploreModule');
+  }, [navigation]);
+
+  const rootBg = isDark ? '#000000' : '#FFFFFF';
+  const chatCircleBg = '#FFFFFF';
+  const chatCircleBorder = isDark ? '#FFFFFF' : '#E5E5E5';
+  const sliderWidth = useMemo(
+    () => Math.min(Math.max(rs(196), windowWidth - rs(118)), rs(260)),
+    [windowWidth],
   );
 
-  const quoteBannerGradient: string[] = isDark
-    ? ['#18181B', '#27233A', '#4338CA']
-    : ['#111827', '#312E81', '#4F46E5'];
-
-  const topSectionGradient: string[] = isDark
-    ? ['#09090B', '#111827', '#18181B']
-    : ['#111827', '#1E1B4B', '#312E81'];
-
-  const rootGradient = isDark
-    ? ['#09090B', '#111827', '#151526']
-    : ['#F8FAFC', '#EEF2FF', '#FFFFFF'];
-
-  const t = useMemo(() => StyleSheet.create({
-    iconContainer: { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.16)' },
-    card: { shadowColor: isDark ? '#000000' : '#312E81' },
-  }), [isDark]);
-
   return (
-    <LinearGradient
-      colors={rootGradient}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={styles.root}
-    >
+    <View style={[styles.root, { backgroundColor: rootBg }]}>
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={rootBg}
+      />
+
+      <DashboardHeader
+        userName={headerUserName}
+        userImageUri={headerUserImage}
+        companyLogoUri={headerCompanyLogo}
+        rewardPoints={rewardPoints}
+        unreadNotifications={unreadNotifications}
+        onProfilePress={handleOpenProfile}
+        onPointsPress={handleOpenWallet}
+        onNotificationPress={handleOpenNotifications}
+      />
+
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: rs(32) + TAB_BAR_HEIGHT }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 12) + rs(30) },
+        ]}
         showsVerticalScrollIndicator={false}
-        scrollEnabled={!isSearchOpen}
-        onScrollBeginDrag={dismissSearch}
-        keyboardShouldPersistTaps="handled"
-        removeClippedSubviews={Platform.OS === 'android'}
+        scrollEnabled={!isSlidingExplore}
         bounces
-      >
-        <LinearGradient
-          colors={topSectionGradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.topSection}
-        >
-          <HeaderComponent
-            userName={headerUserName}
-            userImageUri={headerUserImage ?? undefined}
-            companyLogoUri={headerCompanyLogo ?? undefined}
-            surface="transparent"
-            dismissSignal={searchDismissSignal}
-            onSearchActiveChange={setIsSearchOpen}
-            onSearchOverlayChange={setSearchOverlay}
-            onSearchSubmit={() => navigation.navigate('GlobalSearchScreen')}
-            onNotificationPress={() => navigation.navigate('Notification')}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={isDark ? '#FFFFFF' : '#171717'}
+            colors={['#171717']}
           />
+        }
+      >
+        <View style={styles.topSection}>
+          <StatusTray variant="minimal" />
+        </View>
 
-          {/* Motivational Quote Banner */}
-          <Pressable onPress={dismissSearch}>
-            <View style={[styles.bannerOuter, { paddingHorizontal: rs(16), paddingTop: rs(2) }]}>
-              <LinearGradient
-                colors={quoteBannerGradient}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={[styles.card, t.card]}
+        <HighlightsSection items={HIGHLIGHTS} />
+
+        <View style={styles.gaugeSection}>
+          <RadialTargetGauge
+            percent={progressPercent}
+            size={gaugeSize}
+            onPress={handleOpenStepTracker}
+          />
+        </View>
+
+        <View style={styles.gridSection}>
+          <FitnessMetricGrid
+            steps={currentSteps}
+            goalSteps={targetSteps}
+            calories={calories}
+            goalCalories={goalCalories}
+            activeMinutes={activeMinutes}
+            goalActiveMinutes={goalActiveMinutes}
+            heartRate={heartRate}
+            onStepsPress={handleOpenStepTracker}
+            onCaloriesPress={handleOpenStepTracker}
+            onActiveTimePress={handleOpenStepTracker}
+            onHeartBeatPress={handleOpenHealth}
+          />
+        </View>
+
+        <View style={styles.sliderSection}>
+          <View style={styles.bottomActionRow}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleOpenChat}
+              accessibilityRole="button"
+              accessibilityLabel={
+                chatUnreadCount > 0 ? `Chats, ${chatUnreadCount} unread` : 'Chats'
+              }
+              style={styles.chatButtonWrap}
+            >
+              <View
+                style={[
+                  styles.chatCircle,
+                  {
+                    backgroundColor: chatCircleBg,
+                    borderColor: chatCircleBorder,
+                  },
+                ]}
               >
-                <LinearGradient
-                  colors={[
-                    'rgba(255,255,255,0)',
-                    'rgba(255,255,255,0.035)',
-                    'rgba(255,255,255,0.10)',
-                  ]}
-                  locations={[0, 0.58, 1]}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.quoteHighlight}
-                  pointerEvents="none"
+                <MaterialCommunityIcons
+                  name="message-processing"
+                  size={rs(27)}
+                  color="#111111"
                 />
+                {chatUnreadCount > 0 && (
+                  <View style={[styles.chatBadge, { borderColor: rootBg }]}>
+                    <Text style={styles.chatBadgeText}>
+                      {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </TouchableOpacity>
 
-                <View style={[styles.iconContainer, t.iconContainer]}>
-                  <MaterialCommunityIcons
-                    name="lightbulb-on-outline"
-                    size={iconSize}
-                    color={isDark ? '#FFFFFF' : '#9B3DD8'}
-                  />
-                </View>
-
-                <Text style={styles.quote}>
-                  {thought
-                    ? `"${thought}"`
-                    : '"Success is the sum of small efforts,\nrepeated day in and day out."'}
-                </Text>
-              </LinearGradient>
+            <View style={styles.sliderSlot}>
+              <SlideToExplore
+                onComplete={handleSlideToExplore}
+                onSlidingChange={setIsSlidingExplore}
+                resetKey={sliderResetKey}
+                maxWidth={sliderWidth}
+              />
             </View>
-          </Pressable>
-        </LinearGradient>
-        {hasBirthdays && (
-          <Pressable onPress={dismissSearch}>
-          <MemoBirthdayCarousel birthdays={birthdays} />
-          </Pressable>
-        )}
-        <Pressable onPress={dismissSearch}>
-          <MemoHomeChart goalSteps={stepGoal} />
-          <MemoServicesModule onModulePress={handleExploreModulePress} />
-          <MemoModuleBanner />
-          <MemoRewardsOverview />
-        </Pressable>
+          </View>
+        </View>
       </ScrollView>
 
-      {searchOverlay?.visible && (
-        <View style={styles.searchOverlay} pointerEvents="box-none">
-          <Pressable
-            style={[styles.searchDismissLayer, { top: searchOverlay.top }]}
-            onPress={searchOverlay.onClose}
-          />
-          <View style={[styles.searchDropdownOverlay, { top: searchOverlay.top }]}>
-            <SearchDropdown
-              query={searchOverlay.query}
-              results={searchOverlay.results}
-              loading={searchOverlay.loading}
-              isEmpty={searchOverlay.isEmpty}
-              onClose={searchOverlay.onClose}
-            />
-          </View>
-        </View>
-      )}
-
-      <BottomTabs
-        isDashboard
-        activeTabKey="Home"
-        cartCount={totalQuantity}
-        onTabPress={handleTabPress}
-        onCenterPress={handleCenterPress}
-      />
-      {openingModule && (
-        <View
-          style={[
-            styles.moduleLaunchOverlay,
-            { backgroundColor: MODULE_LAUNCH_COLOR[openingModule] },
-          ]}
-        >
-          <Text style={styles.moduleLaunchTitle}>{openingModule}</Text>
-          <View
-            style={[
-              styles.moduleLaunchContent,
-              { backgroundColor: isDark ? '#09090B' : '#F8FAFC' },
-            ]}
-          >
-            <View
-              style={[
-                styles.moduleLaunchLineWide,
-                { backgroundColor: isDark ? '#27272A' : '#E2E8F0' },
-              ]}
-            />
-            <View
-              style={[
-                styles.moduleLaunchLine,
-                { backgroundColor: isDark ? '#27272A' : '#E2E8F0' },
-              ]}
-            />
-            <View
-              style={[
-                styles.moduleLaunchCard,
-                { backgroundColor: isDark ? '#18181B' : '#E2E8F0' },
-              ]}
-            />
-          </View>
-        </View>
-      )}
-      {/* <FloatingBottomBar/> */}
-    </LinearGradient>
+      <GamesDrawer />
+    </View>
   );
 }
 
@@ -420,133 +508,85 @@ export default Dashbord;
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    // backgroundColor via t.root
   },
-
   scroll: {
     flex: 1,
   },
-
   scrollContent: {
-    // paddingBottom set inline so it scales with rs() and TAB_BAR_HEIGHT
+    flexGrow: 1,
+    justifyContent: 'flex-start',
+    paddingTop: rs(10),
   },
-
   topSection: {
-    paddingBottom: rs(16),
-    borderBottomLeftRadius: rs(30),
-    borderBottomRightRadius: rs(30),
-    zIndex: 20,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: rs(12) },
-    shadowOpacity: Platform.OS === 'ios' ? 0.16 : 0.22,
-    shadowRadius: rs(18),
-    elevation: 8,
+    marginBottom: rs(6),
   },
-
-  bannerOuter: {
-    // paddingHorizontal and paddingTop set inline
+  gaugeSection: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: rs(6),
+    paddingBottom: rs(14),
   },
-  searchOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 250,
-    elevation: 30,
+  gridSection: {
+    marginTop: rs(12),
+    paddingTop: rs(6),
+    paddingBottom: rs(8),
   },
-  searchDismissLayer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+  sliderSection: {
+    marginTop: 'auto',
+    paddingTop: rs(18),
+    paddingHorizontal: rs(16),
+    paddingBottom: rs(8),
   },
-  searchDropdownOverlay: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    zIndex: 260,
-    elevation: 32,
-  },
-
-  card: {
-    borderRadius: rs(20),
-    paddingVertical: rs(13),
-    paddingHorizontal: rs(14),
+  bottomActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    overflow: 'hidden',
-    // shadowColor via t.card
-    shadowOffset: { width: 0, height: rs(10) },
-    shadowOpacity: Platform.OS === 'ios' ? 0.18 : 0.24,
-    shadowRadius: rs(18),
-    elevation: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    gap: rs(12),
   },
-
-  quoteHighlight: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    width: '62%',
-  },
-
-  iconContainer: {
-    width: rs(48),
-    height: rs(48),
-    borderRadius: rs(14),
-    // backgroundColor via t.iconContainer
-    justifyContent: 'center',
+  chatButtonWrap: {
     alignItems: 'center',
-    marginRight: rs(13),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 4,
+    justifyContent: 'center',
+    flexShrink: 0,
   },
-
-  quote: {
-    flex: 1,
-    color: '#FFFFFF',
-    fontSize: fs(13.5),
-    lineHeight: rs(20),
-    fontStyle: 'italic',
-    fontWeight: '600',
-    letterSpacing: 0,
+  chatCircle: {
+    width: rs(52),
+    height: rs(52),
+    borderRadius: rs(26),
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
   },
-  moduleLaunchOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 500,
-    elevation: 50,
-    paddingTop: rs(72),
-  },
-  moduleLaunchTitle: {
-    color: '#FFFFFF',
-    fontSize: fs(22),
-    fontWeight: '800',
-    paddingHorizontal: rs(20),
-    paddingBottom: rs(20),
-  },
-  moduleLaunchContent: {
-    flex: 1,
-    padding: rs(18),
-    borderTopLeftRadius: rs(28),
-    borderTopRightRadius: rs(28),
-  },
-  moduleLaunchLineWide: {
-    width: '58%',
+  chatBadge: {
+    position: 'absolute',
+    top: -rs(2),
+    right: -rs(2),
+    minWidth: rs(18),
     height: rs(18),
     borderRadius: rs(9),
-    marginBottom: rs(12),
+    paddingHorizontal: rs(4),
+    backgroundColor: '#EF4444',
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  moduleLaunchLine: {
-    width: '34%',
-    height: rs(12),
-    borderRadius: rs(6),
-    marginBottom: rs(22),
+  chatBadgeText: {
+    color: '#FFFFFF',
+    fontSize: fs(9.5),
+    fontWeight: '800',
   },
-  moduleLaunchCard: {
-    width: '100%',
-    height: rs(210),
-    borderRadius: rs(18),
+  sliderSlot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -1,10 +1,5 @@
-import axios from "axios";
-import { getAuthHeaders } from "../../common/auth/api/AuthAPI";
-import { BASE_API_URL } from "./api";
-
-const SERVICE_API_BASE = BASE_API_URL.includes("/v1")
-  ? BASE_API_URL
-  : `${BASE_API_URL.replace(/\/$/, "")}/v1`;
+import api from "../../common/auth/api/axios";
+import type { VerifyPaymentData } from "../types/ServiceBookingTypes";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -28,9 +23,8 @@ export type VerifyServicePaymentPayload = {
 export type VerifyServicePaymentResponse = {
   success: boolean;
   message?: string;
-  data?: {
-    redirect_to: string; // "/service-order-documents/parent-documents/:id"
-  };
+  /** Older servers send only redirect_to; booking-era servers add next_action and references. */
+  data?: Partial<VerifyPaymentData> & { redirect_to?: string };
 };
 
 export type CheckServicePaymentStatusResponse = {
@@ -52,14 +46,13 @@ export const getServicePaymentError = (err: any, fallback: string): string =>
 
 export const isServicePaymentVerified = (res: any): boolean => {
   const status = String(res?.payment_status ?? res?.status ?? "").toLowerCase();
-  return (
-    res?.success === true ||
-    res?.verified === true ||
-    status === "paid" ||
+  if (status) {
+    return status === "paid" ||
     status === "captured" ||
     status === "success" ||
-    status === "verified"
-  );
+    status === "verified";
+  }
+  return res?.success === true || res?.verified === true;
 };
 
 // ─── 1. Create Razorpay Order ─────────────────────────────────────────────────
@@ -71,12 +64,23 @@ export const isServicePaymentVerified = (res: any): boolean => {
 export const createServicePaymentOrder = async (
   parent_order_id: string
 ): Promise<CreateServicePaymentOrderResponse> => {
-  const headers = await getAuthHeaders();
-  const url = `${SERVICE_API_BASE}/service-orders/create-order`;
-  __DEV__ && console.log("💳 createServicePaymentOrder →", url, { parent_order_id });
-
-  const res = await axios.post(url, { parent_order_id }, { headers });
+  const res = await api.post("/v1/service-orders/create-order", { parent_order_id });
   return res.data;
+};
+
+/**
+ * POST /v1/service-orders/settle-zero-payable { parent_order_id }
+ * Confirms an order whose payable is exactly ₹0.00 without Razorpay. The server refuses with
+ * 503 SERVICE_ZERO_PAYABLE_DISABLED while the switch is off; callers show its message.
+ * Throws the axios error so callers can read response.data.code.
+ */
+export const settleZeroPayableOrder = async (parent_order_id: string) => {
+  const res = await api.post("/v1/service-orders/settle-zero-payable", { parent_order_id });
+  return res.data as {
+    success: boolean;
+    data?: { parent_order_id: string; settlement: string; payable: string; already_settled?: boolean; next_action?: string;
+      booking_references?: string[]; documents_required?: number; documents_optional?: number };
+  };
 };
 
 // ─── 2. Verify Payment ────────────────────────────────────────────────────────
@@ -88,19 +92,17 @@ export const createServicePaymentOrder = async (
 export const verifyServicePayment = async (
   payload: VerifyServicePaymentPayload
 ): Promise<VerifyServicePaymentResponse> => {
-  const headers = await getAuthHeaders();
-  const url = `${SERVICE_API_BASE}/service-orders/verify-payment`;
-  __DEV__ && console.log("🔐 verifyServicePayment →", url, {
+  __DEV__ && console.log("🔐 verifyServicePayment", {
     razorpay_order_id: payload.razorpay_order_id,
   });
 
   try {
-    const res = await axios.post(url, payload, { headers });
+    const res = await api.post("/v1/service-orders/verify-payment", payload);
     return res.data;
   } catch (err: any) {
     const status = Number(err?.response?.status ?? 0);
     const message = getServicePaymentError(err, "Payment verification failed");
-    console.error("❌ Verify Service Payment Error:", { status, message, data: err?.response?.data });
+    console.error("❌ Verify Service Payment Error:", { status, message });
     throw { status, message, data: err?.response?.data };
   }
 };
@@ -114,10 +116,6 @@ export const verifyServicePayment = async (
 export const checkServicePaymentStatus = async (
   parent_order_id: string
 ): Promise<CheckServicePaymentStatusResponse> => {
-  const headers = await getAuthHeaders();
-  const url = `${SERVICE_API_BASE}/service-orders/payment-status/${parent_order_id}`;
-  __DEV__ && console.log("📊 checkServicePaymentStatus →", url);
-
-  const res = await axios.get(url, { headers });
+  const res = await api.get(`/v1/service-orders/payment-status/${encodeURIComponent(parent_order_id)}`);
   return res.data;
 };

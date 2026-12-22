@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useTranslation } from 'react-i18next';
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Dropdown } from "react-native-element-dropdown";
 import {
   View,
@@ -11,7 +12,8 @@ import {
   Platform,
   ActivityIndicator,
 } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
+import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+import AddressHeader from "./AddressHeader";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchAllStates } from "../../api/AddressApi";
 import { useAlert } from "../alerts";
@@ -44,6 +46,8 @@ type Props = {
   fullAddress: string;
   defaultName?: string;
   defaultPhone?: string;
+  accountEmail?: string;
+  title?: string;
   initialValues?: Partial<AddressFormPayload>;
   submitLabel?: string;
   onClose: () => void;
@@ -58,12 +62,6 @@ const normalizePhone = (value: string | undefined) => {
   return digits.slice(0, 10);
 };
 
-const tagIcon = (tag: AddressTag) => {
-  if (tag === "Home") return "⌂";
-  if (tag === "Work") return "⌁";
-  return "◎";
-};
-
 function useStates() {
   const [states, setStates] = useState<StateOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,7 +72,9 @@ function useStates() {
     setError(false);
     try {
       const res = await fetchAllStates(forceRefresh);
-      setStates(Array.isArray(res?.data) ? res.data : []);
+      const nextStates = Array.isArray(res?.data) ? res.data : [];
+      setStates(nextStates);
+      setError(nextStates.length === 0);
     } catch {
       setStates([]);
       setError(true);
@@ -127,20 +127,24 @@ function AddressDetailsSheet({
   fullAddress,
   defaultName,
   defaultPhone,
+  accountEmail = "",
+  title,
   initialValues,
-  submitLabel = "Save address",
+  submitLabel,
   onClose,
   onSubmit,
 }: Props) {
+  const { t: translateUi } = useTranslation('common');
   const insets = useSafeAreaInsets();
   const alert = useAlert();
-  const { isDark, theme } = useAppTheme();
+  const { isDark } = useAppTheme();
   const { states, loading: statesLoading, error: statesError, retry: retryStates } = useStates();
 
   const [fields, setFields] = useState<FormFields>(() =>
     buildInitialFields(initialValues, defaultName, defaultPhone)
   );
-  const [isDefault] = useState(initialValues?.isDefault ?? false);
+  const [isDefault, setIsDefault] = useState(initialValues?.isDefault ?? true);
+  const submittingRef = useRef(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -148,6 +152,7 @@ function AddressDetailsSheet({
   useEffect(() => {
     setFields(buildInitialFields(initialValues, defaultName, defaultPhone));
     setTouched({});
+    setIsDefault(initialValues?.isDefault ?? true);
   }, [initialValues, defaultName, defaultPhone]);
 
   // Backfill pincode from a freeform address string (e.g. picked from the map) if not already set.
@@ -185,52 +190,49 @@ function AddressDetailsSheet({
     const name = fields.name.trim();
     const phone = fields.phone.trim();
 
-    if (!flatHouseBuilding) {
-      e.flatHouseBuilding = "Flat, house number or building name is required";
-    } else if (flatHouseBuilding.length < 2) {
-      e.flatHouseBuilding = "Enter at least 2 characters";
-    }
+    if (flatHouseBuilding && flatHouseBuilding.length < 2) e.flatHouseBuilding = translateUi('addressUi.minLength');
 
     if (!areaLocality) {
-      e.areaLocality = "Area or locality is required";
+      e.areaLocality = translateUi('addressUi.localityRequired');
     } else if (areaLocality.length < 2) {
-      e.areaLocality = "Enter at least 2 characters";
+      e.areaLocality = translateUi('addressUi.minLength');
     }
 
     if (!pincode) {
-      e.pincode = "Pincode is required";
+      e.pincode = translateUi('addressUi.pincodeRequired');
     } else if (!/^[1-9]\d{5}$/.test(pincode)) {
-      e.pincode = "Enter a valid 6-digit pincode";
+      e.pincode = translateUi('addressUi.pincodeInvalid');
     }
 
     if (!city) {
-      e.city = "City is required";
+      e.city = translateUi('addressUi.cityRequired');
     } else if (city.length < 2) {
-      e.city = "Enter a valid city name";
+      e.city = translateUi('addressUi.cityInvalid');
     }
 
-    if (fields.stateId === null) e.stateId = "Please select a state";
+    if (fields.stateId === null) e.stateId = translateUi('addressUi.stateRequired');
 
     if (!name) {
-      e.name = "Contact name is required";
+      e.name = translateUi('addressUi.nameRequired');
     } else if (name.length < 2) {
-      e.name = "Enter a valid contact name";
+      e.name = translateUi('addressUi.nameInvalid');
     }
 
     if (!phone) {
-      e.phone = "Phone number is required";
+      e.phone = translateUi('addressUi.phoneRequired');
     } else if (!/^[6-9]\d{9}$/.test(phone)) {
-      e.phone = "Enter a valid 10-digit mobile number";
+      e.phone = translateUi('addressUi.phoneInvalid');
     }
 
     return e;
-  }, [fields]);
+  }, [fields, translateUi]);
 
   const canSubmit = Object.keys(errors).length === 0 && !submitting;
 
   if (!visible) return null;
 
   const handleSubmit = async () => {
+    if (submittingRef.current) return;
     setTouched({
       flatHouseBuilding: true,
       areaLocality: true,
@@ -244,6 +246,7 @@ function AddressDetailsSheet({
     if (!canSubmit) return;
 
     try {
+      submittingRef.current = true;
       setSubmitting(true);
       await onSubmit({
         saveAs: fields.saveAs,
@@ -261,303 +264,101 @@ function AddressDetailsSheet({
       });
     } catch (err: any) {
       console.error("Failed to save address:", err);
-      alert.error("Error", err?.response?.data?.message || "Failed to save address");
+      alert.error(translateUi('failed'), err?.response?.data?.message || translateUi('addressUi.saveFailed'));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
-  const statePlaceholder = statesLoading
-    ? "Loading states..."
-    : statesError
-    ? "Couldn't load states - tap to retry"
-    : "Select State";
-
-  const themedInputProps = {
-    placeholderTextColor: isDark ? "#71717A" : "#9A9AA5",
-    selectionColor: theme.primary,
+  const colors = {
+    background: isDark ? '#161616' : '#FFFFFF',
+    text: isDark ? '#FFFFFF' : '#292929',
+    muted: isDark ? '#A0A0A0' : '#999999',
+    border: isDark ? '#666666' : '#B8BAC4',
+    soft: isDark ? '#222222' : '#F8F8F8',
   };
-
-  return (
-    <View style={[styles.overlay, isDark && darkStyles.overlay]}>
-      <KeyboardAvoidingView
-        style={[styles.sheet, isDark && darkStyles.sheet]}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <View style={[styles.header, isDark && darkStyles.header]}>
-          <View style={[styles.sheetHandle, isDark && darkStyles.sheetHandle]} />
-          <Text style={[styles.headerTitle, isDark && darkStyles.primaryText]}>Enter Complete Address</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={10}>
-            <Text style={[styles.closeText, isDark && darkStyles.primaryText]}>✕</Text>
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={[styles.label, isDark && darkStyles.label]}>Save Address as</Text>
-          <View style={styles.chipRow}>
-            {ADDRESS_TAGS.map(tag => {
-              const active = fields.saveAs === tag;
-              return (
-                <TouchableOpacity
-                  key={tag}
-                  onPress={() => setField("saveAs", tag)}
-                  style={[
-                    styles.chip,
-                    isDark && darkStyles.chip,
-                    active && styles.chipActive,
-                    active && isDark && darkStyles.chipActive,
-                  ]}
-                >
-                  <Text style={[styles.chipIcon, isDark && darkStyles.primaryText, active && styles.chipTextActive]}>
-                    {tagIcon(tag)}
-                  </Text>
-                  <Text style={[styles.chipText, isDark && darkStyles.primaryText, active && styles.chipTextActive]}>{tag}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <Text style={[styles.label, isDark && darkStyles.label]}>Flat / House no / Building Name*</Text>
-          <TextInput
-            {...themedInputProps}
-            value={fields.flatHouseBuilding}
-            onChangeText={t => setField("flatHouseBuilding", t)}
-            placeholder="Enter here"
-            maxLength={120}
-            style={[
-              styles.input,
-              isDark && darkStyles.input,
-              touched.flatHouseBuilding && errors.flatHouseBuilding ? styles.inputError : null,
-            ]}
-            onBlur={() => markTouched("flatHouseBuilding")}
-          />
-          {touched.flatHouseBuilding && errors.flatHouseBuilding ? (
-            <Text style={styles.errorText}>{errors.flatHouseBuilding}</Text>
-          ) : null}
-
-          <Text style={[styles.label, isDark && darkStyles.label]}>Area / Sector / Locality*</Text>
-          <TextInput
-            {...themedInputProps}
-            value={fields.areaLocality}
-            onChangeText={t => setField("areaLocality", t)}
-            placeholder="Enter here"
-            maxLength={120}
-            style={[
-              styles.input,
-              isDark && darkStyles.input,
-              touched.areaLocality && errors.areaLocality ? styles.inputError : null,
-            ]}
-            onBlur={() => markTouched("areaLocality")}
-          />
-          {touched.areaLocality && errors.areaLocality ? (
-            <Text style={styles.errorText}>{errors.areaLocality}</Text>
-          ) : null}
-
-          <Text style={[styles.label, isDark && darkStyles.label]}>Nearby Landmark (Optional)</Text>
-          <TextInput
-            {...themedInputProps}
-            value={fields.landmark}
-            onChangeText={t => setField("landmark", t)}
-            placeholder="Enter here"
-            maxLength={100}
-            style={[styles.input, isDark && darkStyles.input]}
-          />
-
-          <Text style={[styles.label, isDark && darkStyles.label]}>Pincode*</Text>
-          <TextInput
-            {...themedInputProps}
-            value={fields.pincode}
-            onChangeText={t => setField("pincode", t.replace(/\D/g, ""))}
-            keyboardType="number-pad"
-            maxLength={6}
-            placeholder="Enter pincode"
-            style={[styles.input, isDark && darkStyles.input, touched.pincode && errors.pincode && styles.inputError]}
-            onBlur={() => markTouched("pincode")}
-          />
-          {touched.pincode && errors.pincode ? <Text style={styles.errorText}>{errors.pincode}</Text> : null}
-
-          <Text style={[styles.label, isDark && darkStyles.label]}>City*</Text>
-          <TextInput
-            {...themedInputProps}
-            value={fields.city}
-            onChangeText={t => setField("city", t)}
-            placeholder="Enter city"
-            maxLength={60}
-            style={[styles.input, isDark && darkStyles.input, touched.city && errors.city && styles.inputError]}
-            onBlur={() => markTouched("city")}
-          />
-          {touched.city && errors.city ? <Text style={styles.errorText}>{errors.city}</Text> : null}
-
-          <Text style={[styles.label, isDark && darkStyles.label]}>State*</Text>
-          <Dropdown
-            style={[
-              styles.input,
-              isDark && darkStyles.input,
-              statesLoading && styles.inputDisabled,
-              touched.stateId && errors.stateId && styles.inputError,
-            ]}
-            data={states}
-            labelField="state_name"
-            valueField="state_id"
-            placeholder={statePlaceholder}
-            value={fields.stateId}
-            disable={statesLoading}
-            placeholderStyle={isDark ? darkStyles.dropdownPlaceholder : undefined}
-            selectedTextStyle={isDark ? darkStyles.dropdownText : undefined}
-            itemTextStyle={isDark ? darkStyles.dropdownText : undefined}
-            containerStyle={isDark ? darkStyles.dropdownContainer : undefined}
-            activeColor={isDark ? "#27233A" : undefined}
-            onChange={item => {
-              setField("stateId", item.state_id);
-              setField("stateName", item.state_name);
-              markTouched("stateId");
-            }}
-            renderRightIcon={() =>
-              statesLoading ? <ActivityIndicator size="small" color={theme.primary} /> : null
-            }
-          />
-          {statesError ? (
-            <TouchableOpacity onPress={retryStates}>
-              <Text style={styles.retryText}>Couldn't load states. Tap to retry.</Text>
-            </TouchableOpacity>
-          ) : null}
-          {touched.stateId && errors.stateId ? (
-            <Text style={styles.errorText}>{errors.stateId}</Text>
-          ) : null}
-
-          <Text style={[styles.label, isDark && darkStyles.label]}>Contact Name*</Text>
-          <TextInput
-            {...themedInputProps}
-            value={fields.name}
-            onChangeText={t => setField("name", t)}
-            placeholder="Enter name"
-            maxLength={80}
-            style={[styles.input, isDark && darkStyles.input, touched.name && errors.name && styles.inputError]}
-            onBlur={() => markTouched("name")}
-          />
-          {touched.name && errors.name ? (
-            <Text style={styles.errorText}>{errors.name}</Text>
-          ) : null}
-
-          <Text style={[styles.label, isDark && darkStyles.label]}>Phone Number*</Text>
-          <TextInput
-            {...themedInputProps}
-            value={fields.phone}
-            onChangeText={t => setField("phone", t.replace(/[^\d]/g, ""))}
-            placeholder="Enter phone"
-            keyboardType="number-pad"
-            maxLength={10}
-            style={[styles.input, isDark && darkStyles.input, touched.phone && errors.phone && styles.inputError]}
-            onBlur={() => markTouched("phone")}
-          />
-          {touched.phone && errors.phone ? (
-            <Text style={styles.errorText}>{errors.phone}</Text>
-          ) : null}
-
-          <TouchableOpacity
-            onPress={handleSubmit}
-            disabled={submitting}
-            activeOpacity={0.9}
-            style={[styles.ctaWrapper, { marginBottom: insets.bottom + 78 }]}
-          >
-            <LinearGradient
-              colors={["#8665FF", "#5B47A3"]}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={[styles.cta, submitting && styles.ctaDisabled]}
-            >
-              <Text style={styles.ctaText}>{submitting ? "Saving..." : submitLabel}</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-        </ScrollView>
-      </KeyboardAvoidingView>
+  const renderInput = (key: 'flatHouseBuilding' | 'areaLocality' | 'landmark' | 'pincode' | 'city' | 'name' | 'phone', label: string, maxLength: number) => (
+    <View style={styles.field}>
+      <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={colors.muted}
+        value={fields[key]} editable={!submitting} maxLength={maxLength}
+        keyboardType={key === 'phone' ? 'phone-pad' : key === 'pincode' ? 'number-pad' : 'default'}
+        onChangeText={value => setField(key, key === 'phone' || key === 'pincode' ? value.replace(/\D/g, '') : value)}
+        onBlur={() => markTouched(key)} selectionColor={colors.text}
+        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: key === 'city' ? colors.soft : colors.background }, touched[key] && errors[key] ? styles.inputError : null]} />
+      {touched[key] && errors[key] ? <Text style={styles.errorText}>{errors[key]}</Text> : null}
     </View>
   );
+  return (
+    <KeyboardAvoidingView style={[styles.screen, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <AddressHeader title={title || translateUi('addressUi.addTitle')} onBack={onClose} disabled={submitting} />
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>{translateUi('addressUi.addressInfo')}</Text>
+        {renderInput('flatHouseBuilding', translateUi('addressUi.flat'), 120)}
+        {renderInput('areaLocality', translateUi('addressUi.locality'), 120)}
+        {renderInput('landmark', translateUi('addressUi.landmark'), 100)}
+        {renderInput('pincode', translateUi('addressUi.pincode'), 6)}
+        <View style={styles.cityRow}>
+          <View style={styles.column}>{renderInput('city', translateUi('addressUi.city'), 60)}</View>
+          <View style={[styles.column, styles.field]}>
+            <Dropdown accessibilityLabel={translateUi('addressUi.state')} style={[styles.input, { borderColor: colors.border, backgroundColor: colors.soft }, touched.stateId && errors.stateId ? styles.inputError : null]}
+              data={states} labelField="state_name" valueField="state_id" value={fields.stateId} disable={statesLoading || statesError || submitting}
+              placeholder={translateUi(statesLoading ? 'addressUi.loadingStates' : 'addressUi.state')}
+              placeholderStyle={[styles.inputText, { color: colors.muted }]} selectedTextStyle={[styles.inputText, { color: colors.text }]}
+              itemTextStyle={[styles.inputText, { color: colors.text }]} containerStyle={{ backgroundColor: colors.background, borderColor: colors.border }} activeColor={colors.soft}
+              onChange={item => { setField('stateId', item.state_id); setField('stateName', item.state_name); markTouched('stateId'); }}
+              renderRightIcon={() => statesLoading ? <ActivityIndicator size="small" color={colors.text} /> : <MaterialCommunityIcons name="chevron-down" size={18} color={colors.text} />} />
+            {statesError ? <TouchableOpacity accessibilityRole="button" onPress={retryStates}><Text style={[styles.retryText, { color: colors.text }]}>{translateUi('addressUi.retryStates')}</Text></TouchableOpacity> : null}
+            {touched.stateId && errors.stateId ? <Text style={styles.errorText}>{errors.stateId}</Text> : null}
+          </View>
+        </View>
+        <View style={styles.chipRow}>
+          {ADDRESS_TAGS.map(tag => {
+            const active = fields.saveAs === tag;
+            const color = active ? colors.background : colors.text;
+            return <TouchableOpacity key={tag} accessibilityRole="radio" accessibilityState={{ checked: active }} disabled={submitting} onPress={() => setField('saveAs', tag)} style={[styles.chip, { borderColor: colors.text, backgroundColor: active ? colors.text : colors.background }]}>
+              <MaterialCommunityIcons name={tag === 'Home' ? 'home-outline' : tag === 'Work' ? 'briefcase-outline' : 'map-marker-outline'} size={20} color={color} />
+              <Text style={[styles.chipText, { color }]}>{translateUi('addressUi.' + tag.toLowerCase())}</Text>
+            </TouchableOpacity>;
+          })}
+        </View>
+        <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: isDefault }} disabled={submitting} onPress={() => setIsDefault(value => !value)} style={styles.defaultRow}>
+          <MaterialCommunityIcons name={isDefault ? 'checkbox-marked' : 'checkbox-blank-outline'} size={25} color={colors.text} />
+          <Text style={[styles.defaultText, { color: colors.text }]}>{translateUi('addressUi.markDefault')}</Text>
+        </TouchableOpacity>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>{translateUi('addressUi.contactInfo')}</Text>
+        {renderInput('name', translateUi('name'), 120)}
+        <TextInput accessibilityLabel={translateUi('addressUi.accountEmail')} editable={false} value={accountEmail} placeholder={translateUi('email')} placeholderTextColor={colors.muted} style={[styles.input, styles.field, { color: colors.text, borderColor: colors.border, backgroundColor: colors.soft }]} />
+        {renderInput('phone', translateUi('phone'), 10)}
+      </ScrollView>
+      <View style={[styles.footer, { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <TouchableOpacity accessibilityRole="button" disabled={submitting} onPress={handleSubmit} style={[styles.saveButton, { backgroundColor: colors.text }, submitting && styles.disabled]}>
+          {submitting ? <ActivityIndicator color={colors.background} /> : <Text style={[styles.saveText, { color: colors.background }]}>{submitLabel || translateUi('addressUi.save')}</Text>}
+        </TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
+  );
 }
-
 export default AddressDetailsSheet;
-
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, justifyContent: "flex-end", backgroundColor: "transparent" },
-  sheet: { height: "78%", backgroundColor: "white", borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: "hidden" },
-  header: { paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#eee", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  sheetHandle: {
-    position: "absolute",
-    top: 8,
-    left: "50%",
-    marginLeft: -24,
-    width: 48,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: "#D1D5DB",
-  },
-  headerTitle: { fontSize: 14, fontWeight: "800" },
-  closeBtn: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
-  closeText: { fontSize: 16, fontWeight: "800" },
-  content: { padding: 16, paddingBottom: 22 },
-  label: { fontSize: 12, fontWeight: "700", marginTop: 12, marginBottom: 8 },
-  chipRow: { flexDirection: "row", gap: 10 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: "#e6e6e6", backgroundColor: "white" },
-  chipActive: { borderColor: "#7c3aed", backgroundColor: "rgba(124,58,237,0.08)" },
-  chipIcon: { fontSize: 14, fontWeight: "800" },
-  chipText: { fontSize: 12, fontWeight: "700" },
-  chipTextActive: { color: "#7c3aed" },
-  input: { borderWidth: 1, borderColor: "#e6e6e6", backgroundColor: "white", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, fontSize: 13 },
-  inputDisabled: { opacity: 0.6 },
-  inputError: { borderColor: "#ef4444" },
-  errorText: { marginTop: 6, color: "#ef4444", fontSize: 11, fontWeight: "700" },
-  retryText: { marginTop: 6, color: "#7c3aed", fontSize: 11, fontWeight: "700" },
-  ctaWrapper: {
-    marginTop: 18,
-    alignSelf: "center",
-  },
-  cta: {
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    width: 238,
-  },
-  ctaDisabled: {
-    opacity: 0.5,
-  },
-  ctaText: {
-    color: "#FFFFFF",
-    fontWeight: "600",
-    fontSize: 16,
-    lineHeight: 20,
-    textAlign: "center",
-  },
-});
-
-const darkStyles = StyleSheet.create({
-  overlay: { backgroundColor: "rgba(0,0,0,0.36)" },
-  sheet: { backgroundColor: "#18181B" },
-  header: { borderBottomColor: "rgba(255,255,255,0.14)" },
-  sheetHandle: { backgroundColor: "#52525B" },
-  primaryText: { color: "#F4F4F5" },
-  label: { color: "#D4D4D8" },
-  chip: {
-    backgroundColor: "#27272A",
-    borderColor: "rgba(255,255,255,0.18)",
-  },
-  chipActive: {
-    backgroundColor: "#27233A",
-    borderColor: "#A78BFA",
-  },
-  input: {
-    backgroundColor: "#27272A",
-    borderColor: "rgba(255,255,255,0.18)",
-    color: "#F4F4F5",
-  },
-  dropdownPlaceholder: { color: "#71717A", fontSize: 13 },
-  dropdownText: { color: "#F4F4F5", fontSize: 13 },
-  dropdownContainer: {
-    backgroundColor: "#27272A",
-    borderColor: "rgba(255,255,255,0.18)",
-  },
+  screen: { flex: 1 },
+  content: { paddingHorizontal: 16, paddingBottom: 12 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', marginTop: 10, marginBottom: 16 },
+  field: { marginBottom: 16 },
+  input: { minHeight: 50, borderWidth: 1, borderRadius: 7, paddingHorizontal: 12, paddingVertical: 12, fontSize: 14, fontWeight: '600' },
+  inputText: { fontSize: 14, fontWeight: '600' },
+  inputError: { borderColor: '#DC2626' },
+  errorText: { color: '#DC2626', fontSize: 12, marginTop: 5 },
+  cityRow: { flexDirection: 'row', gap: 16 },
+  column: { flex: 1, minWidth: 0 },
+  chipRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  chip: { minHeight: 44, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chipText: { fontSize: 14, fontWeight: '600' },
+  defaultRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, marginVertical: 8 },
+  defaultText: { flex: 1, fontSize: 14, fontWeight: '700' },
+  retryText: { fontSize: 12, textDecorationLine: 'underline', paddingVertical: 8 },
+  footer: { paddingHorizontal: 16, paddingTop: 10 },
+  saveButton: { borderRadius: 999, minHeight: 50, alignItems: 'center', justifyContent: 'center' },
+  saveText: { fontSize: 15, fontWeight: '700' },
+  disabled: { opacity: 0.6 },
 });

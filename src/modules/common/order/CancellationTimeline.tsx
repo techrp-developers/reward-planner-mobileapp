@@ -1,22 +1,48 @@
-import React from "react";
+﻿import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import RewardCoin from "../../../../assets/product/rewards.svg";
+import { useOrderDetailColors } from "./useOrderDetailColors";
 
 type TimelineItem = {
   label: string;
   date: string;
 };
 
-type Props = {
-  timeline: TimelineItem[];
+type RefundLine = {
+  amount: number;
+  label: string;
+  status: string;
 };
 
-export default function CancellationAndRefundCard({ timeline }: Props) {
+type Props = {
+  title?: string;
+  reasonText?: string | null;
+  timeline: TimelineItem[];
+  refunds: RefundLine[];
+};
+
+const REFUND_STATUS_LABELS: Record<string, string> = {
+  completed: "Completed",
+  processing: "Processing",
+  pending: "Pending",
+  failed: "Failed",
+};
+
+export default function CancellationAndRefundCard({
+  title = "Order Cancelled",
+  reasonText,
+  timeline,
+  refunds,
+}: Props) {
+  const colors = useOrderDetailColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const totalRefund = refunds.reduce((sum, refund) => sum + Number(refund.amount || 0), 0);
+
   return (
     <View style={styles.card}>
       {/* Title */}
-      <Text style={styles.title}>Order Cancelled</Text>
+      <Text style={styles.title}>{title}</Text>
+      {reasonText ? <Text style={styles.reasonText}>Reason: {reasonText}</Text> : null}
 
       {/* Timeline */}
       {timeline.map((item, index) => (
@@ -24,7 +50,7 @@ export default function CancellationAndRefundCard({ timeline }: Props) {
           <MaterialCommunityIcons
             name="check-circle"
             size={18}
-            color="#16A34A"
+            color={colors.text}
           />
 
           <View style={styles.timelineText}>
@@ -34,73 +60,76 @@ export default function CancellationAndRefundCard({ timeline }: Props) {
         </View>
       ))}
 
-      {/* Divider */}
-      <View style={styles.divider} />
+      {refunds.length > 0 ? (
+        <>
+          {/* Divider */}
+          <View style={styles.divider} />
 
-      {/* Total Refund */}
-      <Text style={styles.refundTitle}>Total Refund - ₹950</Text>
+          {/* Total Refund */}
+          <Text style={styles.refundTitle}>Total Refund - ₹{totalRefund}</Text>
 
-      {/* Refund to Card */}
-      <View style={styles.refundRow}>
-        <View style={styles.refundLeft}>
-          <MaterialCommunityIcons
-            name="bank-outline"
-            size={20}
-            color="#374151"
-          />
-          <View style={styles.refundText}>
-            <Text style={styles.amount}>₹950</Text>
-            <Text style={styles.subText}>Refund to Card</Text>
+          {refunds.map((refund, index) => (
+            <View key={index} style={styles.refundRow}>
+              <View style={styles.refundLeft}>
+                {refund.label.toLowerCase().includes("coin") ? (
+                  <MaterialCommunityIcons name="cash-multiple" size={20} color={colors.text} />
+                ) : (
+                  <MaterialCommunityIcons
+                    name="bank-outline"
+                    size={20}
+                    color={colors.text}
+                  />
+                )}
+                <View style={styles.refundText}>
+                  <Text style={styles.amount}>₹{Number(refund.amount || 0)}</Text>
+                  <Text style={styles.subText}>{refund.label}</Text>
+                </View>
+              </View>
+
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>
+                  {REFUND_STATUS_LABELS[refund.status] || refund.status}
+                </Text>
+              </View>
+            </View>
+          ))}
+
+          {/* Info Banner */}
+          <View style={styles.infoBanner}>
+            <Text style={styles.infoText}>
+              Refund will be processed within 3–5 business days.
+            </Text>
           </View>
-        </View>
-
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>Completed</Text>
-        </View>
-      </View>
-
-      {/* Reward Coins */}
-      <View style={styles.refundRow}>
-        <View style={styles.refundLeft}>
-          <RewardCoin  />
-          <View style={styles.refundText}>
-            <Text style={styles.amount}>₹500</Text>
-            <Text style={styles.subText}>Reward Coins Reversed</Text>
-          </View>
-        </View>
-
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>Completed</Text>
-        </View>
-      </View>
-
-      {/* Info Banner */}
-      <View style={styles.infoBanner}>
-        <Text style={styles.infoText}>
-          Refund will be processed within 3–5 business days.
-        </Text>
-      </View>
+        </>
+      ) : null}
     </View>
   );
 }
-const styles = StyleSheet.create({
+const createStyles = (colors: ReturnType<typeof useOrderDetailColors>) => StyleSheet.create({
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    backgroundColor: colors.card,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    
+    borderColor: colors.border,
+
     overflow: "hidden",
     marginBottom: 16,
-    marginTop:16,
+    marginTop: 12,
   },
 
   title: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "700",
-    color: "#EF4444",
+    color: colors.text,
     padding: 16,
     paddingBottom: 8,
+  },
+
+  reasonText: {
+    fontSize: 12,
+    color: colors.secondaryText,
+    paddingHorizontal: 16,
+    marginBottom: 8,
   },
 
   timelineRow: {
@@ -118,26 +147,28 @@ const styles = StyleSheet.create({
   },
 
   label: {
+    flex: 1,
+    marginRight: 8,
     fontSize: 13,
-    fontWeight: "500",
-    color: "#374151",
+    fontWeight: "600",
+    color: colors.text,
   },
 
   date: {
     fontSize: 12,
-    color: "#6B7280",
+    color: colors.secondaryText,
   },
 
   divider: {
     height: 1,
-    backgroundColor: "#E5E7EB",
+    backgroundColor: colors.border,
     marginVertical: 12,
   },
 
   refundTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
     paddingHorizontal: 16,
     marginBottom: 8,
   },
@@ -157,24 +188,26 @@ const styles = StyleSheet.create({
   },
 
   refundText: {
+    flex: 1,
+    marginRight: 8,
     marginLeft: 10,
   },
 
   amount: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#111827",
+    color: colors.text,
   },
 
   subText: {
     fontSize: 12,
-    color: "#6B7280",
+    color: colors.secondaryText,
     marginTop: 2,
   },
 
   badge: {
-    backgroundColor: "#E7F8EE",
-    borderRadius: 6,
+    backgroundColor: colors.muted,
+    borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
@@ -182,11 +215,11 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#16A34A",
+    color: colors.text,
   },
 
   infoBanner: {
-    backgroundColor: "#FFF4E6",
+    backgroundColor: colors.muted,
     paddingVertical: 12,
     paddingHorizontal: 16,
     marginTop: 8,
@@ -194,7 +227,7 @@ const styles = StyleSheet.create({
 
   infoText: {
     fontSize: 12,
-    color: "#92400E",
+    color: colors.secondaryText,
     textAlign: "center",
   },
 });

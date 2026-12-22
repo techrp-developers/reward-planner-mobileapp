@@ -26,6 +26,7 @@ type Props = {
   orderRef?: string;
   orderedOn?: string;
   itemCount?: number;
+  offerItemCount?: number;
   actionText: string;
   courierName?: string;
   awbNumber?: string;
@@ -45,6 +46,7 @@ export default function OrderItemCard({
   orderRef,
   orderedOn,
   itemCount,
+  offerItemCount,
   actionText,
   courierName,
   awbNumber,
@@ -64,10 +66,10 @@ export default function OrderItemCard({
 
   return (
     <TouchableOpacity activeOpacity={0.8} onPress={handleOpenOrders}>
-      <View style={[styles.card, { backgroundColor: theme.card }]}>
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         {/* Left Image */}
         {typeof image === "string" ? (
-          <Image source={{ uri: image }} style={[styles.image, { backgroundColor: isDark ? "#111827" : "#F9FAFB" }]} />
+          <Image source={{ uri: image }} style={[styles.image, { backgroundColor: isDark ? "#26262B" : "#F3F4F6" }]} />
         ) : (
           image
         )}
@@ -79,14 +81,15 @@ export default function OrderItemCard({
           </Text>
 
           <View style={styles.textContainer}>
-            <Text style={[styles.brandText, { color: theme.text }]} numberOfLines={1}>
-              {brand || "Brand"}
+            <Text style={[styles.brandText, { color: theme.text }]} numberOfLines={2}>
+              {title || "Product"}
             </Text>
             <Text style={[styles.productText, { color: theme.secondaryText }]} numberOfLines={1}>
-              {title || "Product"}
+              {brand || "Brand"}
             </Text>
           </View>
 
+          {!!offerItemCount && <Text style={[styles.metaText, { color: theme.text, fontWeight: "700" }]}>{offerItemCount} {offerItemCount === 1 ? 'item' : 'items'} bought on offer</Text>}
           {(orderRef || orderedOn || itemCount) ? (
             <View style={styles.metaWrap}>
               {orderRef ? (
@@ -115,7 +118,7 @@ export default function OrderItemCard({
             </View>
           ) : null}
 
-          <Text style={styles.action}>{actionText}</Text>
+          <Text style={[styles.action, { color: theme.text }]}>{actionText}</Text>
 
           {(courierName || awbNumber || logisticsStatus) ? (
             <View style={styles.logisticsWrap}>
@@ -141,9 +144,9 @@ export default function OrderItemCard({
         {/* Right Side */}
         <View style={styles.right}>
           <View style={styles.pointsRow}>
-            <Text style={styles.points}>₹{price}</Text>
+            <Text style={[styles.points, { color: theme.text }]}>₹{price}</Text>
             {rewardEarned && rewardEarned > 0 ? (
-              <Text style={styles.rewardText}>+{rewardEarned} Coins</Text>
+              <Text style={[styles.rewardText, { color: theme.secondaryText }]}>+{rewardEarned} RP</Text>
             ) : null}
           </View>
 
@@ -151,7 +154,6 @@ export default function OrderItemCard({
         </View>
       </View>
 
-      <View style={[styles.divider, { backgroundColor: theme.border }]} />
     </TouchableOpacity>
   );
 }
@@ -159,13 +161,16 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     padding: 14,
+    marginBottom: 12,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
     backgroundColor: "#fff",
   },
 
   image: {
-    width: 56,
-    height: 56,
-    borderRadius: 8,
+    width: 64,
+    height: 64,
+    borderRadius: 12,
     marginRight: 12,
     resizeMode: "contain",
   },
@@ -181,9 +186,7 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     marginBottom: 4,
-    flexDirection: "row",
-    gap: 5
-
+    gap: 1,
   },
   brandText: {
     fontSize: 14,
@@ -213,9 +216,10 @@ const styles = StyleSheet.create({
   },
 
   action: {
-    fontSize: 13,
-    color: "#2563EB",
-    fontWeight: "500",
+    fontSize: 12.5,
+    color: "#111827",
+    fontWeight: "800",
+    marginTop: 2,
   },
   logisticsWrap: {
     marginTop: 4,

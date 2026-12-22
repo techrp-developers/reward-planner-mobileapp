@@ -1,0 +1,268 @@
+import { useTranslation } from 'react-i18next';
+import React, { useEffect, useState } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from "react-native";
+import { ScrollView } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+
+import AddressHeader from "../ItemCardAddress/AddressHeader";
+import OrderItemCard from "../../../common/order/OrderItemCard";
+import Product from "../../../../assets/product/product(1).svg";
+import { HomeStackParamList } from "../../navigation/types";
+import { RouteProp, useRoute } from "@react-navigation/native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { requestItemCancellation, CancellationReason, fetchCancellationReasons } from "../../api/OrderApi";
+import { useOrderDetailColors } from "../../../common/order/useOrderDetailColors";
+
+type RouteProps = RouteProp<
+    HomeStackParamList,
+    "SelectItemCancellationReason"
+>;
+
+type Nav = NativeStackNavigationProp<HomeStackParamList>;
+
+export default function SelectItemCancellationReason() {
+  const { t: translateUi } = useTranslation('common');
+    const navigation = useNavigation<Nav>();
+    const theme = useOrderDetailColors();
+    const [comment, setComment] = useState("");
+    const route = useRoute<RouteProps>();
+    const [reasons, setReasons] = useState<CancellationReason[]>([]);
+    const [selectedReason, setSelectedReason] = useState<CancellationReason | null>(null);
+    const [loadingReasons, setLoadingReasons] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+
+    const { orderItemId, orderId, orderRef, productTitle, productWeight } = route.params;
+    const isOtherReason = /isn['’]t listed here/i.test(selectedReason?.reason || "");
+
+    const isSubmitDisabled =
+        !selectedReason || (isOtherReason && comment.trim().length === 0) || submitting;
+
+    useEffect(() => {
+        loadReasons();
+    }, []);
+
+    const loadReasons = async () => {
+        try {
+            setLoadingReasons(true);
+            const data = await fetchCancellationReasons();
+            setReasons(Array.isArray(data) ? data : []);
+        } catch (error) {
+            __DEV__ && console.log("Failed to load cancellation reasons", error);
+            setReasons([]);
+        } finally {
+            setLoadingReasons(false);
+        }
+    };
+
+    const handleCancelItem = async () => {
+        if (!selectedReason) {
+            Alert.alert("Reason required", "Please select cancellation reason");
+            return;
+        }
+
+        try {
+            setSubmitting(true);
+            const res = await requestItemCancellation(
+                Number(orderItemId),
+                selectedReason.id,
+                comment.trim()
+            );
+
+            if (res?.success) {
+                Alert.alert(translateUi('common:success'), "Item cancellation request submitted successfully", [
+                    { text: translateUi('common:ok'), onPress: () => navigation.goBack() },
+                ]);
+                return;
+            }
+
+            Alert.alert("Cancellation failed", res?.message || "Unable to submit cancellation request");
+        } catch (error) {
+            __DEV__ && console.log("Cancel item failed", error);
+            Alert.alert(translateUi('common:error'), "Unable to submit cancellation request. Please try again.");
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    return (
+        <SafeAreaView edges={["bottom", "left", "right"]} style={[styles.safe, { backgroundColor: theme.background }]}>
+            <AddressHeader
+                title="Request Item Cancellation"
+                onBack={() => navigation.goBack()}
+            />
+
+            <ScrollView
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+            >
+                {/* Product Card */}
+                <OrderItemCard
+                    image={<Product width={48} height={48} />}
+                    title={productTitle || "Product"}
+                    weight={productWeight || "-"}
+                    orderId={String(orderRef || orderId)}
+                />
+
+                {/* Reason Section */}
+                <View style={[styles.reasonCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                    <Text style={[styles.reasonTitle, { color: theme.text }]}>Reason for cancellation</Text>
+
+                    {/* WHEN NO REASON SELECTED → SHOW ALL */}
+                    {!selectedReason &&
+                        reasons.map((reason) => (
+                            <TouchableOpacity
+                                key={String(reason.id)}
+                                style={styles.reasonRow}
+                                activeOpacity={0.7}
+                                onPress={() => setSelectedReason(reason)}
+                            >
+                                <View style={[styles.radioOuter, { borderColor: theme.secondaryText }]} />
+                                <Text style={[styles.reasonText, { color: theme.text }]}>{reason.reason}</Text>
+                            </TouchableOpacity>
+                        ))}
+
+                    {!selectedReason && !loadingReasons && reasons.length === 0 && (
+                        <Text style={[styles.emptyReasonText, { color: theme.secondaryText }]}>No cancellation reasons available.</Text>
+                    )}
+
+                    {/* WHEN REASON SELECTED → SHOW ONLY SELECTED */}
+                    {selectedReason && (
+                        <>
+                            <View style={styles.reasonRow}>
+                                <View style={[styles.radioOuter, { borderColor: theme.text }]}>
+                                    <View style={[styles.radioInner, { backgroundColor: theme.text }]} />
+                                </View>
+                                <Text style={[styles.reasonText, { color: theme.text }]}>{selectedReason.reason}</Text>
+                            </View>
+
+                            {/* Comments Input */}
+                            <View style={[styles.commentBox, { backgroundColor: theme.muted, borderColor: theme.border }]}>
+                                <Text style={[styles.commentLabel, { color: theme.text }]}>{isOtherReason ? "Comments *" : "Comments (optional)"}</Text>
+                                <TextInput
+                                    placeholder="Add details about your cancellation"
+                                    placeholderTextColor={theme.secondaryText}
+                                    value={comment}
+                                    onChangeText={setComment}
+                                    multiline
+                                    style={[
+                                        styles.commentInput,
+                                        {
+                                            color: theme.text,
+                                            backgroundColor: theme.card,
+                                            borderColor: theme.border,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                        </>
+                    )}
+                </View>
+
+                {/* Submit Button */}
+                <TouchableOpacity
+                    activeOpacity={0.9}
+                    disabled={isSubmitDisabled}
+                    onPress={handleCancelItem}
+                >
+                    <View style={[styles.submitButton, { backgroundColor: theme.text }, isSubmitDisabled && styles.disabledButton]}>
+                        <Text style={[styles.submitText, { color: theme.card }]}>{submitting ? "Submitting..." : "Submit Request"}</Text>
+                    </View>
+                </TouchableOpacity>
+            </ScrollView>
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    safe: {
+        flex: 1,
+    },
+
+    scrollContent: {
+        padding: 16,
+        paddingBottom: 32,
+    },
+
+    reasonCard: {
+        marginTop: 16,
+        borderRadius: 16,
+        borderWidth: 1,
+        padding: 16,
+    },
+
+    reasonTitle: {
+        fontSize: 14,
+        fontWeight: "700",
+        marginBottom: 12,
+    },
+
+    reasonRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingVertical: 10,
+    },
+
+    radioOuter: {
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        borderWidth: 2,
+        alignItems: "center",
+        justifyContent: "center",
+        marginRight: 12,
+    },
+
+
+    radioInner: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+    },
+
+    reasonText: {
+        fontSize: 13,
+        flex: 1,
+    },
+
+    emptyReasonText: {
+        fontSize: 13,
+        marginTop: 4,
+    },
+
+    submitButton: {
+        minHeight: 48,
+        paddingVertical: 12,
+        borderRadius: 24,
+        alignItems: "center",
+        justifyContent: "center",
+        marginTop: 24,
+    },
+
+    submitText: {
+        fontSize: 15,
+        fontWeight: "700",
+    },
+
+    disabledButton: {
+        opacity: 0.5,
+    },
+    commentBox: {
+        marginTop: 16,
+    },
+
+    commentLabel: {
+        fontSize: 13,
+        fontWeight: "600",
+        marginBottom: 6,
+    },
+
+    commentInput: {
+        borderWidth: 1,
+        borderRadius: 8,
+        padding: 12,
+        fontSize: 13,
+        minHeight: 80,
+        textAlignVertical: "top",
+    },
+});

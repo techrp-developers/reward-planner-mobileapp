@@ -2,8 +2,7 @@
 
 import axios from "axios";
 import { getAuthHeaders, clearAuthToken } from "../../common/auth/api/AuthAPI";
-
-const API_BASE_URL = "https://rewardplanners.com/api/crm/v1";
+import { API_V1_URL as API_BASE_URL } from '../../../config/apiConfig';
 
 export type TodoPayload = {
   created_by: number;
@@ -13,6 +12,8 @@ export type TodoPayload = {
   title: string;
   subtitle?: string;
   reminder_time?: string | null;
+  // Tells the backend this device rings its own alarm, so it skips the push.
+  device_alarm?: boolean;
 };
 
 export type TodoFilterType = "ALL" | "TODAY" | "PENDING" | "COMPLETED";
@@ -79,6 +80,21 @@ export const fetchTodosByDate = async (
 
     console.debug("Todo fetch failed:", error?.message || error);
     return { data: [] };
+  }
+};
+
+// All pending todos across dates; used to schedule on-device alarms.
+// Returns null on failure so callers don't mistake an error for "no todos".
+export const fetchPendingTodos = async () => {
+  try {
+    const headers = await getAuthHeaders();
+    if (!headers.Authorization) return null;
+
+    const res = await axios.get(`${API_BASE_URL}/todo?filter=PENDING`, { headers });
+    return res.data;
+  } catch (error: any) {
+    __DEV__ && console.log("Fetch Pending Todos Error:", error?.response?.data || error?.message);
+    return null;
   }
 };
 
@@ -160,7 +176,8 @@ export const completeMultipleTodosApi = async (
 export const updateTodoReminder = async (
   todoId: string | number,
   createdBy: number,
-  reminderTime: string
+  reminderTime: string,
+  deviceAlarm = false
 ) => {
   try {
     const headers = await getAuthHeaders();
@@ -170,6 +187,7 @@ export const updateTodoReminder = async (
       {
         created_by: createdBy,
         reminder_time: reminderTime,
+        device_alarm: deviceAlarm,
       },
       {
         headers,
@@ -250,19 +268,4 @@ export const updateProfile = async (formData: FormData) => {
   );
 
   return response.data;
-};
-
-export const updateFcmTokenApi = async (fcmToken: string) => {
-  try {
-    const headers = await getAuthHeaders();
-    const res = await axios.post(
-      `${API_BASE_URL}/auth/update-fcm-token`,
-      { fcm_token: fcmToken },
-      { headers }
-    );
-    return res.data;
-  } catch (error: any) {
-    __DEV__ && console.log("Update FCM Token Error:", error?.response?.data || error?.message);
-    throw error;
-  }
 };

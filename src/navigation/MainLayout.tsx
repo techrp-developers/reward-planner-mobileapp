@@ -2,186 +2,77 @@ import React from "react";
 import { View, StyleSheet } from "react-native";
 import { useNavigation, useNavigationState, useRoute } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Navbar, { type TopTab } from "../navbar/Navbar";
-import BottomTabs from "../bottombar/BottomTabs";
-import { TAB_BAR_HEIGHT } from "../bottombar/BottomTabs";
+import BottomTabs, { TAB_BAR_HEIGHT } from "../bottombar/BottomTabs";
+import { BottomTabsInsetContext } from "../bottombar/BottomTabsInsetContext";
+import { useKeyboardVisibility } from "../bottombar/hooks/useKeyboardVisibility";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCart } from "../modules/ecommerce/context/CartContext";
 import { useServiceCartCount } from "../modules/services/hooks/useServiceCartCount";
+import { NavbarScrollProvider, useNavbarScroll } from "../navbar/NavbarScrollContext";
 
 export type ModuleStackParamList = {
   ProductModule: { moduleName?: string } | undefined;
   ServicesModule: { moduleName?: string } | undefined;
   PaymentsModule: { moduleName?: string } | undefined;
   DineOutModule: { moduleName?: string } | undefined;
-  BusListingScreen: undefined;
-  AllFilterScreen: undefined;
-  AboutBusScreen: {
-    bus: {
-      id: string;
-      operator: string;
-      subtitle: string;
-      departure: string;
-      arrival: string;
-      from: string;
-      to: string;
-      duration: string;
-      price: string;
-      seatsLeft: string;
-      rating: string;
-      features: string[];
-      about: string;
-      topRated?: boolean;
-    };
-  };
-  SeatSelectionScreen: {
-    bus: {
-      id: string;
-      operator: string;
-      subtitle: string;
-      departure: string;
-      arrival: string;
-      from: string;
-      to: string;
-      duration: string;
-      price: string;
-      seatsLeft: string;
-      rating: string;
-      features: string[];
-      topRated?: boolean;
-    };
-  };
-  PassengerDetailsScreen: {
-    bus: {
-      id: string;
-      operator: string;
-      subtitle: string;
-      departure: string;
-      arrival: string;
-      from: string;
-      to: string;
-      duration: string;
-      price: string;
-      seatsLeft: string;
-      rating: string;
-      features: string[];
-      topRated?: boolean;
-    };
-    selectedSeats: string[];
-  };
-  BoardingDroppingSelectionScreen: {
-    bus: {
-      id: string;
-      operator: string;
-      subtitle: string;
-      departure: string;
-      arrival: string;
-      from: string;
-      to: string;
-      duration: string;
-      price: string;
-      seatsLeft: string;
-      rating: string;
-      features: string[];
-      topRated?: boolean;
-    };
-    selectedSeats: string[];
-    passengers: Array<{
-      seat: string;
-      fullName: string;
-      age: string;
-      gender: "M" | "F" | "O";
-      email: string;
-      phone: string;
-    }>;
-  };
-  BusSummaryScreen: {
-    bus: {
-      id: string;
-      operator: string;
-      subtitle: string;
-      departure: string;
-      arrival: string;
-      from: string;
-      to: string;
-      duration: string;
-      price: string;
-      seatsLeft: string;
-      rating: string;
-      features: string[];
-      topRated?: boolean;
-    };
-    selectedSeats: string[];
-    passengers: Array<{
-      seat: string;
-      fullName: string;
-      age: string;
-      gender: "M" | "F" | "O";
-      email: string;
-      phone: string;
-    }>;
-    boardingPoint: string;
-    droppingPoint: string;
-  };
-  PaymentScreen: {
-    bus: {
-      id: string;
-      operator: string;
-      subtitle: string;
-      departure: string;
-      arrival: string;
-      from: string;
-      to: string;
-      duration: string;
-      price: string;
-      seatsLeft: string;
-      rating: string;
-      features: string[];
-      topRated?: boolean;
-    };
-    selectedSeats: string[];
-    passengers: Array<{
-      seat: string;
-      fullName: string;
-      age: string;
-      gender: "M" | "F" | "O";
-      email: string;
-      phone: string;
-    }>;
-    totalAmount: number;
-  };
 };
 
 const ModuleStack = createNativeStackNavigator<ModuleStackParamList>();
+
+type RouteParamsLike = {
+  screen?: string;
+  params?: RouteParamsLike;
+};
 
 type RouteStateLike = {
   index: number;
   routes: Array<{
     name: string;
     state?: RouteStateLike;
+    params?: RouteParamsLike;
   }>;
 };
 
 type AppMode = "Product" | "Services" | "Payments" | "DineOut";
 
-const MODULE_MODE_BY_ROUTE: Record<
-  "ProductModule" | "ServicesModule" | "PaymentsModule" | "DineOutModule",
-  AppMode
-> = {
+const MODULE_MODE_BY_ROUTE: Record<keyof ModuleStackParamList, AppMode> = {
   ProductModule: "Product",
   ServicesModule: "Services",
   PaymentsModule: "Payments",
   DineOutModule: "DineOut",
 };
 
-const getRequestedMode = (params?: { moduleName?: string }): AppMode | null => {
-  const moduleName = params?.moduleName;
-  if (moduleName === "Product") return "Product";
-  if (moduleName === "Services") return "Services";
-  if (moduleName === "Payments") return "Payments";
-  if (moduleName === "DineOut") return "DineOut";
+const getRequestedMode = (params?: {
+  screen?: string;
+  moduleName?: string;
+}): AppMode | null => {
+  if (params?.screen && params.screen in MODULE_MODE_BY_ROUTE) {
+    return MODULE_MODE_BY_ROUTE[params.screen as keyof ModuleStackParamList];
+  }
+
+  if (["Product", "Services", "Payments", "DineOut"].includes(params?.moduleName ?? "")) {
+    return params?.moduleName as AppMode;
+  }
+
   return null;
+};
+
+// A deep `navigate('Home', { screen: 'ProductModule', params: { screen: 'Category', ... } })`
+// only populates `.state` on intermediate navigators once they've actually
+// mounted — on the first render tick it's still undefined. Falling back to
+// the target chain encoded in `.params` (screen/params.screen/...) mirrors
+// Navbar's own module-detection fallback for the same gap, so the navbar
+// hides immediately instead of flashing before the nested screen settles.
+const getParamsRouteChain = (params?: RouteParamsLike): string[] => {
+  const chain: string[] = [];
+  let current = params;
+  while (current?.screen) {
+    chain.push(current.screen);
+    current = current.params;
+  }
+  return chain;
 };
 
 const getActiveRouteChain = (state?: RouteStateLike): string[] => {
@@ -190,25 +81,15 @@ const getActiveRouteChain = (state?: RouteStateLike): string[] => {
   const focused = state.routes[state.index] ?? state.routes[0];
   const currentName = focused?.name ? [focused.name] : [];
 
-  if (!focused?.state) return currentName;
-  return [...currentName, ...getActiveRouteChain(focused.state)];
+  if (focused?.state) {
+    return [...currentName, ...getActiveRouteChain(focused.state)];
+  }
+
+  return [...currentName, ...getParamsRouteChain(focused?.params)];
 };
 
 const shouldShowNavbar = (routeChain: string[]): boolean => {
   if (routeChain.length === 0) return true;
-
-  if (
-    routeChain.includes("BusListingScreen")
-    || routeChain.includes("AllFilterScreen")
-    || routeChain.includes("AboutBusScreen")
-    || routeChain.includes("SeatSelectionScreen")
-    || routeChain.includes("PassengerDetailsScreen")
-    || routeChain.includes("BoardingDroppingSelectionScreen")
-    || routeChain.includes("BusSummaryScreen")
-    || routeChain.includes("PaymentScreen")
-  ) {
-    return false;
-  }
 
   const moduleRoute = routeChain.find((routeName) =>
     ["ProductModule", "ServicesModule", "PaymentsModule", "DineOutModule"].includes(routeName)
@@ -233,15 +114,7 @@ const shouldShowNavbar = (routeChain: string[]): boolean => {
   }
 
   if (moduleRoute === "DineOutModule") {
-    return ["DineOutModule"].includes(leafRoute)
-      && leafRoute !== "BusListingScreen"
-      && leafRoute !== "AllFilterScreen"
-      && leafRoute !== "AboutBusScreen"
-      && leafRoute !== "SeatSelectionScreen"
-      && leafRoute !== "PassengerDetailsScreen"
-      && leafRoute !== "BoardingDroppingSelectionScreen"
-      && leafRoute !== "BusSummaryScreen"
-      && leafRoute !== "PaymentScreen";
+    return ["DineOutModule"].includes(leafRoute);
   }
 
   return false;
@@ -254,16 +127,41 @@ const getActiveMode = (routeChain: string[]): AppMode => {
   return "Product";
 };
 
-const shouldShowBottomTabs = (activeMode: AppMode): boolean => {
-  return activeMode !== "DineOut";
+const shouldShowBottomTabs = (activeMode: AppMode, routeChain: string[]): boolean => {
+  if (activeMode === "DineOut") {
+    return ["DineOutModule", "BookingHomeScreen", "BusListingScreen", "BusOrdersScreen", "Profile"].includes(routeChain[routeChain.length - 1]);
+  }
+
+  const leafRoute = routeChain[routeChain.length - 1];
+  if (["OrderConfirmedScreen", "MyOrder", "WishList", "AddressSelect", "AddressDetails"].includes(leafRoute)) return false;
+  if (
+    (activeMode === "Product" &&
+      (leafRoute === "Cart" || leafRoute === "OrderStepUI" || leafRoute === "ProductDescription" || leafRoute === "ItemReturnRequest")) ||
+    (activeMode === "Services" &&
+      (leafRoute === "CartScreen" ||
+        leafRoute === "ServiceCheckoutScreen" ||
+        leafRoute === "DocumentUpload"))
+  ) {
+    return false;
+  }
+
+  return true;
 };
 
 function MainLayout() {
+  return (
+    <NavbarScrollProvider>
+      <MainLayoutContent />
+    </NavbarScrollProvider>
+  );
+}
+
+function MainLayoutContent() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const navigationState = useNavigationState((state) => state);
-  const insets = useSafeAreaInsets();
   const moduleNavigationRef = React.useRef<any>(null);
+  const { resetScroll } = useNavbarScroll();
 
   const routeChain = React.useMemo(
     () => getActiveRouteChain(navigationState as unknown as RouteStateLike),
@@ -282,6 +180,13 @@ function MainLayout() {
   React.useLayoutEffect(() => {
     if (requestedMode) setActiveMode(requestedMode);
   }, [requestedMode]);
+
+  // A module frozen mid-scroll (freezeOnBlur) doesn't refire onScroll on
+  // return, so the shared scrollY would otherwise keep Navbar collapsed
+  // when switching into a module screen that hasn't scrolled at all yet.
+  React.useEffect(() => {
+    resetScroll();
+  }, [activeMode, resetScroll]);
 
   const moduleScreenListeners = React.useCallback(
     ({
@@ -323,12 +228,18 @@ function MainLayout() {
     });
   }, [navigation]);
   const showNavbar = React.useMemo(() => shouldShowNavbar(routeChain), [routeChain]);
+  // While typing in a Services form the tab bar (and its floating RP button)
+  // gives its space to the form instead of riding on top of the keyboard.
+  const keyboard = useKeyboardVisibility();
+  const hideTabsForKeyboard = activeMode === "Services" && keyboard.visible;
   const showBottomTabs = React.useMemo(
-    () => shouldShowBottomTabs(activeMode),
-    [activeMode]
+    () => !hideTabsForKeyboard && shouldShowBottomTabs(activeMode, routeChain),
+    [activeMode, hideTabsForKeyboard, routeChain]
   );
-  const bottomInset = Math.max(insets.bottom, 8);
-
+  // Matches the overlay height BottomTabs renders, so module screens can keep
+  // their content clear of it.
+  const insets = useSafeAreaInsets();
+  const bottomTabsInset = showBottomTabs ? TAB_BAR_HEIGHT + Math.max(insets.bottom, 0) : 0;
   // Each module owns its own cart count — add a new entry here (and its
   // hook call above) when a future module (e.g. Health) gets its own cart.
   // Hooks are called unconditionally so this stays rules-of-hooks safe.
@@ -345,7 +256,8 @@ function MainLayout() {
   const activeTabKey = React.useMemo(() => {
     const leafRoute = routeChain[routeChain.length - 1];
     if (leafRoute === "Cart") return "Cart";
-    if (leafRoute === "OrderHistory") return "History";
+    if (leafRoute === "BusListingScreen") return "Search";
+    if (leafRoute === "OrderHistory" || leafRoute === "BusOrdersScreen") return "History";
     if (leafRoute === "Profile") return "Profile";
     if (leafRoute === "Search" || leafRoute === "SearchScreen" || leafRoute === "ServiceSearch") return "Search";
     if (leafRoute === "TodoList") return "Notes";
@@ -353,23 +265,34 @@ function MainLayout() {
   }, [routeChain]);
 
   const navigateWithinModule = React.useCallback(
-    (moduleRoute: keyof ModuleStackParamList, screen: string) => {
+    (moduleRoute: keyof ModuleStackParamList, screen: string, params?: Record<string, unknown>) => {
+      const target = params ? { screen, params } : { screen };
       if (moduleNavigationRef.current) {
-        moduleNavigationRef.current.navigate(moduleRoute, { screen });
+        moduleNavigationRef.current.navigate(moduleRoute, target);
         return;
       }
 
       navigation.navigate("Home", {
         screen: moduleRoute,
-        params: { screen },
+        params: target,
       });
     },
     [navigation],
   );
 
-  const contentBottomSpacing = showBottomTabs ? TAB_BAR_HEIGHT + bottomInset : 0;
   const handleBottomTabPress = React.useCallback(
     (tab: "Home" | "Search" | "Notes" | "Cart" | "History" | "Profile") => {
+      if (activeMode === "DineOut") {
+        if (tab === "History") navigateWithinModule("DineOutModule", "BusOrdersScreen");
+        if (tab === "Profile") navigateWithinModule("DineOutModule", "Profile", { context: "bus" });
+        if (tab === "Home" || tab === "Search") {
+          navigateWithinModule("DineOutModule", "DineOutModule", {
+            searchRequest: tab === "Search" ? Date.now() : undefined,
+          });
+        }
+        return;
+      }
+
       if (tab === "History") {
         if (activeMode === "Payments") {
           navigateWithinModule("PaymentsModule", "OrderHistory");
@@ -437,85 +360,41 @@ function MainLayout() {
       <View style={showNavbar ? styles.navbarSlot : styles.navbarSlotHidden}>
         <Navbar activeModule={activeMode} onModuleChange={handleModuleChange} />
       </View>
-      <View style={[styles.content, { paddingBottom: contentBottomSpacing }]}>
-        <ModuleStack.Navigator
-          initialRouteName="ProductModule"
-          screenListeners={moduleScreenListeners}
-          screenOptions={{
-            headerShown: false,
-            animation: "none",
-            gestureEnabled: true,
-            freezeOnBlur: true,
-            contentStyle: { backgroundColor: "transparent" },
-          }}
-        >
-          <ModuleStack.Screen
-            name="ProductModule"
-            getComponent={() => require("../modules/ecommerce/navigation/HomeStack").default}
-            initialParams={{ moduleName: "Product" }}
-          />
-          <ModuleStack.Screen
-            name="ServicesModule"
-            getComponent={() => require("../modules/services/navigation/ServiceHomeStack").default}
-            initialParams={{ moduleName: "Services" }}
-          />
-          <ModuleStack.Screen
-            name="PaymentsModule"
-            getComponent={() => require("../modules/bbps/navigation/BBPSHomeStack").default}
-            initialParams={{ moduleName: "Payments" }}
-          />
-          <ModuleStack.Screen
-            name="DineOutModule"
-            getComponent={() => require("../modules/busbooking/components/screens/BookingHomeScreen").default}
-            initialParams={{ moduleName: "DineOut" }}
-          />
-          <ModuleStack.Screen
-            name="BusListingScreen"
-            getComponent={() => require("../modules/busbooking/components/screens/BusListingScreen").default}
-          />
-          <ModuleStack.Screen
-            name="AllFilterScreen"
-            getComponent={() =>
-              require("../modules/busbooking/components/screens/AllFilterScreen").default
-            }
-          />
-          <ModuleStack.Screen
-            name="AboutBusScreen"
-            getComponent={() =>
-              require("../modules/busbooking/components/screens/AboutBusScreen").default
-            }
-          />
-          <ModuleStack.Screen
-            name="SeatSelectionScreen"
-            getComponent={() =>
-              require("../modules/busbooking/components/screens/SeatSelectionScreen").default
-            }
-          />
-          <ModuleStack.Screen
-            name="PassengerDetailsScreen"
-            getComponent={() =>
-              require("../modules/busbooking/components/screens/PassengerDetailsScreen").default
-            }
-          />
-          <ModuleStack.Screen
-            name="BoardingDroppingSelectionScreen"
-            getComponent={() =>
-              require("../modules/busbooking/components/screens/BoardingDroppingSelectionScreen").default
-            }
-          />
-          <ModuleStack.Screen
-            name="BusSummaryScreen"
-            getComponent={() =>
-              require("../modules/busbooking/components/screens/BusSummaryScreen").default
-            }
-          />
-          <ModuleStack.Screen
-            name="PaymentScreen"
-            getComponent={() =>
-              require("../modules/busbooking/components/screens/PaymentScreen").default
-            }
-          />
-        </ModuleStack.Navigator>
+      <View style={styles.content}>
+        <BottomTabsInsetContext.Provider value={bottomTabsInset}>
+          <ModuleStack.Navigator
+            initialRouteName="ProductModule"
+            screenListeners={moduleScreenListeners}
+            screenOptions={{
+              headerShown: false,
+              animation: "none",
+              gestureEnabled: true,
+              freezeOnBlur: true,
+              contentStyle: { backgroundColor: "transparent" },
+            }}
+          >
+            <ModuleStack.Screen
+              name="ProductModule"
+              getComponent={() => require("../modules/ecommerce/navigation/HomeStack").default}
+              initialParams={{ moduleName: "Product" }}
+            />
+            <ModuleStack.Screen
+              name="ServicesModule"
+              getComponent={() => require("../modules/services/navigation/ServiceHomeStack").default}
+              initialParams={{ moduleName: "Services" }}
+            />
+            <ModuleStack.Screen
+              name="PaymentsModule"
+              getComponent={() => require("../modules/bbps/navigation/BBPSHomeStack").default}
+              initialParams={{ moduleName: "Payments" }}
+            />
+            <ModuleStack.Screen
+              name="DineOutModule"
+              getComponent={() => require("../modules/busbooking/navigation/BusBookingStack").default}
+              initialParams={{ moduleName: "DineOut" }}
+            />
+          </ModuleStack.Navigator>
+        </BottomTabsInsetContext.Provider>
       </View>
       {showBottomTabs ? (
         <BottomTabs
@@ -534,6 +413,7 @@ export default React.memo(MainLayout);
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: "transparent",
   },
   navbarSlot: {
     display: "flex",
@@ -543,5 +423,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    backgroundColor: "transparent",
   },
 });

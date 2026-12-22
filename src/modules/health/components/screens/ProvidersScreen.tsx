@@ -15,9 +15,6 @@ import VenueHospitalOne from '../../assets/banners/venue-hospital-1.svg';
 import VenueHospitalTwo from '../../assets/banners/venue-hospital-2.svg';
 import VenueHospitalThree from '../../assets/banners/venue-hospital-3.svg';
 import HealthcareAvatar from '../../assets/icons/healthcare-avatar.svg';
-import HealthBottomTabs, {
-  HEALTH_TAB_BAR_HEIGHT,
-} from '../HealthBottomTabs';
 import type { HealthStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<HealthStackParamList, 'ProvidersScreen'>;
@@ -33,27 +30,6 @@ export default function ProvidersScreen({ navigation }: Props) {
   const handleGoBack = useCallback(() => {
     navigation.goBack();
   }, [navigation]);
-
-  const handleHealthTabPress = useCallback(
-    (tab: 'Home' | 'Providers' | 'Events' | 'Profile') => {
-      if (tab === 'Home') {
-        navigation.navigate('Home');
-        return;
-      }
-
-      if (tab === 'Providers') {
-        return;
-      }
-
-      if (tab === 'Events') {
-        navigation.navigate('EventsScreen');
-        return;
-      }
-
-      navigation.getParent()?.navigate('Profile');
-    },
-    [navigation],
-  );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -86,7 +62,7 @@ export default function ProvidersScreen({ navigation }: Props) {
         style={styles.screen}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: HEALTH_TAB_BAR_HEIGHT + bottomInset + 16 },
+          { paddingBottom: bottomInset + 24 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -210,11 +186,6 @@ export default function ProvidersScreen({ navigation }: Props) {
           </View>
         ))}
       </ScrollView>
-
-      <HealthBottomTabs
-        activeTabKey="Providers"
-        onTabPress={handleHealthTabPress}
-      />
     </SafeAreaView>
   );
 }
@@ -264,7 +235,6 @@ const styles = StyleSheet.create({
     color: '#075BC8',
     fontSize: 17,
     fontWeight: '800',
-    fontFamily: 'Manrope',
   },
   searchRow: {
     flexDirection: 'row',
@@ -287,7 +257,6 @@ const styles = StyleSheet.create({
     flex: 1,
     color: '#0F172A',
     fontSize: 13,
-    fontFamily: 'Manrope',
     marginLeft: 6,
     paddingVertical: 0,
   },
@@ -307,7 +276,6 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     fontSize: 13,
     fontWeight: '600',
-    fontFamily: 'Manrope',
     marginLeft: 6,
   },
   recommendedCard: {
@@ -332,21 +300,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 12,
     fontWeight: '600',
-    fontFamily: 'Manrope',
   },
   recommendedTitle: {
     color: '#FFFFFF',
     fontSize: 19,
     lineHeight: 24,
     fontWeight: '700',
-    fontFamily: 'Manrope',
     marginBottom: 14,
   },
   recommendedSubtitle: {
     color: 'rgba(232,242,255,0.95)',
     fontSize: 15,
     lineHeight: 28,
-    fontFamily: 'Manrope',
     marginBottom: 24,
     maxWidth: 268,
   },
@@ -368,7 +333,6 @@ const styles = StyleSheet.create({
     color: '#0B63CE',
     fontSize: 13,
     fontWeight: '700',
-    fontFamily: 'Manrope',
   },
   detailsButton: {
     flex: 1,
@@ -383,14 +347,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '600',
-    fontFamily: 'Manrope',
   },
   sectionTitle: {
     color: '#1F2937',
     fontSize: 16,
     lineHeight: 22,
     fontWeight: '700',
-    fontFamily: 'Manrope',
     textAlign: 'left',
     marginBottom: 14,
     marginLeft: 2,
@@ -425,7 +387,6 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     fontSize: 15,
     fontWeight: '700',
-    fontFamily: 'Manrope',
     marginLeft: 4,
   },
   venueContent: {
@@ -438,7 +399,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
     fontWeight: '700',
-    fontFamily: 'Manrope',
     marginBottom: 6,
   },
   venueMetaRow: {
@@ -450,7 +410,6 @@ const styles = StyleSheet.create({
     color: '#64748B',
     fontSize: 12,
     lineHeight: 16,
-    fontFamily: 'Manrope',
     marginLeft: 4,
   },
   bookButton: {
@@ -465,7 +424,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
-    fontFamily: 'Manrope',
   },
 });
 

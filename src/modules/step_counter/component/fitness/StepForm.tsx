@@ -1,70 +1,75 @@
-import React, { useCallback, useMemo, useState } from "react";
+import { goBackInFitness } from "../../utils/fitnessNavigation";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   BackHandler,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  SafeAreaView,
-  ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
 import Modal from "react-native-modal";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { type RouteProp, useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 
 import type { FitnessStackParamList } from "../../navigation/RewardHomeStack";
-import {
-  BORDER_RADIUS,
-  RESPONSIVE,
-  SPACING,
-  TYPOGRAPHY,
-} from "../../utils/theme";
-
-import WeightLoss from "../../assets/StepCount/weaight_loss.svg";
-import WeightGain from "../../assets/StepCount/weight_gain.svg";
-import StayHealthy from "../../assets/StepCount/stey_healthy.svg";
 import {
   updateBasicProfile,
   updateBodyProfile,
   type GoalType,
 } from "../../api/ProfileAPI";
 import { useInvalidateFitnessQueries } from "../../api/useFitnessQueries";
+import { useProfilePlanCache, useProfilePlanQuery } from "../../api/useProfilePlan";
+import { getSelectedGender, rememberSelectedGender } from "../../utils/userGender";
+import {
+  DEFAULT_HEIGHT_CM,
+  DEFAULT_WEIGHT_KG,
+  HEIGHT_OPTIONS,
+  WEIGHT_OPTIONS,
+  nearestOption,
+  optionLabel,
+} from "../../utils/measurements";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../../i18n";
+import { translateSourceText } from "../../../../i18n/sourceText";
+import { GradientPrimaryButton, PlatformSelectionCard, StepOnboardingScreen } from "../StepCode/onboarding/components";
+import { OB_DARK, OB_LIGHT, type ObPalette } from "../StepCode/onboarding/theme";
+import { useStepStyles } from "../../utils/useStepTheme";
 
 type StepFormNavProp = NativeStackNavigationProp<FitnessStackParamList, "StepForm">;
-type FieldKey = "gender" | "age" | "height" | "weight";
 
-const genderList = ["Male", "Female", "Other"];
-const ageList = Array.from({ length: 70 }, (_, i) => `${i + 10} Years`);
-const heightList = ["4.5 ft", "4.8 ft", "5.0 ft", "5.2 ft", "5.4 ft", "5.6 ft", "5.8 ft", "6.0 ft", "6.2 ft"];
-const weightList = Array.from({ length: 100 }, (_, i) => `${30 + i} kg`);
+type FieldKey = "age" | "height" | "weight";
+type Gender = "male" | "female" | "other";
+
+const TOTAL_STEPS = 3;
+// The server accepts ages 13–120.
+const ageList = Array.from({ length: 78 }, (_, i) => `${i + 13} Years`);
+const DEFAULT_AGE = "24 Years";
+const heightList = HEIGHT_OPTIONS.map((o) => o.label);
+const weightList = WEIGHT_OPTIONS.map((o) => o.label);
 
 const goals = [
-  { id: 1, label: "Weight Loss", goalType: "weight_loss" as GoalType, Icon: WeightLoss },
-  { id: 2, label: "Weight Gain", goalType: "weight_gain" as GoalType, Icon: WeightGain },
-  { id: 3, label: "Stay Healthy", goalType: "stay_healthy" as GoalType, Icon: StayHealthy },
+  { id: 1, label: "Weight Loss", goalType: "weight_loss" as GoalType, icon: "trending-down" },
+  { id: 2, label: "Weight Gain", goalType: "weight_gain" as GoalType, icon: "trending-up" },
+  { id: 3, label: "Stay Healthy", goalType: "stay_healthy" as GoalType, icon: "heart-pulse" },
 ];
 
-const VD = {
-  bg: ["#070A16", "#111735", "#201A3F"],
-  accent: "#8EA2FF",
-  accentDark: "#B9C4FF",
-  accentFaint: "rgba(142,162,255,0.12)",
-  cardBg: "rgba(255,255,255,0.075)",
-  cardSoft: "rgba(255,255,255,0.10)",
-  cardBorder: "rgba(174,188,255,0.16)",
-  white: "#FFFFFF",
-  whiteMid: "#CDD2EA",
-  whiteLow: "#979EBC",
-  shadow: "#02030A",
+const GENDERS: { key: Gender; label: string; icon: string }[] = [
+  { key: "male", label: "stepCounter:stepForm.male", icon: "gender-male" },
+  { key: "female", label: "stepCounter:stepForm.female", icon: "gender-female" },
+  { key: "other", label: "stepCounter:stepForm.others", icon: "dots-horizontal" },
+];
+
+const genderOf = (value: unknown): Gender | null => {
+  const g = String(value ?? "").trim().toLowerCase();
+  if (g === "male" || g === "m") return "male";
+  if (g === "female" || g === "f") return "female";
+  if (g === "other" || g === "others" || g === "o") return "other";
+  return null;
 };
 
 const parseLeadingNumber = (value: string) => {
@@ -72,44 +77,80 @@ const parseLeadingNumber = (value: string) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-const heightFeetToCm = (value: string) => {
-  const feet = parseLeadingNumber(value);
-  return Math.round(feet * 30.48);
+// Labels are feet + inches (5' 8"); the cm value comes from the same option.
+const heightLabelToCm = (label: string) =>
+  HEIGHT_OPTIONS.find((o) => o.label === label)?.value ?? DEFAULT_HEIGHT_CM;
+
+// ─── Pieces ───────────────────────────────────────────────────────────────────
+
+const Field = ({ label, icon, value, onPress }: {
+  label: string; icon: string; value: string; onPress: () => void;
+}) => {
+  const { palette, styles } = useStepStyles(OB_LIGHT, OB_DARK, createStyles);
+  return (
+    <TouchableOpacity style={styles.field} onPress={onPress} activeOpacity={0.8}
+      accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value }}>
+      <MaterialCommunityIcons name={icon} size={22} color={palette.selected} />
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <Text style={styles.fieldValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <MaterialCommunityIcons name="chevron-down" size={20} color={palette.muted} />
+    </TouchableOpacity>
+  );
 };
 
 const StepForm = () => {
+  const { palette: OB, styles } = useStepStyles(OB_LIGHT, OB_DARK, createStyles);
+  const { t: tx } = useTranslation();
   const navigation = useNavigation<StepFormNavProp>();
+  const route = useRoute<RouteProp<FitnessStackParamList, "StepForm">>();
   const invalidateFitnessQueries = useInvalidateFitnessQueries();
-  const { width, height } = useWindowDimensions();
+  const { invalidate: invalidateProfilePlan } = useProfilePlanCache();
+  const { data: savedPlan } = useProfilePlanQuery();
+  const insets = useSafeAreaInsets();
 
-  const [step, setStep] = useState(1);
+  // Users whose basic details are already saved resume on measurements.
+  const [step, setStep] = useState(route.params?.startAt === "body" ? 3 : 1);
+  const [gender, setGender] = useState<Gender | null>(() => genderOf(getSelectedGender()));
+  const [age, setAge] = useState(DEFAULT_AGE);
   const [selectedGoal, setSelectedGoal] = useState<number | null>(null);
-  const [gender, setGender] = useState("Female");
-  const [age, setAge] = useState("24 Years");
-  const [heightValue, setHeightValue] = useState("5.8 ft");
-  const [weight, setWeight] = useState("55 kg");
+  const [heightValue, setHeightValue] = useState(() => optionLabel(HEIGHT_OPTIONS, DEFAULT_HEIGHT_CM));
+  const [weight, setWeight] = useState(() => optionLabel(WEIGHT_OPTIONS, DEFAULT_WEIGHT_KG));
   const [modalVisible, setModalVisible] = useState(false);
   const [currentField, setCurrentField] = useState<FieldKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const isCompact = width < 360 || height < 700;
-  const goalIconSize = isCompact ? 42 : 52;
+  // Show the user's latest saved details instead of blank defaults — once,
+  // so a refetch never overwrites what they are changing now.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || !savedPlan) return;
+    prefilled.current = true;
+    const savedGender = genderOf(getSelectedGender()) ?? genderOf(savedPlan.gender);
+    if (savedGender) setGender(savedGender);
+    const savedAge = Number(savedPlan.age);
+    if (savedAge >= 13 && savedAge <= 90) setAge(`${savedAge} Years`);
+    const savedGoal = goals.find((g) => g.goalType === savedPlan.goal_type || g.label === savedPlan.goal);
+    if (savedGoal) setSelectedGoal(savedGoal.id);
+    const h = nearestOption(HEIGHT_OPTIONS, savedPlan.height_cm);
+    if (h) setHeightValue(h.label);
+    const w = nearestOption(WEIGHT_OPTIONS, savedPlan.weight_kg);
+    if (w) setWeight(w.label);
+  }, [savedPlan]);
 
   const dropdownItems = useMemo(() => {
-    if (currentField === "gender") return genderList;
     if (currentField === "age") return ageList;
     if (currentField === "height") return heightList;
     if (currentField === "weight") return weightList;
     return [];
   }, [currentField]);
+  const currentValue = currentField === "age" ? age : currentField === "height" ? heightValue : weight;
 
   const handleBack = useCallback(() => {
     if (step > 1) {
       setStep((prev) => prev - 1);
       return true;
     }
-
-    navigation.goBack();
+    goBackInFitness(navigation, "StepWelcome");
     return true;
   }, [navigation, step]);
 
@@ -126,7 +167,6 @@ const StepForm = () => {
   }, []);
 
   const handleSelect = useCallback((value: string) => {
-    if (currentField === "gender") setGender(value);
     if (currentField === "age") setAge(value);
     if (currentField === "height") setHeightValue(value);
     if (currentField === "weight") setWeight(value);
@@ -139,50 +179,58 @@ const StepForm = () => {
   );
 
   const handleNext = useCallback(async () => {
-    if (step < 3) {
-      if (step === 2) {
-        if (!selectedGoalType) {
-          Alert.alert("Select goal", "Please select your goal first.");
-          setStep(1);
+    if (step === 1) {
+      if (!gender) return;
+      setStep(2);
+      return;
+    }
+
+    if (step === 2) {
+      if (!gender) {
+        setStep(1);
+        return;
+      }
+      if (!selectedGoalType) {
+        Alert.alert(i18n.t("stepCounter:stepForm.selectGoal"), i18n.t("stepCounter:stepForm.pleaseSelectYourGoalFirst"));
+        return;
+      }
+      try {
+        setSubmitting(true);
+        const res = await updateBasicProfile({
+          gender,
+          age: Math.round(parseLeadingNumber(age)),
+          goal_type: selectedGoalType,
+        });
+
+        if (!res.success) {
+          Alert.alert(i18n.t("stepCounter:stepForm.profileUpdateFailed"), res.message);
           return;
         }
 
-        try {
-          setSubmitting(true);
-          const res = await updateBasicProfile({
-            gender: gender.toLowerCase(),
-            age: Math.round(parseLeadingNumber(age)),
-            goal_type: selectedGoalType,
-          });
-
-          if (!res.success) {
-            Alert.alert("Profile update failed", res.message);
-            return;
-          }
-
-          invalidateFitnessQueries();
-        } finally {
-          setSubmitting(false);
-        }
+        rememberSelectedGender(gender);
+        invalidateFitnessQueries();
+        invalidateProfilePlan();
+        setStep(3);
+      } finally {
+        setSubmitting(false);
       }
-
-      setStep((prev) => prev + 1);
       return;
     }
 
     try {
       setSubmitting(true);
       const res = await updateBodyProfile({
-        height_cm: heightFeetToCm(heightValue),
+        height_cm: heightLabelToCm(heightValue),
         weight_kg: Math.round(parseLeadingNumber(weight)),
       });
 
       if (!res.success) {
-        Alert.alert("Body profile update failed", res.message);
+        Alert.alert(i18n.t("stepCounter:stepForm.bodyProfileUpdateFailed"), res.message);
         return;
       }
 
       invalidateFitnessQueries();
+      invalidateProfilePlan();
       navigation.navigate("BMICart");
     } finally {
       setSubmitting(false);
@@ -192,147 +240,93 @@ const StepForm = () => {
     gender,
     heightValue,
     invalidateFitnessQueries,
+    invalidateProfilePlan,
     navigation,
     selectedGoalType,
     step,
     weight,
   ]);
 
-  const renderDropdown = (label: string, value: string, field: FieldKey) => (
-    <TouchableOpacity
-      activeOpacity={0.84}
-      style={styles.dropdown}
-      onPress={() => openDropdown(field)}
-    >
-      <View>
-        <Text style={styles.dropdownLabel}>{label}</Text>
-        <Text style={styles.dropdownText}>{value}</Text>
-      </View>
-      <MaterialCommunityIcons name="chevron-down" size={24} color={VD.accentDark} />
-    </TouchableOpacity>
-  );
+  const copy = step === 1
+    ? { title: tx("stepCounter:stepForm.aboutYou"), sub: tx("stepCounter:stepForm.selectGenderSub") }
+    : step === 2
+      ? { title: tx("stepCounter:stepForm.whatSYourGoal"), sub: tx("stepCounter:stepForm.chooseWhatYouWantRp") }
+      : { title: tx("stepCounter:bMIScreen.addMeasurements"), sub: tx("stepCounter:stepForm.addYourBodyMetricsTo") };
+
+  const canContinue = step === 1 ? !!gender : step === 2 ? !!selectedGoal : true;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-      <LinearGradient
-        colors={VD.bg}
-        style={StyleSheet.absoluteFillObject}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        pointerEvents="none"
-      />
-
-      <KeyboardAvoidingView
-        style={styles.keyboardWrap}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+    <>
+      <StepOnboardingScreen
+        key={step}
+        progress={{ index: step - 1, total: TOTAL_STEPS }}
+        onBack={handleBack}
+        backLabel={tx("common:back")}
+        title={copy.title}
+        subtitle={copy.sub}
+        footer={
+          <GradientPrimaryButton
+            label={step === 3 ? tx("stepCounter:stepForm.submit") : tx("stepCounter:stepForm.continue")}
+            disabled={!canContinue || submitting}
+            loading={submitting}
+            onPress={handleNext}
+          />
+        }
       >
-        <ScrollView
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingHorizontal: RESPONSIVE.horizontalPadding },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <LinearGradient colors={["rgba(255,255,255,0.105)", "rgba(255,255,255,0.06)"]} style={styles.popupCard}>
-            <View style={styles.stepRow}>
-              <TouchableOpacity
-                style={styles.iconBtn}
-                onPress={handleBack}
-                activeOpacity={0.8}
-              >
-                <MaterialCommunityIcons name="chevron-left" size={26} color={VD.accentDark} />
-              </TouchableOpacity>
-
-              <View style={styles.progressPill}>
-                <Text style={styles.stepIndicator}>Step {step} of 3</Text>
-              </View>
-
-              <TouchableOpacity
-                style={styles.iconBtn}
-                onPress={() => navigation.goBack()}
-                activeOpacity={0.8}
-              >
-                <MaterialCommunityIcons name="close" size={22} color={VD.whiteMid} />
-              </TouchableOpacity>
-            </View>
-
-            {step === 1 ? (
-              <>
-                <Text style={styles.eyebrow}>Personal plan</Text>
-                <Text style={styles.title}>What's your goal?</Text>
-                <Text style={styles.subtitle}>Choose what you want RP Move to optimize for.</Text>
-
-                <View style={styles.goalRow}>
-                  {goals.map(({ id, label, Icon }) => {
-                    const selected = selectedGoal === id;
-
-                    return (
-                      <TouchableOpacity
-                        key={id}
-                        style={[styles.goalBox, selected && styles.goalSelected]}
-                        activeOpacity={0.86}
-                        onPress={() => setSelectedGoal(id)}
-                      >
-                        <Icon width={goalIconSize} height={goalIconSize} />
-                        <Text style={[styles.goalLabel, selected && styles.goalLabelSelected]}>
-                          {label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <GradientButton
-                  label="Continue"
-                  disabled={!selectedGoal || submitting}
-                  loading={submitting}
-                  onPress={handleNext}
+        {step === 1 && (
+          <>
+            <View accessibilityRole="radiogroup">
+              {GENDERS.map(option => (
+                <PlatformSelectionCard
+                  key={option.key}
+                  label={tx(option.label)}
+                  icon={<MaterialCommunityIcons name={option.icon} size={24} color={OB.text} />}
+                  selected={gender === option.key}
+                  onPress={() => setGender(option.key)}
                 />
-              </>
-            ) : null}
-
-            {step === 2 ? (
-              <>
-                <Text style={styles.eyebrow}>About you</Text>
-                <Text style={styles.title}>Details look correct?</Text>
-                <Text style={styles.subtitle}>This helps calculate a more useful BMI plan.</Text>
-
-                {renderDropdown("Gender", gender, "gender")}
-                {renderDropdown("Age", age, "age")}
-
-                <GradientButton label="Continue" loading={submitting} disabled={submitting} onPress={handleNext} />
-              </>
-            ) : null}
-
-            {step === 3 ? (
-              <>
-                <Text style={styles.eyebrow}>Final check</Text>
-                <Text style={styles.title}>Almost there</Text>
-                <Text style={styles.subtitle}>Add your body metrics to generate your plan.</Text>
-
-                {renderDropdown("Height", heightValue, "height")}
-                {renderDropdown("Weight", weight, "weight")}
-
-                <GradientButton label="Submit" loading={submitting} disabled={submitting} onPress={handleNext} />
-              </>
-            ) : null}
-          </LinearGradient>
-        </ScrollView>
-      </KeyboardAvoidingView>
-
+              ))}
+            </View>
+            <View style={styles.fields}>
+              <Field label={tx("stepCounter:stepForm.age")} icon="cake-variant-outline"
+                value={translateSourceText("stepCounter", age)} onPress={() => openDropdown("age")} />
+            </View>
+          </>
+        )}
+        {step === 2 && (
+          <View accessibilityRole="radiogroup">
+            {goals.map(goal => (
+              <PlatformSelectionCard
+                key={goal.id}
+                label={translateSourceText("stepCounter", goal.label)}
+                icon={<MaterialCommunityIcons name={goal.icon} size={24} color={OB.text} />}
+                selected={selectedGoal === goal.id}
+                onPress={() => setSelectedGoal(goal.id)}
+              />
+            ))}
+          </View>
+        )}
+        {step === 3 && (
+          <View style={styles.fields}>
+            <Field label={tx("stepCounter:bMIScreen.height")} icon="human-male-height"
+              value={heightValue} onPress={() => openDropdown("height")} />
+            <View style={styles.divider} />
+            <Field label={tx("stepCounter:bMIScreen.weight")} icon="weight-kilogram"
+              value={weight} onPress={() => openDropdown("weight")} />
+          </View>
+        )}
+      </StepOnboardingScreen>
       <Modal
         isVisible={modalVisible}
         onBackdropPress={() => setModalVisible(false)}
         onBackButtonPress={() => setModalVisible(false)}
         useNativeDriver
         hideModalContentWhileAnimating
+        style={styles.modalWrap}
       >
-        <View style={styles.modalBox}>
+        <View style={[styles.modalBox, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
           <View style={styles.modalHandle} />
           {dropdownItems.length === 0 ? (
-            <ActivityIndicator color={VD.accentDark} />
+            <ActivityIndicator color={OB.selected} />
           ) : (
             <FlatList
               data={dropdownItems}
@@ -340,227 +334,58 @@ const StepForm = () => {
               initialNumToRender={18}
               maxToRenderPerBatch={18}
               windowSize={7}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={styles.modalItem}
-                  activeOpacity={0.8}
-                  onPress={() => handleSelect(item)}
-                >
-                  <Text style={styles.modalText}>{item}</Text>
-                </TouchableOpacity>
-              )}
+              initialScrollIndex={Math.max(0, dropdownItems.indexOf(currentValue) - 2)}
+              getItemLayout={(_, index) => ({ length: MODAL_ROW, offset: MODAL_ROW * index, index })}
+              renderItem={({ item }) => {
+                const active = item === currentValue;
+                return (
+                  <TouchableOpacity style={[styles.modalItem, active && styles.selected]} accessibilityRole="radio" accessibilityState={{ checked: active }} activeOpacity={0.8} onPress={() => handleSelect(item)}>
+                    <Text style={[styles.modalText, active && styles.modalTextActive]}>
+                      {currentField === "age" ? translateSourceText("stepCounter", item) : item}
+                    </Text>
+                    {active && <MaterialCommunityIcons name="check" size={18} color={OB.selected} />}
+                  </TouchableOpacity>
+                );
+              }}
             />
           )}
         </View>
       </Modal>
-    </SafeAreaView>
+    </>
   );
 };
 
-const GradientButton = React.memo(({
-  label,
-  disabled,
-  loading,
-  onPress,
-}: {
-  label: string;
-  disabled?: boolean;
-  loading?: boolean;
-  onPress: () => void;
-}) => (
-  <TouchableOpacity activeOpacity={0.9} onPress={onPress} disabled={disabled} style={styles.buttonWrap}>
-    <LinearGradient
-      colors={disabled ? ["rgba(255,255,255,0.15)", "rgba(255,255,255,0.10)"] : ["#8EA2FF", "#B9C4FF"]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 0 }}
-      style={styles.button}
-    >
-      {loading ? (
-        <ActivityIndicator color={disabled ? VD.whiteLow : "#070A16"} />
-      ) : (
-        <Text style={[styles.buttonText, disabled && styles.buttonTextDisabled]}>{label}</Text>
-      )}
-    </LinearGradient>
-  </TouchableOpacity>
-));
-
 export default React.memo(StepForm);
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: VD.bg[0],
-  },
-  keyboardWrap: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingVertical: SPACING.xxl,
-  },
-  popupCard: {
-    width: "100%",
-    maxWidth: RESPONSIVE.cardMaxWidth,
-    borderRadius: BORDER_RADIUS.xl,
-    paddingVertical: SPACING.xl,
-    paddingHorizontal: SPACING.lg,
-    borderWidth: 1,
-    borderColor: VD.cardBorder,
-    shadowColor: VD.shadow,
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 6,
-  },
-  stepRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: SPACING.xl,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: BORDER_RADIUS.medium,
-    backgroundColor: VD.cardSoft,
-    borderWidth: 1,
-    borderColor: VD.cardBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  progressPill: {
-    borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: VD.accentFaint,
-    borderWidth: 1,
-    borderColor: VD.cardBorder,
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-  },
-  stepIndicator: {
-    ...TYPOGRAPHY.caption,
-    color: VD.accentDark,
-  },
-  eyebrow: {
-    ...TYPOGRAPHY.caption,
-    color: VD.accentDark,
-    textTransform: "uppercase",
-    marginBottom: SPACING.xs,
-    textAlign: "center",
-  },
-  title: {
-    ...TYPOGRAPHY.h3,
-    color: VD.white,
-    textAlign: "center",
-    marginBottom: SPACING.xs,
-  },
-  subtitle: {
-    ...TYPOGRAPHY.body,
-    color: VD.whiteLow,
-    textAlign: "center",
-    marginBottom: SPACING.xl,
-  },
-  goalRow: {
-    width: "100%",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: SPACING.xl,
-  },
-  goalBox: {
-    width: "31.5%",
-    flexShrink: 1,
-    minHeight: 132,
-    backgroundColor: VD.cardBg,
-    borderRadius: BORDER_RADIUS.large,
-    borderWidth: 1.5,
-    borderColor: VD.cardBorder,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: SPACING.sm,
-    shadowColor: VD.shadow,
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 2,
-  },
-  goalSelected: {
-    borderColor: VD.accentDark,
-    backgroundColor: VD.accentFaint,
-  },
-  goalLabel: {
-    ...TYPOGRAPHY.caption,
-    color: VD.whiteMid,
-    textAlign: "center",
-    marginTop: SPACING.sm,
-  },
-  goalLabelSelected: {
-    color: VD.accentDark,
-  },
-  dropdown: {
-    width: "100%",
-    minHeight: 62,
-    backgroundColor: VD.cardBg,
-    borderRadius: BORDER_RADIUS.large,
-    borderWidth: 1,
-    borderColor: VD.cardBorder,
-    marginBottom: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  dropdownLabel: {
-    ...TYPOGRAPHY.caption,
-    color: VD.whiteLow,
-  },
-  dropdownText: {
-    ...TYPOGRAPHY.bodyMedium,
-    color: VD.white,
-    marginTop: 2,
-  },
-  buttonWrap: {
-    width: "100%",
-    marginTop: SPACING.sm,
-  },
-  button: {
-    height: RESPONSIVE.buttonHeight,
-    borderRadius: BORDER_RADIUS.large,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonText: {
-    ...TYPOGRAPHY.bodyMedium,
-    color: "#070A16",
-  },
-  buttonTextDisabled: {
-    color: VD.whiteLow,
-  },
+const MODAL_ROW = 52;
+
+const createStyles = (OB: ObPalette) => StyleSheet.create({
+  fields: { borderWidth: 1, borderColor: OB.border, backgroundColor: OB.card, borderRadius: 16, paddingHorizontal: 16 },
+  field: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 68, paddingVertical: 12 },
+  fieldLabel: { flex: 1, fontSize: 15, fontWeight: "600", color: OB.muted },
+  fieldValue: { flexShrink: 1, fontSize: 16, fontWeight: "700", color: OB.text },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: OB.border },
+  selected: { backgroundColor: OB.selectedBg, borderRadius: 12 },
+
+  // Picker
+  modalWrap: { justifyContent: "flex-end", margin: 0 },
   modalBox: {
-    backgroundColor: "#111735",
-    borderRadius: BORDER_RADIUS.xl,
-    borderWidth: 1,
-    borderColor: VD.cardBorder,
-    maxHeight: "68%",
-    padding: SPACING.md,
+    backgroundColor: OB.card,
+    borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    borderWidth: 1, borderColor: OB.border,
+    maxHeight: "60%",
+    padding: 14, paddingBottom: 28,
   },
   modalHandle: {
-    width: 44,
-    height: 4,
-    borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: VD.cardBorder,
-    alignSelf: "center",
-    marginBottom: SPACING.sm,
+    width: 44, height: 4, borderRadius: 2,
+    backgroundColor: OB.border, alignSelf: "center", marginBottom: 10,
   },
   modalItem: {
-    paddingVertical: 15,
-    paddingHorizontal: SPACING.md,
-    borderBottomWidth: 1,
-    borderBottomColor: VD.cardBorder,
+    height: MODAL_ROW,
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    paddingHorizontal: 14,
+    borderBottomWidth: 1, borderBottomColor: OB.border,
   },
-  modalText: {
-    ...TYPOGRAPHY.bodyMedium,
-    color: VD.white,
-  },
+  modalText: { fontSize: 15, fontWeight: "600", color: OB.text },
+  modalTextActive: { color: OB.selected, fontWeight: "800" },
 });

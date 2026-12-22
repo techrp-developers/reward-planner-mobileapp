@@ -1,8 +1,7 @@
   import axios from "axios";
   import AsyncStorage from "@react-native-async-storage/async-storage";
   import api from "./axios";
-
-  const API_BASE_URL = "https://rewardplanners.com/api/crm";
+  import { secureDeleteItem, secureGetItem, secureSetItem } from "../services/secureStorage";
   const AUTH_TOKEN_KEY = "@rewardsplanners_auth_token";
   const AUTH_USER_NAME_KEY = "@rewardsplanners_user_name";
 
@@ -70,19 +69,19 @@
     setAuthToken(normalizedToken);
 
     if (normalizedToken) {
-      await AsyncStorage.setItem(AUTH_TOKEN_KEY, normalizedToken);
+      await secureSetItem(AUTH_TOKEN_KEY, normalizedToken);
       return;
     }
 
-    await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+    await secureDeleteItem(AUTH_TOKEN_KEY);
   };
 
   export const hydrateAuthToken = async () => {
-    const storedToken = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    const storedToken = await secureGetItem(AUTH_TOKEN_KEY);
     const normalizedToken = normalizeToken(storedToken);
 
     if (!normalizedToken && storedToken) {
-      await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+      await secureDeleteItem(AUTH_TOKEN_KEY);
     }
 
     setAuthToken(normalizedToken);
@@ -115,7 +114,7 @@
 
   export const getAuthHeaders = async () => {
     const token =
-      getAuthToken() || normalizeToken(await AsyncStorage.getItem(AUTH_TOKEN_KEY));
+      getAuthToken() || normalizeToken(await secureGetItem(AUTH_TOKEN_KEY));
 
     if (!token) {
       applyAuthHeader(null);
@@ -129,59 +128,8 @@
     };
   };
 
-  export type RegisterPayload = {
-    name: string;
-      email: string;
-      phone: string;
-      password: string;
-      cpassword: string;
-  };
-
-  export const register = async (payload: RegisterPayload) => {
-    const res = await axios.post(`${API_BASE_URL}/v1/auth/register`, payload);
-
-    const token = extractToken(res.data);
-    if (token) {
-      await persistAuthToken(token);
-    }
-
-    const userName = extractUserName(res.data) || payload?.name;
-    if (userName) {
-      await setStoredUserName(userName);
-    }
-
-    return res.data;
-  };
-
-  export type LoginPayload = {
-      identifier: string;
-      email?: string;
-      phone?: string;
-      password: string;
-  };
-
-  export const login = async (payload: LoginPayload) => {
-    const res = await axios.post(`${API_BASE_URL}/v1/auth/login`, payload);
-
-    const token = extractToken(res.data);
-
-    if (token) {
-      await persistAuthToken(token);
-    } else {
-      await clearAuthToken();
-    }
-
-    const userName = extractUserName(res.data);
-    if (userName) {
-      await setStoredUserName(userName);
-    }
-
-    return res.data;
-  };
   export const fetchUserInfo = async () => {
     // Fast-path: check in-memory token synchronously before any async work.
-    // This prevents the 5-second polling in home_chart.tsx from hammering
-    // AsyncStorage and filling the log with "no auth token" messages on every tick.
     if (!isAuthenticated()) {
       return null;
     }
@@ -246,7 +194,18 @@
     }
   };
 
-  export const deleteCustomer = async () => {
+  export type DeleteCustomerResponse = {
+    success: boolean;
+    status?: string;
+    message: string;
+    data?: {
+      gracePeriodDays: number;
+      deletionRequestedAt: string;
+      permanentDeletionAt: string;
+    };
+  };
+
+  export const deleteCustomer = async (): Promise<DeleteCustomerResponse> => {
     try {
       const res = await api.delete("/v1/auth/delete-customer");
 
@@ -265,155 +224,3 @@
     });
     return res.data;
   };
-
-  export type ActivateAccountPayload = {
-    email: string;
-  };
-
-  export const activateAccount = async (payload: ActivateAccountPayload) => {
-    const res = await axios.post(
-      `${API_BASE_URL}/v1/auth/activate-account`,
-      payload
-    );
-    return res.data;
-  };
-
-  export type VerifyActivationOtpPayload = {
-    email: string;
-    otp: string | number;
-  };
-
-  export const verifyActivationOtp = async (
-    payload: VerifyActivationOtpPayload
-  ) => {
-    const res = await axios.post(
-      `${API_BASE_URL}/v1/auth/verify-activation-otp`,
-      payload
-    );
-
-    const token = extractToken(res.data);
-    if (token) {
-      await persistAuthToken(token);
-    }
-
-    const userName = extractUserName(res.data);
-    if (userName) {
-      await setStoredUserName(userName);
-    }
-
-    return res.data;
-  };
-
-  export type SetPasswordPayload = {
-    email: string;
-    password: string;
-  };
-
-  export const setPassword = async (payload: SetPasswordPayload) => {
-    const res = await axios.post(
-      `${API_BASE_URL}/v1/auth/set-password`,
-      payload
-    );
-
-    const token = extractToken(res.data);
-    if (token) {
-      await persistAuthToken(token);
-    }
-
-    const userName = extractUserName(res.data);
-    if (userName) {
-      await setStoredUserName(userName);
-    }
-
-    return res.data;
-  };
-
-  // =============================== Forgot Password ==============================
-
-  export type ForgotPasswordPayload = {
-    email: string;
-  };
-
-  export const forgotPassword = async (payload: ForgotPasswordPayload) => {
-    const res = await axios.post(
-      `${API_BASE_URL}/v1/auth/forgot-password`,
-      payload
-    );
-    return res.data;
-  };
-
-  // =============================== Resend OTP ==============================
-
-  export type ResendOtpPayload = {
-    email: string;
-  };
-
-  export const resendOtp = async (payload: ResendOtpPayload) => {
-    const res = await axios.post(
-      `${API_BASE_URL}/v1/auth/resend-otp`,
-      payload
-    );
-    return res.data;
-  };
-
-  // =============================== Verify Forgot Password OTP ==============================
-
-  export type VerifyForgotPasswordOtpPayload = {
-    email: string;
-    otp: string;
-  };
-
-  export const verifyForgotPasswordOtp = async (
-    payload: VerifyForgotPasswordOtpPayload
-  ) => {
-    const res = await axios.post(
-      `${API_BASE_URL}/v1/auth/verify-forgot-password-otp`,
-      payload
-    );
-    return res.data;
-  };
-
-  // =============================== Reset Password ==============================
-
-  export type ResetPasswordPayload = {
-    email: string;
-    newPassword: string;
-  };
-
-  export const resetPassword = async (payload: ResetPasswordPayload) => {
-    const res = await axios.post(
-      `${API_BASE_URL}/v1/auth/reset-password`,
-      payload
-    );
-    return res.data;
-  };
-
-  // =============================== Resend Activation OTP ==============================
-
-  export type ResendActivationOtpPayload = {
-    email: string;
-  };
-
-  export const resendActivationOtp = async (
-    payload: ResendActivationOtpPayload
-  ) => {
-    const res = await axios.post(
-      `${API_BASE_URL}/v1/auth/resend-activation-otp`,
-      payload
-    );
-    return res.data;
-  };
-
-  // =============================== Change Password ==============================
-
-export type ChangePasswordPayload = {
-  currentPassword: string;
-  newPassword: string;
-};
-
-export const changePassword = async (
-  payload: ChangePasswordPayload
-) => {
-  const res = await api.put("/v1/auth/change-password", payload);
-  return res.data;
-};

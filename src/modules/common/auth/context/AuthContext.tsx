@@ -1,3 +1,4 @@
+import { normalizeAuthUser } from '../utils/normalizeAuthUser';
 import React, {
   createContext,
   useCallback,
@@ -8,19 +9,17 @@ import React, {
   useState,
 } from "react";
 import { Platform } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
+import DeviceInfo from "react-native-device-info";
 import api, { API_BASE_URL, setSessionHandlers } from "../api/axios";
 import { clearAuthToken, persistAuthToken } from "../api/AuthAPI";
 import { fetchTermsStatus } from "../../../ecommerce/api/TermsConditionAPI";
 import { isTokenExpiringSoon } from "../utils/jwtUtils";
-import { parseLoginIdentifier } from "../utils/loginIdentifier";
-import {
-  requestUserPermission,
-  getFCMToken,
-  registerTokenRefreshHandler,
-} from "../../../../services/NotificationService";
-import { updateFcmTokenApi } from "../../../ecommerce/api/ProfileApi";
+import { secureDeleteItem, secureGetItem, secureSetItem } from "../services/secureStorage";
+import { chatSocket } from "../../../chat/services/chatSocket";
+import { getPushTokenForLogout } from "../../notifications/pushRegistration";
+import { resetPushSession } from "../../notifications/pushSession";
+import { clearBookingSession } from "../../../services/utils/bookingSession";
 
 const REFRESH_TOKEN_KEY = "@rewardsplanners_refresh_token";
 const DEVICE_ID_KEY = "@rewardsplanners_device_id";
@@ -42,13 +41,6 @@ type RegisterPayload = {
   cpassword: string;
 };
 
-type LoginPayload = {
-  identifier: string;
-  email?: string;
-  phone?: string;
-  password: string;
-};
-
 type AuthContextValue = {
   user: AuthUser | null;
   accessToken: string | null;
@@ -64,7 +56,8 @@ type AuthContextValue = {
   register: (payload: RegisterPayload) => Promise<any>;
   verifyEmail: (token: string) => Promise<boolean>;
   resendVerification: (email: string) => Promise<any>;
-  login: (payload: LoginPayload) => Promise<any>;
+  requestLoginOtp: (identifier: string) => Promise<any>;
+  verifyLoginOtp: (identifier: string, otp: string) => Promise<any>;
   bootstrapSession: () => Promise<void>;
   restoreSession: () => Promise<void>;
   logout: () => Promise<void>;
@@ -72,60 +65,7 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const loadSecureStore = () => {
-  try {
-    const SecureStore = require("expo-secure-store");
-
-    if (
-      SecureStore &&
-      typeof SecureStore.getItemAsync === "function" &&
-      typeof SecureStore.setItemAsync === "function" &&
-      typeof SecureStore.deleteItemAsync === "function"
-    ) {
-      return SecureStore;
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
-};
-
-const secureStore = loadSecureStore();
-
-const secureSetItem = async (key: string, value: string) => {
-  if (secureStore) {
-    await secureStore.setItemAsync(key, value);
-    return;
-  }
-
-  await AsyncStorage.setItem(key, value);
-};
-
-const secureGetItem = async (key: string) => {
-  if (secureStore) {
-    return secureStore.getItemAsync(key);
-  }
-
-  return AsyncStorage.getItem(key);
-};
-
-const secureDeleteItem = async (key: string) => {
-  if (secureStore) {
-    await secureStore.deleteItemAsync(key);
-    return;
-  }
-
-  await AsyncStorage.removeItem(key);
-};
-
-const extractUser = (payload: any): AuthUser | null => {
-  const user = payload?.user || payload?.data?.user || payload?.data || null;
-
-  if (!user) return null;
-
-  return user;
-};
+const extractUser = (payload: any): AuthUser | null => normalizeAuthUser(payload);
 
 const generateDeviceId = () => {
   const randomPart = Math.random().toString(36).substring(2, 12);
@@ -135,9 +75,22 @@ const generateDeviceId = () => {
 };
 
 const getDeviceName = () => {
-  if (Platform.OS === "android") return "android";
-  if (Platform.OS === "ios") return "ios";
-  return "unknown";
+  try {
+    const brand = String(DeviceInfo.getBrand() || "").trim();
+    const model = String(DeviceInfo.getModel() || "").trim();
+    const systemName = String(DeviceInfo.getSystemName() || Platform.OS).trim();
+    const systemVersion = String(DeviceInfo.getSystemVersion() || "").trim();
+    const modelName = brand && model.toLowerCase().startsWith(brand.toLowerCase())
+      ? model
+      : [brand, model].filter(Boolean).join(" ");
+    const operatingSystem = [systemName, systemVersion].filter(Boolean).join(" ");
+
+    return `${modelName || "Unknown device"} (${operatingSystem})`.slice(0, 255);
+  } catch {
+    if (Platform.OS === "android") return "Android device";
+    if (Platform.OS === "ios") return "iOS device";
+    return "Unknown device";
+  }
 };
 
 const getOrCreateDeviceId = async () => {
@@ -169,6 +122,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const accessTokenRef    = useRef<string | null>(null);
   const isLoggingOutRef   = useRef(false);
+  const restoreRetryRef   = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Presence follows the signed-in app session, including screens outside chat.
+  useEffect(() => {
+    if (user && accessToken) chatSocket.connect(accessToken);
+    else chatSocket.disconnect();
+  }, [user, accessToken]);
+
+  useEffect(() => () => chatSocket.disconnect(), []);
 
   const updateAccessToken = useCallback((nextAccessToken: string | null) => {
     accessTokenRef.current = nextAccessToken;
@@ -176,6 +138,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const clearLocalSession = useCallback(async () => {
+    // Stop the chat socket from reconnecting with the signed-out user's token.
+    chatSocket.disconnect();
+    // Drop service booking references so the next account can't reach them.
+    clearBookingSession();
     updateAccessToken(null);
     setUser(null);
     setTermsAccepted(null); // reset so next login re-checks
@@ -183,6 +149,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     await Promise.all([
       clearAuthToken(),
       secureDeleteItem(REFRESH_TOKEN_KEY),
+      resetPushSession(),
     ]);
   }, [updateAccessToken]);
 
@@ -230,27 +197,36 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return response.data;
   }, []);
 
-  const login = useCallback(
-    async (payload: LoginPayload) => {
+  const requestLoginOtp = useCallback(async (identifier: string) => {
+    setLoading(true);
+    try {
+      // Logcat is readable by anything on adb: never log the raw phone/email or the response body.
+      const maskedLogin = identifier.length > 4 ? `***${identifier.slice(-4)}` : "***";
+      if (__DEV__) {
+        console.log("[Auth] Request login OTP:", {
+          url: `${API_BASE_URL}/v1/auth/request-otp`,
+          login: maskedLogin,
+        });
+      }
+      const response = await api.post("/v1/auth/request-otp", { login: identifier });
+      if (__DEV__) {
+        console.log("[Auth] Request login OTP success for", maskedLogin);
+      }
+      return response.data;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const verifyLoginOtp = useCallback(
+    async (identifier: string, otp: string) => {
       setLoading(true);
       try {
         const deviceId   = await getOrCreateDeviceId();
         const deviceName = getDeviceName();
-        const parsedIdentifier = parseLoginIdentifier(payload.identifier);
-        const identifier = String(payload.identifier || "").trim();
-        const email =
-          payload.email?.trim().toLowerCase() ||
-          (parsedIdentifier.kind === "email" ? parsedIdentifier.normalized : undefined);
-        const phone =
-          payload.phone?.trim() ||
-          (parsedIdentifier.kind === "phone" ? parsedIdentifier.normalized : undefined);
-
-        const response = await api.post("/v1/auth/login", {
-          identifier,
-          login:       identifier,
-          email,
-          phone,
-          password:    payload.password,
+        const response = await api.post("/v1/auth/verify-otp", {
+          login: identifier,
+          otp,
           device_id:   deviceId,
           device_name: deviceName,
         });
@@ -259,7 +235,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const nextRefreshToken = response.data?.refreshToken || null;
 
         if (!nextAccessToken || !nextRefreshToken) {
-          throw new Error("Invalid login response");
+          throw new Error("Invalid OTP login response");
         }
 
         updateAccessToken(nextAccessToken);
@@ -317,13 +293,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       });
 
       const nextAccessToken = refreshRes.data?.accessToken || null;
+      const nextRefreshToken = refreshRes.data?.refreshToken || null;
 
-      if (!nextAccessToken) {
-        throw new Error("Missing access token from refresh");
+      if (!nextAccessToken || !nextRefreshToken) {
+        throw new Error("Missing token pair from refresh");
       }
 
+      // The backend rotates refresh tokens, so save both replacements before
+      // making any authenticated follow-up request.
+      await Promise.all([
+        persistAuthToken(nextAccessToken),
+        secureSetItem(REFRESH_TOKEN_KEY, nextRefreshToken),
+      ]);
       updateAccessToken(nextAccessToken);
-      await persistAuthToken(nextAccessToken);
 
       await fetchProfile();
 
@@ -343,13 +325,45 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [clearLocalSession, fetchProfile, checkTerms, updateAccessToken]);
 
   const bootstrapSession = useCallback(async () => {
-    try {
-      await restoreSession();
-    } catch {
-      // Fallback to AuthStack on restore failure.
-    } finally {
-      setIsInitializing(false);
-    }
+    const maxRestoreAttempts = 3;
+    let restoreAttempts = 0;
+
+    const attemptRestore = async () => {
+      restoreAttempts += 1;
+
+      try {
+        await restoreSession();
+        setIsInitializing(false);
+      } catch (error: any) {
+        const status = Number(error?.response?.status || 0);
+
+        // Maintenance blocks user-info even after token refresh succeeds.
+        // Keep restoring the saved session until that endpoint is available;
+        // otherwise exhausting the normal retry limit reveals the login screen.
+        if (status === 503 && error?.response?.data?.maintenance === true) {
+          restoreAttempts -= 1;
+          setIsInitializing(true);
+          restoreRetryRef.current = setTimeout(attemptRestore, 5000);
+          return;
+        }
+
+        if (status === 401 || status === 403) {
+          // The stored refresh session is definitively invalid/revoked.
+          setIsInitializing(false);
+          return;
+        }
+
+        // A local/offline backend must not hold the app on Splash forever.
+        // Preserve the stored session and retry briefly in the background.
+        setIsInitializing(false);
+
+        if (restoreAttempts < maxRestoreAttempts) {
+          restoreRetryRef.current = setTimeout(attemptRestore, 5000);
+        }
+      }
+    };
+
+    await attemptRestore();
   }, [restoreSession]);
 
   useEffect(() => {
@@ -358,9 +372,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       getRefreshToken: async () => secureGetItem(REFRESH_TOKEN_KEY),
 
-      onAccessTokenRefresh: async (nextAccessToken) => {
+      onSessionRefresh: async (nextAccessToken, nextRefreshToken) => {
+        await Promise.all([
+          persistAuthToken(nextAccessToken),
+          secureSetItem(REFRESH_TOKEN_KEY, nextRefreshToken),
+        ]);
         updateAccessToken(nextAccessToken);
-        await persistAuthToken(nextAccessToken);
       },
 
       onLogout: async () => {
@@ -375,35 +392,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     bootstrapSession();
+
+    return () => {
+      if (restoreRetryRef.current) {
+        clearTimeout(restoreRetryRef.current);
+      }
+    };
   }, [bootstrapSession]);
-
-  useEffect(() => {
-    if (accessToken) {
-      const syncFCMToken = async () => {
-        try {
-          const hasPermission = await requestUserPermission();
-          if (hasPermission) {
-            const token = await getFCMToken();
-            if (token) {
-              await updateFcmTokenApi(token);
-              console.log("✅ [AuthContext] FCM Token synced to server successfully");
-            }
-          }
-        } catch (err) {
-          console.error("❌ [AuthContext] FCM Token sync to server failed:", err);
-        }
-      };
-      syncFCMToken();
-    }
-  }, [accessToken]);
-
-  useEffect(() => {
-    if (!accessToken) return;
-
-    return registerTokenRefreshHandler(async token => {
-      await updateFcmTokenApi(token);
-    });
-  }, [accessToken]);
 
   const logout = useCallback(async () => {
     if (isLoggingOutRef.current) return;
@@ -412,10 +407,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setLoading(true);
 
     try {
-      const refreshToken = await secureGetItem(REFRESH_TOKEN_KEY);
+      const [refreshToken, fcmToken] = await Promise.all([
+        secureGetItem(REFRESH_TOKEN_KEY),
+        getPushTokenForLogout(),
+      ]);
 
+      // With fcm_token the backend unlinks only this device; without it, it
+      // would sign every one of the user's devices out of push.
       await api.post("/v1/auth/logout", {
         refreshToken: refreshToken || undefined,
+        fcm_token: fcmToken || undefined,
       });
     } catch {
       // logout local session even if API fails
@@ -440,7 +441,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       register,
       verifyEmail,
       resendVerification,
-      login,
+      requestLoginOtp,
+      verifyLoginOtp,
       bootstrapSession,
       restoreSession,
       logout,
@@ -456,7 +458,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       register,
       verifyEmail,
       resendVerification,
-      login,
+      requestLoginOtp,
+      verifyLoginOtp,
       bootstrapSession,
       restoreSession,
       logout,

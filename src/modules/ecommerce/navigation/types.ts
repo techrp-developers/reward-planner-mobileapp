@@ -12,13 +12,20 @@ export type ProductCollectionSource =
 
 export type HomeStackParamList = {
   Home: undefined;
+  Department: { section: 'men' | 'women' | 'kids'; title: string };
+  BrandProducts: { brandName: string };
   Category: {
     categoryId: number | string;
     title: string;
     subcategoryId?: number | string;
     subcategoryTitle?: string;
   };
-  ProductDescription: { productId: number | string };
+  ProductDescription: {
+    productId: number | string;
+    variantId?: number | string;
+    campaignId?: number | string;
+    contentId?: number | string;
+  };
   Cart: undefined;
   AddressSelect: { fromCart?: boolean; manageOnly?: boolean } | undefined;
   WithAddress: undefined;
@@ -27,7 +34,9 @@ export type HomeStackParamList = {
   CategoriesScreen: undefined;
   OrderReceipt:  undefined;
   Explore : undefined;
-  ProductScreen: { source: ProductCollectionSource } | undefined;
+  ProductScreen: { source: ProductCollectionSource; title?: string; search?: string } | undefined;
+  CampaignProducts: { campaignId?: number | string; contentId?: number | string; imageId?: number; title: string };
+  FeaturedCampaignProducts: { campaignId: number | string; title: string };
   ReviewScreen: {
     product_id: number;
     variant_id: number;
@@ -43,6 +52,8 @@ export type HomeStackParamList = {
     product_id?: number;
     variant_id?: number;
     qty?: number;
+    campaign_id?: number;
+    content_id?: number;
   };
 
   OrderConfirm: { order_id?: number; items?: any[]; total?: number };
@@ -77,20 +88,35 @@ export type HomeStackParamList = {
 OrderConfirmedScreen: {
     order_id: number;
   };
-    SelectCancellationReason: {
+  SelectItemCancellationReason: {
+    orderItemId: number;
     orderId: number;
     orderRef?: string;
-    savings?: number;
     productTitle?: string;
     productWeight?: string;
+  };
+  ItemCancellationDetails: {
+    orderItemId: number;
+  };
+  ItemReturnRequest: {
+    orderItemId: number;
+    orderId: number;
+    orderRef?: string;
+    productTitle?: string;
+    productMeta?: string;
+    canReturn: boolean;
+    canReplace: boolean;
+    windowEndsAt?: string | null;
+  };
+  ItemReturnDetails: {
+    orderItemId: number;
   };
   EditProfile: undefined;
   Settings: undefined;
   Privacy: undefined;
   Support: undefined;
-  HelpForm: undefined;
+  HelpForm: { context?: 'dashboard' | 'ecommerce' | 'services' | 'bbps' | 'step_counter'; subject?: import('../api/SupportApi').SupportSubject } | undefined;
   MyTickets: undefined;
-  ChangePassword: undefined;
 };
 
 export type MainTabParamList = {
@@ -105,6 +131,8 @@ export type OrderStepParams = {
   product_id?: number | string;
   variant_id?: number | string;
   qty?: number;
+  campaign_id?: number | string;
+  content_id?: number | string;
 };
 
 // Extend HomeStackParamList OrderStepUI to accept params

@@ -4,26 +4,31 @@ import {
   ScrollView,
   StyleSheet,
   Image,
+  TouchableOpacity,
   useWindowDimensions,
   type ViewStyle,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigation } from '@react-navigation/native';
+import { openCampaignPoster } from '../../ecommerce/utils/campaignNavigation';
 import { rs } from '../../../utils/responsive';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { getCampaignHome } from '../../../modules/ecommerce/api/CampaignAPI';
 
 export default function ModuleBanner() {
+  const navigation = useNavigation<any>();
   const { isDark } = useAppTheme();
   const { width } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
   const [index, setIndex] = useState(0);
+  const [isSwiping, setIsSwiping] = useState(false);
   const indexRef = useRef(0);
 
   const bannerHeight = Math.round(width * 0.38);
 
   const { data: campaignHome } = useQuery({
     queryKey: ['ecommerce', 'home', 'campaign-home'],
-    queryFn: getCampaignHome,
+    queryFn: () => getCampaignHome(),
     staleTime: 10 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchOnMount: false,
@@ -36,7 +41,7 @@ export default function ModuleBanner() {
   );
 
   useEffect(() => {
-    if (banners.length < 2) return;
+    if (banners.length < 2 || isSwiping) return;
     const timer = setInterval(() => {
       const next = (indexRef.current + 1) % banners.length;
       scrollRef.current?.scrollTo({ x: next * width, animated: true });
@@ -44,7 +49,7 @@ export default function ModuleBanner() {
       setIndex(next);
     }, 3000);
     return () => clearInterval(timer);
-  }, [width, banners.length]);
+  }, [width, banners.length, isSwiping]);
 
   const t = useMemo(
     () => ({
@@ -61,24 +66,36 @@ export default function ModuleBanner() {
       <ScrollView
         ref={scrollRef}
         horizontal
+        scrollEnabled
+        nestedScrollEnabled
         pagingEnabled
+        directionalLockEnabled
         showsHorizontalScrollIndicator={false}
         decelerationRate="fast"
         snapToInterval={width}
+        onScrollBeginDrag={() => setIsSwiping(true)}
+        onScrollEndDrag={() => setIsSwiping(false)}
         onMomentumScrollEnd={e => {
           const newIndex = Math.round(e.nativeEvent.contentOffset.x / width);
           setIndex(newIndex);
           indexRef.current = newIndex;
+          setIsSwiping(false);
         }}
       >
         {banners.map((banner) => (
-          <View key={banner.campaign_id} style={[styles.banner, { width }]}>
+          <TouchableOpacity key={banner.campaign_id} style={[styles.banner, { width }]}
+            onPress={() => openCampaignPoster({ navigate: (screen: string, params: unknown) => {
+              navigation.navigate('Home', {
+                screen: banner.module === 'service' ? 'ServicesModule' : 'ProductModule',
+                params: { screen, params },
+              });
+            } }, banner)}>
             <Image
               source={{ uri: banner.banner_image }}
               style={[styles.bannerImage, { height: bannerHeight }]}
               resizeMode="cover"
             />
-          </View>
+          </TouchableOpacity>
         ))}
       </ScrollView>
 

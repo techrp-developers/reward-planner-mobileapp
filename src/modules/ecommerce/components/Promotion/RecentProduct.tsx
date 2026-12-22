@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from "react";
 import {
     StyleSheet,
@@ -14,7 +15,6 @@ import ProductCard from "../../constants/product_cart/ProductCard";
 import HorizontalProductList from "../common/HorizontalProductList";
 import { useAuth } from "../../../common/auth/context/AuthContext";
 import type { HomeStackParamList } from "../../navigation/types";
-import LinearGradient from "react-native-linear-gradient";
 import { getRecentProducts } from "../../api/PromotionalApi";
 import { normalizeProduct } from "../../utils/normalizeProduct";
 import {
@@ -49,6 +49,7 @@ const fetchRecentProductsData = async () => {
 };
 
 const RecentProduct = () => {
+  const { t: translateUi } = useTranslation('common');
     const navigation = useNavigation<Nav>();
     const { user, isAuthenticated } = useAuth();
     const { isDark, theme } = useAppTheme();
@@ -72,6 +73,7 @@ const RecentProduct = () => {
                 item={item}
                 cardWidth={PROMO_CARD_WIDTH}
                 shouldLoadImage={shouldLoadImage}
+                onDark
             />
         ),
         []
@@ -85,26 +87,23 @@ const RecentProduct = () => {
 
     return (
         <View style={[styles.sectionWrapper, { backgroundColor: theme.background }]}>
-            <LinearGradient
-                colors={isDark ? ["#09090B", "#18120D", "#2A1A0C"] : ["#F6D58B", "#D69A33", "#8A531F"]} 
-                start={{ x: 0, y: 0 }} 
-                end={{ x: 1, y: 1 }}  
-                style={styles.gradientSection}
-            >
                 <View style={styles.headerRow}>
                     <Text style={[styles.heading, { color: theme.text }]}>Recently Viewed</Text>
                     <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={handlePressAll}
+                        accessibilityRole="button"
+                        accessibilityLabel={translateUi('common:viewAll')}
                         style={[
                             styles.viewAllBtn,
-                            { backgroundColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.45)" },
+                            { backgroundColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.06)" },
                         ]}
                     >
-                        <Text style={[styles.viewAllText, { color: isDark ? "#FFFFFF" : "#111827" }]}>View All</Text>
+                        <Text style={[styles.viewAllText, { color: theme.text }]}>{translateUi('common:viewAll')}</Text>
                     </TouchableOpacity>
                 </View>
 
+            <View style={styles.gradientSection}>
                 <HorizontalProductList
                     data={products}
                     itemWidth={PROMO_CARD_WIDTH}
@@ -112,9 +111,8 @@ const RecentProduct = () => {
                     estimatedItemSize={PROMO_ESTIMATED_ITEM_SIZE}
                     keyExtractor={(item) => String(item.id)}
                     renderCard={renderCard}
-                    contentContainerStyle={styles.listPadding}
                 />
-            </LinearGradient>
+            </View>
         </View>
     );
 };
@@ -130,41 +128,46 @@ const styles = StyleSheet.create({
     sectionWrapper: {
         backgroundColor: '#FFFFFF',
         width: '100%',
+        marginTop: 12,
+        marginBottom: 16,
     },
     gradientSection: {
         width: '100%',
-        paddingTop: 18,
-        paddingBottom: 20,
-        marginTop: 12,
+        paddingTop: 16,
+        paddingBottom: 18,
+        marginTop: 0,
+        backgroundColor: '#000000',
         // Ensure height is not fixed so flexible cards don't get cut off
     },
     headerRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingHorizontal: 16,
-        marginBottom: 16,
-    },
+    flexDirection: "column",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    marginBottom: 16,
+    gap: 6,
+  },
     heading: {
+    textAlign: "center",
         fontSize: 18,
         fontWeight: "800",
         color: "#1A1A1A",
         letterSpacing: -0.5,
     },
     viewAllBtn: {
+    alignSelf: "flex-end",
         backgroundColor: 'rgba(255, 255, 255, 0.4)',
         paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 20,
+        paddingVertical: 8,
+        minHeight: 24,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 16,
     },
     viewAllText: {
         fontSize: 12,
         fontWeight: "800",
         color: "#5B47A3",
     },
-    listPadding: {
-        paddingHorizontal: 16,
-    }
 });
 
 export default React.memo(RecentProduct);

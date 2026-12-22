@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -28,15 +29,15 @@ import {
 import type { HomeStackParamList } from '../../navigation/type';
 import type { ServiceItem as HomeServiceItem } from '../../navigation/type';
 import { useServiceHome } from '../../hooks/useServiceHome';
-import YouMayNeedServicesCarousel from '../constant/YouMayNeedServicesCarousel';
-import RecommendedServicesCarousel from '../constant/RecommendedServicesCarousel';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
+import OrderHeading from '../../../../modules/ecommerce/constants/heading/OrderHeading';
+import { ORDER_PAYMENT_FLOW_ROUTES } from '../../../../modules/common/order/returnToModuleHome';
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceCancellationDetails'>;
 
-const PURPLE = '#8665FF';
-const PROMO_BANNER = require('../../assete/home/banner1.png');
+const NAVY = '#6026B5';
 
 const formatDate = (value?: string | null) => {
   if (!value) return '';
@@ -83,8 +84,10 @@ const normalizeName = (value?: string | null) =>
     .replace(/[^a-z0-9]+/g, ' ');
 
 export default function ServiceCancellationDetails() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const servicesTheme = useServicesTheme();
+  const bottomTabsInset = useBottomTabsInset();
   const route = useRoute<RouteT>();
   const { service_order_id, parent_order_id, service_id } = route.params;
 
@@ -171,7 +174,7 @@ export default function ServiceCancellationDetails() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
         <Header
-          title="Order Details"
+          title={translateUi('common:orderDetails')}
           onBack={() => navigation.goBack()}
           onHelp={() => navigation.navigate('HelpForm')}
         />
@@ -187,7 +190,7 @@ export default function ServiceCancellationDetails() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
         <Header
-          title="Order Details"
+          title={translateUi('common:orderDetails')}
           onBack={() => navigation.goBack()}
           onHelp={() => navigation.navigate('HelpForm')}
         />
@@ -195,7 +198,7 @@ export default function ServiceCancellationDetails() {
           <MaterialCommunityIcons name="alert-circle-outline" size={46} color="#DC2626" />
           <Text style={[styles.errorText, { color: servicesTheme.colors.muted }]}>{error || 'Cancellation details not found.'}</Text>
           <TouchableOpacity style={[styles.retryBtn, { backgroundColor: servicesTheme.colors.primary }]} onPress={() => fetchDetails()}>
-            <Text style={styles.retryText}>Try Again</Text>
+            <Text style={styles.retryText}>{translateUi('common:tryAgain')}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -228,17 +231,35 @@ export default function ServiceCancellationDetails() {
         },
       ];
 
+  // The cancellation request can still be pending review or rejected by
+  // the admin, in which case the service was never actually cancelled —
+  // the header and refund section must reflect that instead of assuming
+  // approval.
+  const cancellationStatus = cancellation?.status || 'requested';
+  const isApproved = cancellationStatus === 'approved';
+  const isRejected = cancellationStatus === 'rejected';
+  const cardTitle = isRejected
+    ? 'Cancellation Rejected'
+    : isApproved
+      ? 'Order Cancelled'
+      : 'Cancellation Requested';
+  const cardTitleColor = isRejected ? '#D97706' : isApproved ? '#EF4444' : '#2563EB';
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
-      <Header
-        title="Order Details"
-        onBack={() => navigation.goBack()}
-        onHelp={() => navigation.navigate('HelpForm')}
+      <OrderHeading
+        title={translateUi('common:orderDetails')}
+        showHomeButton
+        interceptSystemBack
+        isDark={servicesTheme.isDark}
+        fallbackRouteNames={['MyOrder', 'Home']}
+        blockedPreviousRouteNames={ORDER_PAYMENT_FLOW_ROUTES}
+        onHelpPress={() => navigation.navigate('HelpForm', { context: 'services' })}
       />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: bottomTabsInset + 32 }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -253,7 +274,7 @@ export default function ServiceCancellationDetails() {
             service.image_url ? (
               <Image source={{ uri: service.image_url }} style={styles.productImage} />
             ) : (
-              <MaterialCommunityIcons name="file-document-outline" size={34} color={PURPLE} />
+              <MaterialCommunityIcons name="file-document-outline" size={34} color={servicesTheme.colors.primary} />
             )
           }
           title={service.service_name || 'Service'}
@@ -262,7 +283,7 @@ export default function ServiceCancellationDetails() {
         />
 
         <TouchableOpacity
-          style={[styles.reorderButton, { borderColor: servicesTheme.colors.primary }]}
+          style={[styles.reorderButton, { backgroundColor: servicesTheme.colors.button }]}
           activeOpacity={0.82}
           onPress={() => {
             if (Number.isFinite(reorderServiceId) && reorderServiceId > 0) {
@@ -279,38 +300,66 @@ export default function ServiceCancellationDetails() {
             );
           }}
         >
-          <Text style={[styles.reorderText, { color: servicesTheme.colors.primary }]}>Reorder</Text>
+          <Text style={styles.reorderText}>Reorder</Text>
         </TouchableOpacity>
 
-        <View style={[styles.cancellationCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
-          <Text style={styles.cancelledTitle}>Order Cancelled</Text>
+        <View style={[styles.cancellationCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.isDark ? servicesTheme.colors.border : 'transparent' }]}>
+          <Text style={[styles.cancelledTitle, { color: cardTitleColor }]}>{cardTitle}</Text>
 
-          {timeline.map((step, index) => (
-            <View key={`${step.event}-${index}`} style={styles.timelineRow}>
-              <View style={styles.timelineRail}>
-                <MaterialCommunityIcons name="check-circle" size={16} color="#22C55E" />
+          {isRejected ? (
+            <Text style={[styles.cancelReasonText, { color: servicesTheme.colors.text }]}>
+              Your cancellation request was rejected. This service will continue as scheduled.
+            </Text>
+          ) : null}
+
+          {cancellation?.reason ? (
+            <Text style={[styles.cancelReasonText, { color: servicesTheme.colors.text }]}>
+              Reason: {cancellation.reason}
+            </Text>
+          ) : null}
+          {cancellation?.comment ? (
+            <Text style={[styles.cancelCommentText, { color: servicesTheme.colors.muted }]}>
+              "{cancellation.comment}"
+            </Text>
+          ) : null}
+
+          {timeline.map((step, index) => {
+            const isNegativeEvent = step.event === 'cancellation_rejected' || step.event === 'refund_failed';
+            return (
+              <View key={`${step.event}-${index}`} style={styles.timelineRow}>
+                <View style={styles.timelineRail}>
+                  <MaterialCommunityIcons
+                    name={isNegativeEvent ? 'close-circle' : 'check-circle'}
+                    size={16}
+                    color={isNegativeEvent ? '#DC2626' : '#22C55E'}
+                  />
+                </View>
+                <Text style={[styles.timelineLabel, { color: servicesTheme.colors.text }]}>{step.label}</Text>
+                <Text style={[styles.timelineDate, { color: servicesTheme.colors.muted }]}>{formatDate(step.date) || 'Update pending'}</Text>
               </View>
-              <Text style={[styles.timelineLabel, { color: servicesTheme.colors.text }]}>{step.label}</Text>
-              <Text style={[styles.timelineDate, { color: servicesTheme.colors.muted }]}>{formatDate(step.date) || 'Update pending'}</Text>
-            </View>
-          ))}
+            );
+          })}
 
-          <Text style={[styles.totalRefund, { color: servicesTheme.colors.textStrong }]}>
-            Total Refund- {formatCurrency(details.refund.total || cancellation?.refund_amount)}
-          </Text>
+          {isApproved ? (
+            <>
+              <Text style={[styles.totalRefund, { color: servicesTheme.colors.textStrong }]}>
+                Total Refund- {formatCurrency(details.refund.total || cancellation?.refund_amount)}
+              </Text>
 
-          <RefundStatusRow
-            icon="bank-outline"
-            amount={formatCurrency(details.refund.money_refund)}
-            label="Refund to Card"
-            status={formatStatus(cancellation?.refund_status || 'pending')}
-          />
-          <RefundStatusRow
-            icon="star-four-points-outline"
-            amount={details.refund.coin_refund.toLocaleString('en-IN')}
-            label="Reward Coins Reversed"
-            status={details.refund.coin_refund > 0 ? 'Completed' : 'Pending'}
-          />
+              <RefundStatusRow
+                icon="bank-outline"
+                amount={formatCurrency(details.refund.money_refund)}
+                label="Refund to Card"
+                status={formatStatus(cancellation?.refund_status || 'pending')}
+              />
+              <RefundStatusRow
+                icon="star-four-points-outline"
+                amount={details.refund.coin_refund.toLocaleString('en-IN')}
+                label="RP Points Reversed"
+                status={details.refund.coin_refund > 0 ? 'Completed' : 'Pending'}
+              />
+            </>
+          ) : null}
         </View>
 
         {details.address ? (
@@ -325,12 +374,13 @@ export default function ServiceCancellationDetails() {
         <PriceDetailsCard
           itemTotal={details.summary.service_total}
           deliveryFee={0}
-          bagDiscount={0}
-          rewardDiscount={details.rewards.used}
+          // rewards.used is a coin count; this payload has no rupee value for it.
+          rewardDiscount={0}
           orderTotal={details.summary.order_total}
           rewardEarned={0}
           rewardRedeemed={details.rewards.used}
           paymentMethod="Online"
+          variant="service"
         />
 
         <InvoiceDownloadRow
@@ -338,19 +388,6 @@ export default function ServiceCancellationDetails() {
           onDownload={handleDownloadInvoice}
         />
 
-        <View style={styles.bannerWrap}>
-          <Image source={PROMO_BANNER} style={styles.bannerImage} resizeMode="cover" />
-        </View>
-        <View style={styles.dotsRow}>
-          <View style={[styles.dot, styles.dotActive]} />
-          <View style={styles.dot} />
-        </View>
-
-        <YouMayNeedServicesCarousel />
-        <RecommendedServicesCarousel
-          title="Top Picks for You"
-          subtitle="Popular services customers choose next"
-        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -365,6 +402,7 @@ function Header({
   onBack: () => void;
   onHelp: () => void;
 }) {
+  const { t: translateUi } = useTranslation('common');
   const servicesTheme = useServicesTheme();
 
   return (
@@ -381,10 +419,10 @@ function Header({
         <MaterialCommunityIcons
           name="chat-outline"
           size={16}
-          color="#EC4899"
+          color="#7135C4"
           style={styles.helpIcon}
         />
-        <Text style={styles.helpText}>Help</Text>
+        <Text style={styles.helpText}>{translateUi('common:help')}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -431,11 +469,12 @@ function InvoiceDownloadRow({
   downloading: boolean;
   onDownload: () => void;
 }) {
+  const { t: translateUi } = useTranslation('common');
   const servicesTheme = useServicesTheme();
 
   return (
     <View style={[styles.invoiceRow, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
-      <Text style={[styles.invoiceText, { color: servicesTheme.colors.text }]}>Save a copy of your order</Text>
+      <Text style={[styles.invoiceText, { color: servicesTheme.colors.text }]}>{translateUi('common:saveOrderCopy')}</Text>
       <TouchableOpacity
         style={styles.invoiceAction}
         activeOpacity={0.75}
@@ -445,7 +484,7 @@ function InvoiceDownloadRow({
         {downloading ? (
           <ActivityIndicator size="small" color={servicesTheme.colors.primary} />
         ) : (
-          <Text style={[styles.invoiceActionText, { color: servicesTheme.colors.primary }]}>Download Invoice</Text>
+          <Text style={[styles.invoiceActionText, { color: servicesTheme.colors.primary }]}>{translateUi('common:downloadInvoice')}</Text>
         )}
       </TouchableOpacity>
     </View>
@@ -495,7 +534,7 @@ const styles = StyleSheet.create({
   helpText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#EC4899',
+    color: '#7135C4',
   },
   scroll: {
     padding: 16,
@@ -507,18 +546,16 @@ const styles = StyleSheet.create({
     resizeMode: 'contain',
   },
   reorderButton: {
-    height: 42,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: PURPLE,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
   },
   reorderText: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
-    color: PURPLE,
+    color: '#FFFFFF',
   },
   centered: {
     flex: 1,
@@ -541,8 +578,8 @@ const styles = StyleSheet.create({
   },
   retryBtn: {
     marginTop: 16,
-    borderRadius: 10,
-    backgroundColor: PURPLE,
+    borderRadius: 22,
+    backgroundColor: '#111111',
     paddingHorizontal: 18,
     paddingVertical: 10,
   },
@@ -552,17 +589,29 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cancellationCard: {
-    borderRadius: 12,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     backgroundColor: '#FFFFFF',
-    padding: 14,
+    padding: 18,
     marginBottom: 16,
+    shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
   },
   cancelledTitle: {
-    fontSize: 15,
+    fontSize: 17,
+    fontFamily: 'Manrope',
     fontWeight: '800',
     color: '#EF4444',
+    marginBottom: 12,
+  },
+  cancelReasonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  cancelCommentText: {
+    fontSize: 12,
+    fontStyle: 'italic',
     marginBottom: 12,
   },
   timelineRow: {
@@ -586,18 +635,18 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   totalRefund: {
-    marginTop: 8,
+    marginTop: 12,
     marginBottom: 10,
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
     color: '#374151',
   },
   refundRow: {
     minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 8,
-    backgroundColor: '#F7F5FF',
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
     paddingHorizontal: 10,
     marginTop: 8,
   },
@@ -607,7 +656,7 @@ const styles = StyleSheet.create({
   refundAmount: {
     minWidth: 48,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#4B5563',
   },
   refundLabel: {
@@ -639,8 +688,8 @@ const styles = StyleSheet.create({
     color: '#16A34A',
   },
   invoiceRow: {
-    minHeight: 46,
-    borderRadius: 10,
+    minHeight: 50,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     backgroundColor: '#FFFFFF',
@@ -661,7 +710,7 @@ const styles = StyleSheet.create({
   },
   invoiceActionText: {
     fontSize: 12,
-    color: PURPLE,
+    color: '#111111',
     fontWeight: '700',
   },
   bannerWrap: {

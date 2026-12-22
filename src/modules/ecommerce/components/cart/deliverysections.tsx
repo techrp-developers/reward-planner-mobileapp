@@ -1,3 +1,5 @@
+import { deliveryWindow } from './productPolicy';
+import { useTranslation } from 'react-i18next';
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
@@ -34,6 +36,7 @@ type DeliverySectionProps = {
 };
 
 export default function DeliverySection(props: DeliverySectionProps) {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const { isAuthenticated, user } = useAuth();
   const { isDark, theme } = useAppTheme();
@@ -58,21 +61,18 @@ export default function DeliverySection(props: DeliverySectionProps) {
     : "Address not set";
 
   // ── Computed display values ──────────────────────────────────────────────────
+  const estimate = deliveryWindow(props);
   const today = new Date();
-  const minDate = new Date(today);
-  minDate.setDate(today.getDate() + (props.delivery_sla_min_days ?? 3));
-  const maxDate = new Date(today);
-  maxDate.setDate(today.getDate() + (props.delivery_sla_max_days ?? 7));
-
-  const fmt = (d: Date) =>
-    d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
-  const deliveryText = `${fmt(minDate)} – ${fmt(maxDate)}`;
-
-
-
-  const rawShipping = props.shipping_class ?? "standard";
-  const shippingText =
-    rawShipping.charAt(0).toUpperCase() + rawShipping.slice(1) + " Shipping";
+  const dateLabel = (offset: number) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() + offset);
+    return date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  };
+  const deliveryText = !estimate ? 'Estimate unavailable'
+    : estimate.min === estimate.max ? dateLabel(estimate.min)
+    : dateLabel(estimate.min) + ' - ' + dateLabel(estimate.max);
+  const shipping = props.shipping_class?.trim().replace(/_/g, ' ');
+  const shippingText = shipping && shipping.charAt(0).toUpperCase() + shipping.slice(1) + ' Shipping';
 
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -87,7 +87,7 @@ export default function DeliverySection(props: DeliverySectionProps) {
         </View>
 
         <View style={styles.mid}>
-          <Text style={[styles.label, { color: theme.secondaryText }]}>Deliver to</Text>
+          <Text style={[styles.label, { color: theme.secondaryText }]}>{translateUi('common:deliverTo')}</Text>
           <Text style={[styles.bold, { color: theme.text }]} numberOfLines={1}>{displayName}</Text>
           <Text style={[styles.sub, { color: theme.secondaryText }]} numberOfLines={1}>{displayAddress}</Text>
         </View>
@@ -108,9 +108,9 @@ export default function DeliverySection(props: DeliverySectionProps) {
           <Text style={[styles.bold, { color: theme.text }]}>{deliveryText}</Text>
         </View>
 
-        <View style={[styles.pill, { backgroundColor: isDark ? "#27272A" : "#F3F4F6" }]}>
+        {shippingText ? <View style={[styles.pill, { backgroundColor: isDark ? "#27272A" : "#F3F4F6" }]}>
           <Text style={[styles.pillText, { color: theme.secondaryText }]}>{shippingText}</Text>
-        </View>
+        </View> : null}
       </View>
 
       <View style={[styles.divider, { backgroundColor: theme.border }]} />

@@ -1,16 +1,45 @@
+import { useBottomTabsInset } from "../../../../bottombar/BottomTabsInsetContext";
+import { createBusStyles } from "../busTheme";
+import { useTranslation } from 'react-i18next';
 import React from "react";
+import { getVerifiedAvailableSeats, formatAvailableSeats as toSeatLabel } from "../../utils/busSeatAvailability";
+
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import {
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import type { ModuleStackParamList } from "../../../../navigation/MainLayout";
+import BusBookingStatusPopup, {
+  useBusBookingPopup,
+} from "../BusBookingStatusPopup";
+import type { BusBookingStackParamList } from "../../navigation/BusBookingStack";
+import { getSeatLayoutApi,
+} from "../../services/busBookingApi";
+import {
+  buildBusListingFacets,
+  matchesQuickFilter,
+  matchesBusListingFilters,
+  parseSelectedBusFilters,
+  sortBusListing,
+  type BusListingBus,
+  type BusSortId,
+} from "../../utils/busListingFilters";
+
+type ListingRouteProp = RouteProp<
+  BusBookingStackParamList,
+  "BusListingScreen"
+>;
 
 type FilterChip = {
   id: string;
@@ -18,151 +47,656 @@ type FilterChip = {
   opensScreen?: boolean;
 };
 
-export type BusCard = {
-  id: string;
-  operator: string;
-  subtitle: string;
-  departure: string;
-  arrival: string;
-  from: string;
-  to: string;
-  duration: string;
-  price: string;
-  seatsLeft: string;
-  rating: string;
-  features: string[];
-  about: string;
-  topRated?: boolean;
+export type BusCard = BusListingBus;
+
+const pickFirstDefined = (source: Record<string, any>, keys: string[]) => {
+  for (const key of keys) {
+    const value = source?.[key];
+    if (value !== undefined && value !== null && String(value).trim() !== "") {
+      return value;
+    }
+  }
+  return undefined;
+};
+
+const toTimeLabel = (value: unknown) => {
+  if (value === undefined || value === null) {
+    return "--:--";
+  }
+
+  const text = String(value).trim();
+  if (!text) {
+    return "--:--";
+  }
+
+  const match = text.match(/(\d{1,2}):(\d{2})/);
+  if (!match) {
+    return text;
+  }
+
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+};
+
+const toPriceLabel = (value: unknown) => {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    return "Rs 0";
+  }
+
+  const amount = Number(String(value).replace(/[^\d.]/g, ""));
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return `Rs ${String(value)}`;
+  }
+
+  return `Rs ${amount.toLocaleString("en-IN")}`;
+};
+
+
+// Empty when the provider sends no rating: the card then shows no rating
+// rather than an invented one.
+const toRatingLabel = (value: unknown) => {
+  const rating = Number(String(value ?? "").replace(/[^\d.]/g, ""));
+  if (!Number.isFinite(rating) || rating <= 0) {
+    return "";
+  }
+
+  return rating.toFixed(1);
+};
+
+// Names of the boarding / dropping points the provider lists for a bus.
+const toPointNames = (value: unknown) => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((point) =>
+      String(
+        pickFirstDefined(point || {}, [
+          "CityPointName",
+          "Name",
+          "name",
+          "CityPointLocation",
+          "Location",
+        ]) ?? ""
+      ).trim()
+    )
+    .filter(Boolean);
+};
+
+const buildDurationLabel = (
+  durationValue: unknown,
+  departureValue: unknown,
+  arrivalValue: unknown
+) => {
+  if (durationValue !== undefined && durationValue !== null && String(durationValue).trim()) {
+    return String(durationValue).trim();
+  }
+
+  const departure = toTimeLabel(departureValue);
+  const arrival = toTimeLabel(arrivalValue);
+  const departureMatch = departure.match(/^(\d{2}):(\d{2})$/);
+  const arrivalMatch = arrival.match(/^(\d{2}):(\d{2})$/);
+
+  if (!departureMatch || !arrivalMatch) {
+    return "--";
+  }
+
+  let departureMinutes =
+    Number(departureMatch[1]) * 60 + Number(departureMatch[2]);
+  let arrivalMinutes =
+    Number(arrivalMatch[1]) * 60 + Number(arrivalMatch[2]);
+
+  if (arrivalMinutes < departureMinutes) {
+    arrivalMinutes += 24 * 60;
+  }
+
+  const diff = arrivalMinutes - departureMinutes;
+  return `${Math.floor(diff / 60)}h ${diff % 60}m`;
+};
+
+// Only what the provider reports for this bus; nothing is assumed.
+const normalizeFeatures = (bus: any) => {
+  const value = pickFirstDefined(bus, ["features", "amenities", "Amenities"]);
+  let features: string[] = [];
+
+  if (Array.isArray(value)) {
+    features = value.map((item) => String(item).trim().toUpperCase());
+  } else if (typeof value === "string" && value.trim()) {
+    features = value.split(/[|,]/).map((item) => item.trim().toUpperCase());
+  }
+
+  if (bus?.LiveTrackingAvailable === true || bus?.LiveTrackingAvailable === "true") {
+    features.push("LIVE TRACKING");
+  }
+
+  if (bus?.MTicketEnabled === true || bus?.MTicketEnabled === "true") {
+    features.push("M-TICKET");
+  }
+
+  return [...new Set(features.filter(Boolean))];
+};
+
+const normalizeBusCard = (
+  bus: any,
+  index: number,
+  sourceCity: string,
+  destinationCity: string
+): BusCard => {
+  const operator = String(
+    pickFirstDefined(bus, [
+      "operator",
+      "operatorName",
+      "travels",
+      "travelsName",
+      "TravelName",
+      "TravelsName",
+      "busOperatorName",
+      "BusOperatorName",
+    ]) ?? `Bus ${index + 1}`
+  );
+
+  const subtitle = String(
+    pickFirstDefined(bus, [
+      "subtitle",
+      "busType",
+      "BusType",
+      "vehicleType",
+      "VehicleType",
+      "coachType",
+      "CoachType",
+    ]) ?? "Bus Service"
+  );
+
+  const departure = toTimeLabel(
+    pickFirstDefined(bus, [
+      "departure",
+      "departureTime",
+      "DepartureTime",
+      "startTime",
+      "StartTime",
+    ])
+  );
+
+  const arrival = toTimeLabel(
+    pickFirstDefined(bus, [
+      "arrival",
+      "arrivalTime",
+      "ArrivalTime",
+      "endTime",
+      "EndTime",
+    ])
+  );
+
+  const from = String(
+    pickFirstDefined(bus, [
+      "from",
+      "sourceName",
+      "SourceName",
+      "boardingPointName",
+      "BoardingPointName",
+      "sourceCityName",
+    ]) ?? sourceCity
+  );
+
+  const to = String(
+    pickFirstDefined(bus, [
+      "to",
+      "destinationName",
+      "DestinationName",
+      "droppingPointName",
+      "DroppingPointName",
+      "destinationCityName",
+    ]) ?? destinationCity
+  );
+
+  const duration = buildDurationLabel(
+    pickFirstDefined(bus, ["duration", "Duration", "travelTime", "TravelTime"]),
+    departure,
+    arrival
+  );
+
+const price = toPriceLabel(
+  pickFirstDefined(bus, [
+    "DisplayFare",
+    "displayFare",
+    "price",
+    "fare",
+    "Fare",
+    "amount",
+    "Amount",
+    "finalFare",
+    "FinalFare",
+  ])
+);
+
+  const seatsLeft = toSeatLabel(
+    pickFirstDefined(bus, [
+      "seatsLeft",
+      "availableSeats",
+      "AvailableSeats",
+      "seatAvailable",
+      "SeatAvailable",
+      "availableSeatCount",
+    ])
+  );
+
+  const rating = toRatingLabel(
+    pickFirstDefined(bus, ["rating", "ratings", "Rating", "Ratings"])
+  );
+
+  const features = normalizeFeatures(bus);
+
+  const boardingPoints = toPointNames(
+    pickFirstDefined(bus, ["BoardingPoints", "boardingPoints"])
+  );
+
+  const droppingPoints = toPointNames(
+    pickFirstDefined(bus, ["DroppingPoints", "droppingPoints"])
+  );
+
+  const about = String(
+    pickFirstDefined(bus, ["about", "description", "Description"]) ?? ""
+  );
+
+  const id = String(
+    pickFirstDefined(bus, [
+      "id",
+      "busId",
+      "BusId",
+      "serviceId",
+      "ServiceId",
+      "travelsId",
+      "TravelsId",
+    ]) ?? `${operator}-${departure}-${index}`
+  );
+
+  const normalizedCard = {
+    id,
+    operator,
+    subtitle,
+    departure,
+    arrival,
+    from,
+    to,
+    duration,
+    price,
+    seatsLeft,
+    rating,
+    features,
+    about,
+    boardingPoints,
+    droppingPoints,
+    topRated: Number(rating) >= 4.5,
+    raw: bus,
+  };
+
+  return normalizedCard;
 };
 
 const filterChips: FilterChip[] = [
-  { id: "all", label: "All", opensScreen: true },
+  { id: "all", label: "All" },
   { id: "ac", label: "AC" },
   { id: "sleeper", label: "Sleeper" },
   { id: "seater", label: "Seater" },
-  { id: "departure-time", label: "Departure Time" },
-  { id: "under", label: "Under 999" },
 ];
 
-const busCards: BusCard[] = [
-  {
-    id: "1",
-    operator: "Bharat Express",
-    subtitle: "Volvo AC Sleeper (2+1)",
-    departure: "22:00",
-    arrival: "06:45",
-    from: "Mumbai, Borivali",
-    to: "Pune, Swargate",
-    duration: "8h 45m",
-    price: "Rs 1,250",
-    seatsLeft: "2 SEATS LEFT",
-    rating: "4.5",
-    features: ["BEST PRICE GUARANTEED", "FREE WIFI", "LIVE TRACKING"],
-    about: "About Bus: Clean sleeper coach with smooth ride and punctual service.",
-    topRated: true,
-  },
-  {
-    id: "2",
-    operator: "Bharat Express",
-    subtitle: "Volvo AC Sleeper (2+1)",
-    departure: "22:00",
-    arrival: "06:45",
-    from: "Mumbai, Borivali",
-    to: "Pune, Swargate",
-    duration: "8h 45m",
-    price: "Rs 1,250",
-    seatsLeft: "2 SEATS LEFT",
-    rating: "4.5",
-    features: ["CHARGING POINT", "BLANKET", "WATER BOTTLE"],
-    about: "About Bus: Comfortable AC bus with neat seats and reliable night travel.",
-  },
-  {
-    id: "3",
-    operator: "Bharat Express",
-    subtitle: "Volvo AC Sleeper (2+1)",
-    departure: "22:00",
-    arrival: "06:45",
-    from: "Mumbai, Borivali",
-    to: "Pune, Swargate",
-    duration: "8h 45m",
-    price: "Rs 1,250",
-    seatsLeft: "2 SEATS LEFT",
-    rating: "4.5",
-    features: ["LIVE TRACKING", "USB CHARGER", "EMERGENCY SUPPORT"],
-    about: "About Bus: Trusted operator bus with good seating and easy boarding.",
-  },
-  {
-    id: "4",
-    operator: "Orange Tours",
-    subtitle: "Volvo Multi Axle Seater (2+2)",
-    departure: "21:30",
-    arrival: "05:50",
-    from: "Mumbai, Andheri",
-    to: "Pune, Wakad",
-    duration: "8h 20m",
-    price: "Rs 440",
-    seatsLeft: "12 SEATS LEFT",
-    rating: "4.3",
-    features: ["FREE WIFI", "READING LIGHT", "FRESH LINEN"],
-    about: "About Bus: Spacious seater bus suited for budget-friendly city travel.",
-  },
-  {
-    id: "5",
-    operator: "Sharma Travels",
-    subtitle: "AC Seater 2+2",
-    departure: "23:15",
-    arrival: "06:55",
-    from: "Mumbai, Dadar",
-    to: "Pune, Shivaji Nagar",
-    duration: "7h 40m",
-    price: "Rs 440",
-    seatsLeft: "10 SEATS LEFT",
-    rating: "4.6",
-    features: ["BEST PRICE GUARANTEED", "FEMALE FRIENDLY", "LIVE TRACKING"],
-    about: "About Bus: Popular seater option with safe and comfortable seating.",
-    topRated: true,
-  },
-  {
-    id: "6",
-    operator: "IntrCity SmartBus",
-    subtitle: "Bharat Benz AC Sleeper",
-    departure: "20:45",
-    arrival: "05:15",
-    from: "Mumbai, Sion",
-    to: "Pune, Hinjewadi",
-    duration: "8h 30m",
-    price: "Rs 1,099",
-    seatsLeft: "3 SEATS LEFT",
-    rating: "4.4",
-    features: ["SANITIZED BUS", "CHARGING POINT", "FREE WIFI"],
-    about: "About Bus: Premium sleeper bus with well-maintained interior and comfort.",
-  },
-];
+const SORT_LABELS: Record<BusSortId, string> = {
+  departure: "Departure",
+  price: "Price",
+  rating: "Rating",
+};
+
+const BUSES_PER_PAGE = 10;
 
 export default function BusListingScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<ModuleStackParamList>>();
-  const [selectedFilter, setSelectedFilter] = React.useState<string | null>(null);
+  const { styles, palette } = useStyles();
+  const tabsInset = useBottomTabsInset();
+  const { t: translateUi } = useTranslation('common');
+  const navigation =
+    useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
+  const { popup, showPopup, hidePopup } = useBusBookingPopup();
+  const route = useRoute<ListingRouteProp>();
+ const {
+  buses,
+  emptyStateMessage,
+  traceId,
+  sourceCity,
+  destinationCity,
+  sourceCityCode,
+  destinationCityCode,
+  journeyDate,
+  isWomenBooking,
+} = route.params;
+console.log(
+  "[BusBooking][Listing] Route Params",
+  {
+    traceId,
+    sourceCity,
+    destinationCity,
+    sourceCityCode,
+    destinationCityCode,
+    journeyDate,
+  }
+);
+
+  const [selectedFilter, setSelectedFilter] = React.useState<string>("all");
+  const [selectedFiltersList, setSelectedFiltersList] = React.useState<string[]>([]);
   const [selectedBusId, setSelectedBusId] = React.useState<string | null>(null);
+  
+  React.useEffect(() => {
+    if (route.params?.selectedFilters) {
+      setSelectedFiltersList(route.params.selectedFilters);
+      setSelectedFilter("all");
+    }
+  }, [route.params?.selectedFilters]);
+
+  const [
+    seatLayoutLoadingBusId,
+    setSeatLayoutLoadingBusId,
+  ] = React.useState<string | null>(null);
+
+  const [sortId, setSortId] = React.useState<BusSortId>("departure");
+  const [layoutCounts, setLayoutCounts] = React.useState<Record<string, number>>({});
+
+  // Every bus the search returned, before any filter is applied.
+  const allBuses = React.useMemo<BusCard[]>(
+    () =>
+      Array.isArray(buses)
+        ? buses.map((bus, index) =>
+            normalizeBusCard(bus, index, sourceCity, destinationCity)
+          )
+        : [],
+    [buses, destinationCity, sourceCity]
+  );
+
+  // Filter options and their counts come from this search's buses.
+  const facets = React.useMemo(
+    () => buildBusListingFacets(allBuses),
+    [allBuses]
+  );
+
+  // Rating is only offered as a sort when the provider sent ratings.
+  const sortOptions = React.useMemo<BusSortId[]>(
+    () =>
+      allBuses.some((bus) => bus.rating)
+        ? ["departure", "price", "rating"]
+        : ["departure", "price"],
+    [allBuses]
+  );
+
+  const handleCycleSort = React.useCallback(() => {
+    setSortId((current) => {
+      const index = sortOptions.indexOf(current);
+      return sortOptions[(index + 1) % sortOptions.length];
+    });
+  }, [sortOptions]);
+
+  const listingBuses = React.useMemo(() => {
+    let filtered: BusCard[] = allBuses;
+
+    // 1. Apply quick filter chips (AC, Sleeper, Seater)
+    if (selectedFilter && selectedFilter !== "all") {
+      filtered = filtered.filter((bus) => matchesQuickFilter(bus, selectedFilter));
+    }
+
+    // 2. Apply detailed filters from AllFilterScreen
+    if (selectedFiltersList.length > 0) {
+      const activeFilters = parseSelectedBusFilters(selectedFiltersList);
+
+      filtered = filtered.filter((bus) => matchesBusListingFilters(bus, activeFilters));
+    }
+
+    return sortBusListing(filtered, sortId);
+  }, [allBuses, selectedFilter, selectedFiltersList, sortId]);
+
+  const resultsRef = React.useRef<ScrollView>(null);
+  const [page, setPage] = React.useState(1);
+  const pageCount = Math.ceil(listingBuses.length / BUSES_PER_PAGE);
+  const start = (page - 1) * BUSES_PER_PAGE;
+  const visibleBuses = listingBuses.slice(start, start + BUSES_PER_PAGE);
+
+  React.useLayoutEffect(() => {
+    setPage(1);
+  }, [listingBuses]);
+
+  React.useLayoutEffect(() => {
+    resultsRef.current?.scrollTo({ y: 0, animated: false });
+  }, [page, listingBuses]);
+
+  const routeTitle = `${sourceCity} -> ${destinationCity}`;
+
+  const routeMeta = React.useMemo(() => {
+    const date = journeyDate ? new Date(journeyDate) : null;
+    const formattedDate =
+      date && !Number.isNaN(date.getTime())
+        ? date.toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+          }).toUpperCase()
+        : journeyDate;
+
+    return `${formattedDate} - ${listingBuses.length} BUSES`;
+  }, [journeyDate, listingBuses.length]);
 
   const handleFilterPress = React.useCallback(
     (item: FilterChip) => {
-      if (item.opensScreen) {
-        setSelectedFilter(null);
-        navigation.navigate("AllFilterScreen");
+      if (item.id === "all") {
+        navigation.navigate("AllFilterScreen", {
+          selectedOptions: selectedFiltersList,
+          facets,
+        });
+      } else {
+        // Tapping the active chip again clears it.
+        setSelectedFilter((current) => (current === item.id ? "all" : item.id));
+      }
+    },
+    [facets, navigation, selectedFiltersList]
+  );
+
+const handleOpenSeatSelection =
+  React.useCallback(
+    async (bus: BusCard) => {
+
+      /*
+      |--------------------------------------------------------------------------
+      | Original Search API Bus
+      |--------------------------------------------------------------------------
+      */
+
+      const rawBus =
+        bus.raw || {};
+
+
+      const resultIndex =
+        rawBus?.ResultIndex ??
+        rawBus?.resultIndex;
+
+
+      console.log(
+        "===================================="
+      );
+
+      console.log(
+        "[BusBooking][Listing] VIEW SEATS CLICKED"
+      );
+
+      console.log(
+        "Bus:",
+        bus.operator
+      );
+
+      console.log(
+        "TraceId:",
+        traceId
+      );
+
+      console.log(
+        "ResultIndex:",
+        resultIndex
+      );
+
+      console.log(
+        "===================================="
+      );
+
+
+      /*
+      |--------------------------------------------------------------------------
+      | Validation
+      |--------------------------------------------------------------------------
+      */
+
+      if (!traceId) {
+
+        showPopup({
+          title: "Seat Layout Error",
+          message: "TraceId is missing. Please search buses again.",
+          variant: "error",
+        });
+
         return;
       }
 
-      setSelectedFilter(item.id);
-    },
-    [navigation]
-  );
 
-  const handleOpenSeatSelection = React.useCallback(
-    (bus: BusCard) => {
-      setSelectedBusId(bus.id);
-      navigation.navigate("SeatSelectionScreen", { bus });
+      if (
+        resultIndex === undefined ||
+        resultIndex === null ||
+        String(resultIndex).trim() === ""
+      ) {
+
+        showPopup({
+          title: "Seat Layout Error",
+          message: "ResultIndex is missing for this bus.",
+          variant: "error",
+        });
+
+        return;
+      }
+
+
+      /*
+      |--------------------------------------------------------------------------
+      | Payload
+      |--------------------------------------------------------------------------
+      */
+
+      const payload = {
+
+        traceId:
+          String(traceId),
+
+        resultIndex:
+          String(resultIndex),
+      };
+
+
+      console.log(
+        "[BusBooking][Listing] Seat Layout Payload",
+        payload
+      );
+
+
+      try {
+
+        setSelectedBusId(
+          bus.id
+        );
+
+        setSeatLayoutLoadingBusId(
+          bus.id
+        );
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Call GetSeatLayout API
+        |--------------------------------------------------------------------------
+        */
+
+        const response =
+          await getSeatLayoutApi(
+            payload
+          );
+
+
+        console.log(
+          "[BusBooking][Listing] Seat Layout Success",
+          {
+            totalSeats:
+              response.totalSeats,
+
+            availableSeats:
+              response.availableSeats,
+
+            traceId:
+              response.traceId,
+
+            resultIndex:
+              response.resultIndex,
+          }
+        );
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Open Seat Selection
+        |--------------------------------------------------------------------------
+        */
+
+        const availableSeats = getVerifiedAvailableSeats(response.seats);
+        if (availableSeats === null) {
+          throw new Error("Seat availability could not be verified. Please try View Seats again.");
+        }
+        setLayoutCounts(current => ({
+          ...current,
+          [`${traceId}:${bus.id}`]: availableSeats,
+        }));
+
+        navigation.navigate(
+          "SeatSelectionScreen",
+          {
+            bus: { ...bus, seatsLeft: toSeatLabel(availableSeats) },
+            seatLayout:
+              { ...response, availableSeats },
+            isWomenBooking,
+          }
+        );
+
+
+      } catch (error: any) {
+
+        console.log(
+          "[BusBooking][Listing] Seat Layout Error",
+          {
+            message:
+              error?.message,
+
+            error,
+          }
+        );
+
+
+        showPopup({
+          title: "Unable to Load Seats",
+          message: error?.message || "Unable to fetch seat layout.",
+          variant: "error",
+        });
+
+
+      } finally {
+
+        setSeatLayoutLoadingBusId(
+          null
+        );
+      }
     },
-    [navigation]
+
+    [
+      isWomenBooking,
+      navigation,
+      showPopup,
+      traceId,
+    ]
   );
 
   const handleOpenAboutBus = React.useCallback(
@@ -180,38 +714,30 @@ export default function BusListingScreen() {
           onPress={() => navigation.goBack()}
           style={styles.headerIconButton}
         >
-          <MaterialCommunityIcons name="chevron-left" size={34} color="#6F6F75" />
+          <MaterialCommunityIcons name="chevron-left" size={34} color={palette.secondary} />
         </TouchableOpacity>
 
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.routeTitle}>{"Mumbai -> Pune"}</Text>
-          <Text style={styles.routeMeta}>24 OCT • 2 PASSENGERS</Text>
+          <Text style={styles.routeTitle}>{routeTitle}</Text>
+          <Text style={styles.routeMeta}>{routeMeta}</Text>
         </View>
 
-        <View style={styles.headerActions}>
-          <TouchableOpacity activeOpacity={0.85} style={styles.headerActionButton}>
-            <MaterialCommunityIcons
-              name="bell-outline"
-              size={28}
-              color="#D61A33"
-            />
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.85} style={styles.profileButton}>
-            <MaterialCommunityIcons name="account" size={18} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
+        <View style={styles.headerActions} />
       </View>
 
       <ScrollView
+        ref={resultsRef}
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: tabsInset + 16 }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.resultsRow}>
-          <Text style={styles.resultsText}>34 Buses found</Text>
-          <TouchableOpacity activeOpacity={0.85}>
-            <Text style={styles.sortText}>Sort by: Rating</Text>
-          </TouchableOpacity>
+          <Text style={styles.resultsText}>{listingBuses.length} Buses found</Text>
+          {allBuses.length > 1 ? (
+            <TouchableOpacity activeOpacity={0.85} onPress={handleCycleSort}>
+              <Text style={styles.sortText}>Sort by: {SORT_LABELS[sortId]}</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <ScrollView
@@ -220,7 +746,7 @@ export default function BusListingScreen() {
           contentContainerStyle={styles.filtersRow}
         >
           {filterChips.map((item) => {
-            const isSelected = !item.opensScreen && selectedFilter === item.id;
+            const isSelected = selectedFilter === item.id;
 
             return (
               <TouchableOpacity
@@ -243,7 +769,26 @@ export default function BusListingScreen() {
         </ScrollView>
 
         <View style={styles.cardsList}>
-          {busCards.map((item) => {
+          {listingBuses.length === 0 ? (
+            <View style={styles.emptyStateCard}>
+              <View style={styles.emptyStateIconWrap}>
+                <MaterialCommunityIcons
+                  name="bus-alert"
+                  size={28}
+                  color={palette.action}
+                />
+              </View>
+              <Text style={styles.emptyStateTitle}>No buses found</Text>
+              <Text style={styles.emptyStateMessage}>
+                {emptyStateMessage || "Buses not found for this route."}
+              </Text>
+              <Text style={styles.emptyStateHint}>
+                Try another date or choose a different route.
+              </Text>
+            </View>
+          ) : null}
+
+          {visibleBuses.map((item) => {
             const isHighlighted = selectedBusId === item.id;
 
             return (
@@ -267,26 +812,28 @@ export default function BusListingScreen() {
                       <Text style={styles.subtitleText}>{item.subtitle}</Text>
                     </View>
 
-                    <View
-                      style={[
-                        styles.ratingPill,
-                        isHighlighted ? styles.ratingPillHighlighted : null,
-                      ]}
-                    >
-                      <MaterialCommunityIcons
-                        name="star"
-                        size={14}
-                        color={isHighlighted ? "#FFC94A" : "#FFFFFF"}
-                      />
-                      <Text
+                    {item.rating ? (
+                      <View
                         style={[
-                          styles.ratingText,
-                          isHighlighted ? styles.ratingTextHighlighted : null,
+                          styles.ratingPill,
+                          isHighlighted ? styles.ratingPillHighlighted : null,
                         ]}
                       >
-                        {item.rating}
-                      </Text>
-                    </View>
+                        <MaterialCommunityIcons
+                          name="star"
+                          size={14}
+                          color={isHighlighted ? "#FFC94A" : palette.onAction}
+                        />
+                        <Text
+                          style={[
+                            styles.ratingText,
+                            isHighlighted ? styles.ratingTextHighlighted : null,
+                          ]}
+                        >
+                          {item.rating}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
 
                   <View style={styles.timingRow}>
@@ -323,25 +870,80 @@ export default function BusListingScreen() {
                   <View style={styles.cardBottomRow}>
                     <View>
                       <Text style={styles.priceText}>{item.price}</Text>
-                      <Text style={styles.seatsText}>{item.seatsLeft}</Text>
+                      <Text style={styles.seatsText}>{layoutCounts[`${traceId}:${item.id}`] !== undefined
+                        ? toSeatLabel(layoutCounts[`${traceId}:${item.id}`])
+                        : item.seatsLeft}</Text>
                     </View>
 
-                    <TouchableOpacity
-                      activeOpacity={0.9}
-                      onPress={() => handleOpenSeatSelection(item)}
+  <TouchableOpacity
+  activeOpacity={0.9}
+
+  disabled={
+    seatLayoutLoadingBusId ===
+    item.id
+  }
+
+  onPress={() =>
+    handleOpenSeatSelection(
+      item
+    )
+  }
                       style={[
                         styles.seatsButton,
                         isHighlighted ? styles.seatsButtonHighlighted : null,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.seatsButtonText,
-                          isHighlighted ? styles.seatsButtonTextHighlighted : null,
-                        ]}
-                      >
-                        View Seats
-                      </Text>
+{seatLayoutLoadingBusId ===
+item.id ? (
+
+  <View
+    style={{
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    }}
+  >
+
+    <ActivityIndicator
+      size="small"
+      color={
+        isHighlighted
+          ? palette.onAction
+          : palette.action
+      }
+    />
+
+    <Text
+      style={[
+        styles.seatsButtonText,
+
+        isHighlighted
+          ? styles
+              .seatsButtonTextHighlighted
+          : null,
+      ]}
+    >
+      {translateUi('common:loading')}
+    </Text>
+
+  </View>
+
+) : (
+
+  <Text
+    style={[
+      styles.seatsButtonText,
+
+      isHighlighted
+        ? styles
+            .seatsButtonTextHighlighted
+        : null,
+    ]}
+  >
+    View Seats
+  </Text>
+
+)}
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -363,15 +965,67 @@ export default function BusListingScreen() {
             );
           })}
         </View>
+        {pageCount > 1 && (
+          <View style={styles.pagination}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={page === 1}
+              onPress={() => setPage(page - 1)}
+              style={[styles.pageButton, page === 1 && styles.pageDisabled]}
+            >
+              <Text style={styles.pageLabel}>{translateUi('common:previous')}</Text>
+            </TouchableOpacity>
+            <Text style={styles.pageCount} accessibilityLiveRegion="polite">
+              {page} / {pageCount}
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={page === pageCount}
+              onPress={() => setPage(page + 1)}
+              style={[styles.pageButton, page === pageCount && styles.pageDisabled]}
+            >
+              <Text style={styles.pageLabel}>{translateUi('common:next')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
+      <BusBookingStatusPopup
+        visible={popup.visible}
+        title={popup.title}
+        message={popup.message}
+        variant={popup.variant}
+        buttonText={popup.buttonText}
+        onClose={hidePopup}
+      />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
+  pagination: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 16,
+    marginVertical: 16,
+    paddingHorizontal: 14,
+  },
+  pageButton: {
+    flex: 1,
+    maxWidth: 124,
+    minHeight: 44,
+    borderRadius: 24,
+    backgroundColor: palette.actionFill,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 8,
+  },
+  pageDisabled: { backgroundColor: palette.disabled },
+  pageLabel: { fontSize: 13, fontWeight: "600", color: palette.onAction },
+  pageCount: { fontSize: 14, fontWeight: "600", color: palette.ink },
   safeArea: {
     flex: 1,
-    backgroundColor: "#FBF8F4",
+    backgroundColor: palette.canvas,
   },
   header: {
     paddingHorizontal: 14,
@@ -392,14 +1046,14 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
   },
   routeTitle: {
-    color: "#3C3C43",
-    fontSize: 21,
+    color: palette.ink,
+    fontSize: 19,
     fontWeight: "700",
   },
   routeMeta: {
     marginTop: 4,
-    color: "#6D6D73",
-    fontSize: 11,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "600",
     letterSpacing: 0.3,
   },
@@ -419,7 +1073,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: "#6E7F89",
+    backgroundColor: palette.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -436,12 +1090,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   resultsText: {
-    color: "#4B4B52",
+    color: palette.ink,
     fontSize: 13,
     fontWeight: "700",
   },
   sortText: {
-    color: "#446EF2",
+    color: palette.action,
     fontSize: 13,
     fontWeight: "600",
   },
@@ -456,23 +1110,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     height: 30,
     borderRadius: 15,
-    backgroundColor: "#FFD8D8",
+    backgroundColor: palette.soft,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#F8BABA",
+    borderColor: palette.line,
   },
   filterChipActive: {
-    backgroundColor: "#CF1833",
-    borderColor: "#CF1833",
+    backgroundColor: palette.actionFill,
+    borderColor: palette.action,
   },
   filterChipText: {
-    color: "#8E6D6D",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "600",
   },
   filterChipTextActive: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
   cardsList: {
     paddingHorizontal: 12,
@@ -480,20 +1134,65 @@ const styles = StyleSheet.create({
     gap: 14,
     marginBottom: 30,
   },
-  busCard: {
-    backgroundColor: "#FFFFFF",
+  emptyStateCard: {
+    backgroundColor: palette.surface,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: "#E8E2DA",
+    borderColor: palette.line,
+    paddingHorizontal: 20,
+    paddingVertical: 28,
+    alignItems: "center",
     shadowColor: "#000000",
     shadowOpacity: 0.05,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    elevation: 1,
+  },
+  emptyStateIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: palette.soft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+  emptyStateTitle: {
+    color: palette.ink,
+    fontSize: 18,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  emptyStateMessage: {
+    marginTop: 10,
+    color: palette.secondary,
+    fontSize: 15,
+    fontWeight: "600",
+    textAlign: "center",
+    lineHeight: 22,
+  },
+  emptyStateHint: {
+    marginTop: 10,
+    color: palette.secondary,
+    fontSize: 13,
+    fontWeight: "500",
+    textAlign: "center",
+    lineHeight: 20,
+  },
+  busCard: {
+    backgroundColor: palette.surface,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: palette.line,
+    shadowColor: "#000000",
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 1,
     overflow: "hidden",
   },
   busCardHighlighted: {
-    borderColor: "#E41C36",
+    borderColor: palette.action,
   },
   busCardBody: {
     paddingTop: 16,
@@ -515,35 +1214,35 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   operatorText: {
-    color: "#4A4A50",
+    color: palette.ink,
     fontSize: 14,
     fontWeight: "700",
   },
   topRatedBadge: {
     marginLeft: 8,
-    backgroundColor: "#97E4FF",
+    backgroundColor: palette.actionFill,
     borderRadius: 4,
     paddingHorizontal: 5,
     paddingVertical: 2,
   },
   topRatedText: {
-    color: "#0078A6",
-    fontSize: 8,
-    fontWeight: "800",
+    color: palette.action,
+    fontSize: 12,
+    fontWeight: "700",
   },
   subtitleText: {
     marginTop: 4,
-    color: "#8F8F95",
-    fontSize: 11,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "500",
   },
   ratingPill: {
     minWidth: 52,
     height: 34,
     borderRadius: 12,
-    backgroundColor: "#6B6B70",
+    backgroundColor: palette.actionFill,
     borderWidth: 1,
-    borderColor: "#6B6B70",
+    borderColor: palette.secondary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -551,16 +1250,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   ratingPillHighlighted: {
-    backgroundColor: "#6B6B70",
-    borderColor: "#6B6B70",
+    backgroundColor: palette.actionFill,
+    borderColor: palette.secondary,
   },
   ratingText: {
-    color: "#FFFFFF",
-    fontSize: 16,
+    color: palette.onAction,
+    fontSize: 15,
     fontWeight: "700",
   },
   ratingTextHighlighted: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
   timingRow: {
     marginTop: 18,
@@ -574,14 +1273,14 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   timeText: {
-    color: "#4A4A50",
-    fontSize: 20,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 18,
+    fontWeight: "700",
   },
   placeText: {
     marginTop: 2,
-    color: "#5E5E63",
-    fontSize: 11,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "500",
   },
   durationWrap: {
@@ -591,8 +1290,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   durationText: {
-    color: "#8D8D92",
-    fontSize: 9,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "500",
   },
   durationLineRow: {
@@ -605,18 +1304,18 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: "#E0E0E0",
+    backgroundColor: palette.line,
   },
   durationDotHighlighted: {
-    backgroundColor: "#B90F28",
+    backgroundColor: palette.actionFill,
   },
   durationLine: {
     flex: 1,
     height: 2,
-    backgroundColor: "#E5E5E8",
+    backgroundColor: palette.line,
   },
   durationLineHighlighted: {
-    backgroundColor: "#D31A33",
+    backgroundColor: palette.actionFill,
   },
   cardBottomRow: {
     marginTop: 18,
@@ -626,54 +1325,54 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   priceText: {
-    color: "#424248",
-    fontSize: 17,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: "700",
   },
   seatsText: {
     marginTop: 3,
-    color: "#E0283B",
-    fontSize: 10,
-    fontWeight: "800",
+    color: palette.action,
+    fontSize: 12,
+    fontWeight: "700",
   },
   seatsButton: {
     minWidth: 146,
     height: 48,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: "#FF3550",
+    borderColor: palette.action,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   seatsButtonHighlighted: {
-    backgroundColor: "#D61A33",
-    borderColor: "#D61A33",
+    backgroundColor: palette.actionFill,
+    borderColor: palette.action,
   },
   seatsButtonText: {
-    color: "#E11C35",
-    fontSize: 22 / 1.5,
+    color: palette.action,
+    fontSize: 20 / 1.5,
     fontWeight: "700",
   },
   seatsButtonTextHighlighted: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
   highlightFooter: {
     minHeight: 38,
-    backgroundColor: "#FFF2F3",
+    backgroundColor: palette.soft,
     paddingHorizontal: 16,
     paddingVertical: 10,
     justifyContent: "center",
     borderTopWidth: 1,
-    borderTopColor: "#F2D5D9",
+    borderTopColor: palette.line,
   },
   highlightFooterSelected: {
-    backgroundColor: "#FFF2F3",
-    borderTopColor: "#F2D5D9",
+    backgroundColor: palette.soft,
+    borderTopColor: palette.line,
   },
   aboutBusLink: {
-    color: "#2D6BFF",
+    color: palette.action,
     fontSize: 13,
     fontWeight: "700",
   },
-});
+}));

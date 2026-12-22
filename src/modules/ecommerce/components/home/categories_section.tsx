@@ -1,5 +1,8 @@
+import { useTranslation } from 'react-i18next';
+import ModuleSkeleton from '../../../common/components/ModuleSkeleton';
 import React from "react";
 import {
+  Animated,
   View,
   Text,
   StyleSheet,
@@ -10,29 +13,28 @@ import {
   InteractionManager,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import MaterialIcons from "react-native-vector-icons/MaterialIcons";
-import LinearGradient from "react-native-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HomeStackParamList } from "../../navigation/types";
 import { fetchAllCategories, getProductImageUrl } from "../../api/ProductApi";
-import HomeSectionSkeleton from "./HomeSectionSkeleton";
 import { queryClient } from "../../../../query/queryClient";
 import { useAppTheme } from "../../../../theme/ThemeContext";
+import { fs, rs } from "../../../../utils/responsive";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 const CATEGORIES_QUERY_KEY = ["ecommerce", "home", "categories-section"] as const;
 const CATEGORIES_STALE_TIME = 10 * 60 * 1000;
 
+const HORIZONTAL_PADDING = rs(16);
+const CARD_GAP = rs(10);
+// Tiles visible at once; the fractional part hints that the row scrolls.
+const VISIBLE_TILES = 4.4;
+
 type Category = {
   id: number;
   name: string;
   image: string;
-};
-
-type CategoryListItem = Category & {
-  __placeholder?: boolean;
-  __placeholderKey?: string;
 };
 
 const getCategoryList = (payload: any): Category[] => {
@@ -52,6 +54,13 @@ const fetchCategoriesData = async (): Promise<Category[]> => {
   return getCategoryList(response);
 };
 
+export const categoriesSectionQueryOptions = {
+  queryKey: CATEGORIES_QUERY_KEY,
+  queryFn: fetchCategoriesData,
+  staleTime: CATEGORIES_STALE_TIME,
+  gcTime: 30 * 60 * 1000,
+};
+
 export const prefetchCategoriesSection = () =>
   queryClient.prefetchQuery({
     queryKey: CATEGORIES_QUERY_KEY,
@@ -59,72 +68,138 @@ export const prefetchCategoriesSection = () =>
     staleTime: CATEGORIES_STALE_TIME,
   });
 
+const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
+
+function CategoryItemSeparator() {
+  return <View style={styles.itemSeparator} />;
+}
+
+const CategoryTile = React.memo(function CategoryTile({
+  item,
+  cardWidth,
+  imageHeight,
+  labelColor,
+  cardBackgroundColor,
+  shadowColor,
+  onPress,
+}: {
+  item: Category;
+  cardWidth: number;
+  imageHeight: number;
+  labelColor: string;
+  cardBackgroundColor: string;
+  shadowColor: string;
+  onPress: (item: Category) => void;
+}) {
+  const scale = React.useRef(new Animated.Value(1)).current;
+  const opacity = React.useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = React.useCallback(() => {
+    Animated.parallel([
+      Animated.spring(scale, {
+        toValue: 0.93,
+        useNativeDriver: true,
+        speed: 40,
+        bounciness: 4,
+      }),
+      Animated.timing(opacity, {
+        toValue: 0.86,
+        duration: 90,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [opacity, scale]);
+
+  const handlePressOut = React.useCallback(() => {
+    Animated.parallel([
+      Animated.spring(scale, {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 14,
+        bounciness: 9,
+      }),
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [opacity, scale]);
+
+  return (
+    <AnimatedTouchable
+      activeOpacity={0.9}
+      style={[styles.categoryTile, { width: cardWidth, opacity, transform: [{ scale }] }]}
+      onPress={() => onPress(item)}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+    >
+      <View
+        style={[
+          styles.imageBox,
+          {
+            width: cardWidth,
+            height: imageHeight,
+            backgroundColor: cardBackgroundColor,
+            shadowColor,
+          },
+        ]}
+      >
+        <Image
+          source={{ uri: getProductImageUrl(item.image, "thumbnail", 45) }}
+          style={styles.image}
+          resizeMode="contain"
+        />
+      </View>
+
+      <Text style={[styles.label, { color: labelColor }]} numberOfLines={2} ellipsizeMode="tail">
+        {item.name}
+      </Text>
+    </AnimatedTouchable>
+  );
+});
+
+
+
 export default function CategoriesSection() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const { width } = useWindowDimensions();
   const { isDark, theme } = useAppTheme();
 
   const { data: categories = [], isLoading: loading } = useQuery<Category[]>({
-    queryKey: CATEGORIES_QUERY_KEY,
-    queryFn: fetchCategoriesData,
-    staleTime: CATEGORIES_STALE_TIME,
-    gcTime: 30 * 60 * 1000,
+    ...categoriesSectionQueryOptions,
     placeholderData: (previousData) => previousData,
   });
 
   const layout = React.useMemo(() => {
-    const sectionHorizontalMargin = 0;
-    const sectionInnerPadding = 16;
-    const horizontalPadding = width >= 768 ? 12 : 8;
-    const gap = width >= 900 ? 16 : width >= 600 ? 14 : 12;
-    const numColumns = width >= 900 ? 6 : width >= 600 ? 5 : width >= 380 ? 4 : 3;
-    const availableWidth = width - sectionHorizontalMargin * 2 - sectionInnerPadding * 2;
-    const totalPadding = horizontalPadding * 2;
-    const totalGap = gap * (numColumns - 1);
-    const cardSize = (availableWidth - totalPadding - totalGap) / numColumns;
-    const imageSize = cardSize * 0.68;
-    const labelFontSize = width >= 900 ? 13 : width >= 600 ? 12 : width >= 380 ? 11 : 10;
-    const labelLineHeight = labelFontSize + 4;
+    const cardWidth =
+      (width - HORIZONTAL_PADDING * 2 - CARD_GAP * Math.floor(VISIBLE_TILES)) /
+      VISIBLE_TILES;
 
     return {
-      horizontalPadding,
-      gap,
-      numColumns,
-      cardSize,
-      imageSize,
-      labelFontSize,
-      labelLineHeight,
+      cardWidth,
+      imageHeight: cardWidth,
+      snapInterval: cardWidth + CARD_GAP,
     };
   }, [width]);
 
-  const onPressCategory = React.useCallback((item: Category) => {
-    navigation.navigate("Category", {
-      categoryId: item.id,
-      title: item.name,
-    });
-  }, [navigation]);
-
-  const listData = React.useMemo<CategoryListItem[]>(() => {
-    const remainder = categories.length % layout.numColumns;
-    if (remainder === 0) return categories;
-
-    const placeholdersNeeded = layout.numColumns - remainder;
-    const placeholders: CategoryListItem[] = Array.from({ length: placeholdersNeeded }, (_, index) => ({
-      id: -100000 - index,
-      name: "",
-      image: "",
-      __placeholder: true,
-      __placeholderKey: `category-placeholder-${index}`,
-    }));
-
-    return [...categories, ...placeholders];
-  }, [categories, layout.numColumns]);
+  const onPressCategory = React.useCallback(
+    (item: Category) => {
+      navigation.navigate("Category", {
+        categoryId: item.id,
+        title: item.name,
+      });
+    },
+    [navigation]
+  );
 
   React.useEffect(() => {
     if (!categories.length) return;
 
+    const visibleCount = Math.ceil(width / layout.snapInterval) + 1;
     const task = InteractionManager.runAfterInteractions(() => {
-      categories.slice(0, layout.numColumns).forEach((item) => {
+      categories.slice(0, Math.min(visibleCount, 6)).forEach((item) => {
         const imageUrl = getProductImageUrl(item.image, "thumbnail", 45);
         if (imageUrl) {
           Image.prefetch(imageUrl).catch(() => {});
@@ -133,119 +208,68 @@ export default function CategoriesSection() {
     });
 
     return () => task.cancel();
-  }, [categories, layout.numColumns]);
+  }, [categories, layout.snapInterval, width]);
 
   const renderItem = React.useCallback(
-    ({ item }: { item: CategoryListItem }) => {
-      const cardSizeStyle = {
-        width: layout.cardSize,
-      };
-
-      if (item.__placeholder) {
-        return (
-          <View style={[styles.placeholderCard, cardSizeStyle]} />
-        );
-      }
-
-      return (
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[
-            styles.categoryCard,
-            cardSizeStyle,
-          ]}
-          onPress={() => onPressCategory(item)}
-        >
-          <LinearGradient
-            colors={isDark ? ["#FACC15", "#FFFFFF"] : ["#FACC15", "#111827"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={[
-              styles.gradientBorder,
-                {
-                  width: layout.cardSize,
-                  height: layout.cardSize,
-                  borderRadius: layout.cardSize * 0.26,
-                },
-              ]}
-          >
-            <View
-              style={[
-                styles.cardInner,
-                {
-                  borderRadius: layout.cardSize * 0.22,
-                  backgroundColor: theme.card,
-                },
-              ]}
-            >
-              <Image
-                source={{ uri: getProductImageUrl(item.image, "thumbnail", 45) }}
-                style={{
-                  width: layout.imageSize,
-                  height: layout.imageSize,
-                }}
-                resizeMode="contain"
-              />
-            </View>
-          </LinearGradient>
-
-          <Text
-            style={[
-              styles.label,
-              {
-                width: layout.cardSize,
-                fontSize: layout.labelFontSize,
-                lineHeight: layout.labelLineHeight,
-                minHeight: layout.labelLineHeight * 2,
-                color: theme.text,
-              },
-            ]}
-            numberOfLines={2}
-            ellipsizeMode="tail"
-          >
-            {item.name}
-          </Text>
-        </TouchableOpacity>
-      );
-    },
-    [isDark, layout, onPressCategory, theme.card, theme.text]
+    ({ item }: { item: Category }) => (
+      <CategoryTile
+        item={item}
+        cardWidth={layout.cardWidth}
+        imageHeight={layout.imageHeight}
+        labelColor={theme.text}
+        cardBackgroundColor="transparent"
+        shadowColor={isDark ? "#000000" : "#94A3B8"}
+        onPress={onPressCategory}
+      />
+    ),
+    [isDark, layout.cardWidth, layout.imageHeight, onPressCategory, theme.text]
   );
 
   if (loading) {
-    return <HomeSectionSkeleton height={240} backgroundColor={theme.background} />;
+    return (
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <ModuleSkeleton variant="categories" height={layout.imageHeight + 64} />
+      </View>
+    );
   }
+
+  if (categories.length === 0) return null;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.headerRow}>
-        <Text style={[styles.heading, { color: theme.text }]}>Categories</Text>
-
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => navigation.navigate("CategoriesScreen")}
-          style={styles.exploreBtn}
-        >
-          <Text style={[styles.exploreText, { color: isDark ? "#FFFFFF" : "#111827" }]}>View All</Text>
-          <MaterialIcons name="chevron-right" size={18} color={isDark ? "#FFFFFF" : "#111827"} />
-        </TouchableOpacity>
-      </View>
       <FlatList
-        key={`categories-${layout.numColumns}`}
-        data={listData}
-        keyExtractor={(item, index) => item.__placeholderKey ?? `${item.id}-${index}`}
-        numColumns={layout.numColumns}
+        data={categories.slice(0, 6)}
+        keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
-        contentContainerStyle={[
-          styles.listContent,
-          { paddingHorizontal: layout.horizontalPadding },
-        ]}
-        columnWrapperStyle={[styles.columnWrapper, { columnGap: layout.gap }]}
-        showsVerticalScrollIndicator={false}
-        scrollEnabled={false}
-        removeClippedSubviews={true}
-        initialNumToRender={layout.numColumns * 2}
-        maxToRenderPerBatch={layout.numColumns}
-        windowSize={4}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        decelerationRate="fast"
+        snapToInterval={layout.snapInterval}
+        snapToAlignment="start"
+        contentContainerStyle={styles.listContent}
+        ItemSeparatorComponent={CategoryItemSeparator}
+        ListFooterComponent={
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={translateUi('common:categories')}
+            onPress={() => navigation.navigate('CategoriesScreen')}
+            style={[
+              styles.viewAllButton,
+              {
+                marginTop: Math.max(0, (layout.imageHeight - 44) / 2),
+                borderColor: isDark ? '#FFFFFF' : '#000000',
+                backgroundColor: isDark ? '#FFFFFF' : '#000000',
+              },
+            ]}
+          >
+            <Text style={[styles.exploreText, { color: isDark ? '#000000' : '#FFFFFF' }]}>{translateUi('common:viewAll')}</Text>
+            <MaterialCommunityIcons name="arrow-right" size={18} color={isDark ? '#000000' : '#FFFFFF'} />
+          </TouchableOpacity>
+        }
+        removeClippedSubviews
+        initialNumToRender={6}
+        maxToRenderPerBatch={4}
+        windowSize={5}
       />
     </View>
   );
@@ -253,80 +277,68 @@ export default function CategoriesSection() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 14,
-    backgroundColor: "#fff",
-    paddingHorizontal: 16,
-    marginTop: 4,
-    marginBottom: 4,
-
-  },
-  listContent: {
-    paddingBottom: 4,
-  },
-  columnWrapper: {
-    marginBottom: 6,
-  },
-  categoryCard: {
-    alignItems: "center",
-    flexGrow: 0,
-    flexShrink: 0,
-    
-  },
-  placeholderCard: {
-    opacity: 0,
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-  gradientBorder: {
-    padding: 2,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  cardInner: {
-    flex: 1,
-    width: "100%",
-    backgroundColor: "#FFF6FE",
-    justifyContent: "center",
-    alignItems: "center",
-    overflow: "hidden",
-  },
-  label: {
-    marginTop: 6,
-    fontWeight: "600",
-    color: "#4A4A4A",
-    textAlign: "center",
-    includeFontPadding: false,
-    textAlignVertical: "center",
-  },
-  loader: {
-    paddingVertical: 30,
-    alignItems: "center",
+    paddingTop: rs(10),
+    paddingBottom: rs(12),
   },
   headerRow: {
-    paddingHorizontal: 0,
-    marginBottom: 12,
+    paddingHorizontal: HORIZONTAL_PADDING,
+    marginBottom: rs(10),
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-
   heading: {
-    fontSize: 18,
+    fontSize: fs(16.5),
     fontWeight: "700",
-    color: "#1A1A1A",
-  },
-
-  exploreText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#3B82F6",
   },
   exploreBtn: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 7,
-    paddingLeft: 10,
-    paddingRight: 6,
+    minHeight: 32,
+  },
+  exploreText: {
+    fontSize: fs(12),
+    fontWeight: "600",
+  },
+  listContent: {
+    paddingHorizontal: HORIZONTAL_PADDING,
+  },
+  itemSeparator: {
+    width: CARD_GAP,
+  },
+  viewAllButton: {
+    minWidth: 72,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    gap: 6,
+    borderWidth: 1,
     borderRadius: 999,
+    marginLeft: CARD_GAP,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryTile: {
+    alignItems: "center",
+  },
+  imageBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    borderRadius: rs(15),
+  },
+  image: {
+    width: "84%",
+    height: "84%",
+  },
+  label: {
+    marginTop: rs(6),
+    width: "100%",
+    fontSize: fs(10),
+    fontWeight: "600",
+    textAlign: "center",
+    lineHeight: fs(13),
+    minHeight: rs(26),
   },
 });

@@ -1,8 +1,9 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View, StyleSheet, Text, Image, ActivityIndicator, Alert } from 'react-native';
+import { ScrollView, View, StyleSheet, Text, ActivityIndicator, Alert } from 'react-native';
 
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
-import Banner from '../constant/Banner';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import PriceTypeToggle from '../pack/home_pack/PriceTypeToggle';
 import PackFooterCTA from '../pack/home_pack/PackFooterCTA';
 import PackItemCard from '../pack/home_pack/PackItemCard';
@@ -12,10 +13,10 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { HomeStackParamList } from '../../navigation/type';
 import { getServiceByCategory } from '../../api/ServiceAPI';
-import { addBundleToCart, getBundleDetail, getBuyNowBundlePreview, type BundleEnquiryField } from '../../api/BundleAPI';
+import { addBundleToCart, getBundleDetail, type BundleDetail, type BundleEnquiryField } from '../../api/BundleAPI';
 import { useQueryClient } from '@tanstack/react-query';
 import { SERVICE_CART_QUERY_KEY, SERVICE_CHECKOUT_QUERY_KEY } from '../../constant/queryKeys';
-import PackBanner from '../../assete/service/PackBanner.png';
+import { formatInr } from '../../utils/formatInr';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 type NavProp = NativeStackNavigationProp<HomeStackParamList>;
 type PackRouteProp = RouteProp<HomeStackParamList, 'PackScreen'>;
@@ -24,11 +25,8 @@ type PackRouteProp = RouteProp<HomeStackParamList, 'PackScreen'>;
 
 
 
-const footerStats = [
-  { value: '20+', label: 'Trusted Insurance Partners' },
-  { value: '15000+', label: 'Insurance Sold' },
-  { value: '5+ Years', label: 'of Service Expertise' },
-];
+// Trust statistics come only from approved, evidenced backend claims; none → section hidden.
+const noStats: StatItem[] = [];
 
 type DisplayPackItem = {
   id: string;
@@ -44,7 +42,6 @@ type DisplayPackItem = {
   price: number;
   bundlePrice: number;
   individualPrice: number;
-  image: any;
 };
 
 type StatItem = {
@@ -66,6 +63,33 @@ const parsePrice = (value: string | number | null | undefined) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+/**
+ * Picks the bundle totals to display. `pricing` is computed on the same basis
+ * checkout charges (live bundle offer, else the bundle item prices), so it
+ * wins. `bundle.bundle_price` / `original_price` are legacy listing columns
+ * checkout doesn't use; they're only a fallback for backends without `pricing`.
+ */
+export function resolveBundleTotals(detail: Pick<BundleDetail, 'bundle' | 'pricing'>) {
+  const pricing = detail.pricing as (BundleDetail['pricing'] & { offer_price?: number | string | null }) | undefined;
+  const checkoutPrice = parsePrice(pricing?.offer_price) || parsePrice(pricing?.bundle_price);
+  const individualPrice = parsePrice(pricing?.total_price);
+  if (checkoutPrice) {
+    return {
+      bundlePrice: checkoutPrice,
+      originalPrice: individualPrice || checkoutPrice,
+      individualPrice: individualPrice || checkoutPrice,
+      savings: Math.max(0, parsePrice(pricing?.savings)),
+    };
+  }
+  const bundlePrice = parsePrice(detail.bundle.bundle_price);
+  return {
+    bundlePrice,
+    originalPrice: parsePrice(detail.bundle.original_price) || bundlePrice,
+    individualPrice: individualPrice || bundlePrice,
+    savings: parsePrice(pricing?.savings),
+  };
+}
+
 const toPositiveNumber = (value: unknown): number => {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
@@ -84,7 +108,14 @@ const normalizeSelectionItem = (item: DisplayPackItem): NormalizedSelectionItem 
   };
 };
 
-const parseTrustStat = (raw: string): StatItem => {
+const parseTrustStat = (raw: unknown): StatItem | null => {
+  // Approved claims: { label, value }. Older payloads sent "20+ Partners" strings.
+  if (raw && typeof raw === 'object') {
+    const value = String((raw as { value?: unknown }).value ?? '').trim();
+    const label = String((raw as { label?: unknown }).label ?? '').trim();
+    return value || label ? { value, label } : null;
+  }
+  if (typeof raw !== 'string' || !raw.trim()) return null;
   const parts = String(raw || '').trim().split(/\s+/);
   if (parts.length <= 1) {
     return { value: raw || '-', label: '' };
@@ -100,6 +131,7 @@ const parseTrustStat = (raw: string): StatItem => {
 
 
 function PackScreen() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NavProp>();
   const servicesTheme = useServicesTheme();
   const route = useRoute<PackRouteProp>();
@@ -108,12 +140,13 @@ function PackScreen() {
     useState<'bundle' | 'individual'>('bundle');
   const [dynamicItems, setDynamicItems] = useState<DisplayPackItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [dynamicTitle, setDynamicTitle] = useState('New Home Set Up Pack');
-  const [dynamicBannerUrl, setDynamicBannerUrl] = useState<string | null>(null);
-  const [dynamicStats, setDynamicStats] = useState<StatItem[]>(footerStats);
+  const [dynamicTitle, setDynamicTitle] = useState('Bundle Services');
+  const [description, setDescription] = useState('');
+  const tabsInset = useBottomTabsInset();
+  const [dynamicStats, setDynamicStats] = useState<StatItem[]>(noStats);
   const [bundleEnquiryFields, setBundleEnquiryFields] = useState<BundleEnquiryField[]>([]);
   const [safetyInfo, setSafetyInfo] = useState({
-    title: '100% Data Safety',
+    title: 'Your Data Privacy',
     text: 'Your personal info is protected and used only for your service request.',
   });
   const [bundleTotals, setBundleTotals] = useState({
@@ -169,30 +202,26 @@ function PackScreen() {
             price: bundlePrice,
             bundlePrice,
             individualPrice,
-            image: item.image_url ? { uri: item.image_url } : PackBanner,
           };
         });
 
-        const trustStats = Array.isArray(response.sections?.trust_stats)
-          ? response.sections.trust_stats.map((raw: string) => parseTrustStat(raw))
-          : footerStats;
+        const trustStats: StatItem[] = Array.isArray(response.sections?.trust_stats)
+          ? response.sections.trust_stats.map(parseTrustStat).filter((stat: StatItem | null): stat is StatItem => stat !== null)
+          : noStats;
         const enquiryFields = Array.isArray(response.enquiry_fields) ? response.enquiry_fields : [];
         const firstParagraph = Array.isArray(response.sections?.paragraphs)
           ? response.sections.paragraphs[0]
           : undefined;
-        const safetyTitle = String(firstParagraph?.title || '').trim() || '100% Data Safety';
+        const safetyTitle = String(firstParagraph?.title || '').trim() || 'Your Data Privacy';
         const safetyText = Array.isArray(firstParagraph?.content)
           ? String(firstParagraph?.content?.[0] || '').trim()
           : '';
 
-        const bundlePrice = parsePrice(response.bundle.bundle_price);
-        const originalPrice = parsePrice(response.bundle.original_price);
-        const individualPrice = parsePrice(response.pricing?.total_price);
-        const savings = parsePrice(response.pricing?.savings);
+        const resolvedTotals = resolveBundleTotals(response);
 
         if (isMounted) {
           setDynamicTitle(response.bundle.name || 'Bundle Services');
-          setDynamicBannerUrl(response.bundle.banner_image || null);
+          setDescription(response.bundle.description?.trim() || '');
           setDynamicItems(mappedItems);
           setSelectedItemIds(
             mappedItems
@@ -200,18 +229,13 @@ function PackScreen() {
               .filter((entry) => entry.serviceId > 0 && entry.variantId > 0)
               .map((entry) => entry.id)
           );
-          setDynamicStats(trustStats.length ? trustStats : footerStats);
+          setDynamicStats(trustStats);
           setBundleEnquiryFields(enquiryFields);
           setSafetyInfo({
             title: safetyTitle,
             text: safetyText || 'Your personal info is protected and used only for your service request.',
           });
-          setBundleTotals({
-            bundlePrice,
-            originalPrice: originalPrice || bundlePrice,
-            individualPrice: individualPrice || bundlePrice,
-            savings,
-          });
+          setBundleTotals(resolvedTotals);
         }
 
         return true;
@@ -230,7 +254,6 @@ function PackScreen() {
       try {
         const response = await getServiceByCategory(categoryId);
         const variants = Array.isArray(response?.variants) ? response.variants : [];
-        const serviceImage = response?.service?.service_image || response?.category?.icon || '';
 
         const items: DisplayPackItem[] = variants.map((variant: any, index: number) => ({
           id: String(variant?.id || index + 1),
@@ -245,7 +268,6 @@ function PackScreen() {
           price: Number(variant?.price || 0),
           bundlePrice: Number(variant?.price || 0),
           individualPrice: Number(variant?.mrp || variant?.price || 0),
-          image: serviceImage ? { uri: serviceImage } : PackBanner,
         }));
 
         if (isMounted) {
@@ -253,7 +275,7 @@ function PackScreen() {
           const discounted = items.reduce((s, i) => s + i.price, 0);
 
           setDynamicTitle(route?.params?.title || response?.service?.name || 'Bundle Services');
-          setDynamicBannerUrl(serviceImage || null);
+          setDescription('');
           setDynamicItems(items);
           setSelectedItemIds(
             items
@@ -261,7 +283,7 @@ function PackScreen() {
               .filter((entry) => entry.serviceId > 0 && entry.variantId > 0)
               .map((entry) => entry.id)
           );
-          setDynamicStats(footerStats);
+          setDynamicStats(noStats);
           setBundleTotals({
             bundlePrice: discounted,
             originalPrice: original,
@@ -357,7 +379,7 @@ function PackScreen() {
       const finalBundleId = Number(resolvedBundleId);
 
       if (!finalBundleId) {
-        Alert.alert('Error', 'Bundle ID missing');
+        Alert.alert(translateUi('common:error'), 'Bundle ID missing');
         return;
       }
 
@@ -368,28 +390,15 @@ function PackScreen() {
 
       const selected_items = addBundlePayload.selected_items.map(Number);
 
-      __DEV__ && console.log("🚀 FINAL PAYLOAD:", {
-        bundle_id: finalBundleId,
-        selected_items,
+      // Booking details for every selected bundle item come before Review & Pay.
+      navigation.navigate("BookingDetails", {
+        mode: "bundle",
+        bundleId: finalBundleId,
+        selectedItems: selected_items,
       });
-
-      const preview = await getBuyNowBundlePreview({
-        bundle_id: finalBundleId,
-        selected_items,
-      });
-
-      __DEV__ && console.log("📦 PREVIEW RESPONSE:", preview);
-
-      navigation.navigate("ServiceCheckoutScreen", {
-        mode: "buy_now", // ✅ IMPORTANT
-        previewData: preview,
-        bundle_id: finalBundleId,
-        selected_items,
-      });
-
     } catch (error: any) {
       console.error("❌ Buy Now Bundle Error:", error);
-      Alert.alert("Error", error?.message || "Failed to proceed");
+      Alert.alert(translateUi('common:error'), error?.message || "Failed to proceed");
     }
   };
 
@@ -461,29 +470,20 @@ function PackScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={{ paddingBottom: tabsInset + 24 }}
       >
-        {/* BANNER */}
-        <Banner />
-
-        {/* PRICE TOGGLE */}
-        <PriceTypeToggle
-          value={priceType}
-          onChange={setPriceType}
-        />
-
-        <Image
-          source={dynamicBannerUrl ? { uri: dynamicBannerUrl } : PackBanner}
-          style={styles.packBannerImage}
-          resizeMode="contain"
-        />
-
-        {/* SELECTED COUNT */}
-        <Text style={[styles.selectedText, { color: servicesTheme.colors.muted }]}>
-          Selected {selectedItemIds.length} items
-        </Text>
-
-        {/* PACK ITEMS */}
+        {description ? (
+          <Text style={[styles.description, { color: servicesTheme.colors.muted }]}>{description}</Text>
+        ) : null}
+        <PriceTypeToggle value={priceType} onChange={setPriceType} />
+        <View style={styles.heading}>
+          <Text style={[styles.title, { color: servicesTheme.colors.text }]}>
+            {priceType === 'bundle' ? 'Included services' : 'Select services'}
+          </Text>
+          <Text style={{ color: servicesTheme.colors.muted }}>
+            {priceType === 'bundle' ? items.length : `${selectedItemIds.length} of ${items.length}`}
+          </Text>
+        </View>
         {items.map(item => (
           <PackItemCard
             key={item.id}
@@ -499,13 +499,12 @@ function PackScreen() {
                 ? `Save ${Math.round(((item.individualPrice - item.bundlePrice) / item.individualPrice) * 100)}%`
                 : undefined
             }
-            disableSelection={priceType === 'bundle'} // ✅ IMPORTANT
-            image={item.image}
+            disableSelection={priceType === 'bundle'}
           />
         ))}
 
         {priceType === 'bundle' && totals.savings > 0 && (
-          <Text style={[styles.savingsText, { color: servicesTheme.colors.success }]}>You save ₹{totals.savings}</Text>
+          <Text style={[styles.savingsText, { color: servicesTheme.colors.success }]}>You save {formatInr(totals.savings.toFixed(2))}</Text>
         )}
 
         <PackFooterCTA
@@ -522,7 +521,6 @@ function PackScreen() {
               safetyText: safetyInfo.text,
             })
           }
-          showBottomBar
           onAddToCart={handleAddBundleToCart}
           isAddingToCart={isAddingToCart}
         />
@@ -548,23 +546,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
 
-  scrollContent: {
-    paddingBottom: 24,
-  },
-
-  packBannerImage: {
-    width: '98%',
-    // height: 100,
-    alignSelf: 'center',
-    marginVertical: 12,
-  },
-
-  selectedText: {
-    marginHorizontal: 16,
-    marginTop: 14,
-    fontSize: 12,
-    color: '#6B7280',
-  },
+  description: { marginHorizontal: 16, marginTop: 16, fontSize: 14, lineHeight: 21 },
+  heading: { marginHorizontal: 16, marginTop: 22, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1, fontSize: 16, fontWeight: '700' },
 
   savingsText: {
     marginTop: 10,

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -7,10 +8,9 @@ import {
   TextInput,
   SectionList,
   TouchableOpacity,
-  SafeAreaView,
+  Image,
 } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BBPSHead from '../constatnt/BBPSHead';
@@ -24,12 +24,49 @@ import {
   Operator,
 } from '../api/BillsAPI';
 import SkeletonBox from '../../services/component/constant/SkeletonBox';
+import BBPSSafeAreaView from '../constatnt/BBPSSafeAreaView';
 
-const BRAND_START = '#8665FF';
-const BRAND_END = '#5B47A3';
 const FIVE_MINUTES = 5 * 60 * 1000;
 const SKELETON_GROUPS = [0, 1];
 const SKELETON_ROWS = [0, 1, 2];
+
+const OperatorLogo = React.memo(({
+  name,
+  logoUrl,
+  logoAlt,
+  isDark,
+}: {
+  name: string;
+  logoUrl?: string;
+  logoAlt?: string;
+  isDark: boolean;
+}) => {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [logoUrl]);
+
+  const showImage = Boolean(logoUrl) && !imageFailed;
+
+  return (
+    <View style={styles.logoPlaceholder}>
+      {showImage ? (
+        <Image
+          source={{ uri: logoUrl }}
+          style={styles.operatorLogo}
+          resizeMode="contain"
+          accessibilityLabel={logoAlt || `${name} logo`}
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <Text style={[styles.logoInitial, { color: isDark ? '#F1DEFF' : '#704096' }]}>
+          {name.charAt(0).toUpperCase()}
+        </Text>
+      )}
+    </View>
+  );
+});
 
 const mapFlatOperatorsToSection = (operators: Operator[]): StateBillerSection[] => {
   if (!Array.isArray(operators) || operators.length === 0) {
@@ -37,7 +74,7 @@ const mapFlatOperatorsToSection = (operators: Operator[]): StateBillerSection[] 
   }
 
   const billers = operators
-    .map((item) => {
+    .map((item): Biller | null => {
       const operatorId = Number(item?.operator_id);
       const name = String(item?.name || '').trim();
 
@@ -49,6 +86,8 @@ const mapFlatOperatorsToSection = (operators: Operator[]): StateBillerSection[] 
         id: operatorId.toString(),
         name,
         operator_id: operatorId,
+        logoUrl: String(item?.logo_url || '').trim() || undefined,
+        logoAlt: String(item?.logo_alt || '').trim() || undefined,
       };
     })
     .filter((item): item is Biller => Boolean(item));
@@ -59,7 +98,7 @@ const mapFlatOperatorsToSection = (operators: Operator[]): StateBillerSection[] 
 
   return [
     {
-      title: 'All Billers',
+      title: 'Available operators',
       data: billers,
     },
   ];
@@ -99,6 +138,7 @@ const filterSections = (
 };
 
 const BillerSelectScreenComponent = () => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const queryClient = useQueryClient();
@@ -174,43 +214,38 @@ const BillerSelectScreenComponent = () => {
       navigation.navigate('BillDetailsScreen', {
         operatorId: item.operator_id,
         operatorName: item.name,
+        operatorLogoUrl: item.logoUrl,
+        operatorLogoAlt: item.logoAlt,
         categoryId: categoryId,
-        categoryName: categoryName,
+          categoryName: categoryName,
+          mobileNumber: route.params?.mobileNumber,
+          selectedLocation: route.params?.selectedLocation,
       });
     },
-    [navigation, queryClient, categoryId, categoryName]
+    [navigation, queryClient, categoryId, categoryName, route.params?.mobileNumber, route.params?.selectedLocation]
   );
 
   // Render individual Biller Item
   const renderBillerItem = useCallback(
-    ({ item, index, section }: { item: Biller; index: number; section: StateBillerSection }) => (
+    ({ item }: { item: Biller }) => (
       <TouchableOpacity
-        activeOpacity={0.7}
+        activeOpacity={0.78}
         style={[
           styles.billerItemRow,
-          {
-            backgroundColor: bbpsTheme.colors.surface,
-            borderColor: bbpsTheme.colors.borderSoft,
-            borderBottomColor: bbpsTheme.colors.divider,
-            shadowColor: bbpsTheme.colors.shadow,
-          },
-          index === section.data.length - 1 && styles.lastBillerItemRow,
-          index === section.data.length - 1 && { borderBottomColor: bbpsTheme.colors.borderSoft },
         ]}
         onPress={() => handleBillerPress(item)}
       >
-          <LinearGradient
-          colors={bbpsTheme.gradients.primary}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.logoPlaceholder}
-        >
-          <Text style={styles.logoInitial}>{item.name.charAt(0).toUpperCase()}</Text>
-        </LinearGradient>
-        <Text style={[styles.billerNameText, { color: bbpsTheme.colors.text }]} numberOfLines={2}>
-          {item.name}
-        </Text>
-        <MaterialIcons name="chevron-right" size={22} color={bbpsTheme.colors.subtle} />
+        <OperatorLogo
+          name={item.name}
+          logoUrl={item.logoUrl}
+          logoAlt={item.logoAlt}
+          isDark={bbpsTheme.isDark}
+        />
+        <View style={styles.billerTextBlock}>
+          <Text style={[styles.billerNameText, { color: bbpsTheme.colors.text }]} numberOfLines={2}>
+            {item.name}
+          </Text>
+        </View>
       </TouchableOpacity>
     ),
     [handleBillerPress, bbpsTheme]
@@ -222,11 +257,13 @@ const BillerSelectScreenComponent = () => {
       <View
         style={[
           styles.stateHeaderContainer,
-          { backgroundColor: bbpsTheme.isDark ? '#18112A' : '#F3EFFF' },
+          { backgroundColor: bbpsTheme.colors.surface },
         ]}
       >
-        <View style={[styles.stateHeaderAccent, { backgroundColor: bbpsTheme.colors.primary }]} />
-        <Text style={[styles.stateHeaderText, { color: bbpsTheme.colors.primary }]}>{title}</Text>
+        <View>
+          <Text style={[styles.stateHeaderText, { color: bbpsTheme.colors.textStrong }]}>{title}</Text>
+          <Text style={[styles.stateHeaderSubtext, { color: bbpsTheme.colors.muted }]}>Choose your service provider</Text>
+        </View>
       </View>
     ),
     [bbpsTheme]
@@ -236,7 +273,7 @@ const BillerSelectScreenComponent = () => {
 
   if (error) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: bbpsTheme.colors.background }]}>
+      <BBPSSafeAreaView style={[styles.safeArea, { backgroundColor: bbpsTheme.colors.background }]}>
         <BBPSHead
           title={`Pay ${categoryName}`}
           onBackPress={handleBackPress}
@@ -248,22 +285,22 @@ const BillerSelectScreenComponent = () => {
             style={[styles.retryButton, { backgroundColor: bbpsTheme.colors.primary, shadowColor: bbpsTheme.colors.shadow }]}
             onPress={handleRetry}
           >
-            <Text style={styles.retryButtonText}>Retry</Text>
+            <Text style={styles.retryButtonText}>{translateUi('common:retry')}</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </BBPSSafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: bbpsTheme.colors.background }]}>
+    <BBPSSafeAreaView style={[styles.safeArea, { backgroundColor: bbpsTheme.colors.background }]}>
       <BBPSHead
         title={`Pay ${categoryName}`}
         onBackPress={handleBackPress}
       />
 
       {/* Search Input Area */}
-      <View style={[styles.searchContainer, { backgroundColor: bbpsTheme.colors.surface }]}>
+      <View style={[styles.searchContainer, { backgroundColor: bbpsTheme.colors.background }]}>
         {loading ? (
           <SkeletonBox pulse={pulse} width="100%" height={52} borderRadius={12} />
         ) : (
@@ -280,7 +317,7 @@ const BillerSelectScreenComponent = () => {
             <MaterialIcons name="search" size={24} color={bbpsTheme.colors.muted} style={styles.searchIcon} />
             <TextInput
               style={[styles.searchInput, { color: bbpsTheme.colors.text }]}
-              placeholder="Search by biller name or State"
+              placeholder="Search operators"
               placeholderTextColor={bbpsTheme.colors.subtle}
               value={searchQuery}
               onChangeText={handleSearch}
@@ -324,11 +361,19 @@ const BillerSelectScreenComponent = () => {
         </View>
       ) : (
         <SectionList
+          style={[
+            styles.operatorListCard,
+            {
+              backgroundColor: bbpsTheme.colors.surface,
+              borderColor: bbpsTheme.colors.border,
+              shadowColor: bbpsTheme.colors.shadow,
+            },
+          ]}
           sections={filteredData}
           keyExtractor={keyExtractor}
           renderItem={renderBillerItem}
           renderSectionHeader={renderSectionHeader}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={styles.operatorListContent}
           showsVerticalScrollIndicator={false}
           stickySectionHeadersEnabled={false}
           removeClippedSubviews
@@ -337,7 +382,7 @@ const BillerSelectScreenComponent = () => {
           initialNumToRender={8}
         />
       )}
-    </SafeAreaView>
+    </BBPSSafeAreaView>
   );
 };
 
@@ -347,10 +392,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8F9FE',
   },
   searchContainer: {
-    backgroundColor: '#FFF',
     paddingHorizontal: 16,
     paddingTop: 16,
-    paddingBottom: 14,
+    paddingBottom: 8,
   },
   searchBar: {
     flexDirection: 'row',
@@ -358,11 +402,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF',
     borderWidth: 1,
     borderColor: '#ECE7FF',
-    borderRadius: 14,
+    borderRadius: 16,
     paddingHorizontal: 14,
     height: 52,
     shadowColor: '#5B47A3',
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.06,
     shadowOffset: { width: 0, height: 4 },
     shadowRadius: 10,
     elevation: 2,
@@ -377,7 +421,22 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingBottom: 20,
+    paddingBottom: 28,
+  },
+  operatorListCard: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderRadius: 20,
+    shadowOpacity: 0.06,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 7,
+    elevation: 2,
+  },
+  operatorListContent: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   skeletonRow: {
     backgroundColor: '#FFF',
@@ -399,66 +458,51 @@ const styles = StyleSheet.create({
   stateHeaderContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3EFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginTop: 14,
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
-    gap: 8,
-  },
-  stateHeaderAccent: {
-    width: 4,
-    height: 14,
-    borderRadius: 2,
-    backgroundColor: '#8665FF',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+    paddingTop: 16,
+    paddingBottom: 16,
   },
   stateHeaderText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#5B47A3',
-    letterSpacing: 0.2,
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.2,
   },
+  stateHeaderSubtext: { fontSize: 11.5, fontWeight: '500', marginTop: 3 },
   billerItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 12,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: '#EEECFB',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F1FC',
-    shadowColor: '#5B47A3',
-    shadowOpacity: 0.04,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-  },
-  lastBillerItemRow: {
-    borderBottomColor: '#EEECFB',
-    borderBottomLeftRadius: 14,
-    borderBottomRightRadius: 14,
+    paddingHorizontal: 0,
+    paddingVertical: 8,
+    gap: 16,
+    marginBottom: 16,
   },
   logoPlaceholder: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E4E4E7',
   },
   logoInitial: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
   },
+  operatorLogo: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 28,
+  },
+  billerTextBlock: { flex: 1, minWidth: 0 },
   billerNameText: {
-    flex: 1,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#1F2937',
-    lineHeight: 18,
+    lineHeight: 19,
   },
   emptyContainer: {
     flex: 1,

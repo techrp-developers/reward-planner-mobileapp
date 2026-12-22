@@ -23,11 +23,17 @@ async function fetchServiceCartCounts(): Promise<ServiceCartCounts> {
     const individualItems = Array.isArray(data?.individual_items) ? data.individual_items.length : 0;
     return { bundles, individual_items: individualItems };
   } catch {
-    const fallback = await getServiceCartItems();
-    return {
-      bundles: Array.isArray(fallback?.bundles) ? fallback.bundles.length : 0,
-      individual_items: Array.isArray(fallback?.individual_items) ? fallback.individual_items.length : 0,
-    };
+    // The badge is cosmetic: if both endpoints fail (e.g. server error) show 0
+    // instead of surfacing an error on every Services screen.
+    try {
+      const fallback = await getServiceCartItems();
+      return {
+        bundles: Array.isArray(fallback?.bundles) ? fallback.bundles.length : 0,
+        individual_items: Array.isArray(fallback?.individual_items) ? fallback.individual_items.length : 0,
+      };
+    } catch {
+      return { bundles: 0, individual_items: 0 };
+    }
   }
 }
 
@@ -37,7 +43,7 @@ async function fetchServiceCartCounts(): Promise<ServiceCartCounts> {
  * never reflects products added in the ecommerce module (and vice versa).
  */
 export function useServiceCartCount(enabled = true): number {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   const { data } = useQuery({
     // A dedicated sub-key (not the bare SERVICE_CART_QUERY_KEY) so this
@@ -46,7 +52,7 @@ export function useServiceCartCount(enabled = true): number {
     // exact same key. invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY })
     // still matches this key by prefix, so add/remove actions elsewhere
     // continue to trigger a refetch here too.
-    queryKey: [...SERVICE_CART_QUERY_KEY, 'count'],
+    queryKey: [...SERVICE_CART_QUERY_KEY, 'count', Number(user?.user_id ?? 0)],
     queryFn: fetchServiceCartCounts,
     enabled: isAuthenticated && enabled,
     staleTime: THIRTY_SECONDS,

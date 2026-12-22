@@ -1,8 +1,8 @@
 // api/orders.ts
 import axios from "axios";
+import type { AppliedOffer } from '../../common/order/appliedOffer';
 import { getAuthHeaders } from "../../common/auth/api/AuthAPI";
-
-const API_BASE_URL = "https://rewardplanners.com/api/crm";
+import { API_BASE_URL } from '../../../config/apiConfig';
 
 export type CancellationReason = {
   id: number;
@@ -82,6 +82,20 @@ export const fetchOrderReceipt = async (orderId: number) => {
   }
 };
 
+export type OrderItemReturnRequest = {
+  can_return: boolean;
+  can_replace: boolean;
+  window_ends_at: string | null;
+  video_required: { return: boolean; replacement: boolean };
+  is_returnable: boolean;
+  is_replaceable: boolean;
+  return_window_days: number;
+  request_id: number | null;
+  request_type: "return" | "replacement" | null;
+  status: string | null;
+  vendor_note: string | null;
+};
+
 export type OrderDetailsResponse = {
   success: boolean;
 
@@ -89,9 +103,15 @@ export type OrderDetailsResponse = {
     order_id: number;
     order_ref: string;
     status: string;
+    cancellation_status?: string | null;
     total_amount: string;
     created_at: string;
     is_reward_credited: boolean;
+    cancellation_grace?: {
+      active: boolean;
+      minutes: number;
+      courier_booking_eligible_at: string | null;
+    };
   };
 
   address?: {
@@ -108,7 +128,10 @@ export type OrderDetailsResponse = {
   };
 
   items?: Array<{
+    offer?: AppliedOffer | null;
     order_item_id: number;
+    vendor_order_id?: number | null;
+    shipment_id?: number | null;
     product_id: number;
     variant_id: number;
     product_name: string;
@@ -119,6 +142,22 @@ export type OrderDetailsResponse = {
     price: number;
     item_total: number;
     reward_discount: number;
+    fulfillment_status?: string | null;
+    shipping_status?: string | null;
+    cancellation?: {
+      can_request: boolean;
+      status: string | null;
+      refund_status: string | null;
+      refund_amount: number | null;
+      terminal: boolean;
+    };
+    feedback?: {
+      can_submit: boolean;
+      submitted: boolean;
+      review_id: number | null;
+    };
+    open_box_delivery?: boolean;
+    return_request?: OrderItemReturnRequest;
   }>;
 
   shipments?: Array<{
@@ -145,6 +184,10 @@ export type OrderDetailsResponse = {
 
   order_progress?: {
     current_step: number;
+    status?: string;
+    is_partial?: boolean;
+    delivered_shipments?: number;
+    total_shipments?: number;
 
     steps: Array<{
       key: string;
@@ -160,7 +203,7 @@ export type OrderDetailsResponse = {
     reward_discount: number;
     reward_coins_used: number;
     reward_coins_earned: number;
-    bag_discount: number;
+    reward_coins_potential: number;
     order_total: number;
   };
 };
@@ -251,28 +294,151 @@ export const fetchCancellationReasons = async () => {
   }
 };
 
-export const cancelOrder = async (
-  orderId: number,
+export const requestItemCancellation = async (
+  orderItemId: number,
   reasonId: number,
-  reasonType?: string,
   comment?: string
 ) => {
   try {
     const headers = await getAuthHeaders();
 
     const res = await axios.post(
-      `${API_BASE_URL}/v1/orders/cancel/${orderId}`,
+      `${API_BASE_URL}/v1/orders/items/${orderItemId}/cancel`,
       {
         reason_id: reasonId,
-        reason_type: reasonType ?? "",
         comment: comment ?? "",
       },
       { headers }
     );
 
     return res.data;
+  } catch (error: any) {
+    console.error("Cancel Item Error:", error);
+    return {
+      success: false,
+      message: error?.response?.data?.message || "Unable to submit cancellation request",
+    };
+  }
+};
+
+export type ItemCancellationDetails = {
+  success: boolean;
+  data?: {
+    item: {
+      id: number;
+      order_item_id: number;
+      status: string;
+      reason_text?: string | null;
+      comment?: string | null;
+      product_name?: string;
+      quantity?: number;
+      final_price?: number;
+      reward_coins_used?: number;
+      created_at?: string;
+    };
+    timeline: Array<{ event: string; created_at: string }>;
+    refunds: Array<{
+      refund_amount: number;
+      refund_method: string;
+      status: string;
+    }>;
+  };
+};
+
+export const fetchItemCancellationDetails = async (
+  orderItemId: number
+): Promise<ItemCancellationDetails> => {
+  try {
+    const headers = await getAuthHeaders();
+
+    const res = await axios.get(
+      `${API_BASE_URL}/v1/orders/items/${orderItemId}/cancellation`,
+      { headers }
+    );
+
+    return res.data;
   } catch (error) {
-    console.error("Cancel Order Error:", error);
+    console.error("Item cancellation details error", error);
+    return { success: false };
+  }
+};
+
+export type ReturnRequestType = "return" | "replacement";
+
+export type ReturnEvidenceVideo = {
+  uri: string;
+  type?: string;
+  fileName?: string;
+};
+
+export const requestItemReturn = async (
+  orderItemId: number,
+  payload: { request_type: ReturnRequestType; reason: string; video?: ReturnEvidenceVideo | null }
+) => {
+  try {
+    const headers = await getAuthHeaders();
+
+    const formData = new FormData();
+    formData.append("request_type", payload.request_type);
+    formData.append("reason", payload.reason);
+    if (payload.video?.uri) {
+      formData.append("video", {
+        uri: payload.video.uri,
+        type: payload.video.type || "video/mp4",
+        name: payload.video.fileName || `return-${orderItemId}-${Date.now()}.mp4`,
+      } as any);
+    }
+
+    const res = await axios.post(
+      `${API_BASE_URL}/v1/orders/items/${orderItemId}/return-request`,
+      formData,
+      { headers: { ...headers, "Content-Type": "multipart/form-data" } }
+    );
+
+    return res.data;
+  } catch (error: any) {
+    console.error("Return request error:", error);
+    return {
+      success: false,
+      message: error?.response?.data?.message || "Unable to submit request",
+    };
+  }
+};
+
+export type ItemReturnDetails = {
+  success: boolean;
+  data?: {
+    request_id: number;
+    request_type: ReturnRequestType;
+    reason: string;
+    status: string;
+    vendor_note?: string | null;
+    created_at: string;
+    updated_at?: string;
+    order_item_id: number;
+    quantity: number;
+    order_id: number;
+    order_ref?: string;
+    product_name: string;
+    has_video: boolean;
+    video_url: string | null;
+  };
+};
+
+export const fetchItemReturnDetails = async (
+  orderItemId: number
+): Promise<ItemReturnDetails> => {
+  try {
+    const headers = await getAuthHeaders();
+
+    const res = await axios.get(
+      `${API_BASE_URL}/v1/orders/items/${orderItemId}/return-request`,
+      { headers }
+    );
+
+    return res.data;
+  } catch (error) {
+    console.error("Return request details error", error);
     return { success: false };
   }
 };

@@ -1,282 +1,206 @@
-import React, { useState, useEffect, useRef } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  SafeAreaView,
-  ActivityIndicator,
-} from "react-native";
-import LinearGradient from "react-native-linear-gradient";
-import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import Logo from "../../../../assets/homepage/login_logo.svg";
-import {
-  verifyActivationOtp,
-  verifyForgotPasswordOtp,
-  resendOtp,
-  resendActivationOtp,
-} from "../api/AuthAPI";
-import { useAlert } from "../../../ecommerce/components/alerts";
+import { useTranslation } from 'react-i18next';
+import React, { useEffect, useRef, useState } from "react";
+import { BackHandler, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useAuth } from "../context/AuthContext";
 import type { AuthStackParamList } from "../navigation/types";
 import { useAppTheme } from "../../../../theme/ThemeContext";
+import { AuthButton, AuthLayout, authStyles } from "../../components/AuthLayout";
+import { OTP_LENGTH, OTP_RESEND_COOLDOWN_SECONDS } from "../constants/otp";
+import { useOtpTimer } from "../hooks/useOtpTimer";
+import { authErrorMessage, emptyOtp, isUserInactiveError, rateLimitDelay, updateOtpDigits } from "../utils/otpInput";
+import { useAlert } from "../../../ecommerce/components/alerts";
 
-type OTPScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList>;
-type OTPScreenRouteProp = RouteProp<AuthStackParamList, "OTPScreen">;
+type Props = NativeStackScreenProps<AuthStackParamList, "LoginOTP">;
 
-function OTPScreen() {
-  const navigation = useNavigation<OTPScreenNavigationProp>();
-  const route = useRoute<OTPScreenRouteProp>();
+export default function OTPScreen({ route, navigation }: Props) {
+  const { t: authText } = useTranslation('auth');
+  const { verifyLoginOtp, requestLoginOtp } = useAuth();
+  const { theme, isDark } = useAppTheme();
   const alert = useAlert();
-  const { isDark } = useAppTheme();
-
-  const email = route.params?.email || "";
-  const type = route.params?.type ?? "activation";
-  const isForgotPassword = type === "forgot-password";
-
-  const [otpValues, setOtpValues] = useState(["", "", "", ""]);
-  const [timer, setTimer] = useState(60);
-  const [loading, setLoading] = useState(false);
-  const [resendLoading, setResendLoading] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(true);
-  const otpRefs = useRef<Array<TextInput | null>>([null, null, null, null]);
+  const { identifier, resendAvailableAt } = route.params;
+  const isPhone = !identifier.includes("@");
+  const destination = isPhone ? `+91 ${identifier.slice(0, 5)} ${identifier.slice(5)}` : identifier;
+  const [digits, setDigits] = useState(emptyOtp);
+  const digitsRef = useRef(digits);
+  const inputs = useRef<Array<TextInput | null>>([]);
+  const [focusedIndex, setFocusedIndex] = useState(0);
+  const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const inFlight = useRef(false);
+  const verified = useRef(false);
+  const lastAutoCode = useRef<string | null>(null);
+  const mounted = useRef(true);
+  const cooldown = useOtpTimer(OTP_RESEND_COOLDOWN_SECONDS, resendAvailableAt);
+  const rateLimit = useOtpTimer(0);
 
   useEffect(() => {
-    if (timer === 0) {
-      setResendCooldown(false);
-      return;
-    }
+    mounted.current = true;
+    const timer = setTimeout(() => inputs.current[0]?.focus(), 250);
+    return () => { mounted.current = false; clearTimeout(timer); };
+  }, []);
 
-    const interval = setInterval(() => {
-      setTimer((prev) => prev - 1);
-    }, 1000);
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !verifying && !resending });
+    const back = BackHandler.addEventListener("hardwareBackPress", () => inFlight.current);
+    return () => back.remove();
+  }, [navigation, verifying, resending]);
 
-    return () => clearInterval(interval);
-  }, [timer]);
-
-  const handleOtpChange = (text: string, index: number) => {
-    const newOtp = [...otpValues];
-    newOtp[index] = text;
-    setOtpValues(newOtp);
-
-    if (text && index < 3) {
-      otpRefs.current[index + 1]?.focus();
-    }
+  const applyDigits = (next: string[]) => {
+    digitsRef.current = next;
+    setDigits(next);
   };
 
-  const handleOtpKeyPress = (e: any, index: number) => {
-    if (e.nativeEvent.key === "Backspace" && !otpValues[index] && index > 0) {
-      otpRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handleVerify = async () => {
-    const otp = otpValues.join("");
-    if (otp.length !== 4) {
-      alert.error("Validation", "Please enter all 4 digits of OTP");
-      return;
-    }
-
+  const verify = async (code: string, automatic: boolean) => {
+    if (inFlight.current || verified.current || !rateLimit.canResend || code.length !== OTP_LENGTH) return;
+    if (automatic && lastAutoCode.current === code) return;
+    lastAutoCode.current = code;
+    inFlight.current = true;
+    setVerifying(true);
+    setError("");
+    setNotice("");
     try {
-      setLoading(true);
-
-      if (isForgotPassword) {
-        await verifyForgotPasswordOtp({ email, otp });
-        alert.success("Verified", "OTP verified successfully");
-        navigation.navigate("SetNewPassword", { email, type: "forgot-password" });
-      } else {
-        await verifyActivationOtp({ email, otp });
-        alert.success("Verified", "OTP verified successfully");
-        navigation.navigate("SetNewPassword", { email, type: "activation" });
+      await verifyLoginOtp(identifier, code);
+      verified.current = true;
+    } catch (failure) {
+      if (!mounted.current) return;
+      if (isUserInactiveError(failure)) {
+        alert.error(authText('auth:inactiveTitle'), authErrorMessage(failure, authText('auth:inactive')));
+        return;
       }
-    } catch (error: any) {
-      alert.error(
-        "Verification Failed",
-        error?.response?.data?.message || "Invalid OTP"
-      );
+      const retryAfter = rateLimitDelay(failure);
+      if (retryAfter) {
+        rateLimit.reset(retryAfter);
+        cooldown.reset(Math.max(retryAfter, cooldown.secondsLeft));
+      }
+      setError(authErrorMessage(failure, authText('auth:verifyFailed')));
+      inputs.current[0]?.focus();
     } finally {
-      setLoading(false);
+      inFlight.current = false;
+      if (mounted.current) setVerifying(false);
     }
   };
 
-  const handleResend = async () => {
-    if (resendCooldown || resendLoading) return;
+  const onDigitChange = (text: string, index: number) => {
+    if (inFlight.current || verified.current) return;
+    const next = updateOtpDigits(digitsRef.current, text, index);
+    const code = next.digits.join("");
+    if (code !== digitsRef.current.join("")) {
+      lastAutoCode.current = null;
+      setError("");
+      setNotice("");
+    }
+    applyDigits(next.digits);
+    if (text.replace(/\D/g, "")) inputs.current[next.focusIndex]?.focus();
+    if (next.digits.every(digit => /^\d$/.test(digit))) void verify(code, true);
+  };
 
+  const resend = async () => {
+    if (inFlight.current || verified.current || !cooldown.canResend || !rateLimit.canResend) return;
+    inFlight.current = true;
+    setResending(true);
+    setError("");
+    setNotice("");
     try {
-      setResendLoading(true);
-
-      if (isForgotPassword) {
-        await resendOtp({ email });
-      } else {
-        await resendActivationOtp({ email });
+      await requestLoginOtp(identifier);
+      if (!mounted.current) return;
+      cooldown.reset();
+      lastAutoCode.current = null;
+      applyDigits(emptyOtp());
+      setNotice(isPhone ? authText('auth:newCodeWhatsapp') : authText('auth:newCodeEmail'));
+    } catch (failure) {
+      if (!mounted.current) return;
+      if (isUserInactiveError(failure)) {
+        alert.error(authText('auth:inactiveTitle'), authErrorMessage(failure, authText('auth:inactive')));
+        return;
       }
-
-      alert.info("Resent", "New OTP sent to your email");
-      setTimer(60);
-      setResendCooldown(true);
-      setOtpValues(["", "", "", ""]);
-      otpRefs.current[0]?.focus();
-    } catch (error: any) {
-      alert.error(
-        "Resend Failed",
-        error?.response?.data?.message || "Failed to resend OTP"
-      );
+      const retryAfter = rateLimitDelay(failure);
+      if (retryAfter) {
+        cooldown.reset(retryAfter);
+        rateLimit.reset(retryAfter);
+      }
+      setError(authErrorMessage(failure, authText('auth:resendFailed')));
     } finally {
-      setResendLoading(false);
+      inFlight.current = false;
+      if (mounted.current) {
+        setResending(false);
+        setTimeout(() => { if (mounted.current) inputs.current[0]?.focus(); }, 100);
+      }
     }
   };
+
+  const changeDestination = () => {
+    if (inFlight.current || verified.current) return;
+    navigation.goBack();
+  };
+  const busy = verifying || resending;
+  const complete = digits.every(digit => /^\d$/.test(digit));
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: isDark ? "#09090B" : "#F5F0FF" }]}>
-      <View style={styles.logoWrap}>
-        <Logo width={160} height={160} />
+    <AuthLayout onBack={busy ? undefined : changeDestination}>
+      <Text style={[authStyles.title, { color: theme.text }]}>{isPhone ? authText('auth:verifyMobile') : authText('auth:verifyEmail')}</Text>
+      <Text style={[styles.caption, { color: theme.secondaryText }]}>{isPhone ? authText('auth:whatsappCode') : authText('auth:emailCode')}</Text>
+      <Text style={[styles.destination, { color: theme.text }]}>{destination}</Text>
+      <Text style={[styles.caption, { color: theme.secondaryText }]}>{authText('auth:enterCode', { length: OTP_LENGTH })}</Text>
+      <View style={styles.otpRow}>
+        {digits.map((digit, index) => <TextInput
+          key={index}
+          ref={ref => { inputs.current[index] = ref; }}
+          testID={`otp-digit-${index}`}
+          accessibilityLabel={authText('auth:codeDigit', { position: index + 1, length: OTP_LENGTH })}
+          value={digit} keyboardType="number-pad" inputMode="numeric"
+          // Allow a full pasted code in any field; updateOtpDigits distributes it.
+          selectTextOnFocus selection={{ start: 0, end: digit.length }}
+          textContentType={Platform.OS === "ios" ? "oneTimeCode" : "none"}
+          autoComplete={Platform.OS === "ios" ? "one-time-code" : "sms-otp"}
+          importantForAutofill="yes"
+          autoCorrect={false} editable={!busy}
+          onFocus={() => setFocusedIndex(index)}
+          onChangeText={text => onDigitChange(text, index)}
+          onKeyPress={({ nativeEvent }) => {
+            if (nativeEvent.key === "Backspace" && !digitsRef.current[index] && index > 0 && !inFlight.current) {
+              const next = [...digitsRef.current];
+              next[index - 1] = "";
+              lastAutoCode.current = null;
+              applyDigits(next);
+              setError("");
+              inputs.current[index - 1]?.focus();
+            }
+          }}
+          style={[styles.otpInput, {
+            color: theme.text, backgroundColor: theme.card,
+            borderColor: error ? (isDark ? "#FDA4AF" : "#C62842") : focusedIndex === index ? (isDark ? "#FFFFFF" : "#000000") : theme.border,
+          }]}
+        />)}
       </View>
-
-      <View style={[styles.card, { backgroundColor: isDark ? "#111113" : "#FFFFFF" }]}>
-        <Text style={[styles.title, { color: isDark ? "#FFFFFF" : "#852BAF" }]}>
-          {isForgotPassword ? "Reset Password OTP" : "Email OTP Verification"}
+      {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[authStyles.error, isDark && styles.darkError]}>{error}</Text>}
+      {!!notice && <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: theme.secondaryText }]}>{notice}</Text>}
+      <AuthButton title={verifying ? authText('auth:verifying') : authText('auth:verify')} onPress={() => { void verify(digitsRef.current.join(""), false); }}
+        busy={verifying} disabled={!complete || resending || !rateLimit.canResend} />
+      <Text style={[styles.autoHint, { color: theme.secondaryText }]}>{rateLimit.secondsLeft > 0 ? authText('auth:retryIn', { count: rateLimit.secondsLeft }) : authText('auth:verifyAutomatic')}</Text>
+      <TouchableOpacity accessibilityRole="button" disabled={busy || !cooldown.canResend || !rateLimit.canResend}
+        onPress={() => { void resend(); }}>
+        <Text style={[authStyles.link, { color: busy || !cooldown.canResend ? theme.secondaryText : theme.text }]}>
+          {resending ? authText('auth:sending') : cooldown.secondsLeft > 0 ? authText('auth:resendIn', { count: cooldown.secondsLeft }) : authText('auth:resendOtp')}
         </Text>
-
-        <Text style={[styles.subText, { color: isDark ? "#D4D4D8" : "#555" }]}>
-          Enter the OTP sent to {email || "your email"}
-        </Text>
-
-        <View style={styles.otpRow}>
-          {[0, 1, 2, 3].map((_, i) => (
-            <TextInput
-              key={i}
-              ref={(ref) => {
-                otpRefs.current[i] = ref;
-              }}
-              maxLength={1}
-              keyboardType="number-pad"
-              style={[
-                styles.otpInput,
-                {
-                  backgroundColor: isDark ? "#18181B" : "#F9F9F9",
-                  borderColor: isDark ? "rgba(255,255,255,0.10)" : "#E0E0E0",
-                  color: isDark ? "#FFFFFF" : "#111827",
-                },
-              ]}
-              value={otpValues[i]}
-              onChangeText={(text) => handleOtpChange(text, i)}
-              onKeyPress={(e) => handleOtpKeyPress(e, i)}
-              editable={!loading}
-            />
-          ))}
-        </View>
-
-        <Text style={[styles.timerText, { color: isDark ? "#A1A1AA" : "#777" }]}>
-          Didn't receive an OTP?{" "}
-          {timer > 0 ? (
-            <Text>Resend in {timer}s</Text>
-          ) : resendLoading ? (
-            <Text style={[styles.resend, { color: isDark ? "#F472B6" : "#852BAF" }]}>Sending...</Text>
-          ) : (
-            <Text style={[styles.resend, { color: isDark ? "#F472B6" : "#852BAF" }]} onPress={handleResend}>
-              Resend
-            </Text>
-          )}
-        </Text>
-
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={handleVerify}
-          disabled={loading}
-        >
-          <LinearGradient
-            colors={["#FC8BAD", "#A654CD"]}
-            start={{ x: 1, y: 0 }}
-            end={{ x: 0, y: 0 }}
-            style={styles.verifyBtn}
-          >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.verifyText}>Verify</Text>
-            )}
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+      </TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" onPress={changeDestination} disabled={busy}>
+        <Text style={[authStyles.link, { color: theme.text, opacity: busy ? 0.5 : 1 }]}>{isPhone ? authText('auth:changeMobile') : authText('auth:changeEmail')}</Text>
+      </TouchableOpacity>
+      <Text style={[styles.help, { color: theme.secondaryText }]}>{authText(isPhone ? 'auth:otpHelpPhone' : 'auth:otpHelpEmail')}</Text>
+    </AuthLayout>
   );
 }
 
-export default OTPScreen;
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-
-  logoWrap: {
-    alignItems: "center",
-    marginTop: 20,
-  },
-
-  card: {
-    flex: 1,
-    marginTop: 20,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    paddingHorizontal: 24,
-    paddingTop: 30,
-    alignItems: "center",
-  },
-
-  title: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#852BAF",
-    marginBottom: 10,
-  },
-
-  subText: {
-    fontSize: 13,
-    color: "#555",
-    textAlign: "center",
-    marginBottom: 25,
-  },
-
-  otpRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    width: "70%",
-    marginBottom: 20,
-  },
-
-  otpInput: {
-    width: 45,
-    height: 50,
-    borderRadius: 10,
-    borderWidth: 1,
-    textAlign: "center",
-    fontSize: 18,
-  },
-
-  timerText: {
-    fontSize: 12,
-    color: "#777",
-    marginBottom: 25,
-  },
-
-  resend: {
-    fontWeight: "600",
-  },
-
-  verifyBtn: {
-    width: "100%",
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    alignItems: "center",
-    minWidth: 200,
-  },
-
-  verifyText: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "700",
-  },
+  caption: { fontSize: 14, lineHeight: 21 },
+  destination: { fontSize: 17, fontWeight: "600", marginTop: 8, marginBottom: 20 },
+  otpRow: { flexDirection: "row", gap: 7, marginTop: 18, marginBottom: 20 },
+  otpInput: { flex: 1, minWidth: 0, height: 54, borderRadius: 11, borderWidth: 1.5, fontSize: 23, fontWeight: "600", textAlign: "center", paddingHorizontal: 0, paddingVertical: 8 },
+  autoHint: { fontSize: 12, lineHeight: 18, textAlign: "center", marginTop: 12, marginBottom: 10 },
+  notice: { fontSize: 13, lineHeight: 20, marginBottom: 16 },
+  help: { fontSize: 12, lineHeight: 19, textAlign: "center", marginTop: 8 },
+  darkError: { color: "#FDA4AF" },
 });

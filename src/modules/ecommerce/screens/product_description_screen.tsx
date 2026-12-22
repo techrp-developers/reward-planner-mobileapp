@@ -1,3 +1,5 @@
+import appI18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Animated, ScrollView, StyleSheet, View, Text, TouchableOpacity, Alert, InteractionManager, unstable_batchedUpdates } from "react-native";
 import { useRoute, useNavigation } from "@react-navigation/native";
@@ -7,17 +9,18 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from "@tanstack/react-query";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import ProductHero from "../components/cart/product_hero";
-// import OffersSection from "../components/cart/offersection";
 import DeliverySection from "../components/cart/deliverysections";
 import BenefitsRow from "../components/cart/benefitsrow";
 import ProductInfoAccordions from "../components/cart/productInioaccordions";
 import BuySection from "../components/cart/buysections";
-import ProductHead from "../constants/heading/Product_Head_Img";
+import ProductHead from "../constants/heading/ProductDetailHeader";
+import ProductBottomBar from "../components/cart/ProductBottomBar";
+import RelatedProductsRow from "../components/cart/RelatedProductsRow";
+import { useStickyBottomCTA } from "../../../bottombar/hooks/useStickyBottomCTA";
 import { checkStock, fetchProductDetailsByID, getProductImageUrl } from "../api/ProductApi";
 import ProductVariants from "../components/cart/productvariants";
 import AddToCartSheet from "../components/cart/AddToCartSheet";
 import CustomerReviewsView from "../components/product/product_section/CustomerReviewsView";
-import ProductGrid from "../components/home/productgrid";
 import { checkWishlist, isWishlistPresent, setWishlistState } from "../api/WishlistApi";
 import { useAuth } from "../../common/auth/context/AuthContext";
 import { useAlert } from "../components/alerts";
@@ -47,13 +50,28 @@ const getWishlistFlag = (item: any) => {
   return ["1", "true", "yes", "y"].includes(normalized);
 };
 
+const isVariantVisible = (variant: any) =>
+  variant?.is_visible === undefined ||
+  variant?.is_visible === null ||
+  [true, 1, "1", "true"].includes(variant.is_visible);
+
+const isVariantAvailable = (variant: any) =>
+  Boolean(variant) && isVariantVisible(variant) && Number(variant?.stock) > 0;
+
 export default function
   ProductDescriptionScreen() {
+    const { t: translateUi } = useTranslation('common');
   const route = useRoute<RouteT>();
-  const { productId } = route.params;
+  const {
+    productId,
+    variantId: requestedVariantId,
+    campaignId,
+    contentId,
+  } = route.params;
   const { isAuthenticated } = useAuth();
   const alert = useAlert();
-  const { addItem, updateQuantity, totalQuantity, items: cartItems } = useCart();
+  const { addItem, updateQuantity, items: cartItems } = useCart();
+  const stickyCTA = useStickyBottomCTA();
   const { theme } = useAppTheme();
   const queryClient = useQueryClient();
 
@@ -101,7 +119,7 @@ export default function
 
   const handleBuyNow = useCallback(() => {
     if (!isAuthenticated) {
-      Alert.alert("Login Required", "Please login to buy products.");
+      Alert.alert(appI18n.t('common:loginRequired'), "Please login to buy products.");
       const parent = (navigation as any)?.getParent?.();
       if (parent && typeof parent.navigate === "function") {
         parent.navigate("AuthStack");
@@ -109,8 +127,12 @@ export default function
       return;
     }
 
-    if (!product?.product_id || !selectedVariant?.variant_id) {
-      Alert.alert("Buy Now", "Product data is not available. Please try again.");
+    if (
+      !product?.product_id ||
+      !selectedVariant?.variant_id ||
+      !isVariantAvailable(selectedVariant)
+    ) {
+      Alert.alert("Selection unavailable", "Please choose an available product option.");
       return;
     }
 
@@ -119,6 +141,8 @@ export default function
       product_id: Number(product.product_id),
       variant_id: Number(selectedVariant.variant_id),
       qty: Math.max(1, Number(qty) || 1),
+      campaign_id: campaignId == null ? undefined : Number(campaignId),
+      content_id: contentId == null ? undefined : Number(contentId),
     };
 
     __DEV__ && console.log("➡️ Buy Now params:", buyNowParams);
@@ -128,12 +152,14 @@ export default function
       product_id: buyNowParams.product_id,
       variant_id: buyNowParams.variant_id,
       qty: buyNowParams.qty,
+      campaign_id: buyNowParams.campaign_id,
+      content_id: buyNowParams.content_id,
     }).catch(() => {
       // Ignore prefetch errors and continue navigation.
     });
 
     navigation.navigate("OrderStepUI", buyNowParams);
-  }, [isAuthenticated, navigation, product?.product_id, qty, selectedVariant?.variant_id]);
+  }, [campaignId, contentId, isAuthenticated, navigation, product?.product_id, qty, selectedVariant]);
 
 
 
@@ -144,8 +170,12 @@ export default function
       const variants = Array.isArray(p?.variants) ? p.variants : [];
       const defaultVariant =
         variants.find(
-          (v: any) => v.is_visible === 1 && v.sale_price && v.stock > 0
-        ) || variants[0] || null;
+          (variant: any) => Number(variant?.variant_id) === Number(requestedVariantId)
+        ) ||
+        variants.find(isVariantAvailable) ||
+        variants.find(isVariantVisible) ||
+        variants[0] ||
+        null;
 
       unstable_batchedUpdates(() => {
         setProduct({ ...p, variants });
@@ -155,7 +185,8 @@ export default function
       });
     };
 
-    const cachedProduct = queryClient.getQueryData<any>(productDetailsQueryKey(productId));
+    const detailsQueryKey = productDetailsQueryKey(productId, campaignId, contentId);
+    const cachedProduct = queryClient.getQueryData<any>(detailsQueryKey);
     if (cachedProduct) {
       applyProductState(cachedProduct);
       setLoading(false);
@@ -165,7 +196,7 @@ export default function
 
     // Start the network request immediately. Rendering the heavier product
     // content still waits for the native screen transition to finish below.
-    const productRequest = fetchProductDetailsByID(productId)
+    const productRequest = fetchProductDetailsByID(productId, campaignId, contentId)
       .then((raw) => ({ raw, error: null }))
       .catch((error) => ({ raw: null, error }));
 
@@ -193,7 +224,7 @@ export default function
           ...raw,
           variants: Array.isArray(raw?.variants) ? raw.variants.map(normalizeVariant) : [],
         };
-        queryClient.setQueryData(productDetailsQueryKey(productId), p);
+        queryClient.setQueryData(detailsQueryKey, p);
 
         if (!isMounted) return;
         applyProductState(p);
@@ -213,7 +244,7 @@ export default function
       isMounted = false;
       interactionTask.cancel();
     };
-  }, [productId, queryClient]);
+  }, [campaignId, contentId, productId, queryClient, requestedVariantId]);
 
 
 
@@ -224,16 +255,46 @@ export default function
 
     const variants = Array.isArray(product?.variants) ? product.variants : [];
 
-    return variants.find((v: any) =>
-      Object.entries(selectedAttrs).every(
-        ([key, val]) => v?.variant_attributes?.[key] === val
-      )
+    const selectedKeys = Object.keys(selectedAttrs);
+    if (!selectedKeys.length) return null;
+
+    return variants.find(
+      (v: any) =>
+        isVariantVisible(v) &&
+        selectedKeys.every(
+          (key) => v?.variant_attributes?.[key] === selectedAttrs[key]
+        )
     );
   }, [product, selectedAttrs]);
 
   useEffect(() => {
     if (resolvedVariant) setSelectedVariant(resolvedVariant);
   }, [resolvedVariant]);
+
+  const handleVariantChange = useCallback((key: string, value: string) => {
+    const variants = Array.isArray(product?.variants) ? product.variants : [];
+    const candidates = variants.filter(
+      (variant: any) =>
+        isVariantAvailable(variant) && variant?.variant_attributes?.[key] === value
+    );
+    if (!candidates.length) return;
+
+    const score = (variant: any) =>
+      Object.entries(selectedAttrs).reduce(
+        (total, [attrKey, attrValue]) =>
+          attrKey !== key && variant?.variant_attributes?.[attrKey] === attrValue
+            ? total + 1
+            : total,
+        0
+      );
+    const bestMatch = candidates.reduce(
+      (best: any, candidate: any) => score(candidate) > score(best) ? candidate : best,
+      candidates[0]
+    );
+
+    setSelectedVariant(bestMatch);
+    setSelectedAttrs({ ...(bestMatch?.variant_attributes ?? {}) });
+  }, [product?.variants, selectedAttrs]);
 
   const images = useMemo(() => {
     if (!product) return [];
@@ -305,8 +366,9 @@ export default function
         }
         setQty(1);
       } catch {
-        setStock(null);
-        setInStock(true);
+        const fallbackStock = Number(selectedVariant?.stock);
+        setStock(Number.isFinite(fallbackStock) ? fallbackStock : null);
+        setInStock(Number.isFinite(fallbackStock) ? fallbackStock > 0 : false);
       }
     })();
   }, [selectedVariant]);
@@ -343,11 +405,14 @@ export default function
     if (adding) return;
 
     if (!isAuthenticated) {
-      Alert.alert("Login Required", "Please login to add products to cart.");
+      Alert.alert(appI18n.t('common:loginRequired'), "Please login to add products to cart.");
       return;
     }
 
-    if (!product?.product_id || !selectedVariant?.variant_id) return;
+    if (!product?.product_id || !selectedVariant?.variant_id || !inStock) {
+      alert.error("Selection unavailable", "Please choose an option that is in stock.", 3000);
+      return;
+    }
 
     if (selectedVariantInCart) {
       navigation.navigate("Cart");
@@ -359,22 +424,13 @@ export default function
 
       if (selectedCartItem?.id && Number(selectedCartItem.quantity) !== Number(qty)) {
         await updateQuantity(selectedCartItem.id, qty);
-        alert.success("Cart Updated", "Cart quantity updated successfully.", 2500);
+        setSheetVisible(true);
         return;
       }
 
-      await addItem(product.product_id, selectedVariant.variant_id, qty);
+      await addItem(product.product_id, selectedVariant.variant_id, qty, campaignId, contentId);
 
-      // Open sheet first so it isn't blocked by alert overlays.
       setSheetVisible(true);
-
-      InteractionManager.runAfterInteractions(() => {
-        alert.success(
-          "Added to Cart",
-          `${product.product_name} added to cart successfully!`,
-          2500
-        );
-      });
     } catch (err: any) {
       console.error("Add to cart failed", err?.response?.data || err.message);
       const message =
@@ -388,9 +444,12 @@ export default function
     }
   }, [
     adding,
+    campaignId,
+    contentId,
     isAuthenticated,
     product?.product_id,
     selectedVariant?.variant_id,
+    inStock,
     selectedVariantInCart,
     selectedCartItem,
     navigation,
@@ -398,7 +457,6 @@ export default function
     updateQuantity,
     addItem,
     alert,
-    product?.product_name,
   ]);
 
   const handleWishlist = useCallback(async () => {
@@ -410,12 +468,12 @@ export default function
     );
 
     if (!parsedProductId || Number.isNaN(parsedProductId)) {
-      Alert.alert("Wishlist", "Invalid product");
+      Alert.alert(appI18n.t('common:wishlist'), appI18n.t('common:invalidProduct'));
       return;
     }
 
     if (!parsedVariantId || Number.isNaN(parsedVariantId)) {
-      Alert.alert("Wishlist", "Product variant is missing");
+      Alert.alert(appI18n.t('common:wishlist'), appI18n.t('common:missingVariant'));
       return;
     }
 
@@ -429,7 +487,7 @@ export default function
         error?.response?.data?.error ||
         error?.message ||
         "Failed to update wishlist";
-      Alert.alert("Wishlist", String(message));
+      Alert.alert(appI18n.t('common:wishlist'), String(message));
     } finally {
       setWishLoading(false);
     }
@@ -438,7 +496,7 @@ export default function
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHead cartCount={totalQuantity} />
+        <ProductHead />
         <ScrollView contentContainerStyle={[styles.skeletonContent, { backgroundColor: theme.background }]}>
           <SkeletonBox pulse={pulse} width="100%" height={320} borderRadius={18} />
           <SkeletonBox pulse={pulse} width="58%" height={20} borderRadius={10} style={styles.skeletonGap} />
@@ -453,12 +511,15 @@ export default function
   if (!product) return <Text style={[styles.notFoundText, { color: theme.text, backgroundColor: theme.background }]}>Product not found</Text>;
   const variant = selectedVariant;
 
-  const salePrice = variant ? `₹${variant.sale_price}` : "₹0";
-  const mrp = variant ? `₹${variant.mrp}` : "";
+  const parseVariantPrice = (value: unknown) => Number(String(value ?? '').replace(/[^0-9.]/g, '')) || 0;
+  const salePriceValue = variant ? parseVariantPrice(variant.price ?? variant.sale_price) : 0;
+  const mrpValue = variant ? parseVariantPrice(variant.mrp) : 0;
+  const salePrice = variant ? `₹${salePriceValue}` : "₹0";
+  const mrp = variant ? `₹${mrpValue}` : "";
 
   const offPercent =
-    variant && +variant.mrp > +variant.sale_price
-      ? `${Math.round(((+variant.mrp - +variant.sale_price) / +variant.mrp) * 100)}%`
+    variant && mrpValue > salePriceValue
+      ? `${Math.round(((mrpValue - salePriceValue) / mrpValue) * 100)}%`
       : "";
 
   const normalizeDescription = (value: unknown) => {
@@ -481,9 +542,11 @@ export default function
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ProductHead cartCount={totalQuantity} />
+      <ProductHead />
 
-      <ScrollView contentContainerStyle={[styles.content, { backgroundColor: theme.background }]}>
+
+
+      <ScrollView contentContainerStyle={[styles.content, { backgroundColor: theme.background, paddingBottom: stickyCTA.scrollContentPaddingBottom }]}>
 
         <View>
           <MemoProductHero
@@ -501,23 +564,31 @@ export default function
             <MaterialCommunityIcons
               name={wishlisted ? "heart" : "heart-outline"}
               size={18}
-              color={wishlisted ? "#E53935" : theme.secondaryText}
+              color={wishlisted ? theme.text : theme.secondaryText}
             />
           </TouchableOpacity>
         </View>
         <View style={styles.descriptionWrap}>
           {/* Brand + Product in one row */}
           <View style={styles.titleRow}>
-            <Text style={[styles.productTitle, { color: theme.text }]}>
-              {product.brand_name}
-            </Text>
+            {typeof product.brand_name === 'string' && product.brand_name.trim() ? (
+              <TouchableOpacity
+                accessibilityRole="link"
+                accessibilityLabel={`Shop all ${product.brand_name.trim()} products`}
+                onPress={() => navigation.push('BrandProducts', { brandName: product.brand_name.trim() })}
+              >
+                <Text style={[styles.productTitle, { color: theme.text, textDecorationLine: 'underline' }]}>
+                  {product.brand_name.trim()}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
 
             <Text style={[styles.productName, { color: theme.text }]}>
               {product.product_name}
             </Text>
           </View>
 
-          <Text style={[styles.productSubdescription, { color: theme.secondaryText }]}>
+          <Text style={[styles.productSubdescription, { color: theme.text }]}>
             {product?.short_description || productDescription || "No description available"}
           </Text>
         </View>
@@ -527,9 +598,7 @@ export default function
           attributes={product.attributes ?? {}}
           variants={Array.isArray(product.variants) ? product.variants : []}
           selectedAttrs={selectedAttrs}
-          onChange={(key, value) =>
-            setSelectedAttrs(prev => ({ ...prev, [key]: value }))
-          }
+          onChange={handleVariantChange}
         />
 
 
@@ -549,17 +618,12 @@ export default function
           isInCart={selectedVariantInCart}
         />
 
-        {/* <OffersSection /> */}
         <DeliverySection
           delivery_sla_min_days={product?.delivery_sla_min_days}
           delivery_sla_max_days={product?.delivery_sla_max_days}
           shipping_class={product?.shipping_class}
         />
-        <BenefitsRow
-          is_returnable={product?.is_returnable}
-          is_replaceable={product?.is_replaceable}
-          return_window_days={product?.return_window_days}
-        />
+        <BenefitsRow key={productId} product={product} />
         <ProductInfoAccordions
           productDescription={productDescription}
           brandDescription={brandDescription}
@@ -573,17 +637,18 @@ export default function
           />
         </View>
 
-        <View style={styles.relatedSection}>
-          <Text style={[styles.relatedTitle, { color: theme.text }]}>Related Products</Text>
-          <ProductGrid
-            key={`related-${relatedProductId}`}
-            useFlatList={false}
-            relatedProductId={relatedProductId}
-            take={8}
-          />
-        </View>
+        <RelatedProductsRow productId={relatedProductId} title={translateUi('common:relatedProducts')} />
 
       </ScrollView>
+      <ProductBottomBar
+        onAddToCart={handleAddToCart}
+        onBuyNow={handleBuyNow}
+        isAdding={adding}
+        isInCart={selectedVariantInCart}
+        inStock={inStock}
+        bottomOffset={stickyCTA.bottomOffset}
+        onLayout={stickyCTA.onCtaLayout}
+      />
       <AddToCartSheet
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}

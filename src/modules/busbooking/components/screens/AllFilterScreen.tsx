@@ -1,3 +1,5 @@
+import { createBusStyles } from "../busTheme";
+import { useTranslation } from 'react-i18next';
 import React from "react";
 import {
   ScrollView,
@@ -7,12 +9,15 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import LinearGradient from "react-native-linear-gradient";
-import type { ModuleStackParamList } from "../../../../navigation/MainLayout";
+import type { BusBookingStackParamList } from "../../navigation/BusBookingStack";
+import type {
+  BusListingFacetOption,
+  BusListingFacets,
+} from "../../utils/busListingFilters";
 import FilterIcon1 from "../../assets/icons/filtericon1.svg";
 import FilterIcon2 from "../../assets/icons/filtericon2.svg.svg";
 import FilterIcon3 from "../../assets/icons/filtericon3.svg";
@@ -25,9 +30,6 @@ import Amenities1 from "../../assets/icons/amenities1.svg";
 import Amenities2 from "../../assets/icons/amenities2.svg";
 import Amenities3 from "../../assets/icons/amenities3.svg";
 import Amenities4 from "../../assets/icons/amenities4.svg";
-import Busoperatorimg1 from "../../assets/banners/busoperatorimg1.svg";
-import Busoperatorimg2 from "../../assets/banners/busoperatorimg2.svg";
-import Busoperatorimg3 from "../../assets/banners/busoperatorimg3.svg";
 import Luxurybusimg from "../../assets/banners/Luxurybusimg.svg";
 
 type FilterCategoryId =
@@ -38,116 +40,56 @@ type FilterCategoryId =
   | "boarding-points"
   | "dropping-points";
 
-type FilterCategory = {
-  id: FilterCategoryId;
-  label: string;
+type SvgIcon = React.ComponentType<{ width?: number | string; height?: number | string }>;
+
+// Artwork for each option. The options themselves, and how many buses match
+// them, always come from the current search (route.params.facets).
+const OPTION_ICONS: Record<string, SvgIcon> = {
+  volvo: FilterIcon1,
+  ac: FilterIcon2,
+  "non-ac": FilterIcon3,
+  seater: FilterIcon4,
+  sleeper: FilterIcon5,
+  "before-6": TimeIcon1,
+  "6-12": TimeIcon1,
+  "12-6": TimeIcon2,
+  "after-6": TimeIcon3,
 };
 
-type FilterOption = {
-  id: string;
-  label: string;
-  available: string;
-  Icon: React.ComponentType<{ width?: number | string; height?: number | string }>;
+const DEPARTURE_SUBTITLES: Record<string, string> = {
+  "before-6": "Early morning",
+  "6-12": "Morning",
+  "12-6": "Afternoon",
+  "after-6": "Evening/night",
 };
 
-type TimeOption = {
-  id: string;
-  title: string;
-  subtitle: string;
-  count: string;
-  Icon: React.ComponentType<{ width?: number | string; height?: number | string }>;
+const getAmenityIcon = (label: string): SvgIcon | null => {
+  const text = label.toLowerCase();
+
+  if (/wi-?fi/.test(text)) return Amenities1;
+  if (/water|bottle/.test(text)) return Amenities2;
+  if (/charg|usb/.test(text)) return Amenities3;
+  if (/blanket|linen/.test(text)) return Amenities4;
+
+  return null;
 };
 
-type AmenityOption = {
-  id: string;
-  label: string;
-  Icon: React.ComponentType<{ width?: number | string; height?: number | string }>;
-};
+const getInitials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
 
-type OperatorOption = {
-  id: string;
-  title: string;
-  buses: string;
-  Image: React.ComponentType<{ width?: number | string; height?: number | string }>;
-};
-
-type PointOption = {
-  id: string;
-  title: string;
-  subtitle: string;
-  count: string;
-};
-
-const filterCategories: FilterCategory[] = [
-  { id: "bus-type", label: "Bus Type" },
-  { id: "departure-time", label: "Departure time" },
-  { id: "amenities", label: "Amenities" },
-  { id: "bus-operator", label: "Bus Operator" },
-  { id: "boarding-points", label: "Boarding Points" },
-  { id: "dropping-points", label: "Dropping Points" },
-];
-
-const busTypeOptions: FilterOption[] = [
-  { id: "volvo", label: "Volvo buses", available: "37 Available", Icon: FilterIcon1 },
-  { id: "ac", label: "AC", available: "30 Available", Icon: FilterIcon2 },
-  { id: "non-ac", label: "NON AC", available: "8 Available", Icon: FilterIcon3 },
-];
-
-const seatTypeOptions: FilterOption[] = [
-  { id: "seater", label: "SEATER", available: "5 Available", Icon: FilterIcon4 },
-  { id: "sleeper", label: "SLEEPER", available: "37 Available", Icon: FilterIcon5 },
-];
-
-const departureOptions: TimeOption[] = [
-  { id: "before-6", title: "Before 6 AM", subtitle: "Early morning", count: "12", Icon: TimeIcon1 },
-  { id: "6-12", title: "6 AM -12\nPM", subtitle: "Morning", count: "24", Icon: TimeIcon1 },
-  { id: "12-6", title: "12 PM - 6\nPM", subtitle: "Afternoon", count: "18", Icon: TimeIcon2 },
-  { id: "after-6", title: "After 6 PM", subtitle: "Evening/night", count: "18", Icon: TimeIcon3 },
-];
-
-const amenitiesOptions: AmenityOption[] = [
-  { id: "wifi", label: "WiFi", Icon: Amenities1 },
-  { id: "water", label: "Water\nBottle", Icon: Amenities2 },
-  { id: "charging", label: "Charging\nPt.", Icon: Amenities3 },
-  { id: "blanket", label: "Blanket", Icon: Amenities4 },
-];
-
-const operatorOptions: OperatorOption[] = [
-  { id: "greenline", title: "Greenline Express", buses: "24 buses available", Image: Busoperatorimg1 },
-  { id: "blue-diamond", title: "Blue Diamond", buses: "12 buses available", Image: Busoperatorimg2 },
-  { id: "royal-heritage", title: "Royal Heritage", buses: "8 buses available", Image: Busoperatorimg3 },
-];
-
-const boardingPopular: PointOption[] = [
-  { id: "boarding-majestic", title: "Majestic", subtitle: "Opposite KSR Railway\nStation", count: "24" },
-  { id: "boarding-indiranagar", title: "Indiranagar", subtitle: "Near CMH Hospital Road", count: "18" },
-  { id: "boarding-electronic", title: "Electronic City", subtitle: "Toll Gate No 1", count: "15" },
-  { id: "boarding-marathahalli", title: "Marathahalli", subtitle: "Near Bridge Service Road", count: "32" },
-  { id: "boarding-hebbal", title: "Hebbal", subtitle: "Below Hebbal Flyover", count: "9" },
-];
-
-const boardingOther: PointOption[] = [
-  { id: "boarding-silk-board", title: "Silk Board", subtitle: "", count: "12" },
-  { id: "boarding-koramangala", title: "Koramangala", subtitle: "", count: "7" },
-];
-
-const droppingPopular: PointOption[] = [
-  { id: "dropping-majestic", title: "Majestic", subtitle: "Opposite KSR Railway\nStation", count: "24" },
-  { id: "dropping-indiranagar", title: "Indiranagar", subtitle: "Near CMH Hospital Road", count: "18" },
-  { id: "dropping-electronic", title: "Electronic City", subtitle: "Toll Gate No 1", count: "15" },
-  { id: "dropping-marathahalli", title: "Marathahalli", subtitle: "Near Bridge Service Road", count: "32" },
-  { id: "dropping-hebbal", title: "Hebbal", subtitle: "Below Hebbal Flyover", count: "9" },
-];
-
-const droppingOther: PointOption[] = [
-  { id: "dropping-silk-board", title: "Silk Board", subtitle: "", count: "12" },
-  { id: "dropping-koramangala", title: "Koramangala", subtitle: "", count: "7" },
-];
+const formatBusCount = (count: number) =>
+  `${count} ${count === 1 ? "bus" : "buses"} available`;
 
 function FilterCheckbox({ selected }: { selected: boolean }) {
+  const { styles, palette } = useStyles();
   return (
     <View style={[styles.checkbox, selected ? styles.checkboxSelected : null]}>
-      {selected ? <MaterialCommunityIcons name="check" size={13} color="#FFFFFF" /> : null}
+      {selected ? <MaterialCommunityIcons name="check" size={13} color={palette.onAction} /> : null}
     </View>
   );
 }
@@ -157,21 +99,22 @@ function FilterOptionRow({
   selected,
   onPress,
 }: {
-  item: FilterOption;
+  item: BusListingFacetOption;
   selected: boolean;
   onPress: () => void;
 }) {
-  const Icon = item.Icon;
+  const { styles } = useStyles();
+  const Icon = OPTION_ICONS[item.id];
 
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={styles.optionRow}>
       <View style={styles.optionInfoRow}>
         <View style={styles.optionIconWrap}>
-          <Icon width={16} height={16} />
+          {Icon ? <Icon width={16} height={16} /> : null}
         </View>
         <View style={styles.optionTextWrap}>
           <Text style={styles.optionLabel}>{item.label}</Text>
-          <Text style={styles.optionAvailability}>{item.available}</Text>
+          <Text style={styles.optionAvailability}>{item.count} Available</Text>
         </View>
       </View>
       <FilterCheckbox selected={selected} />
@@ -180,13 +123,55 @@ function FilterOptionRow({
 }
 
 function SectionHeader({ title }: { title: string }) {
+  const { styles } = useStyles();
   return <Text style={styles.sectionTitle}>{title}</Text>;
 }
 
 export default function AllFilterScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<ModuleStackParamList>>();
-  const [selectedCategory, setSelectedCategory] = React.useState<FilterCategoryId>("bus-type");
-  const [selectedOptions, setSelectedOptions] = React.useState<string[]>([]);
+  const { styles, palette } = useStyles();
+  const { t: translateUi } = useTranslation('common');
+  const navigation = useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
+  const route = useRoute<RouteProp<BusBookingStackParamList, "AllFilterScreen">>();
+  const facets: BusListingFacets = route.params.facets;
+
+  // A category is only listed when this search has something to filter by.
+  const filterCategories = React.useMemo(
+    () =>
+      (
+        [
+          {
+            id: "bus-type",
+            label: "Bus Type",
+            visible: facets.busTypes.length + facets.seatTypes.length > 0,
+          },
+          {
+            id: "departure-time",
+            label: "Departure time",
+            visible: facets.departureTimes.length > 0,
+          },
+          { id: "amenities", label: "Amenities", visible: facets.amenities.length > 0 },
+          { id: "bus-operator", label: "Bus Operator", visible: facets.operators.length > 0 },
+          {
+            id: "boarding-points",
+            label: "Boarding Points",
+            visible: facets.boardingPoints.length > 0,
+          },
+          {
+            id: "dropping-points",
+            label: "Dropping Points",
+            visible: facets.droppingPoints.length > 0,
+          },
+        ] as Array<{ id: FilterCategoryId; label: string; visible: boolean }>
+      ).filter((category) => category.visible),
+    [facets]
+  );
+
+  const [selectedCategory, setSelectedCategory] = React.useState<FilterCategoryId | null>(
+    () => filterCategories[0]?.id ?? null
+  );
+  const [selectedOptions, setSelectedOptions] = React.useState<string[]>(
+    () => route.params?.selectedOptions || []
+  );
   const [operatorSearch, setOperatorSearch] = React.useState("");
   const [boardingSearch, setBoardingSearch] = React.useState("");
   const [droppingSearch, setDroppingSearch] = React.useState("");
@@ -206,23 +191,30 @@ export default function AllFilterScreen() {
     setDroppingSearch("");
   }, []);
 
-  const filterPointOptions = React.useCallback((items: PointOption[], query: string) => {
-    const normalizedQuery = query.trim().toLowerCase();
+  const handleApply = React.useCallback(() => {
+    navigation.navigate("BusListingScreen", {
+      selectedFilters: selectedOptions,
+    } as any);
+  }, [navigation, selectedOptions]);
 
-    if (!normalizedQuery) {
-      return items;
-    }
+  const filterByQuery = React.useCallback(
+    (items: BusListingFacetOption[], query: string) => {
+      const normalizedQuery = query.trim().toLowerCase();
 
-    return items.filter((item) =>
-      `${item.title} ${item.subtitle}`.toLowerCase().includes(normalizedQuery)
-    );
-  }, []);
+      if (!normalizedQuery) {
+        return items;
+      }
+
+      return items.filter((item) => item.label.toLowerCase().includes(normalizedQuery));
+    },
+    []
+  );
 
   const renderDepartureTime = () => (
     <View>
-      {departureOptions.map((item) => {
+      {facets.departureTimes.map((item) => {
         const selected = selectedOptions.includes(item.id);
-        const Icon = item.Icon;
+        const Icon = OPTION_ICONS[item.id];
 
         return (
           <TouchableOpacity
@@ -232,12 +224,12 @@ export default function AllFilterScreen() {
             style={[styles.timeCard, selected ? styles.timeCardSelected : null]}
           >
             <View style={[styles.timeIconCircle, selected ? styles.timeIconCircleSelected : null]}>
-              <Icon width={18} height={18} />
+              {Icon ? <Icon width={18} height={18} /> : null}
             </View>
 
             <View style={styles.timeTextWrap}>
-              <Text style={styles.timeTitle}>{item.title}</Text>
-              <Text style={styles.timeSubtitle}>{item.subtitle}</Text>
+              <Text style={styles.timeTitle}>{item.label}</Text>
+              <Text style={styles.timeSubtitle}>{DEPARTURE_SUBTITLES[item.id]}</Text>
             </View>
 
             <Text style={styles.timeCount}>{item.count}</Text>
@@ -262,9 +254,9 @@ export default function AllFilterScreen() {
       </View>
 
       <View style={styles.amenitiesGrid}>
-        {amenitiesOptions.map((item) => {
+        {facets.amenities.map((item) => {
           const selected = selectedOptions.includes(item.id);
-          const Icon = item.Icon;
+          const Icon = getAmenityIcon(item.label);
 
           return (
             <TouchableOpacity
@@ -277,7 +269,11 @@ export default function AllFilterScreen() {
                 <FilterCheckbox selected={selected} />
               </View>
 
-              <Icon width={38} height={38} />
+              {Icon ? (
+                <Icon width={38} height={38} />
+              ) : (
+                <MaterialCommunityIcons name="check-decagram-outline" size={34} color={palette.action} />
+              )}
 
               <Text style={styles.amenityLabel}>{item.label}</Text>
             </TouchableOpacity>
@@ -288,22 +284,20 @@ export default function AllFilterScreen() {
   );
 
   const renderOperators = () => {
-    const filteredOperators = operatorOptions.filter((item) =>
-      item.title.toLowerCase().includes(operatorSearch.trim().toLowerCase())
-    );
+    const filteredOperators = filterByQuery(facets.operators, operatorSearch);
 
     return (
       <View>
       <View style={styles.operatorsHeader}>
-        <Text style={styles.operatorsTitle}>Top Bus{"\n"}Operators</Text>
+        <Text style={styles.operatorsTitle}>Bus{"\n"}Operators</Text>
 
         <View style={styles.searchPill}>
-          <MaterialCommunityIcons name="magnify" size={16} color="#8A848A" />
+          <MaterialCommunityIcons name="magnify" size={16} color={palette.secondary} />
           <TextInput
             value={operatorSearch}
             onChangeText={setOperatorSearch}
-            placeholder="Search"
-            placeholderTextColor="#7F7D83"
+            placeholder={translateUi('common:search')}
+            placeholderTextColor={palette.secondary}
             style={styles.searchPillInput}
           />
         </View>
@@ -311,7 +305,6 @@ export default function AllFilterScreen() {
 
       {filteredOperators.map((item) => {
         const selected = selectedOptions.includes(item.id);
-        const OperatorImage = item.Image;
 
         return (
           <TouchableOpacity
@@ -320,13 +313,13 @@ export default function AllFilterScreen() {
             onPress={() => handleOptionPress(item.id)}
             style={styles.operatorRow}
           >
-            <View style={styles.operatorLogoCard}>
-              <OperatorImage width="100%" height="100%" />
+            <View style={[styles.operatorLogoCard, styles.operatorInitialsCard]}>
+              <Text style={styles.operatorInitials}>{getInitials(item.label)}</Text>
             </View>
 
             <View style={styles.operatorTextWrap}>
-              <Text style={styles.operatorTitle}>{item.title}</Text>
-              <Text style={styles.operatorSubtitle}>{item.buses}</Text>
+              <Text style={styles.operatorTitle}>{item.label}</Text>
+              <Text style={styles.operatorSubtitle}>{formatBusCount(item.count)}</Text>
             </View>
 
             <FilterCheckbox selected={selected} />
@@ -339,29 +332,26 @@ export default function AllFilterScreen() {
 
   const renderLocationList = (
     placeholder: string,
-    popular: PointOption[],
-    other: PointOption[],
+    points: BusListingFacetOption[],
     searchValue: string,
     onChangeSearch: (value: string) => void
   ) => {
-    const filteredPopular = filterPointOptions(popular, searchValue);
-    const filteredOther = filterPointOptions(other, searchValue);
+    const filteredPoints = filterByQuery(points, searchValue);
 
     return (
       <View>
       <View style={styles.searchInputWrap}>
-        <MaterialCommunityIcons name="magnify" size={18} color="#8F797A" />
+        <MaterialCommunityIcons name="magnify" size={18} color={palette.secondary} />
         <TextInput
           value={searchValue}
           onChangeText={onChangeSearch}
           placeholder={placeholder}
-          placeholderTextColor="#C8B7BA"
+          placeholderTextColor={palette.muted}
           style={styles.searchInput}
         />
       </View>
 
-      <Text style={styles.listSectionLabel}>Popular points</Text>
-      {filteredPopular.map((item) => {
+      {filteredPoints.map((item) => {
         const selected = selectedOptions.includes(item.id);
 
         return (
@@ -372,28 +362,9 @@ export default function AllFilterScreen() {
             style={[styles.locationRow, selected ? styles.locationRowSelected : null]}
           >
             <View style={styles.locationTextWrap}>
-              <Text style={styles.locationTitle}>{item.title}</Text>
-              {item.subtitle ? <Text style={styles.locationSubtitle}>{item.subtitle}</Text> : null}
+              <Text style={styles.locationTitle}>{item.label}</Text>
             </View>
 
-            <Text style={styles.locationCount}>{item.count}</Text>
-            <FilterCheckbox selected={selected} />
-          </TouchableOpacity>
-        );
-      })}
-
-      <Text style={[styles.listSectionLabel, styles.otherLocationsLabel]}>Other Locations</Text>
-      {filteredOther.map((item) => {
-        const selected = selectedOptions.includes(item.id);
-
-        return (
-          <TouchableOpacity
-            key={item.id}
-            activeOpacity={0.85}
-            onPress={() => handleOptionPress(item.id)}
-            style={styles.otherLocationRow}
-          >
-            <Text style={styles.otherLocationTitle}>{item.title}</Text>
             <Text style={styles.locationCount}>{item.count}</Text>
             <FilterCheckbox selected={selected} />
           </TouchableOpacity>
@@ -407,8 +378,8 @@ export default function AllFilterScreen() {
     if (selectedCategory === "bus-type") {
       return (
         <View>
-          <SectionHeader title="BUS TYPE" />
-          {busTypeOptions.map((item) => (
+          {facets.busTypes.length > 0 ? <SectionHeader title="BUS TYPE" /> : null}
+          {facets.busTypes.map((item) => (
             <FilterOptionRow
               key={item.id}
               item={item}
@@ -417,8 +388,17 @@ export default function AllFilterScreen() {
             />
           ))}
 
-          <Text style={[styles.sectionTitle, styles.sectionTitleWithGap]}>SEAT TYPE</Text>
-          {seatTypeOptions.map((item) => (
+          {facets.seatTypes.length > 0 ? (
+            <Text
+              style={[
+                styles.sectionTitle,
+                facets.busTypes.length > 0 ? styles.sectionTitleWithGap : null,
+              ]}
+            >
+              SEAT TYPE
+            </Text>
+          ) : null}
+          {facets.seatTypes.map((item) => (
             <FilterOptionRow
               key={item.id}
               item={item}
@@ -445,19 +425,25 @@ export default function AllFilterScreen() {
     if (selectedCategory === "boarding-points") {
       return renderLocationList(
         "Search boarding points...",
-        boardingPopular,
-        boardingOther,
+        facets.boardingPoints,
         boardingSearch,
         setBoardingSearch
       );
     }
 
-    return renderLocationList(
-      "Search dropping points...",
-      droppingPopular,
-      droppingOther,
-      droppingSearch,
-      setDroppingSearch
+    if (selectedCategory === "dropping-points") {
+      return renderLocationList(
+        "Search dropping points...",
+        facets.droppingPoints,
+        droppingSearch,
+        setDroppingSearch
+      );
+    }
+
+    return (
+      <Text style={styles.optionAvailability}>
+        There are no buses to filter for this search.
+      </Text>
     );
   };
 
@@ -469,19 +455,12 @@ export default function AllFilterScreen() {
           onPress={() => navigation.goBack()}
           style={styles.backButton}
         >
-          <MaterialCommunityIcons name="chevron-left" size={28} color="#7A747D" />
+          <MaterialCommunityIcons name="chevron-left" size={28} color={palette.secondary} />
         </TouchableOpacity>
 
         <Text style={styles.headerTitle}>Filter buses</Text>
 
-        <View style={styles.headerActions}>
-          <TouchableOpacity activeOpacity={0.85} style={styles.alertButton}>
-            <MaterialCommunityIcons name="bell-outline" size={20} color="#D7192D" />
-          </TouchableOpacity>
-          <View style={styles.profileButton}>
-            <MaterialCommunityIcons name="account" size={14} color="#FFFFFF" />
-          </View>
-        </View>
+        <View style={styles.headerActions} />
       </View>
 
       <View style={styles.divider} />
@@ -528,33 +507,28 @@ export default function AllFilterScreen() {
           <Text style={styles.clearButtonText}>Clear all</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity activeOpacity={0.9} style={styles.applyButtonWrap}>
-          <LinearGradient
-            colors={["#D7192D", "#B81525"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.applyButton}
-          >
+        <TouchableOpacity activeOpacity={0.9} onPress={handleApply} style={styles.applyButtonWrap}>
+          <View style={styles.applyButton}>
             <Text style={styles.applyButtonText}>View buses</Text>
-            <MaterialCommunityIcons name="chevron-right" size={18} color="#FFFFFF" />
-          </LinearGradient>
+            <MaterialCommunityIcons name="chevron-right" size={18} color={palette.onAction} />
+          </View>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   header: {
     height: 64,
     paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   backButton: {
     width: 40,
@@ -565,8 +539,8 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     flex: 1,
-    color: "#302B31",
-    fontSize: 17,
+    color: palette.ink,
+    fontSize: 16,
     fontWeight: "700",
   },
   headerActions: {
@@ -584,34 +558,34 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 20,
-    backgroundColor: "#5F7280",
+    backgroundColor: palette.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
   divider: {
     height: 1,
-    backgroundColor: "#E9E6E2",
+    backgroundColor: palette.line,
   },
   body: {
     flex: 1,
     flexDirection: "row",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   sidebar: {
     width: 138,
-    backgroundColor: "#F4F4F4",
+    backgroundColor: palette.soft,
     borderRightWidth: 1,
-    borderRightColor: "#EEE9E4",
+    borderRightColor: palette.line,
   },
   sidebarTitle: {
-    color: "#1F1B21",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "700",
     paddingLeft: 20,
     paddingRight: 10,
     paddingTop: 16,
     paddingBottom: 16,
-    backgroundColor: "#F1F1F1",
+    backgroundColor: palette.soft,
   },
   sidebarItem: {
     height: 80,
@@ -619,11 +593,11 @@ const styles = StyleSheet.create({
     paddingLeft: 20,
     paddingRight: 10,
     borderTopWidth: 1,
-    borderTopColor: "#E9E3DE",
-    backgroundColor: "#F7F7F7",
+    borderTopColor: palette.line,
+    backgroundColor: palette.soft,
   },
   sidebarItemSelected: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   sidebarIndicator: {
     position: "absolute",
@@ -631,23 +605,23 @@ const styles = StyleSheet.create({
     top: 6,
     bottom: 6,
     width: 5,
-    backgroundColor: "#D7192D",
+    backgroundColor: palette.actionFill,
   },
   sidebarItemText: {
-    color: "#554C52",
+    color: palette.secondary,
     fontSize: 14.5,
     fontWeight: "600",
     lineHeight: 19,
   },
   sidebarItemTextSelected: {
-    color: "#D7192D",
+    color: palette.action,
     fontSize: 14.5,
     fontWeight: "600",
     lineHeight: 19,
   },
   contentPane: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   contentPaneInner: {
     paddingLeft: 20,
@@ -656,7 +630,7 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   sectionTitle: {
-    color: "#2A252B",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "600",
     letterSpacing: 0.9,
@@ -687,13 +661,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   optionLabel: {
-    color: "#171319",
+    color: palette.ink,
     fontSize: 14.5,
     fontWeight: "600",
   },
   optionAvailability: {
     marginTop: 1,
-    color: "#8D878E",
+    color: palette.secondary,
     fontSize: 14.5,
     fontWeight: "600",
   },
@@ -702,21 +676,21 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: "#CDA5AA",
+    borderColor: palette.muted,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   checkboxSelected: {
-    backgroundColor: "#D7192D",
-    borderColor: "#D7192D",
+    backgroundColor: palette.actionFill,
+    borderColor: palette.action,
   },
   timeCard: {
     minHeight: 80,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: "#F3DED8",
-    backgroundColor: "#FFFDFB",
+    borderColor: palette.line,
+    backgroundColor: palette.canvas,
     paddingHorizontal: 12,
     paddingVertical: 12,
     marginBottom: 12,
@@ -724,38 +698,38 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   timeCardSelected: {
-    backgroundColor: "#FFF7F7",
-    borderColor: "#F0B0B6",
+    backgroundColor: palette.soft,
+    borderColor: palette.line,
   },
   timeIconCircle: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#F5F0EE",
+    backgroundColor: palette.soft,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 11,
   },
   timeIconCircleSelected: {
-    backgroundColor: "#FDEBEC",
+    backgroundColor: palette.soft,
   },
   timeTextWrap: {
     flex: 1,
     paddingRight: 6,
   },
   timeTitle: {
-    color: "#262128",
+    color: palette.ink,
     fontSize: 12,
     fontWeight: "500",
     lineHeight: 16,
   },
   timeSubtitle: {
-    color: "#918488",
-    fontSize: 11,
+    color: palette.secondary,
+    fontSize: 12,
     marginTop: 2,
   },
   timeCount: {
-    color: "#6E676A",
+    color: palette.secondary,
     fontSize: 12,
     marginRight: 10,
   },
@@ -772,7 +746,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   amenitiesTitle: {
-    color: "#262128",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "500",
     lineHeight: 18,
@@ -781,10 +755,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 13,
-    backgroundColor: "#F3EFEE",
+    backgroundColor: palette.soft,
   },
   multiSelectText: {
-    color: "#81787E",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -798,8 +772,8 @@ const styles = StyleSheet.create({
     minHeight: 115,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#F1DDD8",
-    backgroundColor: "#FFFFFF",
+    borderColor: palette.line,
+    backgroundColor: palette.surface,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 8,
@@ -807,8 +781,8 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   amenityCardSelected: {
-    backgroundColor: "#FFF7F7",
-    borderColor: "#F0B0B6",
+    backgroundColor: palette.soft,
+    borderColor: palette.line,
   },
   amenityCheckboxWrap: {
     position: "absolute",
@@ -816,7 +790,7 @@ const styles = StyleSheet.create({
     right: 9,
   },
   amenityLabel: {
-    color: "#231F25",
+    color: palette.ink,
     fontSize: 12,
     fontWeight: "500",
     textAlign: "center",
@@ -831,7 +805,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   operatorsTitle: {
-    color: "#262128",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "500",
     lineHeight: 18,
@@ -840,7 +814,7 @@ const styles = StyleSheet.create({
     height: 40,
     minWidth: 118,
     borderRadius: 15,
-    backgroundColor: "#F3F3F5",
+    backgroundColor: palette.soft,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -849,7 +823,7 @@ const styles = StyleSheet.create({
   },
   searchPillInput: {
     flex: 1,
-    color: "#7F7D83",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
     paddingVertical: 0,
@@ -867,28 +841,38 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginRight: 12,
     borderWidth: 1,
-    borderColor: "#E9E8EE",
+    borderColor: palette.line,
     overflow: "hidden",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
+  },
+  operatorInitialsCard: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: palette.soft,
+  },
+  operatorInitials: {
+    color: palette.action,
+    fontSize: 15,
+    fontWeight: "700",
   },
   operatorTextWrap: {
     flex: 1,
     paddingRight: 10,
   },
   operatorTitle: {
-    color: "#221E24",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "500",
   },
   operatorSubtitle: {
-    color: "#8A7F83",
+    color: palette.secondary,
     fontSize: 13,
     marginTop: 2,
   },
   searchInputWrap: {
     height: 48,
     borderRadius: 10,
-    backgroundColor: "#F5F2F2",
+    backgroundColor: palette.soft,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 12,
@@ -896,14 +880,14 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    color: "#857A7E",
+    color: palette.secondary,
     fontSize: 15,
     paddingVertical: 0,
     marginLeft: 8,
   },
   listSectionLabel: {
-    color: "#A48386",
-    fontSize: 16,
+    color: palette.secondary,
+    fontSize: 15,
     fontWeight: "700",
     marginBottom: 10,
   },
@@ -917,25 +901,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   locationRowSelected: {
-    backgroundColor: "#FDEDED",
+    backgroundColor: palette.soft,
   },
   locationTextWrap: {
     flex: 1,
     paddingRight: 8,
   },
   locationTitle: {
-    color: "#231E23",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "500",
   },
   locationSubtitle: {
-    color: "#82777B",
+    color: palette.secondary,
     fontSize: 13,
     marginTop: 2,
     lineHeight: 14,
   },
   locationCount: {
-    color: "#7E6D70",
+    color: palette.secondary,
     fontSize: 12,
     marginRight: 10,
   },
@@ -951,7 +935,7 @@ const styles = StyleSheet.create({
   },
   otherLocationTitle: {
     flex: 1,
-    color: "#231E23",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "500",
   },
@@ -961,23 +945,23 @@ const styles = StyleSheet.create({
     paddingBottom: 29,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderTopWidth: 1,
-    borderTopColor: "#ECE8E3",
+    borderTopColor: palette.line,
   },
   clearButton: {
     flex: 1,
     height: 44,
     borderRadius: 22,
     borderWidth: 1.3,
-    borderColor: "#1E1A20",
-    backgroundColor: "#FFFFFF",
+    borderColor: palette.ink,
+    backgroundColor: palette.surface,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 8,
   },
   clearButtonText: {
-    color: "#1E1A20",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "600",
   },
@@ -985,16 +969,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   applyButton: {
+    backgroundColor: palette.actionFill,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 28,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 1,
   },
   applyButtonText: {
-    color: "#FFFFFF",
+    color: palette.onAction,
     fontSize: 15,
     fontWeight: "600",
   },
-});
+}));

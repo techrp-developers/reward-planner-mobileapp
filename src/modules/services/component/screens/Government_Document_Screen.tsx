@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   FlatList,
@@ -11,7 +11,6 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import Banner from '../constant/Banner';
 import CategoryCard from '../constant/CategoryCard';
 import NeedHelpBanner from '../government/NeedHelpBanner';
 import SkeletonBox from '../constant/SkeletonBox';
@@ -21,8 +20,28 @@ import { getServiceImageUrl } from '../../utils/serviceImage';
 import { useCategoryServices } from '../../hooks/useCategoryServices';
 import { getCachedService, prefetchServiceDetails } from '../../utils/serviceCache';
 import type { CategoryServiceItem } from '../../services/categoryServices';
-import CartHead from '../constant/navbar/CartHead';
+import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
+import HeaderCartButton from '../common/HeaderCartButton';
+import ServiceSearchBar from '../common/ServiceSearchBar';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { formatInr } from '../../utils/formatInr';
+import { normalizeText } from '../../utils/serviceDetailsContent';
+import { TAB_BAR_HEIGHT } from '../../../../bottombar/BottomTabs';
+import {
+  SERVICE_SPACE,
+  ServiceThemeProvider,
+  useCategoryTheme,
+  type CategoryDescriptor,
+} from '../../theme/serviceTheme';
+
+/** The contextual search appears once a category has enough services to need it. */
+const SEARCH_MIN_SERVICES = 4;
+
+const formatDays = (days: unknown) => {
+  const n = Number(days);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return n === 1 ? '1 Day' : `${n} Days`;
+};
 
 type RouteProps = RouteProp<
   HomeStackParamList,
@@ -31,6 +50,7 @@ type RouteProps = RouteProp<
 
 function GovernmentDocumentSkeleton() {
   const servicesTheme = useServicesTheme();
+  const theme = useCategoryTheme();
   const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -52,38 +72,25 @@ function GovernmentDocumentSkeleton() {
     return () => anim.stop();
   }, [pulse]);
 
+  // Same footprint as the real cards, so nothing jumps when they arrive.
   return (
     <View>
-      {[1, 2, 3].map(index => (
+      {[1, 2, 3, 4].map(index => (
         <View
           key={'gov-skeleton-' + index}
           style={[
             styles.skeletonCard,
             {
               backgroundColor: servicesTheme.colors.surface,
-              borderColor: servicesTheme.colors.border,
+              borderColor: servicesTheme.isDark ? servicesTheme.colors.border : theme.border,
             },
           ]}
         >
-          <SkeletonBox
-            pulse={pulse}
-            width={112}
-            height={112}
-            borderRadius={12}
-            style={styles.skeletonImage}
-          />
-
+          <SkeletonBox pulse={pulse} width={72} height={72} borderRadius={12} style={styles.skeletonImage} />
           <View style={styles.skeletonContent}>
-            <SkeletonBox pulse={pulse} width="72%" height={18} style={styles.skeletonTitle} />
-            <SkeletonBox pulse={pulse} width="92%" height={14} style={styles.skeletonLine} />
-            <SkeletonBox pulse={pulse} width="70%" height={14} style={styles.skeletonLine} />
-
-            <View style={styles.skeletonMetaRow}>
-              <SkeletonBox pulse={pulse} width={90} height={14} />
-              <SkeletonBox pulse={pulse} width={76} height={14} />
-            </View>
-
-            <SkeletonBox pulse={pulse} width="100%" height={40} borderRadius={10} style={styles.skeletonButton} />
+            <SkeletonBox pulse={pulse} width="70%" height={15} />
+            <SkeletonBox pulse={pulse} width="92%" height={12} style={styles.skeletonLine} />
+            <SkeletonBox pulse={pulse} width="45%" height={14} style={styles.skeletonLine} />
           </View>
         </View>
       ))}
@@ -92,35 +99,43 @@ function GovernmentDocumentSkeleton() {
 }
 
 export default function Government_Document_Screen() {
-  const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
-  const servicesTheme = useServicesTheme();
   const route = useRoute<RouteProps>();
   const categoryId = Number(route?.params?.categoryId || 0);
-  const hasNavigatedRef = useRef(false);
-  const effectRunsRef = useRef(0);
+  const state = useCategoryServices(categoryId);
+  const name = state.category?.name || route?.params?.title || state.directTitle || null;
+  const descriptor = useMemo<CategoryDescriptor>(
+    () => ({ name, slug: state.category?.slug ?? null, color: state.category?.color ?? null }),
+    [name, state.category?.color, state.category?.slug],
+  );
 
-  const {
-    services,
-    loading,
-    error,
-    directServiceId,
-    directTitle,
-  } = useCategoryServices(categoryId);
+  return (
+    <ServiceThemeProvider category={descriptor}>
+      <CategoryScreenBody categoryId={categoryId} title={name || 'Services'} state={state} />
+    </ServiceThemeProvider>
+  );
+}
+
+function CategoryScreenBody({
+  categoryId,
+  title,
+  state,
+}: {
+  categoryId: number;
+  title: string;
+  state: ReturnType<typeof useCategoryServices>;
+}) {
+  const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
+  const servicesTheme = useServicesTheme();
+  const theme = useCategoryTheme();
+  const pageBackground = servicesTheme.isDark ? servicesTheme.colors.background : theme.backgroundAlt;
+  const hasNavigatedRef = useRef(false);
+  const [query, setQuery] = useState('');
+
+  const { services, loading, error, directServiceId, directTitle, category } = state;
 
   useEffect(() => {
-    effectRunsRef.current += 1;
-    __DEV__ && console.log(
-      '[Government_Document_Screen] direct nav effect run #',
-      effectRunsRef.current,
-      '| directServiceId:',
-      directServiceId,
-    );
-
     if (!directServiceId || directServiceId <= 0) return;
-    if (hasNavigatedRef.current) {
-      __DEV__ && console.log('[Government_Document_Screen] navigation skipped (already navigated once).');
-      return;
-    }
+    if (hasNavigatedRef.current) return;
 
     hasNavigatedRef.current = true;
 
@@ -139,15 +154,14 @@ export default function Government_Document_Screen() {
       serviceData: cached,
     });
 
-    prefetchServiceDetails(directServiceId).then((prefetched) => {
-      __DEV__ && console.log(
-        '[Government_Document_Screen] prefetch finished for',
-        directServiceId,
-        '| hasData:',
-        !!prefetched,
-      );
-    });
+    prefetchServiceDetails(directServiceId).catch(() => undefined);
   }, [categoryId, directServiceId, directTitle, navigation]);
+
+  const filtered = useMemo(() => {
+    const needle = normalizeText(query);
+    if (!needle) return services;
+    return services.filter(item => normalizeText(`${item.name} ${item.description}`).includes(needle));
+  }, [query, services]);
 
   const keyExtractor = useCallback((item: CategoryServiceItem, index: number) => {
     const id = Number(item?.id || 0);
@@ -162,16 +176,52 @@ export default function Government_Document_Screen() {
           title={item.name}
           description={item.description}
           image={getServiceImageUrl(item.service_image, 'small')}
-          priceText={`₹${item.price}`}
-          days={`${item.estimated_days} Days`}
+          pricing={item.pricing}
+          enquiryOnly={item.enquiryOnly}
+          fromPrice={item.isStartingPrice}
+          variantId={item.startingVariantId}
+          priceText={formatInr(String(item.price ?? '')) ?? undefined}
+          days={formatDays(item.estimated_days)}
+          rating={item.rating}
+          reviewCount={item.review_count}
         />
       </View>
     );
   }, []);
 
+  const description = category?.description?.trim();
+  const showDescription = description && description !== title;
+  const showSearch = services.length >= SEARCH_MIN_SERVICES;
+  const header = (
+    <ScreenHeader
+      title={title}
+      onBackPress={() => navigation.goBack()}
+      rightAction={<HeaderCartButton onPress={() => navigation.navigate('CartScreen')} />}
+      compact
+    >
+      {showDescription || showSearch ? (
+        <View style={styles.headerExtras}>
+          {showDescription ? (
+            <Text style={[styles.introText, { color: servicesTheme.colors.muted }]} numberOfLines={2}>
+              {description}
+            </Text>
+          ) : null}
+          {showSearch ? (
+            <ServiceSearchBar
+              value={query}
+              onChangeText={setQuery}
+              placeholder={`Search in ${title}`}
+              style={{ borderRadius: 24, backgroundColor: servicesTheme.colors.surfaceAlt }}
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </ScreenHeader>
+  );
+
   if (!Number.isFinite(categoryId) || categoryId <= 0) {
     return (
-      <View style={[styles.root, { backgroundColor: servicesTheme.colors.background }]}>
+      <View style={[styles.root, { backgroundColor: pageBackground }]}>
         <View style={styles.centeredState}>
           <Text style={[styles.stateText, { color: servicesTheme.colors.muted }]}>Unable to open this category.</Text>
         </View>
@@ -180,16 +230,14 @@ export default function Government_Document_Screen() {
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: servicesTheme.colors.background }]}>
-      <CartHead />
+    <View style={[styles.root, { backgroundColor: pageBackground }]}>
+      {header}
 
       {loading ? (
         <View style={styles.scrollContent}>
-          <Banner />
           <View style={styles.categoryContainer}>
             <GovernmentDocumentSkeleton />
           </View>
-          <NeedHelpBanner />
         </View>
       ) : error ? (
         <View style={styles.centeredState}>
@@ -198,25 +246,24 @@ export default function Government_Document_Screen() {
       ) : (
         <FlatList
           key={categoryId}
-          data={services}
+          data={filtered}
           renderItem={renderServiceCard}
           keyExtractor={keyExtractor}
-          initialNumToRender={5}
+          initialNumToRender={6}
           windowSize={7}
           removeClippedSubviews={true}
           maxToRenderPerBatch={8}
           updateCellsBatchingPeriod={50}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
-          ListHeaderComponent={
-            <>
-              <Banner />
-            </>
-          }
-          ListFooterComponent={<NeedHelpBanner />}
+          ListFooterComponent={<NeedHelpBanner categoryId={categoryId} categoryName={title} />}
           ListEmptyComponent={
-            <View style={styles.centeredState}>
-              <Text style={[styles.stateText, { color: servicesTheme.colors.muted }]}>No services found in this category.</Text>
+            <View style={styles.emptyState}>
+              <Text style={[styles.stateText, { color: servicesTheme.colors.muted }]}>
+                {query ? `No services match "${query.trim()}".` : 'No services found in this category.'}
+              </Text>
             </View>
           }
         />
@@ -228,17 +275,23 @@ export default function Government_Document_Screen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#FFFF',
   },
+  headerExtras: {
+    paddingHorizontal: SERVICE_SPACE.page,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  introText: { fontSize: 13, lineHeight: 19 },
   scrollContent: {
-    paddingBottom: 24,
+    paddingTop: 10,
+    // Clear the floating bottom tab bar so the help card is fully visible.
+    paddingBottom: TAB_BAR_HEIGHT + 16,
   },
   categoryContainer: {
-    marginTop: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: SERVICE_SPACE.page,
   },
   categoryItem: {
-    paddingHorizontal: 16,
+    paddingHorizontal: SERVICE_SPACE.page,
   },
   centeredState: {
     flex: 1,
@@ -246,18 +299,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 24,
   },
+  emptyState: {
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 32,
+  },
   stateText: {
     fontSize: 14,
-    color: '#6B7280',
+    textAlign: 'center',
   },
   skeletonCard: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
     borderRadius: 16,
-    padding: 12,
-    marginBottom: 12,
+    padding: 9,
+    marginBottom: SERVICE_SPACE.card,
     borderWidth: 1,
-    borderColor: '#ECECF4',
     overflow: 'hidden',
   },
   skeletonImage: {
@@ -265,22 +322,9 @@ const styles = StyleSheet.create({
   },
   skeletonContent: {
     flex: 1,
-    marginLeft: 12,
-    justifyContent: 'space-between',
-  },
-  skeletonTitle: {
-    marginTop: 4,
+    marginLeft: 10,
   },
   skeletonLine: {
     marginTop: 8,
   },
-  skeletonMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 12,
-  },
-  skeletonButton: {
-    marginTop: 14,
-  },
 });
-

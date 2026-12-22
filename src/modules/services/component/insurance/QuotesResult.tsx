@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from "react";
 import {
   View,
@@ -41,6 +42,7 @@ const QuotesResult: React.FC<Props> = ({
   insuranceType = "health",
   enquiryId,
 }) => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
   const { warning, info } = useAlert();
   const servicesTheme = useServicesTheme();
@@ -349,12 +351,12 @@ const QuotesResult: React.FC<Props> = ({
             activeOpacity={0.8}
           >
             <LinearGradient
-              colors={["#8665FF", "#6C4AB6"]}
+              colors={["#6026B5", "#6C4AB6"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={StyleSheet.absoluteFill}
             />
-            <Text style={styles.ctaButtonText}>Enquire Now</Text>
+            <Text style={styles.ctaButtonText}>{translateUi('common:enquireNow')}</Text>
             <MaterialIcons name="arrow-forward" size={16} color="#FFF" />
             
           </TouchableOpacity>
@@ -367,13 +369,13 @@ const QuotesResult: React.FC<Props> = ({
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
         <LinearGradient
-          colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F7F3FF", "#EFE7FF", "#EDE9FE"]}
+          colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.backgroundGradient}
         >
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color="#8665FF" />
+            <ActivityIndicator size="large" color="#6026B5" />
             <Text style={[styles.loadingText, { color: servicesTheme.colors.primary }]}>Fetching 22+ Live Quotes...</Text>
           </View>
         </LinearGradient>
@@ -384,7 +386,7 @@ const QuotesResult: React.FC<Props> = ({
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
       <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F7F3FF", "#EFE7FF", "#EDE9FE"]}
+        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.backgroundGradient}
@@ -577,7 +579,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: "#8665FF",
+    backgroundColor: "#6026B5",
     marginRight: 8,
   },
   featureTextRow: {
@@ -621,7 +623,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     gap: 6,
     overflow: "hidden",
-    shadowColor: "#8665FF",
+    shadowColor: "#6026B5",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 12,
@@ -661,7 +663,7 @@ const styles = StyleSheet.create({
   },
   loadingText: { 
     marginTop: 15, 
-    color: "#8665FF", 
+    color: "#6026B5",
     fontWeight: "700",
     fontSize: 14,
   },

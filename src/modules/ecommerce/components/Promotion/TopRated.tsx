@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useState } from "react";
 import {
   StyleSheet,
@@ -81,6 +82,7 @@ export const prefetchTopRatedSection = async () => {
 };
 
 function TopRated() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const pulse = useState(() => new Animated.Value(0))[0];
   const { isDark, theme } = useAppTheme();
@@ -136,7 +138,7 @@ function TopRated() {
           activeOpacity={0.85}
           onPress={handleExplore}
         >
-          <Text style={[styles.exploreText, { color: isDark ? "#FFFFFF" : "#111827" }]}>Explore More</Text>
+          <Text style={[styles.exploreText, { color: isDark ? "#FFFFFF" : "#111827" }]}>{translateUi('common:viewAll')}</Text>
           <MaterialIcons name="arrow-forward-ios" size={14} color={isDark ? "#FFFFFF" : "#111827"} />
         </TouchableOpacity>
       </View>
@@ -160,18 +162,20 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+    flexDirection: "column",
     alignItems: "center",
     paddingHorizontal: 16,
-    marginBottom: 12,
+    marginBottom: 16,
+    gap: 6,
   },
   heading: {
+    textAlign: "center",
     fontSize: 18,
     fontWeight: "700",
     color: "#111827",
   },
  exploreBtn: {
+    alignSelf: "flex-end",
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",

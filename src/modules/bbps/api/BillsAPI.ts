@@ -1,8 +1,7 @@
 import axios from "axios";
 import { getAuthHeaders, clearAuthToken } from "../../common/auth/api/AuthAPI";
 import { apiClient, NormalizedApiError } from "./apiClient";
-
-const API_BASE_URL = "https://rewardplanners.com/api/crm";
+import { API_BASE_URL } from '../../../config/apiConfig';
 
 export interface BillCategory {
   operator_category_name: string;
@@ -10,6 +9,26 @@ export interface BillCategory {
   operator_category_group: string;
   status: string;
 }
+
+export const ENABLED_BBPS_CATEGORY_NAMES = [
+  "Mobile Prepaid",
+  "Mobile Postpaid",
+  "Credit Card",
+  "Electricity",
+  "FASTag",
+] as const;
+
+const normalizeBbpsCategoryName = (value: string) =>
+  String(value || "").trim().toLowerCase().replace(/[\s_-]+/g, " ");
+
+const ENABLED_BBPS_CATEGORY_SET = new Set(
+  ENABLED_BBPS_CATEGORY_NAMES.map(normalizeBbpsCategoryName),
+);
+
+export const isEnabledBbpsCategory = (category: BillCategory) =>
+  ENABLED_BBPS_CATEGORY_SET.has(
+    normalizeBbpsCategoryName(category?.operator_category_name),
+  );
 
 export interface BillLocation {
   operator_location_name: string;
@@ -20,6 +39,8 @@ export interface BillLocation {
 export interface Operator {
   operator_id: number;
   name: string;
+  logo_url?: string | null;
+  logo_alt?: string | null;
   billFetchResponse: number;
   high_commission_channel: number;
   kyc_required: number;
@@ -29,8 +50,10 @@ export interface Operator {
 
 export const fetchBillsCategories = async (): Promise<BillCategory[]> => {
   try {
-    const res = await axios.get(`${API_BASE_URL}/v1/bills/categories`);
-    return Array.isArray(res.data?.data) ? res.data.data : [];
+    const res = await axios.get(`${API_BASE_URL}/v1/bills/categories`, { timeout: 45000 });
+    return Array.isArray(res.data?.data)
+      ? res.data.data.filter(isEnabledBbpsCategory)
+      : [];
   } catch (error: any) {
     if (__DEV__) { console.error("Fetch Categories Error:", error?.response?.data || error); }
     throw error;
@@ -39,7 +62,7 @@ export const fetchBillsCategories = async (): Promise<BillCategory[]> => {
 
 export const fetchBillLocations = async (): Promise<BillLocation[]> => {
   try {
-    const res = await axios.get(`${API_BASE_URL}/v1/bills/locations`);
+    const res = await axios.get(`${API_BASE_URL}/v1/bills/locations`, { timeout: 45000 });
     return Array.isArray(res.data?.data) ? res.data.data : [];
   } catch (error: any) {
     if (__DEV__) { console.error("Fetch Locations Error:", error?.response?.data || error); }
@@ -60,7 +83,7 @@ export const fetchOperators = async (
 ): Promise<Operator[]> => {
   try {
     const res = await axios.get(
-      `${API_BASE_URL}/v1/bills/operators?category_id=${categoryId}`
+      `${API_BASE_URL}/v1/bills/operators?category_id=${categoryId}`, { timeout: 45000 }
     );
 
     return Array.isArray(res.data?.data) ? res.data.data : [];
@@ -92,14 +115,14 @@ export const fetchOperatorDetails = async (
 ): Promise<OperatorDetails> => {
   try {
     const res = await axios.get(
-      `${API_BASE_URL}/v1/bills/operator/${operatorId}`
+      `${API_BASE_URL}/v1/bills/operator/${operatorId}`, { timeout: 45000 }
     );
 
     return {
       operator_name: res.data?.operator_name || "",
       operator_id: res.data?.operator_id || 0,
-      fetchBill: res.data?.fetchBill || 0,
-      BBPS: res.data?.BBPS || 0,
+      fetchBill: Number(res.data?.fetchBill) === 1 ? 1 : 0,
+      BBPS: Number(res.data?.BBPS) === 1 ? 1 : 0,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
     };
   } catch (error: any) {
@@ -121,6 +144,7 @@ export const fetchBill = async (
       `${API_BASE_URL}/v1/bills/fetch-bill`,
       payload,
       {
+        timeout: 75000,
         headers: {
           "Content-Type": "application/json",
           ...authHeaders,
@@ -143,7 +167,9 @@ export const fetchBill = async (
       return error.response.data;
     }
 
-    throw error?.response?.data || error?.message;
+    throw new Error(error?.code === 'ECONNABORTED'
+      ? 'Bill fetching timed out. Please try again.'
+      : error?.message || 'Could not fetch bill details.');
   }
 };
 
@@ -181,6 +207,7 @@ export const fetchRechargePlans = async (
     const res = await axios.get(
       `${API_BASE_URL}/v1/bills/recharge/plans`,
       {
+        timeout: 75000,
         params: {
           mobile,
           operator_id: operatorId,
@@ -326,16 +353,9 @@ export const verifyBillPayPayment = async (
       ? { Authorization: `Bearer ${token}` }
       : await getAuthHeaders();
 
-    const res = await axios.post(
-      `${API_BASE_URL}/v1/bill-pay/verify-payment`,
-      payload,
-      {
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeaders,
-        },
-      }
-    );
+    const res = await apiClient.post("/v1/bill-pay/verify-payment", payload, {
+      headers: { "Content-Type": "application/json", ...authHeaders },
+    });
 
     return res.data;
   } catch (error: any) {
@@ -357,10 +377,9 @@ export const checkBillTransactionStatus = async (
       ? { Authorization: `Bearer ${token}` }
       : await getAuthHeaders();
 
-    const res = await axios.get(
-      `${API_BASE_URL}/v1/bills/check-status/${transactionId}`,
-      { headers: authHeaders }
-    );
+    const res = await apiClient.get(`/v1/bills/check-status/${transactionId}`, {
+      headers: authHeaders,
+    });
 
     return res.data;
   } catch (error: any) {
@@ -371,6 +390,15 @@ export const checkBillTransactionStatus = async (
     if (__DEV__) { console.error("Check Bill Status Error:", error?.response?.data || error); }
     throw error?.response?.data || error;
   }
+};
+
+export const cancelUnpaidBillPayOrder = async (
+  transactionId: string | number,
+) => {
+  const res = await apiClient.post("/v1/bill-pay/cancel-order", {
+    transaction_id: transactionId,
+  });
+  return res.data;
 };
 
 export interface OrderHistoryItem {
@@ -421,6 +449,7 @@ export const fetchOrderHistory = async (
       : await getAuthHeaders();
 
     const res = await axios.get(`${API_BASE_URL}/v1/bills/order-history`, {
+      timeout: 20000,
       headers: authHeaders,
       params: {
         page: params.page,
@@ -534,9 +563,13 @@ export const pollTransactionStatus = (
       }
 
       onUpdate({
-        status: "FAILED",
-        message: error?.message || "Could not check transaction status.",
+        status: "PENDING",
+        message:
+          error?.message ||
+          "Transaction status is temporarily unavailable. Please try again shortly.",
       });
+      consecutiveErrors = 0;
+      timer = setTimeout(tick, Math.max(intervalMs, 15000));
     }
   };
 

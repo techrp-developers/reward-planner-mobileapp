@@ -1,8 +1,8 @@
 import { Platform } from 'react-native';
 import DeviceInfo from 'react-native-device-info';
+import api from '../auth/api/axios';
 
-const APP_SETTINGS_API =
-  'https://rewardplanners.com/api/crm/v1/settings/app-settings';
+const APP_SETTINGS_API = '/v1/settings/app-settings';
 
 const STORE_URLS = {
   android: 'https://play.google.com/store/apps/details?id=com.rewardsplanners',
@@ -12,6 +12,7 @@ const STORE_URLS = {
 export type AppVersionResult = {
   success: boolean;
   maintenance: boolean;
+  drainMode: boolean;
   updateAvailable: boolean;
   forceUpdate: boolean;
   updateUrl: string;
@@ -20,6 +21,7 @@ export type AppVersionResult = {
 const FAILED: AppVersionResult = {
   success: false,
   maintenance: false,
+  drainMode: false,
   updateAvailable: false,
   forceUpdate: false,
   updateUrl: '',
@@ -44,22 +46,18 @@ const isNewerVersion = (current: string, latest: string): boolean => {
 
 export const checkAppVersion = async (): Promise<AppVersionResult> => {
   try {
-    const response = await fetch(APP_SETTINGS_API, {
-      cache: 'no-store', // prevent stale cached response
-    });
-
-    if (!response.ok) return FAILED;
-
-    const result = await response.json();
+    const response = await api.get(APP_SETTINGS_API);
+    const result = response.data;
     if (!result?.success || !result?.data) return FAILED;
 
     const data = result.data;
 
-    // Maintenance check
-    if (data.maintenance_mode === 1) {
+    // Drain mode only blocks new transactions; it must not lock browsing.
+    if (Number(data.maintenance_mode) === 1) {
       return {
         success: true,
         maintenance: true,
+        drainMode: Number(data.drain_mode) === 1,
         updateAvailable: false,
         forceUpdate: false,
         updateUrl: '',
@@ -106,6 +104,7 @@ export const checkAppVersion = async (): Promise<AppVersionResult> => {
     return {
       success: true,
       maintenance: false,
+      drainMode: Number(data.drain_mode) === 1,
       updateAvailable,
       forceUpdate: updateAvailable && forceUpdate,
       updateUrl,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 
 export interface NetworkStatus {
@@ -29,15 +30,30 @@ export function useNetworkStatus(): NetworkStatus {
   const [status, setStatus] = useState<NetworkStatus>(OPTIMISTIC_DEFAULT);
 
   useEffect(() => {
-    // Immediately resolve the real state — updates the optimistic default
-    NetInfo.fetch().then((state) => setStatus(deriveStatus(state)));
-
-    // Subscribe to all subsequent changes
-    const unsubscribe = NetInfo.addEventListener((state) =>
-      setStatus(deriveStatus(state)),
-    );
-
-    return unsubscribe;
+    let mounted = true;
+    let revision = 0;
+    const refresh = async () => {
+      const requestRevision = ++revision;
+      try {
+        const state = await NetInfo.fetch();
+        if (mounted && requestRevision === revision) setStatus(deriveStatus(state));
+      } catch {
+        // Keep the last known state until a connectivity event or next resume.
+      }
+    };
+    void refresh();
+    const unsubscribe = NetInfo.addEventListener(state => {
+      revision += 1;
+      if (mounted) setStatus(deriveStatus(state));
+    });
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void refresh();
+    });
+    return () => {
+      mounted = false;
+      unsubscribe();
+      subscription.remove();
+    };
   }, []);
 
   return status;

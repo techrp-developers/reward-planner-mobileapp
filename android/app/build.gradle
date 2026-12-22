@@ -2,6 +2,13 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+// Firebase is enabled as soon as the project-specific Android config is added.
+// Keeping this conditional lets local builds continue before google-services.json
+// is copied from Firebase Console into android/app/.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}
+
 project.ext.react = [
     enableHermes: true
 ]
@@ -107,8 +114,8 @@ android {
         applicationId "com.rewardsplanners"
         minSdkVersion 26
         targetSdkVersion 36
-        versionCode 32
-                versionName "1.0"
+        versionCode 37
+        versionName "1.0"
     }
     signingConfigs {
         debug {
@@ -118,19 +125,24 @@ android {
             keyPassword 'android'
         }
         release {
-            storeFile file("$projectDir/release-key.keystore")
-            storePassword '123456'
-            keyAlias 'my-key-alias' 
-            keyPassword '123456'
+            storeFile = file(providers.gradleProperty("MYAPP_UPLOAD_STORE_FILE").getOrElse("release-key.keystore"))
+            storePassword = providers.environmentVariable("REWARDSPLANNERS_ANDROID_STORE_PASSWORD")
+                    .orElse(providers.gradleProperty("MYAPP_UPLOAD_STORE_PASSWORD")).orNull
+            keyAlias = providers.environmentVariable("REWARDSPLANNERS_ANDROID_KEY_ALIAS")
+                    .orElse(providers.gradleProperty("MYAPP_UPLOAD_KEY_ALIAS")).orNull
+            keyPassword = providers.environmentVariable("REWARDSPLANNERS_ANDROID_KEY_PASSWORD")
+                    .orElse(providers.gradleProperty("MYAPP_UPLOAD_KEY_PASSWORD")).orNull
         }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+            manifestPlaceholders = [usesCleartextTraffic: "true"]
         }
         release {
             debuggable false
             signingConfig signingConfigs.release
+            manifestPlaceholders = [usesCleartextTraffic: "false"]
             minifyEnabled enableProguardInReleaseBuilds
             shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
@@ -141,6 +153,7 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     // Keep Fresco add-ons aligned with the Fresco version pulled by react-android.
     implementation("com.facebook.fresco:webpsupport:3.6.0")
@@ -156,4 +169,3 @@ dependencies {
 
 }
 apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"
-apply plugin: "com.google.gms.google-services"

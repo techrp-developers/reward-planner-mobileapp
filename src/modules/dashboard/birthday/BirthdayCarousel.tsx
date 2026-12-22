@@ -7,16 +7,21 @@ import React, {
   useState,
 } from 'react';
 import {
+  Alert,
   Animated,
   Dimensions,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { rs } from '../../../utils/responsive';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import BirthdayCard from './BirthdayCard';
-import type { BirthdayEmployee } from './types';
+import BirthdayCard, { type WishStatus } from './BirthdayCard';
+import BirthdayWishModal from './BirthdayWishModal';
+import AnnouncementCard from './AnnouncementCard';
+import type { BirthdayEmployee, HighlightItem } from './types';
+import { sendBirthdayWish } from './birthdayAPI';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -36,8 +41,8 @@ const PaginationDot = memo(({
   isDark: boolean;
 }) => {
   const scaleX = useRef(new Animated.Value(active ? 1 : 0.34)).current;
-  const activeColor = '#818CF8';
-  const inactiveColor = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(49,46,129,0.18)';
+  const activeColor = isDark ? '#FFFFFF' : '#111111';
+  const inactiveColor = isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.15)';
   const dotColor = active ? activeColor : inactiveColor;
 
   useEffect(() => {
@@ -73,11 +78,16 @@ const PaginationDot = memo(({
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface Props {
-  birthdays: BirthdayEmployee[];
+  /** Mixed slides: birthdays, HR announcements, notices. */
+  items: HighlightItem[];
+  // Wishes the logged-in user received today (shown on their own card)
+  wishesReceived?: number;
+  onWishSent?: (employee: BirthdayEmployee) => void;
 }
 
-const BirthdayCarousel: React.FC<Props> = ({ birthdays }) => {
+const BirthdayCarousel: React.FC<Props> = ({ items: birthdays, wishesReceived = 0, onWishSent }) => {
   const { isDark } = useAppTheme();
+  const navigation = useNavigation<any>();
   const scrollRef     = useRef<ScrollView>(null);
   const currentIdxRef = useRef(0);
   const intervalRef   = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -86,10 +96,38 @@ const BirthdayCarousel: React.FC<Props> = ({ birthdays }) => {
 
   const [activeIndex, setActiveIndex] = useState(0);
 
+  // Wish status keyed by real employee id (shared by the loop clone)
+  const [wishStatus, setWishStatus] = useState<Record<string, WishStatus>>({});
+
+  // Employee whose wish is being composed in the modal
+  const [composeFor, setComposeFor] = useState<BirthdayEmployee | null>(null);
+
+  // Resolves true once sent; on failure the modal stays open so the message isn't lost.
+  const handleSendWish = useCallback(async (employee: BirthdayEmployee, body: string): Promise<boolean> => {
+    const key = String(employee.id);
+    setWishStatus(prev => ({ ...prev, [key]: 'sending' }));
+    try {
+      await sendBirthdayWish(employee.id, body);
+      setWishStatus(prev => ({ ...prev, [key]: 'sent' }));
+      setComposeFor(null);
+      onWishSent?.(employee);
+      return true;
+    } catch (error: any) {
+      setWishStatus(prev => ({ ...prev, [key]: 'idle' }));
+      Alert.alert(
+        'Could not send wishes',
+        error?.response?.data?.message ?? 'Please try again in a moment.',
+      );
+      return false;
+    }
+  }, [onWishSent]);
+
+  const handleOpenChat = useCallback(() => navigation.navigate('Chat'), [navigation]);
+
   // Append clone of first item so the last → first wrap is invisible
-  const loopData = useMemo<BirthdayEmployee[]>(() => {
+  const loopData = useMemo<HighlightItem[]>(() => {
     if (birthdays.length <= 1) return birthdays;
-    return [...birthdays, { ...birthdays[0], id: `__clone_${birthdays[0].id}` }];
+    return [...birthdays, birthdays[0]];
   }, [birthdays]);
 
   // Mirror mutable values into refs so interval callbacks never close over stale state
@@ -170,6 +208,21 @@ const BirthdayCarousel: React.FC<Props> = ({ birthdays }) => {
     startAutoScroll();
   }, [startAutoScroll]);
 
+  // ── Wish composer — pause auto-scroll so the card stays put behind the modal ─
+  const openComposer = useCallback((employee: BirthdayEmployee) => {
+    stopAutoScroll();
+    setComposeFor(employee);
+  }, [stopAutoScroll]);
+
+  const closeComposer = useCallback(() => {
+    setComposeFor(null);
+    startAutoScroll();
+  }, [startAutoScroll]);
+
+  const sendFromComposer = useCallback(async (employee: BirthdayEmployee, body: string) => {
+    if (await handleSendWish(employee, body)) startAutoScroll();
+  }, [handleSendWish, startAutoScroll]);
+
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <View style={styles.container}>
@@ -185,14 +238,33 @@ const BirthdayCarousel: React.FC<Props> = ({ birthdays }) => {
         onMomentumScrollEnd={onMomentumScrollEnd}
         nestedScrollEnabled
       >
-        {loopData.map((item, index) => (
-          <View key={`${item.id}-${index}`} style={styles.itemWrap}>
-            <BirthdayCard employee={item} isDark={isDark} />
-          </View>
-        ))}
+        {loopData.map((slide, index) => {
+          const key = slide.kind === 'birthday' ? `b-${slide.employee.id}` : `a-${slide.announcement.id}`;
+          if (slide.kind === 'announcement') {
+            return (
+              <View key={`${key}-${index}`} style={styles.itemWrap}>
+                <AnnouncementCard item={slide.announcement} isDark={isDark} />
+              </View>
+            );
+          }
+          const employee = slide.employee;
+          const status = wishStatus[String(employee.id)] ?? (employee.wished ? 'sent' : 'idle');
+          return (
+            <View key={`${key}-${index}`} style={styles.itemWrap}>
+              <BirthdayCard
+                employee={employee}
+                isDark={isDark}
+                wishStatus={status}
+                onSendWish={openComposer}
+                wishesReceived={employee.isSelf ? wishesReceived : 0}
+                onOpenChat={handleOpenChat}
+              />
+            </View>
+          );
+        })}
       </ScrollView>
 
-      {/* Pagination dots — only shown for multiple birthdays */}
+      {/* Pagination dots — only shown for multiple slides */}
       {birthdays.length > 1 && (
         <View style={styles.pagination}>
           {birthdays.map((_, i) => (
@@ -200,6 +272,13 @@ const BirthdayCarousel: React.FC<Props> = ({ birthdays }) => {
           ))}
         </View>
       )}
+
+      <BirthdayWishModal
+        employee={composeFor}
+        sending={composeFor != null && wishStatus[String(composeFor.id)] === 'sending'}
+        onCancel={closeComposer}
+        onSend={sendFromComposer}
+      />
     </View>
   );
 };
@@ -212,7 +291,7 @@ const styles = StyleSheet.create({
   // Container matches the quote banner's outer padding exactly
   container: {
     paddingHorizontal: H_PAD,
-    paddingTop: rs(14),
+    paddingTop: rs(4),
     overflow: 'visible',
   },
 

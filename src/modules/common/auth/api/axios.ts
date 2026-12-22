@@ -1,12 +1,15 @@
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from "axios";
-
-export const API_BASE_URL = "https://rewardplanners.com/api/crm";
+export { API_BASE_URL } from '../../../../config/apiConfig';
+import { API_BASE_URL } from '../../../../config/apiConfig';
 
 
 type SessionHandlers = {
   getAccessToken: () => string | null;
   getRefreshToken: () => Promise<string | null>;
-  onAccessTokenRefresh: (nextAccessToken: string) => Promise<void> | void;
+  onSessionRefresh: (
+    nextAccessToken: string,
+    nextRefreshToken: string,
+  ) => Promise<void> | void;
   onLogout: (reason: "refresh_failed" | "missing_refresh") => Promise<void> | void;
 };
 
@@ -27,6 +30,9 @@ let queuedRequests: Array<{
 export const setSessionHandlers = (handlers: SessionHandlers | null) => {
   sessionHandlers = handlers;
 };
+
+// Latest in-memory access token, including one rotated by the refresh interceptor.
+export const getSessionAccessToken = () => sessionHandlers?.getAccessToken?.() ?? null;
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -87,6 +93,8 @@ const isAuthEndpoint = (url?: string) => {
   if (!url) return false;
   return (
     url.includes("/v1/auth/login") ||
+    url.includes("/v1/auth/request-otp") ||
+    url.includes("/v1/auth/verify-otp") ||
     url.includes("/v1/auth/register") ||
     url.includes("/v1/auth/refresh") ||
     url.includes("/v1/auth/logout") ||
@@ -98,6 +106,19 @@ const isAuthEndpoint = (url?: string) => {
 api.interceptors.request.use((config) => {
   const nextConfig = applyNoStoreHeaders(config);
   const token = sessionHandlers?.getAccessToken?.();
+  const isAuthRequest = isAuthEndpoint(nextConfig.url);
+
+  if (isAuthRequest) {
+    const headers: any = nextConfig.headers;
+    if (headers && typeof headers.delete === "function") {
+      headers.delete("Authorization");
+    } else if (headers) {
+      delete headers.Authorization;
+      delete headers.authorization;
+    }
+
+    return nextConfig;
+  }
 
   if (token) {
     const headers: any = nextConfig.headers;
@@ -153,12 +174,15 @@ const handleUnauthorizedResponse = async (
       });
 
       const nextAccessToken = (refreshResponse.data as any)?.accessToken;
+      const nextRefreshToken = (refreshResponse.data as any)?.refreshToken;
 
-      if (!nextAccessToken) {
-        throw new Error("Refresh endpoint did not return access token");
+      if (!nextAccessToken || !nextRefreshToken) {
+        throw new Error("Refresh endpoint did not return a complete token pair");
       }
 
-      await sessionHandlers.onAccessTokenRefresh(nextAccessToken);
+      // Rotation invalidates the old refresh token immediately. Persist the
+      // complete replacement pair before retrying any queued API requests.
+      await sessionHandlers.onSessionRefresh(nextAccessToken, nextRefreshToken);
       flushQueuedRequests(null, nextAccessToken);
 
       const retriedHeaders = {
@@ -167,9 +191,16 @@ const handleUnauthorizedResponse = async (
       };
 
       return retryRequest({ ...originalConfig, headers: retriedHeaders });
-    } catch (refreshError) {
+    } catch (refreshError: any) {
       flushQueuedRequests(refreshError, null);
-      await sessionHandlers.onLogout("refresh_failed");
+
+      // Only a definitive authentication rejection ends the session. A
+      // timeout, offline state, or 5xx must not unexpectedly show login.
+      const refreshStatus = Number(refreshError?.response?.status || 0);
+      if (refreshStatus === 401 || refreshStatus === 403) {
+        await sessionHandlers.onLogout("refresh_failed");
+      }
+
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;

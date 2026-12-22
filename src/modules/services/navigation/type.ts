@@ -2,9 +2,20 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { NormalizedServiceData } from '../types/ServiceTypes';
 import type { BundleEnquiryField } from '../api/BundleAPI';
 
+
 export type HomeStackParamList = {
   Home: undefined;
+  ServiceCampaign: (
+    { campaignId: number; contentId?: never; imageId?: never } |
+    { campaignId?: never; contentId: number; imageId?: number }
+  ) & { title?: string };
   ServiceSearch: undefined;
+  /** See All for a dynamic home section, or a manager-picked list of services. */
+  ServiceHomeSection:
+    | { sectionKey: string; serviceIds?: never; legacySectionKey?: never; title?: string }
+    | { sectionKey?: never; serviceIds: number[]; legacySectionKey?: never; title?: string }
+    /** No published layout: every item of a section from the legacy `/service/home` payload. */
+    | { sectionKey?: never; serviceIds?: never; legacySectionKey: string; title?: string };
   MutualFundCalculators: undefined;
   CommonQuestions: undefined;
   FAQListing: { categoryId: string; categoryTitle: string };
@@ -18,6 +29,7 @@ export type HomeStackParamList = {
   StepUpSIPCalculator: undefined;
   SWPCalculator: undefined;
   ServiceDescription: {
+    variantId?: number;
     serviceId: number;
     categoryId?: number;
     title?: string;
@@ -28,6 +40,8 @@ export type HomeStackParamList = {
   PersonalAccident: undefined;
   Government_Document_Screen: {
     categoryId: number;
+    /** Category name for the header. */
+    title?: string;
   };
   DocumentUpload: {
     order_id: number;
@@ -58,6 +72,8 @@ export type HomeStackParamList = {
     title?: string;
     description?: string;
     enquiryId?: string;
+    /** Label for enquiryId, e.g. "Booking ID" (default "Enquiry ID"). */
+    referenceLabel?: string;
     /** When true, auto-navigates to the Services home screen after redirectDelayMs. */
     redirectToHome?: boolean;
     redirectDelayMs?: number;
@@ -92,14 +108,29 @@ export type HomeStackParamList = {
   AddAddressMap: { fromCart?: boolean; manageOnly?: boolean } | undefined;
   PrivacyPolicy: undefined;
   TermsAndConditions: undefined;
-  HelpForm: undefined;
+  HelpForm: { context?: 'dashboard' | 'ecommerce' | 'services' | 'bbps' | 'step_counter'; subject?: import('../../ecommerce/api/SupportApi').SupportSubject } | undefined;
   MyTickets: undefined;
-  ChangePassword: undefined;
   OrderConfirmedScreen: { order_id?: number } | undefined;
   CommonQuestionsScreen: undefined;
   ArticleDetails: { articleId: number; sectionId: number };
   MFInvestorsDetail: { categoryId: number };
   MFSectionArticles: { sectionId: number; sectionTitle: string };
+  // Mutual fund investing (/v1/mf)
+  MFInvestHome: undefined;
+  MFKyc: undefined;
+  MFAccountForm: { pan?: string } | undefined;
+  MFFatca: undefined;
+  MFConsent: undefined;
+  MFSchemes: undefined;
+  MFFund: {code: string};
+  MFPortfolio: undefined;
+  MFActivity: undefined;
+  MFBuy: { scheme: import('../api/MutualFundInvestAPI').MFScheme; frequencies?: string[] };
+  MFPaymentStatus: { paymentId: number; orderId?: number };
+  MFOrders: undefined;
+  MFOrderDetail: { orderId: number };
+  MFPlans: undefined;
+  MFBanks: undefined;
   AddressSelect: { fromCart?: boolean; manageOnly?: boolean } | undefined;
   AddressDetails:
     | undefined
@@ -126,9 +157,29 @@ export type HomeStackParamList = {
     mode?: 'buy_now' | 'cart';
     service_id?: number;
     variant_id?: number;
-    bundle_id?: number; 
+    bundle_id?: number;
     selected_items?: number[];
-    previewData?: any; 
+    previewData?: any;
+    redeem_coins?: number;
+    /** Buy-now booking draft (opaque reference only; never applicant data). */
+    booking_ref?: string;
+    /** Bundle booking drafts, one per selected bundle item. */
+    booking_refs?: string[];
+  };
+  /** Booking Details: who the service is for + the published booking form, per line. */
+  BookingDetails:
+    | { mode: 'buy_now'; serviceId: number; variantId: number; title?: string; editLineId?: string }
+    | { mode: 'cart'; editLineId?: string }
+    | { mode: 'bundle'; bundleId: number; selectedItems: number[]; editLineId?: string };
+  /** Shown only after the server has verified payment. */
+  BookingSuccess: {
+    parent_order_id: string;
+    order_id?: number;
+    booking_references?: string[];
+    next_action?: import('../types/ServiceBookingTypes').PaymentNextAction;
+    documents_required?: number;
+    documents_optional?: number;
+    service_names?: string[];
   };
 };
 
@@ -156,6 +207,8 @@ export type MainTabParamList = {
 };
 
 export type ServiceItem = {
+  /** customer_pricing.v1 (raw); parsed by listingPriceFromCustomerPricing. */
+  customer_pricing?: unknown;
   service_id: number;
   variant_id: number;
   name: string;
@@ -163,6 +216,7 @@ export type ServiceItem = {
   description?: string;
   enquiry?: boolean | number;
   rating?: number;
+  review_count?: number;
   total_orders?: number;
   price: number;
   mrp?: number;
@@ -193,8 +247,4 @@ export type ServiceSection = {
   items: SectionItem[];
 };
 
-export type ServiceHomeResponse = {
-  success: boolean;
-  data?: ServiceSection[];
-  message?: string;
-};
+export type { ServiceHomeResponse } from '../types/ServiceHomeTypes';

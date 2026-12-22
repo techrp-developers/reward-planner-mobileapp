@@ -7,9 +7,7 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   ListRenderItem,
-  Share,
 } from "react-native";
-import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import OptimizedImage from "../common/OptimizedImage";
 
@@ -85,12 +83,6 @@ export default function ProductHero({ images, activeDot, onDotPress, loadImages 
     },
     [logicalToLoopedIndex, onDotPress]
   );
-
-  const handleShare = useCallback(() => {
-    const image = images[activeDot];
-    if (!image) return;
-    Share.share({ message: image, title: 'Product' }).catch(() => {});
-  }, [activeDot, images]);
 
   const getItemLayout = useCallback(
     (_: ArrayLike<string> | null | undefined, index: number) => ({
@@ -214,10 +206,10 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.18)",
   },
   dotActive: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: "#E84D9B",
+    width: 18,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#000000",
   },
 
   shareBtn: {

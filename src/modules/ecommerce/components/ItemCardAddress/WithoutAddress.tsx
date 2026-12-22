@@ -1,3 +1,6 @@
+import { orderSavings } from '../../utils/orderSavings'
+import { useTranslation } from 'react-i18next';
+import { formatMoney } from '../../utils/formatMoney';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
@@ -27,7 +30,6 @@ import { getProductImageUrl } from '../../api/ProductApi'
 import EmptyCart from '../cart/EmptyCart'
 import { useAuth } from '../../../common/auth/context/AuthContext'
 import RecommendedProducts from '../Promotion/RecommendedProducts'
-import RecentProduct from '../Promotion/RecentProduct'
 import SkeletonBox from '../../../services/component/constant/SkeletonBox'
 import {
   cartItemsQueryKey,
@@ -82,14 +84,16 @@ const CartRow = React.memo(function CartRow({
 
   return (
     <CartItemCard
+      offerLine={item}
       title={item.product_name}
       image={getProductImageUrl(item.image)}
       deliveryText="Delivery in 3–5 days"
       returnText="7 Days Returnable"
       mrp={mrp}
       price={price}
-      discountText={`₹${discount} off`}
+      discountText={`${formatMoney(discount)} off`}
       quantity={item.quantity}
+      attributes={item.attributes || item.variant_attributes}
       onIncrease={() => onIncrease(item)}
       onDecrease={() => onDecrease(item)}
       onRemove={() => onRemove(item)}
@@ -97,6 +101,7 @@ const CartRow = React.memo(function CartRow({
         Number(item?.product_id) > 0 &&
         navigation.navigate('ProductDescription', {
           productId: Number(item.product_id),
+          variantId: Number(item.variant_id),
         })
       }
       onBuyNow={() =>
@@ -112,6 +117,7 @@ const CartRow = React.memo(function CartRow({
 })
 
 export default function WithoutAddress() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>()
   const stickyCTA = useStickyBottomCTA({ tabBarAware: false, extraSpacing: 0 })
   const { isAuthenticated } = useAuth()
@@ -371,7 +377,6 @@ export default function WithoutAddress() {
         <BillDetailsCard
           cartTotal={cartSummary.cartTotal}
           finalPayable={cartSummary.finalPayable}
-          totalRewardEarn={cartSummary.totalRewardEarn}
           totalRedeemed={cartSummary.totalRedeemed}
           useRewards={rewardsEnabled}
           onUseRewardsChange={setUseRewards}
@@ -380,7 +385,6 @@ export default function WithoutAddress() {
         />
 
         <RecommendedProducts />
-        <RecentProduct />
 
         <View style={styles.listBottomSpace} />
       </>
@@ -389,15 +393,22 @@ export default function WithoutAddress() {
     cartSummary.cartTotal,
     cartSummary.finalPayable,
     cartSummary.totalRedeemed,
-    cartSummary.totalRewardEarn,
     rewardCoinsAvailable,
     rewardsEnabled,
   ])
 
+  const totalSavings = orderSavings(items, rewardsEnabled ? cartSummary.totalRedeemed : 0)
+
+  const savedPill = totalSavings > 0 ? (
+    <View style={styles.savedPill}>
+      <Text style={styles.savedText}>You saved {formatMoney(totalSavings)}</Text>
+    </View>
+  ) : null
+
   if (!loading && items.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title="Cart" onBackPress={() => navigation.goBack()} />
+        <ProductHeadColor title="Review Order" showSearch={false} onBackPress={() => navigation.goBack()} />
         <EmptyCart onBrowse={() => navigation.navigate('Home')} />
       </View>
     )
@@ -406,7 +417,7 @@ export default function WithoutAddress() {
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title="Cart" onBackPress={() => navigation.goBack()} />
+        <ProductHeadColor title="Review Order" showSearch={false} onBackPress={() => navigation.goBack()} />
         <ScrollView contentContainerStyle={[styles.skeletonScrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom, backgroundColor: theme.background }]}>
           <SkeletonBox pulse={pulse} width="100%" height={118} borderRadius={14} />
           <SkeletonBox pulse={pulse} width="100%" height={118} borderRadius={14} style={styles.skeletonGap} />
@@ -419,7 +430,7 @@ export default function WithoutAddress() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ProductHeadColor title="Cart" onBackPress={() => navigation.goBack()} />
+      <ProductHeadColor title="Review Order" showSearch={false} rightContent={savedPill} onBackPress={() => navigation.goBack()} />
 
       <FlatList
         data={items}
@@ -437,10 +448,15 @@ export default function WithoutAddress() {
       />
 
       <StickyBottomCTA bottomOffset={0} onLayout={stickyCTA.onCtaLayout}>
+        {cartSummary.totalRewardEarn > 0 && (
+          <Text style={{ color: theme.text, backgroundColor: theme.card, fontSize: 13, textAlign: 'center', paddingVertical: 6 }}>
+            You'll earn {cartSummary.totalRewardEarn} Reward Points (1 RP = ₹1)
+          </Text>
+        )}
       <View style={[styles.bottomBar, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.navigate('AddressSelect')}>
           <LinearGradient colors={['#8665FF', '#5B47A3']} style={styles.button}>
-            <Text style={styles.buttonText}>Select Address</Text>
+            <Text style={styles.buttonText}>{translateUi('common:selectAddress')}</Text>
           </LinearGradient>
         </TouchableOpacity>
       </View>
@@ -451,7 +467,7 @@ export default function WithoutAddress() {
         <Animated.View style={[styles.sheet, { top: slideAnim, backgroundColor: theme.card }]}>
           <View style={[styles.handle, { backgroundColor: isDark ? '#52525B' : '#CCC' }]} />
           <View style={styles.sheetHeader}>
-            <Text style={[styles.sheetTitle, { color: theme.text }]}>Select Address</Text>
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>{translateUi('common:selectAddress')}</Text>
             <TouchableOpacity>
               <Text style={styles.close}>✕</Text>
             </TouchableOpacity>
@@ -464,6 +480,8 @@ export default function WithoutAddress() {
 }
 
 const styles = StyleSheet.create({
+  savedPill: { backgroundColor: '#D7F5DE', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 },
+  savedText: { color: '#15803D', fontSize: 11, fontWeight: '800' },
   container: {
     flex: 1, backgroundColor: '#F9FAFB',
   },

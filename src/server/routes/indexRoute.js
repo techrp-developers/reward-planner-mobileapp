@@ -1,0 +1,70 @@
+const express = require("express");
+const router = express.Router();
+const authRoutes = require("./auth");
+const vendorRoutes = require("./vendorRoutes");
+const managerRoutes = require("./managerRoutes");
+const productRoutes = require("./productRoutes");
+const variantRoutes = require("./productVariantRoute");
+const wareHouseRoutes = require("./warehouseRoutes");
+const categoryRoutes = require("./categoryRoutes");
+const subCategoryRoutes = require("./subCategoryRoutes");
+const subSubCategoryRoutes = require("./subSubCategoryRoutes");
+const orderRoutes = require("./orderRoutes");
+const vendorReportRoutes = require("./vendorReportRoutes");
+const managerReportRoutes = require("./managerReportRoutes");
+const rewardRoutes = require("./rewardRoutes");
+const logisticRoutes = require("./logisticsRoute");
+const companyRoutes = require("./companyRoute");
+const maintenanceRoutes = require("./maintenanceRoute");
+const campaignRoutes = require("./campaignRoutes");
+const contentRoutes = require("./contentRoutes");
+const employeeRoutes = require("./employeeRoutes");
+const companyWalletRoutes = require("./companyWalletRoutes");
+const clientOnboardingOtpRoutes = require("./clientOnboardingOtpRoutes");
+const clientOnboardingReviewRoutes = require("./clientOnboardingReviewRoutes");
+const supportTicketRoutes = require("./supportTicketRoutes");
+const pollRoutes = require("./pollRoutes");
+const quizScheduleRoutes = require("./quizScheduleRoutes");
+const essential = require("../app/Essential");
+
+// dashboard Routes
+router.use("/manager/app-settings", require("./appSettingsRoute"));
+// Expose app-global endpoints when this router is mounted at /api/crm.
+router.use("/v1/global", require("../app/common/routes/globalRoute"));
+// BBPS operator logos are managed from the vendor manager portal.
+router.use("/v1/bills", require("../app/bbps/v1/routes/billRoute"));
+router.use("/auth", authRoutes);
+router.use("/vendor", vendorRoutes);
+router.use("/manager", managerRoutes);
+router.use("/product", productRoutes);
+router.use("/store-sections", require("./storeSectionRoutes"));
+router.use("/variant", variantRoutes);
+router.use("/category", categoryRoutes);
+router.use("/warehouse", wareHouseRoutes);
+router.use("/subcategory", subCategoryRoutes);
+router.use("/subsubcategory", subSubCategoryRoutes);
+router.use("/order", orderRoutes);
+router.use("/vendor-reports", vendorReportRoutes);
+router.use("/manager-reports", managerReportRoutes);
+router.use("/reward", rewardRoutes);
+router.use("/logistics", logisticRoutes);
+router.use("/company", companyRoutes);
+router.use("/maintenance", maintenanceRoutes);
+// Campaign and Vendor Manager CMS changes alter the public Service Home response.
+const { invalidateOnWrite: clearServiceHome } = require("../app/service/v1/utils/serviceHomeCache");
+router.use("/campaign", clearServiceHome("campaign"), campaignRoutes);
+router.use("/content", clearServiceHome("cms content"), contentRoutes);
+router.use("/employees", employeeRoutes);
+router.use("/corporate-gifting", require("./corporateGiftingRoutes"));
+router.use("/celebrations", require("./celebrationRoutes"));
+router.use("/company-wallet", companyWalletRoutes);
+router.use("/client-onboarding/otp", clientOnboardingOtpRoutes);
+router.use("/client-onboarding/reviews", clientOnboardingReviewRoutes);
+router.use("/manager", supportTicketRoutes);
+router.use("/polls", pollRoutes);
+router.use("/quiz-schedules", quizScheduleRoutes);
+router.use("/admin/essential", essential.adminRouter);
+// Previous dashboard builds still use this prefix.
+router.use("/admin/external-services", essential.cleanAndRestoration.adminRouter);
+
+module.exports = router;

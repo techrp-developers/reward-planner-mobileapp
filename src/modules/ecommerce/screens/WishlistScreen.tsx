@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -16,7 +17,7 @@ import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityI
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { HomeStackParamList } from "../navigation/types";
-import ProductHeadColor from "../constants/heading/Poduct_Head_Color";
+import ProductHead from "../constants/heading/ProductDetailHeader";
 import { useCart } from "../context/CartContext";
 import { useAppTheme } from "../../../theme/ThemeContext";
 
@@ -68,6 +69,7 @@ const uniqueIds = (values: unknown[]) => {
 };
 
 const WishlistScreen = () => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const { addItem, items: cartItems } = useCart();
   const { isDark, theme } = useAppTheme();
@@ -207,7 +209,7 @@ const WishlistScreen = () => {
         error?.message ||
         "Failed to remove from wishlist";
       __DEV__ && console.log("Wishlist remove failed", message);
-      Alert.alert("Wishlist", String(message));
+      Alert.alert(translateUi('common:wishlist'), String(message));
     }
   };
 
@@ -241,7 +243,7 @@ const WishlistScreen = () => {
     const itemKey = String(item?.wishlist_id ?? item?.id ?? productId ?? "");
 
     if (!productId) {
-      Alert.alert("Cart", "Product information is incomplete.");
+      Alert.alert(translateUi('common:cart'), "Product information is incomplete.");
       return;
     }
 
@@ -250,7 +252,7 @@ const WishlistScreen = () => {
       const variantId = await resolveCartVariantId(item, productId);
 
       if (!variantId) {
-        Alert.alert("Cart", "Product variant is missing.");
+        Alert.alert(translateUi('common:cart'), "Product variant is missing.");
         return;
       }
 
@@ -260,14 +262,14 @@ const WishlistScreen = () => {
       }
 
       await addItem(productId, variantId, 1);
-      Alert.alert("Cart", "Item added to cart.");
+      Alert.alert(translateUi('common:cart'), "Item added to cart.");
     } catch (error: any) {
       const message =
         error?.response?.data?.message ||
         error?.response?.data?.error ||
         error?.message ||
         "Unable to add item to cart.";
-      Alert.alert("Cart", String(message));
+      Alert.alert(translateUi('common:cart'), String(message));
     } finally {
       setCartLoadingKey(null);
     }
@@ -330,46 +332,35 @@ const WishlistScreen = () => {
             activeOpacity={0.8}
             onPress={() => handleRemoveWishlist(item)}
           >
-            <MaterialCommunityIcons name="heart" size={20} color="#E53935" />
+            <MaterialCommunityIcons name="heart" size={20} color={theme.text} />
           </TouchableOpacity>
         </View>
 
         <View style={styles.details}>
-          <Text style={[styles.brand, { color: theme.text }]} numberOfLines={1}>{String(brand).toUpperCase()}</Text>
-          <Text style={[styles.name, { color: theme.secondaryText }]} numberOfLines={2}>{name}</Text>
+          <Text style={[styles.brand, { color: theme.text }]} numberOfLines={1}>{brand}</Text>
+          <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>{name}</Text>
 
-          <View style={styles.ratingRow}>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <MaterialCommunityIcons
-                key={star}
-                name="star"
-                size={12}
-                color={star <= Math.round(rating) ? "#F5B400" : "#E5E7EB"}
-              />
-            ))}
-            <Text style={[styles.reviewText, { color: theme.secondaryText }]}>{reviewText}</Text>
-          </View>
-          
           <View style={styles.priceRow}>
             <Text style={[styles.salePrice, { color: theme.text }]}>₹{salePrice || 0}</Text>
             <Text style={[styles.mrp, { color: theme.secondaryText }]}>₹{mrp || 0}</Text>
-            {discount > 0 && <Text style={styles.discountText}>{discount}% OFF</Text>}
+            {discount > 0 && <Text style={[styles.discountText, { color: theme.text }]}>{discount}% OFF</Text>}
           </View>
 
           <TouchableOpacity
             style={[
               styles.productNavBtn,
-              { backgroundColor: inCart ? "#111827" : "#F6D58B" },
-              inCart && styles.goToCartBtn,
+              inCart
+                ? { backgroundColor: isDark ? "#FFFFFF" : "#111111", borderColor: isDark ? "#FFFFFF" : "#111111" }
+                : { backgroundColor: "transparent", borderColor: theme.text },
             ]}
             activeOpacity={0.85}
             onPress={() => handleCartAction(item)}
             disabled={cartBusy}
           >
             {cartBusy ? (
-              <ActivityIndicator size="small" color={inCart ? "#FACC15" : "#111827"} />
+              <ActivityIndicator size="small" color={inCart ? (isDark ? "#111111" : "#FFFFFF") : theme.text} />
             ) : (
-              <Text style={[styles.btnText, inCart && styles.goToCartText]}>
+              <Text style={[styles.btnText, { color: inCart ? (isDark ? "#111111" : "#FFFFFF") : theme.text }]}>
                 {inCart ? "GO TO CART" : "ADD TO CART"}
               </Text>
             )}
@@ -382,19 +373,14 @@ const WishlistScreen = () => {
   if (loading) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color="#E91E63" />
+        <ActivityIndicator size="large" color={theme.text} />
       </View>
     );
   }
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ProductHeadColor
-        title="My Wishlist"
-        onBackPress={() => navigation.goBack()}
-        showSearch={false}
-        isDark={isDark}
-      />
+      <ProductHead title="My Wishlist" />
 
       <View style={styles.countRow}>
         <Text style={[styles.itemCount, { color: theme.secondaryText }]}>{items.length} items</Text>
@@ -408,7 +394,7 @@ const WishlistScreen = () => {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadWishlist(true)}
-            tintColor="#D69A33"
+            tintColor={theme.text}
           />
         }
         contentContainerStyle={styles.listContent}
@@ -416,7 +402,7 @@ const WishlistScreen = () => {
         ListEmptyComponent={
             <View style={styles.emptyContainer}>
                 <MaterialCommunityIcons name="heart-outline" size={80} color={theme.border} />
-                <Text style={[styles.emptyText, { color: theme.text }]}>Your wishlist is empty</Text>
+                <Text style={[styles.emptyText, { color: theme.text }]}>{translateUi('products:emptyWishlist')}</Text>
                 <Text style={[styles.emptySubText, { color: theme.secondaryText }]}>Save products you love to find them quickly.</Text>
             </View>
         }
@@ -485,16 +471,15 @@ const styles = StyleSheet.create({
   },
 
   brand: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "800",
     color: "#333",
-    textTransform: "uppercase",
   },
 
   name: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: "#666",
-    marginTop: 4,
+    marginTop: 3,
     fontWeight: "600",
   },
 
@@ -539,25 +524,19 @@ const styles = StyleSheet.create({
 
   productNavBtn: {
     marginTop: 10,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: "#111827",
-    borderRadius: 8,
-    paddingVertical: 8,
+    borderRadius: 999,
+    paddingVertical: 9,
     alignItems: "center",
   },
 
-  goToCartBtn: {
-    backgroundColor: "#111827",
-    borderColor: "#FACC15",
-  },
 
   btnText: {
     color: "#111827",
-    fontWeight: "700",
+    fontWeight: "800",
     fontSize: 12,
-  },
-  goToCartText: {
-    color: "#FACC15",
+    letterSpacing: 0.3,
   },
   centered: {
     flex: 1,

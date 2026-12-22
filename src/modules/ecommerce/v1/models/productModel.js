@@ -9,9 +9,48 @@ const {
 } = require("../utils/rewardCalculate");
 
 const CDN_BASE_URL = "https://cdn.rewardplanners.com";
-function getPublicUrl(path) {
+function getPublicUrl(path, updatedAt) {
   if (!path) return null;
-  return `${CDN_BASE_URL}/${path}`;
+  const version = updatedAt ? `?v=${encodeURIComponent(updatedAt)}` : "";
+  return `${CDN_BASE_URL}/${path}${version}`;
+}
+
+const SEARCH_SYNONYMS = {
+  earbud: ["earphone"],
+  earphone: ["earbud"],
+  headphone: ["headset"],
+  headset: ["headphone"],
+  men: ["man", "male", "mens"],
+  man: ["men", "male", "mens"],
+  dress: ["clothing", "clothes", "apparel"],
+  clothing: ["dress", "clothes", "apparel"],
+};
+
+function singularizeSearchToken(token) {
+  if (token.endsWith("ies") && token.length > 4) return `${token.slice(0, -3)}y`;
+  if (token.endsWith("es") && token.length > 4) return token.slice(0, -2);
+  if (token.endsWith("s") && token.length > 3) return token.slice(0, -1);
+  return token;
+}
+
+function buildSearchPatterns(search) {
+  const normalized = String(search)
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  const ignoredWords = new Set(["and", "for", "the"]);
+  const terms = new Set(normalized ? [normalized] : []);
+
+  for (const rawToken of normalized.split(" ")) {
+    if (!rawToken || ignoredWords.has(rawToken)) continue;
+    const token = singularizeSearchToken(rawToken);
+    terms.add(rawToken);
+    terms.add(token);
+    for (const synonym of SEARCH_SYNONYMS[token] || []) terms.add(synonym);
+  }
+
+  return [...terms].filter(Boolean).map((term) => `%${term}%`);
 }
 
 class ProductModel {
@@ -197,6 +236,7 @@ class ProductModel {
       conditions.push("p.is_visible = 1");
       conditions.push("p.is_searchable = 1");
       conditions.push("p.is_deleted = 0");
+      conditions.push("COALESCE(p.created_via, '') != 'flea_market_quick_create'");
 
       const whereClause = conditions.length
         ? `WHERE ${conditions.join(" AND ")}`
@@ -240,7 +280,8 @@ class ProductModel {
               pi.image_id, '::',
               pi.image_url, '::',
               pi.type, '::',
-              pi.sort_order
+              pi.sort_order, '::',
+              pi.updated_at
             )
             ORDER BY pi.sort_order ASC
           ) AS images
@@ -298,13 +339,15 @@ class ProductModel {
 
         if (row.images) {
           images = row.images.split(",").map((item) => {
-            const [image_id, image_url, type, sort_order] = item.split("::");
+            const [image_id, image_url, type, sort_order, updated_at] =
+              item.split("::");
 
             return {
               image_id: Number(image_id),
               image_url,
               type,
               sort_order: Number(sort_order),
+              updated_at,
             };
           });
         }
@@ -525,6 +568,7 @@ class ProductModel {
       LEFT JOIN sub_categories sc ON p.subcategory_id = sc.subcategory_id
       LEFT JOIN sub_sub_categories ssc ON p.sub_subcategory_id = ssc.sub_subcategory_id
       WHERE p.product_id = ?
+        AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
       `,
         [productId],
       );
@@ -551,13 +595,15 @@ class ProductModel {
 
       // ================= PRODUCT IMAGES =================
       const [images] = await db.execute(
-        `SELECT image_url
+        `SELECT image_url, updated_at
        FROM product_images
        WHERE product_id = ?`,
         [productId],
       );
 
-      product.images = images.map((img) => getPublicUrl(img.image_url));
+      product.images = images.map((img) =>
+        getPublicUrl(img.image_url, img.updated_at),
+      );
 
       // ================= PRODUCT VIDEO =================
       const [videos] = await db.execute(
@@ -595,7 +641,8 @@ class ProductModel {
       SELECT attribute_key
       FROM category_attributes
       WHERE is_variant = 1
-      AND (
+        AND is_active = 1
+        AND (
         subcategory_id = ?
         OR (category_id = ? AND subcategory_id IS NULL)
       )
@@ -612,7 +659,16 @@ class ProductModel {
         delete filteredProductAttributes[key];
       });
 
+      // Vendor-added attributes that aren't defined in category_attributes at
+      // all — these carry their own label since there's no schema row to
+      // resolve one from, so they're kept separate from product_attributes.
+      const customAttributes = Array.isArray(filteredProductAttributes.__custom)
+        ? filteredProductAttributes.__custom
+        : [];
+      delete filteredProductAttributes.__custom;
+
       product.product_attributes = filteredProductAttributes;
+      product.custom_attributes = customAttributes;
 
       // ================= PRODUCT VARIANTS =================
       const [variants] = await db.execute(
@@ -644,7 +700,7 @@ class ProductModel {
         // Variant images
         const [variantImages] = await db.execute(
           `
-        SELECT image_url
+        SELECT image_url, updated_at
         FROM product_variant_images
         WHERE variant_id = ?
         ORDER BY
@@ -658,7 +714,7 @@ class ProductModel {
         );
 
         variant.images = variantImages.map((img) =>
-          getPublicUrl(img.image_url),
+          getPublicUrl(img.image_url, img.updated_at),
         );
       }
 
@@ -916,6 +972,8 @@ class ProductModel {
       conditions.push("p.is_deleted = ?");
       params.push(0);
 
+      conditions.push("COALESCE(p.created_via, '') != 'flea_market_quick_create'");
+
       conditions.push("v.variant_id IS NOT NULL");
 
       if (categoryId) {
@@ -983,7 +1041,8 @@ class ProductModel {
             pi.image_id, '::',
             pi.image_url, '::',
             pi.type, '::',
-            pi.sort_order
+            pi.sort_order, '::',
+            pi.updated_at
           )
           ORDER BY pi.sort_order ASC
         ) AS images
@@ -1040,12 +1099,14 @@ class ProductModel {
 
         if (row.images) {
           images = row.images.split(",").map((item) => {
-            const [image_id, image_url, type, sort_order] = item.split("::");
+            const [image_id, image_url, type, sort_order, updated_at] =
+              item.split("::");
             return {
               image_id: Number(image_id),
               image_url,
               type,
               sort_order: Number(sort_order),
+              updated_at,
             };
           });
         }
@@ -1132,6 +1193,8 @@ class ProductModel {
       conditions.push("p.is_deleted = ?");
       params.push(0);
 
+      conditions.push("COALESCE(p.created_via, '') != 'flea_market_quick_create'");
+
       conditions.push("v.variant_id IS NOT NULL");
 
       if (subcategoryId) {
@@ -1194,7 +1257,8 @@ class ProductModel {
             pi.image_id, '::',
             pi.image_url, '::',
             pi.type, '::',
-            pi.sort_order
+            pi.sort_order, '::',
+            pi.updated_at
           )
           ORDER BY pi.sort_order ASC
         ) AS images
@@ -1246,12 +1310,14 @@ class ProductModel {
 
         if (row.images) {
           images = row.images.split(",").map((item) => {
-            const [image_id, image_url, type, sort_order] = item.split("::");
+            const [image_id, image_url, type, sort_order, updated_at] =
+              item.split("::");
             return {
               image_id: Number(image_id),
               image_url,
               type,
               sort_order: Number(sort_order),
+              updated_at,
             };
           });
         }
@@ -1310,10 +1376,16 @@ class ProductModel {
   // Search Suggestions
   async getSearchSuggestions({ search, limit }) {
     if (!search || search.length < 2) {
-      return [];
+      return {
+        categories: [],
+        subcategories: [],
+        products: [],
+      };
     }
 
-    const keyword = `%${search}%`;
+    const patterns = buildSearchPatterns(search);
+    const likeAny = (column) =>
+      `(${patterns.map(() => `${column} LIKE ?`).join(" OR ")})`;
 
     /* ========================================
      1 Category Suggestions
@@ -1328,10 +1400,10 @@ class ProductModel {
     FROM categories
     WHERE status = 1
       AND is_visible_in_ui = 1
-      AND category_name LIKE ?
+      AND ${likeAny("category_name")}
     LIMIT ?
     `,
-      [keyword, limit],
+      [...patterns, limit],
     );
 
     /* ========================================
@@ -1340,16 +1412,22 @@ class ProductModel {
     const [subcategories] = await db.execute(
       `
     SELECT 
-      subcategory_id AS id,
-      subcategory_name AS title,
-      cover_image AS image,
+      sc.subcategory_id AS id,
+      sc.subcategory_name AS title,
+      sc.cover_image AS image,
+      sc.category_id,
+      c.category_name,
       'subcategory' AS type
-    FROM sub_categories
-    WHERE status = 1
-      AND subcategory_name LIKE ?
+    FROM sub_categories sc
+    INNER JOIN categories c
+      ON c.category_id = sc.category_id
+    WHERE sc.status = 1
+      AND c.status = 1
+      AND c.is_visible_in_ui = 1
+      AND (${likeAny("sc.subcategory_name")} OR ${likeAny("c.category_name")})
     LIMIT ?
     `,
-      [keyword, limit],
+      [...patterns, ...patterns, limit],
     );
 
     /* ========================================
@@ -1361,6 +1439,11 @@ class ProductModel {
       p.product_id AS id,
       p.product_name AS title,
       pi.image_url AS image,
+      pi.updated_at AS image_updated_at,
+      p.category_id,
+      c.category_name,
+      p.subcategory_id,
+      sc.subcategory_name,
       'product' AS type
 
     FROM eproducts p
@@ -1400,18 +1483,26 @@ class ProductModel {
       AND p.is_visible = 1
       AND p.is_searchable = 1
       AND p.is_deleted = 0
+      AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
       AND v.variant_id IS NOT NULL
       AND (
-        p.product_name LIKE ?
-        OR p.brand_name LIKE ?
-        OR c.category_name LIKE ?
-        OR sc.subcategory_name LIKE ?
-        OR ssc.name LIKE ?
+        ${likeAny("p.product_name")}
+        OR ${likeAny("p.brand_name")}
+        OR ${likeAny("c.category_name")}
+        OR ${likeAny("sc.subcategory_name")}
+        OR ${likeAny("ssc.name")}
       )
 
     LIMIT ?
     `,
-      [keyword, keyword, keyword, keyword, keyword, limit],
+      [
+        ...patterns,
+        ...patterns,
+        ...patterns,
+        ...patterns,
+        ...patterns,
+        limit,
+      ],
     );
 
     /* ========================================
@@ -1420,23 +1511,38 @@ class ProductModel {
     const formattedCategories = categories.map((cat) => ({
       ...cat,
       image: getPublicUrl(cat.image),
+      navigation: {
+        destination: "category_products",
+        category_id: cat.id,
+      },
     }));
 
     const formattedSubcategories = subcategories.map((sub) => ({
       ...sub,
       image: getPublicUrl(sub.image),
+      navigation: {
+        destination: "subcategory_products",
+        category_id: sub.category_id,
+        subcategory_id: sub.id,
+      },
     }));
 
-    const formattedProducts = products.map((prod) => ({
-      ...prod,
-      image: getPublicUrl(prod.image),
-    }));
+    const formattedProducts = products.map(
+      ({ image, image_updated_at, ...prod }) => ({
+        ...prod,
+        image: getPublicUrl(image, image_updated_at),
+        navigation: {
+          destination: "product_details",
+          product_id: prod.id,
+        },
+      }),
+    );
 
-    return [
-      ...formattedCategories,
-      ...formattedSubcategories,
-      ...formattedProducts,
-    ].slice(0, limit);
+    return {
+      categories: formattedCategories,
+      subcategories: formattedSubcategories,
+      products: formattedProducts,
+    };
   }
 
   // Load Products
@@ -1467,6 +1573,7 @@ class ProductModel {
         AND status = 'approved'
         AND is_deleted = 0
         AND is_visible = 1
+        AND COALESCE(created_via, '') != 'flea_market_quick_create'
       `,
         [productId],
       );
@@ -1502,7 +1609,8 @@ class ProductModel {
           DISTINCT CONCAT(
             pi.image_id, '::',
             pi.image_url, '::',
-            pi.sort_order
+            pi.sort_order, '::',
+            pi.updated_at
           )
           ORDER BY pi.sort_order ASC
         ) AS images
@@ -1513,13 +1621,12 @@ class ProductModel {
         ON c.category_id = p.category_id
        AND c.status = 1
 
-      INNER JOIN sub_categories sc
+      /* Subcategory / sub-subcategory are optional on a product */
+      LEFT JOIN sub_categories sc
         ON sc.subcategory_id = p.subcategory_id
-       AND sc.status = 1
 
-      INNER JOIN sub_sub_categories ssc
+      LEFT JOIN sub_sub_categories ssc
         ON ssc.sub_subcategory_id = p.sub_subcategory_id
-       AND ssc.status = 1
 
       INNER JOIN product_variants v
         ON v.variant_id = (
@@ -1549,6 +1656,9 @@ class ProductModel {
       WHERE p.status = 'approved'
         AND p.is_deleted = 0
         AND p.is_visible = 1
+        AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
+        AND (sc.subcategory_id IS NULL OR sc.status = 1)
+        AND (ssc.sub_subcategory_id IS NULL OR ssc.status = 1)
         AND p.product_id != ?
         AND (
           p.category_id = ?
@@ -1589,9 +1699,10 @@ class ProductModel {
           let image = null;
 
           if (row.images) {
-            const first = row.images.split(",")[0];
-            const imagePath = first.split("::")[1];
-            image = imagePath ? `${CDN_BASE_URL}/${imagePath}` : null;
+            const parts = row.images.split(",")[0].split("::");
+            const imagePath = parts[1];
+            const imageUpdatedAt = parts[parts.length - 1];
+            image = getPublicUrl(imagePath, imageUpdatedAt);
           }
 
           /* ===============================
@@ -1694,7 +1805,7 @@ class ProductModel {
         ) AS total_score,
 
         GROUP_CONCAT(
-          DISTINCT CONCAT(pi.image_id,'::',pi.image_url)
+          DISTINCT CONCAT(pi.image_id,'::',pi.image_url,'::',pi.updated_at)
         ) AS images
 
       FROM eproducts p
@@ -1763,6 +1874,7 @@ class ProductModel {
       WHERE p.status = 'approved'
         AND p.is_deleted = 0
         AND p.is_visible = 1
+        AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
 
       GROUP BY p.product_id
       HAVING total_score > 0
@@ -1794,9 +1906,10 @@ class ProductModel {
 
           let image = null;
           if (row.images) {
-            const first = row.images.split(",")[0];
-            const imagePath = first.split("::")[1];
-            image = imagePath ? `${CDN_BASE_URL}/${imagePath}` : null;
+            const parts = row.images.split(",")[0].split("::");
+            const imagePath = parts[1];
+            const imageUpdatedAt = parts[parts.length - 1];
+            image = getPublicUrl(imagePath, imageUpdatedAt);
           }
 
           /* ===============================
@@ -1897,7 +2010,8 @@ class ProductModel {
           DISTINCT CONCAT(
             pi.image_id,'::',
             pi.image_url,'::',
-            pi.sort_order
+            pi.sort_order,'::',
+            pi.updated_at
           )
           ORDER BY pi.sort_order ASC
         ) AS images
@@ -1909,13 +2023,12 @@ class ProductModel {
         ON c.category_id = p.category_id
        AND c.status = 1
 
-      INNER JOIN sub_categories sc
+      /* Subcategory / sub-subcategory are optional on a product */
+      LEFT JOIN sub_categories sc
         ON sc.subcategory_id = p.subcategory_id
-       AND sc.status = 1
 
-      INNER JOIN sub_sub_categories ssc
+      LEFT JOIN sub_sub_categories ssc
         ON ssc.sub_subcategory_id = p.sub_subcategory_id
-       AND ssc.status = 1
 
       /* Lowest visible variant */
       INNER JOIN product_variants v
@@ -1946,6 +2059,9 @@ class ProductModel {
       WHERE p.status = 'approved'
         AND p.is_deleted = 0
         AND p.is_visible = 1
+        AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
+        AND (sc.subcategory_id IS NULL OR sc.status = 1)
+        AND (ssc.sub_subcategory_id IS NULL OR ssc.status = 1)
 
       GROUP BY p.product_id
       ORDER BY p.created_at DESC
@@ -1969,9 +2085,10 @@ class ProductModel {
 
           let image = null;
           if (row.images) {
-            const first = row.images.split(",")[0];
-            const imagePath = first.split("::")[1];
-            image = imagePath ? `${CDN_BASE_URL}/${imagePath}` : null;
+            const parts = row.images.split(",")[0].split("::");
+            const imagePath = parts[1];
+            const imageUpdatedAt = parts[parts.length - 1];
+            image = getPublicUrl(imagePath, imageUpdatedAt);
           }
 
           /* ===============================
@@ -2075,7 +2192,8 @@ class ProductModel {
           DISTINCT CONCAT(
             pi.image_id,'::',
             pi.image_url,'::',
-            pi.sort_order
+            pi.sort_order,'::',
+            pi.updated_at
           )
           ORDER BY pi.sort_order ASC
         ) AS images
@@ -2124,6 +2242,7 @@ class ProductModel {
         AND p.status = 'approved'
         AND p.is_deleted = 0
         AND p.is_visible = 1
+        AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
 
       GROUP BY p.product_id
       ORDER BY frequency DESC
@@ -2152,9 +2271,10 @@ class ProductModel {
 
           let image = null;
           if (row.images) {
-            const first = row.images.split(",")[0];
-            const imagePath = first.split("::")[1];
-            image = imagePath ? `${CDN_BASE_URL}/${imagePath}` : null;
+            const parts = row.images.split(",")[0].split("::");
+            const imagePath = parts[1];
+            const imageUpdatedAt = parts[parts.length - 1];
+            image = getPublicUrl(imagePath, imageUpdatedAt);
           }
 
           /* ===============================
@@ -2254,7 +2374,8 @@ class ProductModel {
           DISTINCT CONCAT(
             pi.image_id,'::',
             pi.image_url,'::',
-            pi.sort_order
+            pi.sort_order,'::',
+            pi.updated_at
           )
           ORDER BY pi.sort_order ASC
         ) AS images
@@ -2298,6 +2419,7 @@ class ProductModel {
         AND p.status = 'approved'
         AND p.is_deleted = 0
         AND p.is_visible = 1
+        AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
 
       GROUP BY p.product_id
       ORDER BY total_sold DESC
@@ -2321,9 +2443,10 @@ class ProductModel {
 
           let image = null;
           if (row.images) {
-            const first = row.images.split(",")[0];
-            const imagePath = first.split("::")[1];
-            image = imagePath ? `${CDN_BASE_URL}/${imagePath}` : null;
+            const parts = row.images.split(",")[0].split("::");
+            const imagePath = parts[1];
+            const imageUpdatedAt = parts[parts.length - 1];
+            image = getPublicUrl(imagePath, imageUpdatedAt);
           }
 
           /* ===============================
@@ -2426,7 +2549,8 @@ class ProductModel {
           DISTINCT CONCAT(
             pi.image_id,'::',
             pi.image_url,'::',
-            pi.sort_order
+            pi.sort_order,'::',
+            pi.updated_at
           )
           ORDER BY pi.sort_order ASC
         ) AS images
@@ -2470,6 +2594,7 @@ class ProductModel {
         AND p.status = 'approved'
         AND p.is_deleted = 0
         AND p.is_visible = 1
+        AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
 
       GROUP BY p.product_id
       ORDER BY total_sold DESC
@@ -2493,9 +2618,10 @@ class ProductModel {
 
           let image = null;
           if (row.images) {
-            const first = row.images.split(",")[0];
-            const imagePath = first.split("::")[1];
-            image = imagePath ? `${CDN_BASE_URL}/${imagePath}` : null;
+            const parts = row.images.split(",")[0].split("::");
+            const imagePath = parts[1];
+            const imageUpdatedAt = parts[parts.length - 1];
+            image = getPublicUrl(imagePath, imageUpdatedAt);
           }
 
           /* ===============================
@@ -2597,7 +2723,8 @@ class ProductModel {
           DISTINCT CONCAT(
             pi.image_id,'::',
             pi.image_url,'::',
-            pi.sort_order
+            pi.sort_order,'::',
+            pi.updated_at
           )
           ORDER BY pi.sort_order ASC
         ) AS images
@@ -2637,6 +2764,7 @@ class ProductModel {
         AND p.status = 'approved'
         AND p.is_deleted = 0
         AND p.is_visible = 1
+        AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
 
       GROUP BY p.product_id
       ORDER BY view_count DESC
@@ -2660,9 +2788,10 @@ class ProductModel {
 
           let image = null;
           if (row.images) {
-            const first = row.images.split(",")[0];
-            const imagePath = first.split("::")[1];
-            image = imagePath ? `${CDN_BASE_URL}/${imagePath}` : null;
+            const parts = row.images.split(",")[0].split("::");
+            const imagePath = parts[1];
+            const imageUpdatedAt = parts[parts.length - 1];
+            image = getPublicUrl(imagePath, imageUpdatedAt);
           }
 
           /* ===============================
@@ -2762,7 +2891,8 @@ class ProductModel {
           DISTINCT CONCAT(
             pi.image_id,'::',
             pi.image_url,'::',
-            pi.sort_order
+            pi.sort_order,'::',
+            pi.updated_at
           )
           ORDER BY pi.sort_order ASC
         ) AS images
@@ -2790,6 +2920,7 @@ class ProductModel {
         AND p.status = 'approved'
         AND p.is_deleted = 0
         AND p.is_visible = 1
+        AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
 
       GROUP BY p.product_id
       HAVING total_reviews >= 3
@@ -2814,9 +2945,10 @@ class ProductModel {
 
           let image = null;
           if (row.images) {
-            const first = row.images.split(",")[0];
-            const imagePath = first.split("::")[1];
-            image = imagePath ? `${CDN_BASE_URL}/${imagePath}` : null;
+            const parts = row.images.split(",")[0].split("::");
+            const imagePath = parts[1];
+            const imageUpdatedAt = parts[parts.length - 1];
+            image = getPublicUrl(imagePath, imageUpdatedAt);
           }
 
           /* ===============================

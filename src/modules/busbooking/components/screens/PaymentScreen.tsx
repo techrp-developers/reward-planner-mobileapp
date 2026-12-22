@@ -1,551 +1,2209 @@
+import { createBusStyles } from "../busTheme";
 import React from "react";
+
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { useNavigation, useRoute } from "@react-navigation/native";
-import type { RouteProp } from "@react-navigation/native";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { SafeAreaView } from "react-native-safe-area-context";
-import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import LinearGradient from "react-native-linear-gradient";
-import type { ModuleStackParamList } from "../../../../navigation/MainLayout";
 
-const offerCards = [
-  { id: "1", code: "GET50", subtext: "₹50 Instant Discount", active: true },
-  { id: "2", code: "CASHBACK20", subtext: "Win up to ₹100", active: false },
-  { id: "3", code: "TRIP100", subtext: "Save more on travel", active: false },
-];
+import {
+  useNavigation,
+  useRoute,
+} from "@react-navigation/native";
+
+import type {
+  RouteProp,
+} from "@react-navigation/native";
+
+import type {
+  NativeStackNavigationProp,
+} from "@react-navigation/native-stack";
+
+import {
+  SafeAreaView,
+} from "react-native-safe-area-context";
+
+import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+
+import BusBookingStatusPopup, {
+  useBusBookingPopup,
+} from "../BusBookingStatusPopup";
+
+import type {
+  BusBookingStackParamList,
+} from "../../navigation/BusBookingStack";
+
+import {
+  createBusPaymentOrderApi,
+} from "../../services/busBookingApi";
+
+import type {
+  CreateBusPaymentOrderResponse,
+} from "../../services/busBookingApi";
+
+import {
+  getBusCheckoutErrorResult,
+  runBusCheckout,
+} from "../../utils/busCheckout";
+
+
+/*
+|--------------------------------------------------------------------------
+| Payment Screen
+|--------------------------------------------------------------------------
+*/
 
 export default function PaymentScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<ModuleStackParamList>>();
-  const route = useRoute<RouteProp<ModuleStackParamList, "PaymentScreen">>();
-  const { bus, selectedSeats, totalAmount } = route.params;
+  const { styles, palette } = useStyles();
+  const {
+    popup,
+    showPopup,
+    hidePopup,
+  } = useBusBookingPopup();
+
+  /*
+  |--------------------------------------------------------------------------
+  | Navigation
+  |--------------------------------------------------------------------------
+  */
+
+  const navigation =
+    useNavigation<
+      NativeStackNavigationProp<
+        BusBookingStackParamList
+      >
+    >();
+
+
+  /*
+  |--------------------------------------------------------------------------
+  | Route
+  |--------------------------------------------------------------------------
+  */
+
+  const route =
+    useRoute<
+      RouteProp<
+        BusBookingStackParamList,
+        "PaymentScreen"
+      >
+    >();
+
+
+  /*
+  |--------------------------------------------------------------------------
+  | Params
+  |--------------------------------------------------------------------------
+  */
+
+  const {
+    bus,
+    selectedSeats,
+    passengers,
+    totalAmount,
+    boardingPoint,
+    droppingPoint,
+    blockResponse,
+  } =
+    route.params;
+
+
+  /*
+  |--------------------------------------------------------------------------
+  | State
+  |--------------------------------------------------------------------------
+  */
+
+  const [
+    creatingPaymentOrder,
+    setCreatingPaymentOrder,
+  ] =
+    React.useState(
+      false
+    );
+
+
+  const [
+    paymentOrder,
+    setPaymentOrder,
+  ] =
+    React.useState<
+      CreateBusPaymentOrderResponse |
+      null
+    >(
+      null
+    );
+
+  const [
+    processingPayment,
+    setProcessingPayment,
+  ] =
+    React.useState(
+      false
+    );
+
+
+  /*
+  |--------------------------------------------------------------------------
+  | Local Booking
+  |--------------------------------------------------------------------------
+  */
+
+  const orderRef =
+    String(
+      blockResponse
+        ?.orderRef ||
+      ""
+    );
+
+
+  const localOrderId =
+    Number(
+      blockResponse
+        ?.localOrderId ||
+      0
+    );
+
+
+  const blockKey =
+    String(
+      blockResponse
+        ?.blockKey ||
+      ""
+    );
+
+
+  /*
+  |--------------------------------------------------------------------------
+  | Amount
+  |--------------------------------------------------------------------------
+  */
+
+  const payableAmount =
+    Number(
+      blockResponse
+        ?.payableAmount ||
+      totalAmount ||
+      0
+    );
+
+
+  /*
+  |--------------------------------------------------------------------------
+  | Route
+  |--------------------------------------------------------------------------
+  */
+
+  const sourceCity =
+    String(
+      bus?.from ||
+      "-"
+    )
+      .split(",")[0]
+      .trim();
+
+
+  const destinationCity =
+    String(
+      bus?.to ||
+      "-"
+    )
+      .split(",")[0]
+      .trim();
+
+
+  /*
+  |--------------------------------------------------------------------------
+  | Boarding
+  |--------------------------------------------------------------------------
+  */
+
+  const boardingName =
+    String(
+      boardingPoint
+        ?.Name ||
+      boardingPoint
+        ?.Location ||
+      "-"
+    );
+
+
+  /*
+  |--------------------------------------------------------------------------
+  | Dropping
+  |--------------------------------------------------------------------------
+  */
+
+  const droppingName =
+    String(
+      droppingPoint
+        ?.Name ||
+      droppingPoint
+        ?.Location ||
+      "-"
+    );
+
+  const openRazorpayCheckout =
+    React.useCallback(
+      async (
+        order:
+          CreateBusPaymentOrderResponse
+      ) => {
+
+        const firstPassenger =
+          Array.isArray(
+            passengers
+          ) &&
+          passengers.length > 0
+            ? passengers[0]
+            : null;
+
+        setProcessingPayment(
+          true
+        );
+
+        try {
+          // Razorpay -> verify-payment -> book. Every outcome, including a
+          // cancelled checkout, comes back as a popup to show.
+          const result =
+            await runBusCheckout({
+              order,
+              orderRef,
+              description:
+                `Bus Ticket ${sourceCity} to ${destinationCity}`,
+              prefill: {
+                name:
+                  firstPassenger?.fullName ||
+                  "Rewards Planners User",
+                contact:
+                  firstPassenger?.phone ||
+                  "",
+                email:
+                  firstPassenger?.email ||
+                  "",
+              },
+            });
+
+          showPopup({
+            ...result.popup,
+            buttonText: result.leaveCheckout ? 'Go to Home' : result.popup.buttonText,
+            onClose: result.leaveCheckout
+              ? () => navigation.popToTop()
+              : undefined,
+          });
+        } finally {
+          setProcessingPayment(
+            false
+          );
+        }
+      },
+      [
+        destinationCity,
+        navigation,
+        orderRef,
+        passengers,
+        showPopup,
+        sourceCity,
+      ]
+    );
+
+
+  /*
+  |--------------------------------------------------------------------------
+  | Create Razorpay Order
+  |--------------------------------------------------------------------------
+  */
+
+  const handleProceedToPayment =
+    React.useCallback(
+      async () => {
+
+        /*
+        |--------------------------------------------------------------------------
+        | Prevent Double Tap
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+          creatingPaymentOrder
+        ) {
+
+          return;
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Validate Block
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+          !blockKey
+        ) {
+
+          showPopup({
+            title: "Payment Error",
+            message: "Seat block information is missing. Please select your seat again.",
+            variant: "error",
+          });
+
+
+          return;
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Validate Local Booking
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+          !orderRef
+        ) {
+
+          showPopup({
+            title: "Payment Error",
+            message: "Bus booking order reference is missing. Please select your seat again.",
+            variant: "error",
+          });
+
+
+          return;
+        }
+
+
+        if (
+          !localOrderId
+        ) {
+
+          showPopup({
+            title: "Payment Error",
+            message: "Local bus booking order is missing.",
+            variant: "error",
+          });
+
+
+          return;
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Validate Amount
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+          !Number.isFinite(
+            payableAmount
+          ) ||
+          payableAmount <= 0
+        ) {
+
+          showPopup({
+            title: "Payment Error",
+            message: "Invalid payment amount.",
+            variant: "error",
+          });
+
+
+          return;
+        }
+
+
+        // Always ask the backend for the order, even on a retry: it returns
+        // the existing Razorpay order while the seat hold is valid and
+        // rejects the payment (HTTP 410) once the hold has expired.
+        try {
+
+          setCreatingPaymentOrder(
+            true
+          );
+
+
+          console.log(
+            "======================================"
+          );
+
+
+          console.log(
+            "[BusBooking][Payment] CREATE ORDER REQUEST",
+            {
+
+              order_ref:
+                orderRef,
+
+              localOrderId,
+
+              payableAmount,
+
+              sourceCity,
+
+              destinationCity,
+
+              selectedSeats,
+            }
+          );
+
+
+          console.log(
+            "======================================"
+          );
+
+
+          /*
+          |--------------------------------------------------------------------------
+          | IMPORTANT
+          |--------------------------------------------------------------------------
+          |
+          | We only send order_ref.
+          |
+          | We do NOT send amount from React Native.
+          |
+          |--------------------------------------------------------------------------
+          */
+
+          const response =
+            await createBusPaymentOrderApi({
+
+              order_ref:
+                orderRef,
+            });
+
+
+          setPaymentOrder(
+            response
+          );
+
+
+          console.log(
+            "======================================"
+          );
+
+
+          console.log(
+            "[BusBooking][Payment] CREATE ORDER SUCCESS",
+            {
+
+              reused:
+                response.reused,
+
+              razorpayOrderId:
+                response
+                  .data
+                  .orderId,
+
+              amount:
+                response
+                  .data
+                  .amount,
+
+              currency:
+                response
+                  .data
+                  .currency,
+
+              order_ref:
+                response
+                  .data
+                  .order_ref,
+            }
+          );
+
+
+          console.log(
+            "======================================"
+          );
+
+
+          await openRazorpayCheckout(
+            response
+          );
+
+
+        } catch (
+          error: any
+        ) {
+
+          console.log(
+            "[BusBooking][Payment] CREATE ORDER ERROR",
+            error?.message ||
+            error
+          );
+
+
+          // An expired seat hold (HTTP 410) cannot be paid for any more, so
+          // that case sends the user back to pick seats again.
+          const result =
+            getBusCheckoutErrorResult(
+              error
+            );
+
+
+          showPopup({
+            ...result.popup,
+            buttonText: result.leaveCheckout ? 'Go to Home' : result.popup.buttonText,
+            onClose: result.leaveCheckout
+              ? () => navigation.popToTop()
+              : undefined,
+          });
+
+
+        } finally {
+
+          setCreatingPaymentOrder(
+            false
+          );
+        }
+      },
+
+      [
+        blockKey,
+
+        creatingPaymentOrder,
+
+        destinationCity,
+
+        localOrderId,
+
+        navigation,
+
+        openRazorpayCheckout,
+
+        orderRef,
+
+        payableAmount,
+
+        selectedSeats,
+
+        showPopup,
+
+        sourceCity,
+      ]
+    );
+
+
+  /*
+  |--------------------------------------------------------------------------
+  | Render
+  |--------------------------------------------------------------------------
+  */
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <MaterialCommunityIcons name="chevron-left" size={28} color="#77737B" />
-        </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Payment</Text>
+    <SafeAreaView
+      style={
+        styles.safeArea
+      }
+      edges={[
+        "top",
+        "left",
+        "right",
+      ]}
+    >
 
-        <TouchableOpacity activeOpacity={0.85} style={styles.alertButton}>
-          <MaterialCommunityIcons name="bell-outline" size={20} color="#D31637" />
-        </TouchableOpacity>
-      </View>
+      {/*
+      |--------------------------------------------------------------------------
+      | Header
+      |--------------------------------------------------------------------------
+      */}
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+      <View
+        style={
+          styles.header
+        }
       >
-        <View style={styles.payableCard}>
-          <Text style={styles.payableLabel}>TOTAL PAYABLE</Text>
-          <Text style={styles.payableValue}>₹{totalAmount.toLocaleString("en-IN")}</Text>
 
-          <View style={styles.tripMetaRow}>
-            <View style={styles.tripBadge}>
-              <Text style={styles.tripBadgeText}>R</Text>
-            </View>
-            <Text style={styles.tripMetaText}>
-              {selectedSeats.length} Premium Seats • Mumbai to Pune
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.rewardsCard}>
-          <View style={styles.rewardsIconWrap}>
-            <MaterialCommunityIcons name="star-circle-outline" size={26} color="#F1B51D" />
-          </View>
-          <Text style={styles.rewardsTitle}>Unlock Rewards</Text>
-          <Text style={styles.rewardsSubtext}>Earn 45 coins</Text>
-        </View>
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Available Offers</Text>
-          <TouchableOpacity activeOpacity={0.85}>
-            <Text style={styles.viewAllText}>View all</Text>
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.offersRow}
+        <TouchableOpacity
+          activeOpacity={
+            0.85
+          }
+          style={
+            styles.backButton
+          }
+          onPress={
+            () =>
+              navigation.goBack()
+          }
         >
-          {offerCards.map((offer) => (
-            <View
-              key={offer.id}
-              style={[styles.offerCard, offer.active ? styles.offerCardActive : styles.offerCardMuted]}
-            >
-              <View style={styles.offerIconWrap}>
-                <MaterialCommunityIcons
-                  name="ticket-percent-outline"
-                  size={18}
-                  color={offer.active ? "#D31637" : "#F09DA8"}
-                />
-              </View>
-              <View style={styles.offerTextWrap}>
-                <Text style={[styles.offerCode, offer.active ? styles.offerCodeActive : null]}>
-                  {offer.code}
-                </Text>
-                <Text style={styles.offerSubtext}>{offer.subtext}</Text>
-              </View>
-            </View>
-          ))}
-        </ScrollView>
 
-        <Text style={styles.methodsTitle}>Payment Methods</Text>
-
-        <View style={styles.methodCard}>
-          <View style={styles.methodHeader}>
-            <View style={styles.methodTitleRow}>
-              <MaterialCommunityIcons name="bank-outline" size={22} color="#D31637" />
-              <Text style={styles.methodTitle}>UPI Payments</Text>
-            </View>
-            <View style={styles.recommendedBadge}>
-              <Text style={styles.recommendedText}>RECOMMENDED</Text>
-            </View>
-          </View>
-
-          <View style={styles.upiRow}>
-            <TextInput
-              placeholder="Enter UPI ID (e.g. user@okaxis)"
-              placeholderTextColor="#B0A9B1"
-              style={styles.upiInput}
-            />
-            <TouchableOpacity activeOpacity={0.9} style={styles.payNowWrap}>
-              <LinearGradient
-                colors={["#D31637", "#B20C28"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.payNowButton}
-              >
-                <Text style={styles.payNowText}>Pay</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.methodCard}>
-          <View style={styles.methodTitleRow}>
-            <MaterialCommunityIcons name="credit-card-outline" size={22} color="#D31637" />
-            <Text style={styles.methodTitle}>Debit / Credit Card</Text>
-          </View>
-
-          <Text style={styles.inputLabel}>Card Number</Text>
-          <TextInput
-            placeholder="0000 0000 0000 0000"
-            placeholderTextColor="#B0A9B1"
-            style={styles.cardInput}
-            keyboardType="number-pad"
+          <MaterialCommunityIcons
+            name="chevron-left"
+            size={30}
+            color={palette.ink}
           />
 
-          <View style={styles.cardSplitRow}>
-            <View style={styles.cardSplitField}>
-              <Text style={styles.inputLabel}>Expiry Date</Text>
-              <TextInput
-                placeholder="MM/YY"
-                placeholderTextColor="#B0A9B1"
-                style={styles.cardInput}
-              />
-            </View>
-
-            <View style={styles.cardSplitField}>
-              <Text style={styles.inputLabel}>CVV</Text>
-              <TextInput
-                placeholder="***"
-                placeholderTextColor="#B0A9B1"
-                style={styles.cardInput}
-                keyboardType="number-pad"
-              />
-            </View>
-          </View>
-        </View>
-
-        <TouchableOpacity activeOpacity={0.88} style={styles.netBankingCard}>
-          <View style={styles.methodTitleRow}>
-            <MaterialCommunityIcons name="bank-transfer" size={22} color="#D31637" />
-            <Text style={styles.methodTitle}>Net Banking</Text>
-          </View>
-          <MaterialCommunityIcons name="chevron-right" size={22} color="#A49DA6" />
         </TouchableOpacity>
 
-        <View style={styles.securityWrap}>
-          <View style={styles.securityTitleRow}>
-            <MaterialCommunityIcons name="shield-check" size={14} color="#85CBE5" />
-            <Text style={styles.securityTitle}>100% SECURE TRANSACTION</Text>
-          </View>
-          <Text style={styles.securityText}>
-            Your data is encrypted using 256-bit SSL technology. Payments are
-            processed via PCI-DSS compliant gateways.
-          </Text>
+
+        <Text
+          style={
+            styles.headerTitle
+          }
+        >
+          Payment
+        </Text>
+
+
+        <View
+          style={
+            styles.headerSecure
+          }
+        >
+
+          <MaterialCommunityIcons
+            name="shield-check"
+            size={23}
+            color={palette.success}
+          />
+
         </View>
+
+      </View>
+
+
+      {/*
+      |--------------------------------------------------------------------------
+      | Content
+      |--------------------------------------------------------------------------
+      */}
+
+      <ScrollView
+        style={
+          styles.scroll
+        }
+        contentContainerStyle={
+          styles.content
+        }
+        showsVerticalScrollIndicator={
+          false
+        }
+      >
+
+        {/*
+        |--------------------------------------------------------------------------
+        | Amount Card
+        |--------------------------------------------------------------------------
+        */}
+
+        <View
+          style={
+            styles.amountCard
+          }
+        >
+
+          <Text
+            style={
+              styles.smallLabel
+            }
+          >
+            TOTAL PAYABLE
+          </Text>
+
+
+          <Text
+            style={
+              styles.amount
+            }
+          >
+
+            ₹
+            {payableAmount
+              .toLocaleString(
+                "en-IN"
+              )}
+
+          </Text>
+
+
+          <View
+            style={
+              styles.routeRow
+            }
+          >
+
+            <MaterialCommunityIcons
+              name="bus"
+              size={20}
+              color={palette.action}
+            />
+
+
+            <Text
+              style={
+                styles.routeText
+              }
+            >
+
+              {sourceCity}
+
+              {" → "}
+
+              {destinationCity}
+
+            </Text>
+
+          </View>
+
+
+          <Text
+            style={
+              styles.seatText
+            }
+          >
+
+            {selectedSeats.length}
+
+            {" "}
+
+            {selectedSeats.length ===
+            1
+              ? "Seat"
+              : "Seats"}
+
+            {selectedSeats.length >
+            0
+              ? ` • ${selectedSeats
+                  .map(
+                    seat =>
+                      String(
+                        seat
+                      )
+                  )
+                  .join(", ")}`
+              : ""}
+
+          </Text>
+
+        </View>
+
+
+        {/*
+        |--------------------------------------------------------------------------
+        | Trip Details
+        |--------------------------------------------------------------------------
+        */}
+
+        <View
+          style={
+            styles.detailsCard
+          }
+        >
+
+          <Text
+            style={
+              styles.sectionTitle
+            }
+          >
+            Trip Details
+          </Text>
+
+
+          <View
+            style={
+              styles.detailRow
+            }
+          >
+
+            <View
+              style={
+                styles.detailIcon
+              }
+            >
+
+              <MaterialCommunityIcons
+                name="map-marker-outline"
+                size={20}
+                color={palette.action}
+              />
+
+            </View>
+
+
+            <View
+              style={
+                styles.detailContent
+              }
+            >
+
+              <Text
+                style={
+                  styles.detailLabel
+                }
+              >
+                Boarding
+              </Text>
+
+
+              <Text
+                style={
+                  styles.detailValue
+                }
+              >
+                {boardingName}
+              </Text>
+
+            </View>
+
+          </View>
+
+
+          <View
+            style={
+              styles.divider
+            }
+          />
+
+
+          <View
+            style={
+              styles.detailRow
+            }
+          >
+
+            <View
+              style={
+                styles.detailIcon
+              }
+            >
+
+              <MaterialCommunityIcons
+                name="map-marker-check-outline"
+                size={20}
+                color={palette.action}
+              />
+
+            </View>
+
+
+            <View
+              style={
+                styles.detailContent
+              }
+            >
+
+              <Text
+                style={
+                  styles.detailLabel
+                }
+              >
+                Dropping
+              </Text>
+
+
+              <Text
+                style={
+                  styles.detailValue
+                }
+              >
+                {droppingName}
+              </Text>
+
+            </View>
+
+          </View>
+
+
+          <View
+            style={
+              styles.divider
+            }
+          />
+
+
+          <View
+            style={
+              styles.detailRow
+            }
+          >
+
+            <View
+              style={
+                styles.detailIcon
+              }
+            >
+
+              <MaterialCommunityIcons
+                name="account-multiple-outline"
+                size={20}
+                color={palette.action}
+              />
+
+            </View>
+
+
+            <View
+              style={
+                styles.detailContent
+              }
+            >
+
+              <Text
+                style={
+                  styles.detailLabel
+                }
+              >
+                Passengers
+              </Text>
+
+
+              <Text
+                style={
+                  styles.detailValue
+                }
+              >
+
+                {Array.isArray(
+                  passengers
+                )
+                  ? passengers.length
+                  : selectedSeats.length}
+
+              </Text>
+
+            </View>
+
+          </View>
+
+        </View>
+
+
+        {/*
+        |--------------------------------------------------------------------------
+        | Payment Methods
+        |--------------------------------------------------------------------------
+        */}
+
+        <Text
+          style={
+            styles.sectionHeading
+          }
+        >
+          Secure Payment
+        </Text>
+
+
+        <View
+          style={
+            styles.paymentMethodsCard
+          }
+        >
+
+          <View
+            style={
+              styles.methodRow
+            }
+          >
+
+            <View
+              style={
+                styles.methodIcon
+              }
+            >
+
+              <MaterialCommunityIcons
+                name="cellphone"
+                size={22}
+                color={palette.action}
+              />
+
+            </View>
+
+
+            <View
+              style={
+                styles.methodContent
+              }
+            >
+
+              <Text
+                style={
+                  styles.methodTitle
+                }
+              >
+                UPI
+              </Text>
+
+
+              <Text
+                style={
+                  styles.methodSub
+                }
+              >
+                Google Pay, PhonePe and supported UPI apps
+              </Text>
+
+            </View>
+
+          </View>
+
+
+          <View
+            style={
+              styles.methodDivider
+            }
+          />
+
+
+          <View
+            style={
+              styles.methodRow
+            }
+          >
+
+            <View
+              style={
+                styles.methodIcon
+              }
+            >
+
+              <MaterialCommunityIcons
+                name="credit-card-outline"
+                size={22}
+                color={palette.action}
+              />
+
+            </View>
+
+
+            <View
+              style={
+                styles.methodContent
+              }
+            >
+
+              <Text
+                style={
+                  styles.methodTitle
+                }
+              >
+                Debit / Credit Card
+              </Text>
+
+
+              <Text
+                style={
+                  styles.methodSub
+                }
+              >
+                Cards supported by Razorpay Checkout
+              </Text>
+
+            </View>
+
+          </View>
+
+
+          <View
+            style={
+              styles.methodDivider
+            }
+          />
+
+
+          <View
+            style={
+              styles.methodRow
+            }
+          >
+
+            <View
+              style={
+                styles.methodIcon
+              }
+            >
+
+              <MaterialCommunityIcons
+                name="bank-outline"
+                size={22}
+                color={palette.action}
+              />
+
+            </View>
+
+
+            <View
+              style={
+                styles.methodContent
+              }
+            >
+
+              <Text
+                style={
+                  styles.methodTitle
+                }
+              >
+                Net Banking
+              </Text>
+
+
+              <Text
+                style={
+                  styles.methodSub
+                }
+              >
+                Choose bank in secure checkout
+              </Text>
+
+            </View>
+
+          </View>
+
+        </View>
+
+
+        {/*
+        |--------------------------------------------------------------------------
+        | Security
+        |--------------------------------------------------------------------------
+        */}
+
+        <View
+          style={
+            styles.secureCard
+          }
+        >
+
+          <MaterialCommunityIcons
+            name="shield-lock-outline"
+            size={28}
+            color={palette.success}
+          />
+
+
+          <View
+            style={
+              styles.secureContent
+            }
+          >
+
+            <Text
+              style={
+                styles.secureTitle
+              }
+            >
+              Secure Payment
+            </Text>
+
+
+            <Text
+              style={
+                styles.secureText
+              }
+            >
+              Payment will be processed through your existing Razorpay integration.
+            </Text>
+
+          </View>
+
+        </View>
+
+
+        {/*
+        |--------------------------------------------------------------------------
+        | Razorpay Order Created
+        |--------------------------------------------------------------------------
+        */}
+
+        {paymentOrder
+          ?.success &&
+        paymentOrder
+          ?.data
+          ?.orderId ? (
+
+          <View
+            style={
+              styles.successCard
+            }
+          >
+
+            <MaterialCommunityIcons
+              name="check-circle"
+              size={34}
+              color={palette.success}
+            />
+
+
+            <View
+              style={
+                styles.successContent
+              }
+            >
+
+              <Text
+                style={
+                  styles.successTitle
+                }
+              >
+                Razorpay Order Created
+              </Text>
+
+
+              <Text
+                style={
+                  styles.successText
+                }
+              >
+                {paymentOrder
+                  .data
+                  .orderId}
+              </Text>
+
+
+              <Text
+                style={
+                  styles.successRef
+                }
+              >
+                {paymentOrder
+                  .data
+                  .order_ref}
+              </Text>
+
+            </View>
+
+          </View>
+
+        ) : null}
+
+
+        {/*
+        |--------------------------------------------------------------------------
+        | Local Reference
+        |--------------------------------------------------------------------------
+        */}
+
+        <View
+          style={
+            styles.referenceCard
+          }
+        >
+
+          <Text
+            style={
+              styles.referenceLabel
+            }
+          >
+            Booking Reference
+          </Text>
+
+
+          <Text
+            style={
+              styles.referenceValue
+            }
+          >
+            {orderRef ||
+              "-"}
+          </Text>
+
+        </View>
+
       </ScrollView>
 
-      <View style={styles.bottomBar}>
-        <TouchableOpacity activeOpacity={0.9} style={styles.proceedButtonWrap}>
-          <LinearGradient
-            colors={["#D31637", "#B20C28"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.proceedButton}
-          >
-            <Text style={styles.proceedButtonText}>Proceed to Payment</Text>
-            <MaterialCommunityIcons name="arrow-right" size={18} color="#FFFFFF" />
-          </LinearGradient>
+
+      {/*
+      |--------------------------------------------------------------------------
+      | Bottom
+      |--------------------------------------------------------------------------
+      */}
+
+      <View
+        style={
+          styles.bottomBar
+        }
+      >
+
+        <TouchableOpacity
+          activeOpacity={
+            0.9
+          }
+          disabled={
+            creatingPaymentOrder ||
+            processingPayment
+          }
+          onPress={
+            handleProceedToPayment
+          }
+          style={[
+            styles.payButtonWrapper,
+
+            creatingPaymentOrder ||
+            processingPayment
+              ? styles.disabledButton
+              : null,
+          ]}
+        >
+
+          <View style={styles.payButton}>
+
+            {creatingPaymentOrder ||
+            processingPayment ? (
+
+              <>
+                <ActivityIndicator
+                  size="small"
+                  color={palette.onAction}
+                />
+
+
+                <Text
+                  style={
+                    styles.payButtonText
+                  }
+                >
+                  {processingPayment
+                    ? "Processing Payment..."
+                    : "Creating Payment..."}
+                </Text>
+              </>
+
+            ) : paymentOrder
+                ?.success ? (
+
+              <>
+                <MaterialCommunityIcons
+                  name="check-circle-outline"
+                  size={20}
+                  color={palette.onAction}
+                />
+
+
+                <Text
+                  style={
+                    styles.payButtonText
+                  }
+                >
+                  Payment Order Ready
+                </Text>
+              </>
+
+            ) : (
+
+              <>
+                <Text
+                  style={
+                    styles.payButtonText
+                  }
+                >
+
+                  Pay ₹
+                  {payableAmount
+                    .toLocaleString(
+                      "en-IN"
+                    )}
+
+                </Text>
+
+
+                <MaterialCommunityIcons
+                  name="arrow-right"
+                  size={20}
+                  color={palette.onAction}
+                />
+              </>
+
+            )}
+
+          </View>
+
         </TouchableOpacity>
 
-        <Text style={styles.footerNote}>
-          By clicking, you agree to our Terms of Service and Privacy Policy.
-        </Text>
+
+        <View
+          style={
+            styles.poweredRow
+          }
+        >
+
+          <MaterialCommunityIcons
+            name="lock-outline"
+            size={13}
+            color={palette.secondary}
+          />
+
+
+          <Text
+            style={
+              styles.poweredText
+            }
+          >
+            Secure payment powered by Razorpay
+          </Text>
+
+        </View>
+
       </View>
+
+      <BusBookingStatusPopup
+        visible={popup.visible}
+        title={popup.title}
+        message={popup.message}
+        variant={popup.variant}
+        buttonText={popup.buttonText}
+        onClose={hidePopup}
+      />
+
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#FBF8F5",
-  },
-  scroll: {
-    flex: 1,
-  },
-  content: {
-    paddingBottom: 28,
-  },
-  header: {
-    paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: 14,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  backButton: {
-    width: 38,
-    height: 38,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 8,
-  },
-  headerTitle: {
-    flex: 1,
-    color: "#343038",
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  alertButton: {
-    width: 38,
-    height: 38,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  payableCard: {
-    marginTop: 10,
-    marginHorizontal: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#ECE2DD",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  payableLabel: {
-    color: "#A099A6",
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1,
-  },
-  payableValue: {
-    marginTop: 4,
-    color: "#312B34",
-    fontSize: 22,
-    fontWeight: "800",
-  },
-  tripMetaRow: {
-    marginTop: 16,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  tripBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#FFEDEE",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 10,
-  },
-  tripBadgeText: {
-    color: "#D31637",
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  tripMetaText: {
-    color: "#C2BCC8",
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  rewardsCard: {
-    marginTop: 18,
-    marginHorizontal: 12,
-    minHeight: 90,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#CDE9DE",
-    backgroundColor: "#E5FAF0",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rewardsIconWrap: {
-    marginBottom: 6,
-  },
-  rewardsTitle: {
-    color: "#00B893",
-    fontSize: 17,
-    fontWeight: "700",
-  },
-  rewardsSubtext: {
-    marginTop: 4,
-    color: "#32BAA0",
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  sectionHeader: {
-    marginTop: 22,
-    marginHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  sectionTitle: {
-    color: "#403B45",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  viewAllText: {
-    color: "#2F6EF3",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  offersRow: {
-    paddingHorizontal: 12,
-    paddingTop: 14,
-    gap: 12,
-  },
-  offerCard: {
-    width: 160,
-    minHeight: 64,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  offerCardActive: {
-    backgroundColor: "#C8102E",
-  },
-  offerCardMuted: {
-    backgroundColor: "#FDE8E8",
-  },
-  offerIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 10,
-  },
-  offerTextWrap: {
-    flex: 1,
-  },
-  offerCode: {
-    color: "#7C737F",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  offerCodeActive: {
-    color: "#FFFFFF",
-  },
-  offerSubtext: {
-    marginTop: 3,
-    color: "#F7C9D0",
-    fontSize: 11,
-    fontWeight: "500",
-  },
-  methodsTitle: {
-    marginTop: 24,
-    marginHorizontal: 12,
-    color: "#403B45",
-    fontSize: 17,
-    fontWeight: "700",
-  },
-  methodCard: {
-    marginTop: 14,
-    marginHorizontal: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#ECE2DD",
-    padding: 16,
-  },
-  methodHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 14,
-  },
-  methodTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  methodTitle: {
-    marginLeft: 10,
-    color: "#3E3943",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  recommendedBadge: {
-    borderRadius: 10,
-    backgroundColor: "#FFC444",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  recommendedText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "800",
-  },
-  upiRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  upiInput: {
-    flex: 1,
-    height: 42,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#EEE7E2",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 12,
-    color: "#3C3740",
-    fontSize: 14,
-    marginRight: 10,
-  },
-  payNowWrap: {
-    width: 92,
-  },
-  payNowButton: {
-    height: 42,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  payNowText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  inputLabel: {
-    color: "#8E8790",
-    fontSize: 13,
-    fontWeight: "500",
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  cardInput: {
-    height: 42,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#EEE7E2",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 12,
-    color: "#3C3740",
-    fontSize: 14,
-  },
-  cardSplitRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginTop: 2,
-  },
-  cardSplitField: {
-    flex: 1,
-  },
-  netBankingCard: {
-    marginTop: 14,
-    marginHorizontal: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#ECE2DD",
-    paddingHorizontal: 16,
-    minHeight: 58,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  securityWrap: {
-    marginTop: 26,
-    marginHorizontal: 28,
-    alignItems: "center",
-  },
-  securityTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  securityTitle: {
-    marginLeft: 6,
-    color: "#C5BDC7",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-  },
-  securityText: {
-    marginTop: 8,
-    color: "#B7B0BA",
-    fontSize: 11,
-    fontWeight: "500",
-    textAlign: "center",
-    lineHeight: 16,
-  },
-  bottomBar: {
-    backgroundColor: "#FBF8F5",
-    paddingHorizontal: 12,
-    paddingTop: 14,
-    paddingBottom: 12,
-  },
-  proceedButtonWrap: {
-    width: "100%",
-  },
-  proceedButton: {
-    height: 50,
-    borderRadius: 7,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  proceedButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  footerNote: {
-    marginTop: 8,
-    textAlign: "center",
-    color: "#ACA5AF",
-    fontSize: 10,
-    fontWeight: "500",
-  },
-});
+
+/*
+|--------------------------------------------------------------------------
+| Styles
+|--------------------------------------------------------------------------
+*/
+
+const useStyles = createBusStyles(palette => StyleSheet.create({
+
+    safeArea: {
+
+      flex:
+        1,
+
+      backgroundColor:
+        palette.canvas,
+    },
+
+
+    header: {
+
+      minHeight:
+        62,
+
+      paddingHorizontal:
+        12,
+
+      flexDirection:
+        "row",
+
+      alignItems:
+        "center",
+
+      backgroundColor:
+        palette.canvas,
+    },
+
+
+    backButton: {
+
+      width:
+        42,
+
+      height:
+        42,
+
+      alignItems:
+        "center",
+
+      justifyContent:
+        "center",
+    },
+
+
+    headerTitle: {
+
+      flex:
+        1,
+
+      marginLeft:
+        4,
+
+      fontSize:
+        20,
+
+      fontWeight:
+        "700",
+
+      color:
+        palette.ink,
+    },
+
+
+    headerSecure: {
+
+      width:
+        42,
+
+      height:
+        42,
+
+      alignItems:
+        "center",
+
+      justifyContent:
+        "center",
+    },
+
+
+    scroll: {
+
+      flex:
+        1,
+    },
+
+
+    content: {
+
+      paddingHorizontal:
+        16,
+
+      paddingTop:
+        14,
+
+      paddingBottom:
+        30,
+    },
+
+
+    amountCard: {
+
+      padding:
+        20,
+
+      backgroundColor:
+        palette.onAction,
+
+      borderRadius:
+        18,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        palette.line,
+    },
+
+
+    smallLabel: {
+
+      fontSize:
+        11,
+
+      fontWeight:
+        "700",
+
+      letterSpacing:
+        1.1,
+
+      color:
+        palette.secondary,
+    },
+
+
+    amount: {
+
+      marginTop:
+        5,
+
+      fontSize:
+        34,
+
+      fontWeight:
+        "800",
+
+      color:
+        palette.ink,
+    },
+
+
+    routeRow: {
+
+      marginTop:
+        18,
+
+      flexDirection:
+        "row",
+
+      alignItems:
+        "center",
+    },
+
+
+    routeText: {
+
+      marginLeft:
+        9,
+
+      fontSize:
+        15,
+
+      fontWeight:
+        "700",
+
+      color:
+        palette.ink,
+    },
+
+
+    seatText: {
+
+      marginTop:
+        8,
+
+      marginLeft:
+        29,
+
+      fontSize:
+        13,
+
+      color:
+        palette.secondary,
+    },
+
+
+    detailsCard: {
+
+      marginTop:
+        18,
+
+      padding:
+        18,
+
+      backgroundColor:
+        palette.onAction,
+
+      borderRadius:
+        18,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        palette.line,
+    },
+
+
+    sectionTitle: {
+
+      marginBottom:
+        8,
+
+      fontSize:
+        17,
+
+      fontWeight:
+        "700",
+
+      color:
+        palette.ink,
+    },
+
+
+    detailRow: {
+
+      flexDirection:
+        "row",
+
+      alignItems:
+        "center",
+
+      minHeight:
+        66,
+    },
+
+
+    detailIcon: {
+
+      width:
+        42,
+
+      height:
+        42,
+
+      borderRadius:
+        12,
+
+      backgroundColor:
+        palette.soft,
+
+      alignItems:
+        "center",
+
+      justifyContent:
+        "center",
+
+      marginRight:
+        13,
+    },
+
+
+    detailContent: {
+
+      flex:
+        1,
+    },
+
+
+    detailLabel: {
+
+      fontSize:
+        11,
+
+      color:
+        palette.muted,
+    },
+
+
+    detailValue: {
+
+      marginTop:
+        3,
+
+      fontSize:
+        14,
+
+      fontWeight:
+        "700",
+
+      color:
+        palette.ink,
+    },
+
+
+    divider: {
+
+      height:
+        1,
+
+      marginLeft:
+        55,
+
+      backgroundColor:
+        palette.soft,
+    },
+
+
+    sectionHeading: {
+
+      marginTop:
+        24,
+
+      marginBottom:
+        12,
+
+      fontSize:
+        18,
+
+      fontWeight:
+        "700",
+
+      color:
+        palette.ink,
+    },
+
+
+    paymentMethodsCard: {
+
+      backgroundColor:
+        palette.onAction,
+
+      borderRadius:
+        18,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        palette.line,
+
+      overflow:
+        "hidden",
+    },
+
+
+    methodRow: {
+
+      minHeight:
+        80,
+
+      paddingHorizontal:
+        16,
+
+      flexDirection:
+        "row",
+
+      alignItems:
+        "center",
+    },
+
+
+    methodIcon: {
+
+      width:
+        44,
+
+      height:
+        44,
+
+      borderRadius:
+        12,
+
+      backgroundColor:
+        palette.soft,
+
+      alignItems:
+        "center",
+
+      justifyContent:
+        "center",
+
+      marginRight:
+        14,
+    },
+
+
+    methodContent: {
+
+      flex:
+        1,
+    },
+
+
+    methodTitle: {
+
+      fontSize:
+        15,
+
+      fontWeight:
+        "700",
+
+      color:
+        palette.ink,
+    },
+
+
+    methodSub: {
+
+      marginTop:
+        4,
+
+      fontSize:
+        12,
+
+      lineHeight:
+        17,
+
+      color:
+        palette.secondary,
+    },
+
+
+    methodDivider: {
+
+      height:
+        1,
+
+      marginLeft:
+        74,
+
+      backgroundColor:
+        palette.soft,
+    },
+
+
+    secureCard: {
+
+      marginTop:
+        20,
+
+      padding:
+        16,
+
+      flexDirection:
+        "row",
+
+      alignItems:
+        "center",
+
+      borderRadius:
+        16,
+
+      backgroundColor:
+        palette.successSoft,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        palette.successSoft,
+    },
+
+
+    secureContent: {
+
+      flex:
+        1,
+
+      marginLeft:
+        12,
+    },
+
+
+    secureTitle: {
+
+      fontSize:
+        14,
+
+      fontWeight:
+        "700",
+
+      color:
+        palette.success,
+    },
+
+
+    secureText: {
+
+      marginTop:
+        4,
+
+      fontSize:
+        12,
+
+      lineHeight:
+        17,
+
+      color:
+        palette.success,
+    },
+
+
+    successCard: {
+
+      marginTop:
+        18,
+
+      padding:
+        16,
+
+      flexDirection:
+        "row",
+
+      alignItems:
+        "center",
+
+      borderRadius:
+        16,
+
+      backgroundColor:
+        palette.successSoft,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        palette.successSoft,
+    },
+
+
+    successContent: {
+
+      flex:
+        1,
+
+      marginLeft:
+        12,
+    },
+
+
+    successTitle: {
+
+      fontSize:
+        14,
+
+      fontWeight:
+        "700",
+
+      color:
+        palette.success,
+    },
+
+
+    successText: {
+
+      marginTop:
+        5,
+
+      fontSize:
+        12,
+
+      color:
+        palette.success,
+    },
+
+
+    successRef: {
+
+      marginTop:
+        3,
+
+      fontSize:
+        12,
+
+      fontWeight:
+        "600",
+
+      color:
+        palette.success,
+    },
+
+
+    referenceCard: {
+
+      marginTop:
+        18,
+
+      padding:
+        15,
+
+      flexDirection:
+        "row",
+
+      alignItems:
+        "center",
+
+      justifyContent:
+        "space-between",
+
+      borderRadius:
+        14,
+
+      backgroundColor:
+        palette.soft,
+    },
+
+
+    referenceLabel: {
+
+      fontSize:
+        12,
+
+      color:
+        palette.secondary,
+    },
+
+
+    referenceValue: {
+
+      fontSize:
+        13,
+
+      fontWeight:
+        "700",
+
+      color:
+        palette.ink,
+    },
+
+
+    bottomBar: {
+
+      paddingHorizontal:
+        16,
+
+      paddingTop:
+        14,
+
+      paddingBottom:
+        14,
+
+      backgroundColor:
+        palette.onAction,
+
+      borderTopWidth:
+        1,
+
+      borderTopColor:
+        palette.line,
+    },
+
+
+    payButtonWrapper: {
+
+      overflow:
+        "hidden",
+
+      borderRadius:
+        14,
+    },
+
+
+    disabledButton: {
+
+      opacity:
+        0.65,
+    },
+
+
+    payButton: {
+      backgroundColor: palette.actionFill,
+
+      minHeight:
+        56,
+
+      paddingHorizontal:
+        18,
+
+      flexDirection:
+        "row",
+
+      alignItems:
+        "center",
+
+      justifyContent:
+        "center",
+
+      gap:
+        8,
+    },
+
+
+    payButtonText: {
+
+      fontSize:
+        16,
+
+      fontWeight:
+        "700",
+
+      color:
+        palette.onAction,
+    },
+
+
+    poweredRow: {
+
+      marginTop:
+        9,
+
+      flexDirection:
+        "row",
+
+      justifyContent:
+        "center",
+
+      alignItems:
+        "center",
+    },
+
+
+    poweredText: {
+
+      marginLeft:
+        5,
+
+      fontSize:
+        11,
+
+      color:
+        palette.secondary,
+    },
+  }));

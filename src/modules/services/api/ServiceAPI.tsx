@@ -2,6 +2,7 @@ import axios from 'axios';
 import { BASE_API_URL } from './api';
 import { API } from './InsuranceApi';
 import { ServiceHomeResponse } from '../navigation/type';
+import type { ServiceHomeSectionResponse } from '../types/ServiceHomeTypes';
 
 export const API_BASE = BASE_API_URL;
 
@@ -192,7 +193,7 @@ export const getServiceDetails = async (serviceId: number) => {
     __DEV__ && console.log("✅ Service Details Response:", res.data);
     return res.data;
   } catch (error: any) {
-    console.error("❌ Service Details Error:", error?.response || error);
+    console.error("❌ Service Details Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error;
   }
 };
@@ -297,6 +298,44 @@ export const getServiceHome = async (): Promise<ServiceHomeResponse> => {
   }
 };
 
+/** See All: every eligible item of one published home section. */
+export const getServiceHomeSection = async (sectionKey: string): Promise<ServiceHomeSectionResponse> => {
+  const response = await fetch(`${API_BASE}/service/home/sections/${encodeURIComponent(sectionKey)}`, {
+    method: 'GET',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const json = (await response.json().catch(() => null)) as ServiceHomeSectionResponse | null;
+  if (!response.ok || !json || json.success === false) {
+    throw new Error(json?.message || 'Failed to fetch service home section');
+  }
+  return json;
+};
+
+const CATALOG_PAGE_SIZE = 50;
+const CATALOG_MAX_PAGES = 20;
+
+/**
+ * Every published service, read page by page (`/service/all-services` pages
+ * by default and sends no total, so stop at the first short page).
+ */
+export const getAllServicesCatalog = async (): Promise<any[]> => {
+  const rows: any[] = [];
+  for (let page = 1; page <= CATALOG_MAX_PAGES; page += 1) {
+    const response = await fetch(
+      `${API_BASE}/service/all-services?page=${page}&limit=${CATALOG_PAGE_SIZE}`,
+      { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+    );
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json || json.success === false) {
+      throw new Error(json?.message || 'Failed to fetch services');
+    }
+    const batch: any[] = Array.isArray(json.data) ? json.data : [];
+    rows.push(...batch);
+    if (batch.length < CATALOG_PAGE_SIZE) break;
+  }
+  return rows;
+};
+
 export const getAllServices = async (search = '') => {
   try {
     const response = await axios.get(
@@ -310,7 +349,7 @@ export const getAllServices = async (search = '') => {
 
     return response.data;
   } catch (error) {
-    __DEV__ && console.log('Get Services API Error:', error?.response || error);
+    __DEV__ && console.log('Get Services API Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
 
     throw error?.response?.data || {
       success: false,
