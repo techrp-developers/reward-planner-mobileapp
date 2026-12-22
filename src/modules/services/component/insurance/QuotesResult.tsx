@@ -4,13 +4,13 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   FlatList,
   ActivityIndicator,
   Image,
 } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBottomTabsInset } from "../../../../bottombar/BottomTabsInsetContext";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import { useNavigation } from "@react-navigation/native";
 import { useAlert } from "../../../ecommerce/components/alerts/useAlert";
@@ -46,6 +46,8 @@ const QuotesResult: React.FC<Props> = ({
   const navigation = useNavigation<any>();
   const { warning, info } = useAlert();
   const servicesTheme = useServicesTheme();
+  const insets = useSafeAreaInsets();
+  const bottomClearance = Math.max(useBottomTabsInset(), insets.bottom);
   const successQuotes = quotes.filter((q) => q.success);
 
   const toSafeText = (value: any, fallback = ""): string => {
@@ -295,7 +297,7 @@ const QuotesResult: React.FC<Props> = ({
               <MaterialIcons 
                 name={getCompanyIcon(companyName)} 
                 size={32} 
-                color="#0369A1" 
+                color={servicesTheme.colors.accent}
               />
             )}
           </View>
@@ -310,7 +312,7 @@ const QuotesResult: React.FC<Props> = ({
           
           <View style={styles.coverSection}>
             <View style={[styles.coverItem, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }]}>
-              <MaterialIcons name="security" size={18} color={servicesTheme.colors.primary} />
+              <MaterialIcons name="security" size={18} color={servicesTheme.colors.accent} />
               <View style={styles.coverDetail}>
                 <Text style={[styles.coverLabel, { color: servicesTheme.colors.muted }]}>Cover Amount</Text>
                 <Text style={[styles.coverValue, { color: servicesTheme.colors.textStrong }]}>{displayCoverAmount}</Text>
@@ -318,7 +320,7 @@ const QuotesResult: React.FC<Props> = ({
             </View>
             {deductible && (
               <View style={[styles.coverItem, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }]}>
-                <MaterialIcons name="receipt-long" size={18} color={servicesTheme.colors.primary} />
+                <MaterialIcons name="receipt-long" size={18} color={servicesTheme.colors.accent} />
                 <View style={styles.coverDetail}>
                   <Text style={[styles.coverLabel, { color: servicesTheme.colors.muted }]}>Deductible</Text>
                   <Text style={[styles.coverValue, { color: servicesTheme.colors.textStrong }]}>{deductible}</Text>
@@ -331,8 +333,8 @@ const QuotesResult: React.FC<Props> = ({
           <View style={styles.featuresContainer}>
             {features.map((feature, idx) => (
               <View key={idx} style={styles.featureItemRow}>
-                <View style={styles.featureDot} />
-                <Text style={[styles.featureTextRow, { color: servicesTheme.colors.muted }]} numberOfLines={1}>{feature}</Text>
+                <MaterialIcons name="check" size={16} color={servicesTheme.colors.accent} />
+                <Text style={[styles.featureTextRow, { color: servicesTheme.colors.muted }]}>{feature}</Text>
               </View>
             ))}
           </View>
@@ -342,7 +344,7 @@ const QuotesResult: React.FC<Props> = ({
         <View style={[styles.cardFooter, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
           <View style={styles.priceSection}>
             <Text style={[styles.priceLabel, { color: servicesTheme.colors.muted }]}>Premium/Year</Text>
-            <Text style={styles.priceAmount}>{premium}</Text>
+            <Text style={[styles.priceAmount, { color: servicesTheme.colors.textStrong }]}>{premium}</Text>
           </View>
           
           <TouchableOpacity 
@@ -350,15 +352,8 @@ const QuotesResult: React.FC<Props> = ({
             onPress={handleNavigation}
             activeOpacity={0.8}
           >
-            <LinearGradient
-              colors={["#6026B5", "#6C4AB6"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={StyleSheet.absoluteFill}
-            />
             <Text style={styles.ctaButtonText}>{translateUi('common:enquireNow')}</Text>
             <MaterialIcons name="arrow-forward" size={16} color="#FFF" />
-            
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
@@ -367,31 +362,18 @@ const QuotesResult: React.FC<Props> = ({
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
-        <LinearGradient
-          colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.backgroundGradient}
-        >
-          <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color="#6026B5" />
-            <Text style={[styles.loadingText, { color: servicesTheme.colors.primary }]}>Fetching 22+ Live Quotes...</Text>
-          </View>
-        </LinearGradient>
-      </SafeAreaView>
+      <View style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
+        <View style={styles.centerContainer}>
+          <ActivityIndicator size="large" color="#6026B5" />
+          <Text style={[styles.loadingText, { color: servicesTheme.colors.primary }]}>Fetching 22+ Live Quotes...</Text>
+        </View>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
-      <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.backgroundGradient}
-      >
-      <View style={[styles.header, { backgroundColor: servicesTheme.colors.surface, borderBottomColor: servicesTheme.colors.divider, shadowColor: servicesTheme.colors.shadow }]}>
+    <View style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 8, backgroundColor: servicesTheme.colors.surface, borderBottomColor: servicesTheme.colors.divider, shadowColor: servicesTheme.colors.shadow }]}>
         <TouchableOpacity onPress={onBack} style={styles.backButton}>
           <MaterialIcons name="arrow-back" size={24} color={servicesTheme.colors.text} />
         </TouchableOpacity>
@@ -411,7 +393,9 @@ const QuotesResult: React.FC<Props> = ({
         data={successQuotes}
         keyExtractor={(item, index) => index.toString()}
         renderItem={renderQuoteCard}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: bottomClearance + 20 }]}
+        scrollIndicatorInsets={{ bottom: bottomClearance }}
+        ItemSeparatorComponent={QuoteSeparator}
         ListEmptyComponent={
           <View style={styles.centerContainer}>
             <MaterialIcons name="error-outline" size={50} color="#CCC" />
@@ -420,23 +404,22 @@ const QuotesResult: React.FC<Props> = ({
           </View>
         }
       />
-      </LinearGradient>
-    </SafeAreaView>
+    </View>
   );
 };
+
+const QuoteSeparator = () => <View style={styles.separator} />;
 
 const styles = StyleSheet.create({
   safeArea: { 
     flex: 1, 
     backgroundColor: "#FFFFFF" 
   },
-  backgroundGradient: { flex: 1 },
   header: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingTop: 50,
-    paddingBottom: 16,
+    paddingBottom: 12,
     backgroundColor: "#FFF",
     borderBottomWidth: 1,
     borderBottomColor: "#E2E8F0",
@@ -457,7 +440,7 @@ const styles = StyleSheet.create({
     marginLeft: 12 
   },
   headerTitle: { 
-    fontSize: 20, 
+    fontSize: 17,
     fontWeight: "800", 
     color: "#0F172A" 
   },
@@ -467,15 +450,15 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   listContent: { 
-    padding: 12,
-    paddingBottom: 20,
+    paddingHorizontal: 16,
+    paddingTop: 16,
   },
 
   // ===== CARD STYLES =====
+  separator: { height: 16 },
   quoteCard: {
     backgroundColor: "#FFF",
     borderRadius: 16,
-    marginBottom: 14,
     borderWidth: 1,
     borderColor: "#E2E8F0",
     overflow: "hidden",
@@ -497,8 +480,8 @@ const styles = StyleSheet.create({
     borderBottomColor: "#F1F5F9",
   },
   logoContainer: {
-    width: 60,
-    height: 60,
+    width: 48,
+    height: 48,
     borderRadius: 12,
     backgroundColor: "#F8FAFC",
     justifyContent: "center",
@@ -568,68 +551,46 @@ const styles = StyleSheet.create({
 
   // Features List
   featuresContainer: {
-    marginBottom: 0,
+    gap: 6,
   },
   featureItemRow: {
     flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 6,
-  },
-  featureDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: "#6026B5",
-    marginRight: 8,
+    alignItems: "flex-start",
+    gap: 8,
   },
   featureTextRow: {
-    fontSize: 12,
-    color: "#475569",
+    fontSize: 13,
     flex: 1,
-    lineHeight: 16,
+    lineHeight: 18,
   },
 
   // Footer: Price & CTA
   cardFooter: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "#F8FAFC",
+    paddingVertical: 14,
     gap: 12,
   },
-  priceSection: {
-    flex: 1,
-  },
-  priceLabel: {
-    fontSize: 11,
-    color: "#64748B",
-    fontWeight: "500",
-    marginBottom: 2,
-  },
-  priceAmount: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#6C4AB6",
-    letterSpacing: -0.5,
-  },
-
+  priceSection: { flexGrow: 1, maxWidth: "100%", gap: 3 },
+  priceLabel: { fontSize: 12, fontWeight: "500" },
+  priceAmount: { fontSize: 17, fontWeight: "700" },
   ctaButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    minHeight: 44,
+    maxWidth: "100%",
+    backgroundColor: "#6026B5",
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 22,
     gap: 6,
-    overflow: "hidden",
-    shadowColor: "#6026B5",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 6,
   },
   ctaButtonText: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: "700",
     color: "#FFF",

@@ -1,19 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState } from "react";
-import {
-  View,
-  StatusBar,
-  TouchableOpacity,
-  Text,
-  StyleSheet,
-  Alert,
-  ActivityIndicator,
-} from "react-native";
-import MaterialIcons from "react-native-vector-icons/MaterialIcons";
+import { View, StatusBar, Alert } from "react-native";
+import InsuranceLayout from "./InsuranceLayout";
 import { useNavigation } from "@react-navigation/native";
-import LinearGradient from "react-native-linear-gradient";
 import { useAlert } from "../../../ecommerce/components/alerts/useAlert";
-import StepIndicator from "../../constant/StepIndicator";
 import Step1 from "./Step1";
 import Step2 from "./Step2";
 import Step3 from "./Step3";
@@ -47,9 +37,14 @@ export type QuoteData = {
   error?: string;
 };
 
-const steps = ["Select Member", "Select Age of Members", "Basic Details"];
+const steps = ["Members", "Ages", "Details"];
 
 export default function Health() {
+  return <InsuranceFlow product="health" />;
+}
+
+export function InsuranceFlow({ product }: { product: "health" | "super_topup" }) {
+  const isTopUp = product === "super_topup";
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
   const { success, info } = useAlert();
@@ -60,7 +55,7 @@ export default function Health() {
 
   const [showResults, setShowResults] = useState(false);
   const [quoteResults, setQuoteResults] = useState<QuoteData[]>([]);
-  const [resultCoverAmount, setResultCoverAmount] = useState(500000);
+  const [resultCoverAmount, setResultCoverAmount] = useState(isTopUp ? 1000000 : 500000);
   const [resultEnquiryId, setResultEnquiryId] = useState<number | undefined>(
     undefined
   );
@@ -78,7 +73,7 @@ export default function Health() {
     if (existing) return existing;
 
     try {
-      const startRes = await startInsurance("health");
+      const startRes = await startInsurance(product);
       const enquiryId = startRes?.enquiry_id || startRes?.enquiryId || startRes?.id;
 
       if (!enquiryId) {
@@ -164,13 +159,13 @@ export default function Health() {
 
   if (showResults) {
     return (
-      <View style={styles.container}>
+      <View style={{ flex: 1, backgroundColor: servicesTheme.colors.background }}>
         <StatusBar barStyle={servicesTheme.isDark ? "light-content" : "dark-content"} backgroundColor={servicesTheme.colors.background} />
         <QuotesResult
           quotes={quoteResults}
           onBack={handleBackToForm}
           coverAmount={resultCoverAmount}
-          insuranceType="health"
+          insuranceType={isTopUp ? "supertopup" : "health"}
           enquiryId={resultEnquiryId}
         />
       </View>
@@ -178,80 +173,34 @@ export default function Health() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-      <View style={[styles.header, { backgroundColor: servicesTheme.colors.surface, borderBottomColor: servicesTheme.colors.divider }]}>
-        <TouchableOpacity onPress={() => navigation?.goBack?.()} style={styles.backButton}>
-          <MaterialIcons name="arrow-back" size={24} color={servicesTheme.colors.text} />
-        </TouchableOpacity>
-        <View style={styles.headerText}>
-          <Text style={[styles.headerTitle, { color: servicesTheme.colors.textStrong }]}>{translateUi('common:healthInsurance')}</Text>
-          <Text style={[styles.headerSubtitle, { color: servicesTheme.colors.muted }]}>
-            Simple health cover for you and your family
-          </Text>
-        </View>
-      </View>
+    <InsuranceLayout
+      title={isTopUp ? "Super Top-Up Insurance" : translateUi("common:healthInsurance")}
+      subtitle={isTopUp ? "Extra coverage with affordable premiums" : "Simple health cover for you and your family"}
+      step={step}
+      steps={steps}
+      stepLoading={stepLoading}
+      onBack={step > 0 ? handleBackStep : () => navigation.goBack()}
+    >
+      {step === 0 && <Step1 data={formData} setData={setFormData} onNext={handleNextStep} />}
 
-      <StatusBar barStyle={servicesTheme.isDark ? "light-content" : "dark-content"} backgroundColor={servicesTheme.colors.surface} />
+      {step === 1 && (
+        <Step2
+          data={formData}
+          setData={setFormData}
+          onNext={handleNextStep}
+          onBack={handleBackStep}
+        />
+      )}
 
-      <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.formGradient}
-      >
-        <StepIndicator steps={steps} currentStep={step} />
-
-        {stepLoading && (
-          <View style={[styles.loadingOverlay, { backgroundColor: servicesTheme.isDark ? "rgba(9,9,11,0.74)" : "rgba(255,255,255,0.7)" }]}>
-            <ActivityIndicator size="large" color={servicesTheme.colors.primary} />
-          </View>
-        )}
-
-        {step === 0 && <Step1 data={formData} setData={setFormData} onNext={handleNextStep} />}
-
-        {step === 1 && (
-          <Step2
-            data={formData}
-            setData={setFormData}
-            onNext={handleNextStep}
-            onBack={handleBackStep}
-          />
-        )}
-
-        {step === 2 && (
-          <Step3
-            data={formData}
-            setData={setFormData}
-            onBack={handleBackStep}
-            onShowResults={handleShowResults}
-          />
-        )}
-      </LinearGradient>
-    </View>
+      {step === 2 && (
+        <Step3
+          product={product}
+          data={formData}
+          setData={setFormData}
+          onBack={handleBackStep}
+          onShowResults={handleShowResults}
+        />
+      )}
+    </InsuranceLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  formGradient: { flex: 1 },
-  loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(255,255,255,0.7)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 99,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 50,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F0F0F0",
-  },
-  backButton: { width: 40, height: 40, justifyContent: "center", alignItems: "center" },
-  headerText: { flex: 1, marginLeft: 12 },
-  headerTitle: { fontSize: 18, fontWeight: "700", color: "#1A1A1A" },
-  headerSubtitle: { fontSize: 13, color: "#666", marginTop: 2 },
-});

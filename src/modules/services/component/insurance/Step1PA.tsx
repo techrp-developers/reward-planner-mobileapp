@@ -1,16 +1,16 @@
+import MaterialIcons from "react-native-vector-icons/MaterialIcons";
+import InsuranceActions from "./InsuranceActions";
+import { useInsuranceFooter } from "./useInsuranceFooter";
 import { useTranslation } from 'react-i18next';
 import React from "react";
 import {
   Image,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
-import GradientButton from "../../constant/GradientButton";
 import { useServicesTheme } from "../../utils/useServicesTheme";
 
 import Husband from "../../assete/insurance/Gender (1).png";
@@ -33,6 +33,7 @@ type Props = {
 export default function Step1PA({ data, setData, onNext }: Props) {
   const { t: translateUi } = useTranslation('common');
   const servicesTheme = useServicesTheme();
+  const footerStyle = useInsuranceFooter();
   const selectedGender = data.gender || "Male";
   const selfIcon = selectedGender === "Male" ? Husband : Wife;
 
@@ -58,173 +59,58 @@ export default function Step1PA({ data, setData, onNext }: Props) {
     onNext();
   };
 
+  const { colors } = servicesTheme;
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
-      <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.backgroundGradient}
-      >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>Select your gender</Text>
-          <View style={[styles.genderContainer, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
-            {["Male", "Female"].map((gender) => {
-              const isActive = selectedGender === gender;
-
-              return (
-                <TouchableOpacity
-                  key={gender}
-                  onPress={() => handleGenderChange(gender)}
-                  style={[styles.genderOption, isActive && styles.genderOptionActive]}
-                  activeOpacity={0.85}
-                >
-                  {isActive && (
-                    <LinearGradient
-                      colors={["#6026B5", "#6C4AB6"]}
-                      style={StyleSheet.absoluteFill}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                    />
-                  )}
-                  <Text style={[styles.genderText, { color: servicesTheme.colors.text }, isActive && styles.textWhite]}>{gender}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={[styles.title, { color: colors.textStrong }]}>Select your gender</Text>
+        <View style={[styles.genderContainer, { backgroundColor: colors.surfaceAlt }]}>
+          {["Male", "Female"].map(gender => {
+            const active = selectedGender === gender;
+            const color = active ? "#FFFFFF" : colors.text;
+            return (
+              <TouchableOpacity
+                key={gender}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: active }}
+                onPress={() => handleGenderChange(gender)}
+                style={[styles.genderOption, active && styles.genderOptionActive]}
+              >
+                <MaterialIcons name={gender === "Male" ? "male" : "female"} size={21} color={color} />
+                <Text style={[styles.genderText, { color }]}>{gender}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
-
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: servicesTheme.colors.textStrong }]}>Personal Accident covers self only</Text>
-            <Text style={[styles.sectionSubtitle, { color: servicesTheme.colors.muted }]}>This policy is issued for the insured individual only.</Text>
+        <Text style={[styles.title, { color: colors.textStrong }]}>Who is covered?</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
+          <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
+            <Image source={selfIcon} style={styles.image} resizeMode="contain" />
           </View>
-
-          <View style={styles.singleCardWrap}>
-            <View style={[
-              styles.card,
-              styles.cardActive,
-              {
-                backgroundColor: servicesTheme.isDark ? "#2B1E40" : "#FFFFFF",
-                borderColor: servicesTheme.colors.primary,
-                shadowColor: servicesTheme.colors.shadow,
-              },
-            ]}>
-              <View style={[styles.iconCircle, styles.iconCircleActive, { backgroundColor: servicesTheme.isDark ? "#27272A" : "#EEECFF" }]}>
-                <Image source={selfIcon} style={styles.iconImage} />
-              </View>
-              <Text style={[styles.cardLabel, { color: servicesTheme.colors.textStrong }]}>Self</Text>
-            </View>
+          <View style={styles.root}>
+            <Text style={[styles.genderText, { color: colors.textStrong }]}>Self</Text>
+            <Text style={[styles.hint, { color: colors.muted }]}>This policy covers you only.</Text>
           </View>
+          <MaterialIcons name="check-circle" size={22} color={colors.accent} />
         </View>
       </ScrollView>
-
-      <View style={[
-        styles.footer,
-        {
-          backgroundColor: servicesTheme.isDark ? "rgba(17,17,19,0.96)" : "rgba(255,255,255,0.95)",
-          borderTopColor: servicesTheme.colors.divider,
-        },
-      ]}>
-        <GradientButton title={translateUi('common:continue')} onPress={handleContinue} />
+      <View style={footerStyle}>
+        <InsuranceActions title={translateUi("common:continue")} onPress={handleContinue} disabled={false} />
       </View>
-      </LinearGradient>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
-  backgroundGradient: { flex: 1 },
-  scrollContent: { padding: 20, paddingBottom: 100 },
-  section: { marginBottom: 32 },
-  sectionHeader: { marginBottom: 16 },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#1A1A2E",
-    marginBottom: 6,
-  },
-  sectionSubtitle: {
-    fontSize: 13,
-    color: "#64748B",
-  },
-  genderContainer: {
-    flexDirection: "row",
-    backgroundColor: "#F1F5F9",
-    borderRadius: 14,
-    padding: 4,
-    marginTop: 12,
-  },
-  genderOption: {
-    flex: 1,
-    height: 48,
-    borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center",
-    overflow: "hidden",
-  },
-  genderOptionActive: {
-    elevation: 4,
-    shadowColor: "#6026B5",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-  },
-  genderText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#64748B",
-  },
-  textWhite: { color: "#FFFFFF" },
-  singleCardWrap: {
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 8,
-  },
-  card: {
-    width: "60%",
-    minWidth: 180,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    alignItems: "center",
-    borderWidth: 1.5,
-    borderColor: "#E6EAF3",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  cardActive: {
-    borderColor: "#6026B5",
-    backgroundColor: "#FFFF",
-  },
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#F8FAFC",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  iconCircleActive: {
-    backgroundColor: "#EEECFF",
-  },
-  iconImage: { width: 65, height: 65, resizeMode: "contain" },
-  cardLabel: { fontSize: 14, fontWeight: "600", color: "#64748B" },
-  cardLabelActive: { color: "#0F172A" },
-  footer: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 20,
-    backgroundColor: "rgba(255,255,255,0.95)",
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-  },
+  root: { flex: 1 },
+  content: { padding: 16 },
+  title: { fontSize: 17, fontWeight: "700" },
+  genderContainer: { flexDirection: "row", borderRadius: 14, padding: 4, marginTop: 12, marginBottom: 24 },
+  genderOption: { flex: 1, minHeight: 44, flexDirection: "row", gap: 6, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  genderOptionActive: { backgroundColor: "#6026B5" },
+  genderText: { fontSize: 15, fontWeight: "600" },
+  card: { marginTop: 12, padding: 14, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1 },
+  avatar: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
+  image: { width: 46, height: 46 },
+  hint: { fontSize: 13, lineHeight: 19, marginTop: 4 },
 });

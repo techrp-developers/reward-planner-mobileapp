@@ -1,3 +1,5 @@
+import InsuranceActions from "./InsuranceActions";
+import { useInsuranceFooter } from "./useInsuranceFooter";
 import { useTranslation } from 'react-i18next';
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -12,10 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import LinearGradient from "react-native-linear-gradient";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
-import GradientButton from "../../constant/GradientButton";
 import { saveStep, completeInsurance, getQuotes } from "../../api/InsuranceCrmApi";
 import { getAllPAPremiums } from "../../api/PolicyPlannerApi";
 import { createFirebaseEnquiry } from "../../api/FirebaseService";
@@ -84,6 +83,7 @@ const getCategoryFromWork = (selectedWork?: string): number | null => {
 export default function Step3PA({ data, setData, onBack, onShowResults }: Props) {
   const { t: translateUi } = useTranslation('common');
   const servicesTheme = useServicesTheme();
+  const footerStyle = useInsuranceFooter();
   const [dropdownVisibleFor, setDropdownVisibleFor] = useState<string | null>(
     null
   );
@@ -166,7 +166,7 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
         )}
       </View>
       {selectedValue === item.label && (
-        <MaterialIcons name="check-circle" size={20} color={servicesTheme.colors.primary} />
+        <MaterialIcons name="check-circle" size={20} color={servicesTheme.colors.accent} />
       )}
     </TouchableOpacity>
   );
@@ -266,30 +266,17 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
 
   if (checking) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
-        <LinearGradient
-          colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.backgroundGradient}
-        >
+      <View style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
         <View style={styles.centerContainer}>
-          <MaterialIcons name="lock-outline" size={50} color={servicesTheme.colors.primary} />
+          <MaterialIcons name="lock-outline" size={50} color={servicesTheme.colors.accent} />
           <Text style={[styles.loadingText, { color: servicesTheme.colors.primary }]}>{translateUi('common:verifyingAuth')}</Text>
         </View>
-        </LinearGradient>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
-      <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.backgroundGradient}
-      >
+    <View style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.keyboardAvoidingView}
@@ -316,7 +303,7 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
               >
                 <View style={styles.dropdownLeft}>
                   <View style={[styles.iconCircle, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
-                    <MaterialIcons name="work-outline" size={20} color={servicesTheme.colors.primary} />
+                    <MaterialIcons name="work-outline" size={20} color={servicesTheme.colors.accent} />
                   </View>
                   <Text
                     style={[
@@ -342,7 +329,7 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
               >
                 <View style={styles.dropdownLeft}>
                   <View style={[styles.iconCircle, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
-                    <MaterialIcons name="currency-rupee" size={20} color={servicesTheme.colors.primary} />
+                    <MaterialIcons name="currency-rupee" size={20} color={servicesTheme.colors.accent} />
                   </View>
                   <Text
                     style={[
@@ -368,7 +355,7 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
               >
                 <View style={styles.dropdownLeft}>
                   <View style={[styles.iconCircle, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
-                    <MaterialIcons name="badge" size={20} color={servicesTheme.colors.primary} />
+                    <MaterialIcons name="badge" size={20} color={servicesTheme.colors.accent} />
                   </View>
                   <Text
                     style={[
@@ -385,7 +372,7 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
 
               {!!selectedCategory && (
                 <View style={[styles.categoryPill, { backgroundColor: servicesTheme.isDark ? "#2B1E40" : "#F8F7FF", borderColor: servicesTheme.colors.border }]}>
-                  <MaterialIcons name="verified" size={16} color={servicesTheme.colors.primary} />
+                  <MaterialIcons name="verified" size={16} color={servicesTheme.colors.accent} />
                   <Text style={[styles.categoryPillText, { color: servicesTheme.colors.primary }]}>
                     {`Mapped to Category ${selectedCategory}`}
                   </Text>
@@ -403,7 +390,7 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
               >
                 <View style={styles.dropdownLeft}>
                   <View style={[styles.iconCircle, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
-                    <MaterialIcons name="health-and-safety" size={20} color={servicesTheme.colors.primary} />
+                    <MaterialIcons name="health-and-safety" size={20} color={servicesTheme.colors.accent} />
                   </View>
                   <Text
                     style={[
@@ -439,8 +426,8 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
                 )}
               </View>
               <Text style={[styles.termsLabel, { color: servicesTheme.colors.muted }]}>
-                I agree to the <Text style={styles.boldLink}>{translateUi('common:terms')}</Text>{" "}
-                and <Text style={styles.boldLink}>{translateUi('common:privacyPolicy')}</Text>
+                I agree to the <Text style={[styles.boldLink, { color: servicesTheme.colors.accent }]}>{translateUi('common:terms')}</Text>{" "}
+                and <Text style={[styles.boldLink, { color: servicesTheme.colors.accent }]}>{translateUi('common:privacyPolicy')}</Text>
               </Text>
             </TouchableOpacity>
           </View>
@@ -448,30 +435,18 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
       </KeyboardAvoidingView>
 
       {/* Footer */}
-      <View style={[
-        styles.footer,
-        {
-          backgroundColor: servicesTheme.isDark ? "rgba(17,17,19,0.96)" : "rgba(255,255,255,0.95)",
-          borderTopColor: servicesTheme.colors.divider,
-        },
-      ]}>
-        <View style={styles.footerRow}>
-          <TouchableOpacity style={[styles.backButton, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]} onPress={onBack}>
-            <MaterialIcons name="keyboard-backspace" size={24} color={servicesTheme.colors.primary} />
-          </TouchableOpacity>
-          <View style={styles.footerButtonWrapper}>
-            <GradientButton
-              title={loading ? "Searching..." : "Get Free Quotes"}
-              onPress={handleSubmit}
-              disabled={!isFormValid || loading}
-              style={styles.submitButton}
-            />
-          </View>
-        </View>
+      <View style={footerStyle}>
+        <InsuranceActions
+          title={loading ? "Searching..." : "Get Quotes"}
+          onPress={handleSubmit}
+          loading={loading}
+          icon="search"
+          onBack={onBack}
+          disabled={!isFormValid}
+        />
       </View>
 
-      {/* Dropdown Modal */}
-      <Modal visible={dropdownVisibleFor !== null} transparent animationType="slide">
+      <Modal visible={dropdownVisibleFor !== null} transparent animationType="slide" onRequestClose={() => setDropdownVisibleFor(null)}>
         <TouchableOpacity
           style={styles.modalOverlay}
           onPress={() => setDropdownVisibleFor(null)}
@@ -529,7 +504,7 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
                   >
                     <Text style={[styles.modalItemText, { color: servicesTheme.colors.text }]}>{item.label}</Text>
                     {data.details.coverAmount === item.label && (
-                      <MaterialIcons name="check-circle" size={20} color={servicesTheme.colors.primary} />
+                      <MaterialIcons name="check-circle" size={20} color={servicesTheme.colors.accent} />
                     )}
                   </TouchableOpacity>
                 )}
@@ -538,19 +513,17 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
           </View>
         </TouchableOpacity>
       </Modal>
-      </LinearGradient>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
-  backgroundGradient: { flex: 1 },
   keyboardAvoidingView: { flex: 1 },
-  scrollContent: { padding: 20, paddingBottom: 120 },
+  scrollContent: { padding: 16 },
 
   header: { marginBottom: 18 },
-  headerTitle: { fontSize: 24, fontWeight: "800", color: "#0F172A", marginBottom: 6 },
+  headerTitle: { fontSize: 17, fontWeight: "700", color: "#0F172A", marginBottom: 6 },
   headerSubtitle: { fontSize: 14, color: "#64748B", lineHeight: 20 },
 
   formContainer: { gap: 16 },
@@ -572,7 +545,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 10,
-    elevation: 2,
+    elevation: 0,
   },
   dropdownLeft: {
     flexDirection: "row",
@@ -620,30 +593,7 @@ const styles = StyleSheet.create({
   },
   checkboxChecked: { backgroundColor: "#6026B5", borderColor: "#6026B5" },
   termsLabel: { fontSize: 13, color: "#475569", flex: 1, lineHeight: 18 },
-  boldLink: { color: "#6026B5", fontWeight: "800" },
-
-  footer: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 20,
-    backgroundColor: "rgba(255,255,255,0.95)",
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-  },
-  footerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  backButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  footerButtonWrapper: { flex: 1 },
-  submitButton: { marginTop: 0, height: 56, justifyContent: "center" },
+  boldLink: { color: "#6026B5", fontWeight: "700" },
 
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
   modalContent: {
@@ -674,5 +624,5 @@ const styles = StyleSheet.create({
   modalItemMeta: { marginTop: 3, fontSize: 12, color: "#64748B" },
 
   centerContainer: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20 },
-  loadingText: { marginTop: 15, color: "#6026B5", fontWeight: "800", fontSize: 14 },
+  loadingText: { marginTop: 15, color: "#6026B5", fontWeight: "700", fontSize: 14 },
 });

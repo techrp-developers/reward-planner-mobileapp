@@ -1,11 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState } from "react";
-import { View, StatusBar, TouchableOpacity, Text, StyleSheet, Alert, ActivityIndicator } from "react-native";
-import MaterialIcons from "react-native-vector-icons/MaterialIcons";
+import { View, StatusBar, Alert } from "react-native";
+import InsuranceLayout from "./InsuranceLayout";
 import { useNavigation } from "@react-navigation/native";
-import LinearGradient from "react-native-linear-gradient";
 import { useAlert } from "../../../ecommerce/components/alerts/useAlert";
-import StepIndicator from "../../constant/StepIndicator";
 import Step2PA from "./Step2PA";
 import Step3PA from "./Step3PA";
 import QuotesResult from "./QuotesResult";
@@ -42,7 +40,7 @@ export type QuoteData = {
   error?: string;
 };
 
-const steps = ["Select Self", "Basic Details", "Additional Details"];
+const steps = ["Self", "Details", "Cover"];
 
 export default function PersonalAccident() {
   const { t: translateUi } = useTranslation('common');
@@ -144,7 +142,7 @@ export default function PersonalAccident() {
   // If showing results, render QuotesResult screen
   if (showResults) {
     return (
-      <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
+      <View style={{ flex: 1, backgroundColor: servicesTheme.colors.background }}>
         <StatusBar barStyle={servicesTheme.isDark ? "light-content" : "dark-content"} backgroundColor={servicesTheme.colors.background} />
         <QuotesResult
           quotes={quoteResults}
@@ -158,111 +156,39 @@ export default function PersonalAccident() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: servicesTheme.colors.surface, borderBottomColor: servicesTheme.colors.divider }]}>
-        <TouchableOpacity
-          onPress={() => navigation?.goBack?.()}
-          style={styles.backButton}
-        >
-          <MaterialIcons name="arrow-back" size={24} color={servicesTheme.colors.text} />
-        </TouchableOpacity>
-        <View style={styles.headerText}>
-          <Text style={[styles.headerTitle, { color: servicesTheme.colors.textStrong }]}>Personal Accident Insurance</Text>
-          <Text style={[styles.headerSubtitle, { color: servicesTheme.colors.muted }]}>
-            Protect your income from accidental risk
-          </Text>
-        </View>
-      </View>
+    <InsuranceLayout
+      title="Personal Accident Insurance"
+      subtitle="Accident cover for you"
+      step={step}
+      steps={steps}
+      stepLoading={stepLoading}
+      onBack={step > 0 ? handleBackStep : () => navigation.goBack()}
+    >
+      {step === 0 && (
+        <Step1PA
+          data={formData}
+          setData={setFormData}
+          onNext={handleNextStep}
+        />
+      )}
 
-      <StatusBar barStyle={servicesTheme.isDark ? "light-content" : "dark-content"} backgroundColor={servicesTheme.colors.surface} />
+      {step === 1 && (
+        <Step2PA
+          data={formData}
+          setData={setFormData}
+          onNext={handleNextStep}
+          onBack={handleBackStep}
+        />
+      )}
 
-      <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.backgroundGradient}
-      >
-        <StepIndicator steps={steps} currentStep={step} />
-
-        {stepLoading && (
-          <View style={[styles.loadingOverlay, { backgroundColor: servicesTheme.isDark ? "rgba(9,9,11,0.74)" : "rgba(255,255,255,0.7)" }]}>
-            <ActivityIndicator size="large" color={servicesTheme.colors.primary} />
-          </View>
-        )}
-
-        {step === 0 && (
-          <Step1PA
-            data={formData}
-            setData={setFormData}
-            onNext={handleNextStep}
-          />
-        )}
-
-        {step === 1 && (
-          <Step2PA
-            data={formData}
-            setData={setFormData}
-            onNext={handleNextStep}
-            onBack={handleBackStep}
-          />
-        )}
-
-        {step === 2 && (
-          <Step3PA
-            data={formData}
-            setData={setFormData}
-            onBack={handleBackStep}
-            onShowResults={handleShowResults}
-          />
-        )}
-      </LinearGradient>
-    </View>
+      {step === 2 && (
+        <Step3PA
+          data={formData}
+          setData={setFormData}
+          onBack={handleBackStep}
+          onShowResults={handleShowResults}
+        />
+      )}
+    </InsuranceLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  backgroundGradient: {
-    flex: 1,
-  },
-  loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(255,255,255,0.7)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 99,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 50,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F0F0F0",
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  headerText: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#1A1A1A",
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    color: "#666",
-    marginTop: 2,
-  },
-});
