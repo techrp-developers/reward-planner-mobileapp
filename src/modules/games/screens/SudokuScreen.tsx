@@ -1116,7 +1116,7 @@ export default function SudokuScreen() {
                 true,
               )}
             </View>
-          )}{' '}
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
