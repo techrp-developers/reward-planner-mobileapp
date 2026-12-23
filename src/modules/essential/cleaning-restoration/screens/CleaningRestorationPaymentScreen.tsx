@@ -1,3 +1,4 @@
+import InvoiceAndServiceBanner from '../../../common/order/InvoiceAndServiceBanner';
 import React from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ import {
   createEnquiryPaymentOrder,
   getCleaningRestorationError,
   getEnquiryBill,
+  getEnquiryInvoice,
   verifyEnquiryPayment,
 } from '../api/cleaningRestorationAPI';
 import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
@@ -230,6 +232,7 @@ export default function CleaningRestorationPaymentScreen({ navigation, route }: 
             ) : (
               <Text style={common.muted}>This bill has been paid.</Text>
             )}
+            <InvoiceAndServiceBanner orderId={enquiryId} fetchInvoice={getEnquiryInvoice} showBanner={false} compact />
           </View>
         ) : (
           <>

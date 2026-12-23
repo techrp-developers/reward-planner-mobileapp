@@ -5,7 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { CleaningRestorationParamList } from '../navigation';
-import { getCustomerEnquiry, getCleaningRestorationError, type CustomerEnquiryDetail } from '../api/cleaningRestorationAPI';
+import { getCustomerEnquiry, getCleaningRestorationError, getEnquiryInvoice, type CustomerEnquiryDetail } from '../api/cleaningRestorationAPI';
+import InvoiceAndServiceBanner from '../../../common/order/InvoiceAndServiceBanner';
 import { serviceKindOf } from '../assets/cleaningRestorationAssets';
 import { ENQUIRY_REFRESH_MS, EnquiryStatus, formatEnquiryDate } from './CleaningRestorationEnquiriesScreen';
 import { useScreenAutoRefresh } from '../../../common/hooks/useScreenAutoRefresh';
@@ -204,17 +205,21 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
 
   const renderPayment = (data: CustomerEnquiryDetail) => {
     const bill = data.finalBill;
-    const openPayment = () => navigation.navigate('CleaningRestorationPayment', { enquiryId: String(data.id || route.params.enquiryId) });
+    const enquiryId = String(data.id || route.params.enquiryId);
+    const openPayment = () => navigation.navigate('CleaningRestorationPayment', { enquiryId });
     if (isEnquiryPaid(data) || isBillPaid(bill)) {
       return (
-        <Pressable accessibilityRole="button" accessibilityLabel="Payment received. View receipt" onPress={openPayment} style={({ pressed }) => [styles.payCard, styles.paidCard, pressed && styles.pressed]}>
-          <View style={[styles.payIcon, styles.paidIcon]}><MaterialCommunityIcons name="check-decagram" size={22} color="#FFFFFF" /></View>
-          <View style={styles.payCopy}>
-            <Text style={styles.payTitle}>Payment received</Text>
-            <Text style={styles.payText}>{bill?.payment ? `${formatRupees(bill.payment.payableAmount)} paid${bill.payment.coinsUsed ? ` + ${bill.payment.coinsUsed} coins` : ''}` : 'Thank you for your payment'}</Text>
-          </View>
-          <Text style={styles.payLink}>Receipt</Text>
-        </Pressable>
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel="Payment received. View receipt" onPress={openPayment} style={({ pressed }) => [styles.payCard, styles.paidCard, pressed && styles.pressed]}>
+            <View style={[styles.payIcon, styles.paidIcon]}><MaterialCommunityIcons name="check-decagram" size={22} color="#FFFFFF" /></View>
+            <View style={styles.payCopy}>
+              <Text style={styles.payTitle}>Payment received</Text>
+              <Text style={styles.payText}>{bill?.payment ? `${formatRupees(bill.payment.payableAmount)} paid${bill.payment.coinsUsed ? ` + ${bill.payment.coinsUsed} coins` : ''}` : 'Thank you for your payment'}</Text>
+            </View>
+            <Text style={styles.payLink}>Receipt</Text>
+          </Pressable>
+          <InvoiceAndServiceBanner orderId={enquiryId} fetchInvoice={getEnquiryInvoice} showBanner={false} />
+        </>
       );
     }
     // Pay Now only for a saved bill the server says is open for payment, never from the status alone.

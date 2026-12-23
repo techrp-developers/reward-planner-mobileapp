@@ -1,62 +1,62 @@
-import React from "react";
-import { Animated } from "react-native";
+﻿import React from "react";
+import { Animated, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
+import { rs } from "../utils/responsive";
 
-// Navbar sits as a SIBLING of ModuleStack.Navigator in MainLayout, not a
-// parent of the scrollable module screens — so there's no prop path from a
-// module's Home screen up to Navbar. This context is the shared channel:
-// each Home screen forwards its scroll offset into the same Animated.Value,
-// and Navbar reads it to drive its collapse animation, independent of where
-// either sits in the tree.
-type NavbarScrollContextValue = {
-  scrollY: Animated.Value;
-  onScroll: (event: any) => void;
-  resetScroll: () => void;
+type FeedScroll = { y: Animated.Value; lightSurface: boolean };
+
+type NavbarState = {
+  headerHeight: number;
+  setHeaderHeight: (height: number) => void;
+  activeScroll: FeedScroll | null;
+  setActiveScroll: React.Dispatch<React.SetStateAction<FeedScroll | null>>;
 };
 
-const NavbarScrollContext = React.createContext<NavbarScrollContextValue | null>(null);
-
-// ServicesModule's and BBPS's Home screens are reachable two ways: nested
-// under MainLayout's ModuleStack (inside the provider, drives the collapse
-// animation) AND as top-level AppStack routes ("ServiceStack",
-// "BBPSHomeStack" in RootNavigator.tsx — no MainLayout/Navbar in that tree
-// at all). A fallback no-op keeps useNavbarScroll safe to call
-// unconditionally from either path instead of throwing outside the provider.
-const noopFallback: NavbarScrollContextValue = {
-  scrollY: new Animated.Value(0),
-  onScroll: () => {},
-  resetScroll: () => {},
-};
+const NavbarScrollContext = React.createContext<NavbarState>({
+  headerHeight: 0,
+  setHeaderHeight: () => {},
+  activeScroll: null,
+  setActiveScroll: () => {},
+});
 
 export const NavbarScrollProvider = ({ children }: { children: React.ReactNode }) => {
-  const scrollY = React.useRef(new Animated.Value(0)).current;
-
-  // useNativeDriver: false — the collapse animation drives a `height` style
-  // on Navbar/Navbar_Background, which the native driver can't animate.
-  // Fine for a header; this isn't a heavy list.
-  const onScroll = React.useMemo(
-    () =>
-      Animated.event(
-        [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-        { useNativeDriver: false },
-      ),
-    [scrollY],
-  );
-
-  const resetScroll = React.useCallback(() => {
-    scrollY.setValue(0);
-  }, [scrollY]);
-
+  const [headerHeight, setHeaderHeight] = React.useState(rs(110));
+  const [activeScroll, setActiveScroll] = React.useState<FeedScroll | null>(null);
   const value = React.useMemo(
-    () => ({ scrollY, onScroll, resetScroll }),
-    [scrollY, onScroll, resetScroll],
+    () => ({ headerHeight, setHeaderHeight, activeScroll, setActiveScroll }),
+    [headerHeight, activeScroll],
   );
-
-  return (
-    <NavbarScrollContext.Provider value={value}>
-      {children}
-    </NavbarScrollContext.Provider>
-  );
+  return <NavbarScrollContext.Provider value={value}>{children}</NavbarScrollContext.Provider>;
 };
 
-export const useNavbarScroll = (): NavbarScrollContextValue =>
-  React.useContext(NavbarScrollContext) ?? noopFallback;
+export const useNavbarLayout = () => React.useContext(NavbarScrollContext);
+
+// Each list owns its offset, including while frozen in the module stack.
+// Standalone service and payment routes have no navbar and need no spacer.
+export function useNavbarScroll() {
+  const { headerHeight, setActiveScroll } = useNavbarLayout();
+  const focused = useIsFocused();
+  const scrollY = React.useRef(new Animated.Value(0)).current;
+  // Only switch label and status bar contrast near the midpoint of the fade.
+  const lightSurface = React.useRef(false);
+  React.useLayoutEffect(() => {
+    if (!focused) return;
+    setActiveScroll({ y: scrollY, lightSurface: lightSurface.current });
+    return () => setActiveScroll(current => current?.y === scrollY ? null : current);
+  }, [focused, scrollY, setActiveScroll]);
+
+  const onScroll = React.useMemo(() => Animated.event(
+    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+    {
+      useNativeDriver: true,
+      listener: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+        if (!headerHeight) return;
+        const next = nativeEvent.contentOffset.y >= headerHeight * (lightSurface.current ? 0.62 : 0.68);
+        if (next === lightSurface.current) return;
+        lightSurface.current = next;
+        setActiveScroll(current => current?.y === scrollY ? { y: scrollY, lightSurface: next } : current);
+      },
+    },
+  ), [scrollY, headerHeight, setActiveScroll]);
+  return { scrollY, onScroll, headerHeight };
+}

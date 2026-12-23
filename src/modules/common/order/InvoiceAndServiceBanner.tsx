@@ -9,12 +9,13 @@ import { useAppTheme } from "../../../theme/ThemeContext";
 
 type InvoiceAndServiceBannerProps = {
   orderId: number | string;
+  fetchInvoice?: typeof fetchOrderInvoice;
   /** Promotional service banner under the invoice row. Defaults to shown. */
   showBanner?: boolean;
   compact?: boolean;
 };
 
-export default function InvoiceAndServiceBanner({ orderId, showBanner = true, compact = false }: InvoiceAndServiceBannerProps) {
+export default function InvoiceAndServiceBanner({ orderId, fetchInvoice = fetchOrderInvoice, showBanner = true, compact = false }: InvoiceAndServiceBannerProps) {
   const { t: translateUi } = useTranslation('common');
   const [isDownloading, setIsDownloading] = useState(false);
   const { theme } = useAppTheme();
@@ -22,7 +23,7 @@ export default function InvoiceAndServiceBanner({ orderId, showBanner = true, co
   const handleDownloadInvoice = async () => {
     try {
       setIsDownloading(true);
-      const response = await fetchOrderInvoice(orderId);
+      const response = await fetchInvoice(orderId);
 
       if (!response.success) {
         const errorMessage =
@@ -54,7 +55,7 @@ export default function InvoiceAndServiceBanner({ orderId, showBanner = true, co
   };
 
   return (
-    <View style={compact ? styles.compactWrapper : styles.wrapper}>
+    <View style={compact ? styles.compactWrapper : showBanner && styles.wrapper}>
       {/* Invoice row */}
       <View style={[styles.invoiceRow, compact && styles.compactRow, { backgroundColor: theme.card, borderColor: theme.border }]}>
         {!compact && <Text style={[styles.invoiceText, { color: theme.text }]}>
@@ -121,6 +122,8 @@ const styles = StyleSheet.create({
   },
 
   invoiceText: {
+    flexShrink: 1,
+    marginRight: 12,
     fontSize: 13,
     color: "#374151",
   },

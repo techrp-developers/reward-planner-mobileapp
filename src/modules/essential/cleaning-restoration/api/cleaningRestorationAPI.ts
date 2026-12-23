@@ -1,3 +1,4 @@
+import { fromByteArray } from 'base64-js';
 import api from '../../../common/auth/api/axios';
 
 export type CatalogueItem = {
@@ -485,6 +486,33 @@ export async function getCustomerEnquiries(page = 1, limit = 20): Promise<Custom
     ...(Number.isFinite(total) ? { total } : {}),
     hasMore,
   };
+}
+
+export async function getEnquiryInvoice(enquiryId: string | number) {
+  const id = segment(String(enquiryId));
+  try {
+    const { data } = await api.get<ArrayBuffer>(
+      `${CLEANING_RESTORATION_API_ROOT}/enquiries/${id}/invoice`,
+      { responseType: 'arraybuffer', headers: { Accept: 'application/pdf' } },
+    );
+    const bytes = new Uint8Array(data);
+    if (String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') {
+      return { success: false as const, message: 'The invoice PDF is empty or invalid. Please try again.' };
+    }
+    return {
+      success: true as const,
+      base64: fromByteArray(bytes),
+      fileName: `cleaning_restoration_invoice_${id}.pdf`,
+    };
+  } catch (error) {
+    const status = (error as { response?: { status?: number } })?.response?.status;
+    const message = status === 400 || status === 409
+      ? 'Invoice is available after payment.'
+      : status === 404
+        ? 'Invoice is not available for this enquiry yet.'
+        : 'Could not download the invoice. Please try again.';
+    return { success: false as const, message };
+  }
 }
 
 export async function getCustomerEnquiry(id: string): Promise<CustomerEnquiryDetail> {

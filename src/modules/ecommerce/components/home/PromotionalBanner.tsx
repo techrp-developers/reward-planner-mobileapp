@@ -92,7 +92,7 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
   const handleImageLoad = (url: string, event: ImageLoadEvent) => {
     const source = event.nativeEvent.source;
     if (source.width && source.height) {
-      setRatios(current => ({ ...current, [url]: clamp(source.width / source.height, 0.45, 2.2) }));
+      setRatios(current => ({ ...current, [url]: clamp(source.width / source.height, 0.45, 5) }));
     }
   };
 
@@ -103,6 +103,8 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
   const fallbackRatio = zone === 'brand_promotional_banner'
     ? CMS_IMAGE_ASPECT_RATIOS.brandPromotionalBanner
     : CMS_IMAGE_ASPECT_RATIOS.promotionalBanner;
+  // Width always fills the card; height follows the uploaded image's own
+  // ratio so the full artwork shows (never cropped at the sides).
   const aspectRatio = slides[0] ? ratios[slides[0].url] ?? fallbackRatio : fallbackRatio;
   const label = banner.title || 'Promotional banner';
 
@@ -134,10 +136,13 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
   ), slide.image);
 
   return (
-    <View style={styles.wrapper} onLayout={event => {
-      if (event.nativeEvent.layout.width > 0) setWidth(event.nativeEvent.layout.width);
-    }}>
-      <View style={[styles.bannerBox, columns > 1 && !showColor ? styles.grid : { aspectRatio }]}>
+    <View style={styles.wrapper}>
+      <View
+        onLayout={event => {
+          if (event.nativeEvent.layout.width > 0) setWidth(event.nativeEvent.layout.width);
+        }}
+        style={[styles.bannerBox, columns > 1 && !showColor ? styles.grid : { aspectRatio }]}
+      >
         {showColor ? (
           renderSlide('color', StyleSheet.absoluteFill)
         ) : !isCarousel ? slides.map(renderImage) : (
@@ -169,11 +174,9 @@ export const prefetchPromotionalBanner = (module: CmsModuleKey = 'product') =>
   queryClient.prefetchQuery(moduleContentQueryOptions(module));
 
 const styles = StyleSheet.create({
+  // Full-bleed: edge to edge, flush under the navbar, no card chrome.
   wrapper: { paddingBottom: 8 },
-  bannerBox: {
-    width: '100%', overflow: 'hidden', elevation: 4, shadowColor: '#000',
-    shadowOpacity: 0.2, shadowRadius: 5, shadowOffset: { width: 0, height: 3 },
-  },
+  bannerBox: { width: '100%', overflow: 'hidden', backgroundColor: '#F1F1F4' },
   imageLoading: { opacity: 0.85 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   dots: { position: 'absolute', bottom: 12, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },

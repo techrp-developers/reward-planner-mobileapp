@@ -11,6 +11,7 @@ import {
   CLEANING_RESTORATION_API_ROOT,
   getCategoryForm,
   getCustomerEnquiries,
+  getEnquiryInvoice,
   getProviderCategories,
   getProviderTypes,
   getProviders,
@@ -29,6 +30,32 @@ const mockedPost = jest.mocked(api.post);
 describe('CleaningRestorationAPI', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('downloads the selected enquiry PDF through the customer API', async () => {
+    mockedGet.mockResolvedValueOnce({ data: new Uint8Array([37, 80, 68, 70, 45, 255]).buffer });
+    await expect(getEnquiryInvoice('42')).resolves.toEqual({
+      success: true,
+      base64: 'JVBERi3/',
+      fileName: 'cleaning_restoration_invoice_42.pdf',
+    });
+    expect(mockedGet).toHaveBeenCalledWith('/v1/essential/clean-and-restoration/enquiries/42/invoice', {
+      responseType: 'arraybuffer', headers: { Accept: 'application/pdf' },
+    });
+  });
+
+  it('does not share empty or non-PDF responses', async () => {
+    for (const data of [new ArrayBuffer(0), new Uint8Array([123, 125]).buffer]) {
+      mockedGet.mockResolvedValueOnce({ data });
+      await expect(getEnquiryInvoice(42)).resolves.toMatchObject({ success: false });
+    }
+  });
+
+  it('explains when the enquiry invoice is not ready', async () => {
+    mockedGet.mockRejectedValueOnce({ response: { status: 404 } });
+    await expect(getEnquiryInvoice(42)).resolves.toEqual({
+      success: false, message: 'Invoice is not available for this enquiry yet.',
+    });
   });
 
   it('uses the documented API prefix for provider and catalogue routes', async () => {

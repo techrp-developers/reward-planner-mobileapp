@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FlatList,
+  Animated,
   InteractionManager,
   RefreshControl,
   StyleSheet,
@@ -17,6 +17,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { useDashboardLayout } from '../../common/cms/useDashboardLayout';
 import type { EcommerceDashboardSectionKey } from '../../common/cms/dashboardLayout';
 import { resolvedContentQueryKey } from '../../common/cms/useModuleContent';
+import { useNavbarScroll } from '../../../navbar/NavbarScrollContext';
 
 // Keep only the immediately visible categories in the cold-open
 // bundle. Every lower section is evaluated only when FlatList reaches it.
@@ -171,6 +172,8 @@ const HomeSectionLoader = React.memo(function HomeSectionLoader({
   switch (sectionKey) {
     case 'homeBanner':
       return <LazySection sectionKey={sectionKey}><LazyHomeBanner /></LazySection>;
+    case 'categories':
+      return <MemoCategoriesSection />;
     case 'shopByStyle':
       return <ShopByStyle />;
     case 'bestSeller':
@@ -248,10 +251,9 @@ function HomeScreen() {
     }
   }, [queryClient]);
   const layout = useDashboardLayout('ecommerce', ECOMMERCE_SECTION_KEYS);
-  const showCategories = layout.sections.some(section => section.key === 'categories');
   const homeSections = useMemo<HomeSection[]>(() => {
     const sections: HomeSection[] = [{ key: 'homeBanner' }];
-    for (const key of ['shopByStyle', 'bestSeller'] as const) {
+    for (const key of ['categories', 'shopByStyle', 'bestSeller'] as const) {
       if (layout.sections.some(section => section.key === key)) sections.push({ key });
     }
     return sections.concat(
@@ -260,6 +262,12 @@ function HomeScreen() {
         .map(({ key }) => ({ key: key as SectionKey })),
     );
   }, [layout.sections]);
+  const { onScroll, headerHeight } = useNavbarScroll();
+  // Categories stays pinned under the module tabs while the rest scrolls.
+  const stickyHeaderIndices = useMemo(() => {
+    const index = homeSections.findIndex(({ key }) => key === 'categories');
+    return index >= 0 ? [index] : undefined;
+  }, [homeSections]);
   const homeSectionKeys = useMemo(() => homeSections.map(({ key }) => key), [homeSections]);
   const [readySections, setReadySections] = useState<Set<SectionKey>>(
     () => new Set(INITIAL_VISIBLE_SECTION_SET),
@@ -362,20 +370,22 @@ function HomeScreen() {
 
   return (
     <ThemedHomeSurface>
-      {showCategories && <MemoCategoriesSection />}
-      <FlatList
+      <Animated.FlatList
         style={styles.feed}
         data={homeSections}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        stickyHeaderIndices={stickyHeaderIndices}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingTop: headerHeight }]}
         initialNumToRender={2}
         maxToRenderPerBatch={2}
         updateCellsBatchingPeriod={48}
         windowSize={5}
         removeClippedSubviews={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshContent} />}
+        refreshControl={<RefreshControl progressViewOffset={headerHeight} refreshing={refreshing} onRefresh={refreshContent} />}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
         ListFooterComponent={ListFooterSpacer}

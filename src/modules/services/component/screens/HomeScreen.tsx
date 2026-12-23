@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  FlatList,
+  Animated,
   InteractionManager,
   StyleSheet,
   Text,
@@ -112,7 +112,7 @@ function LegacyServiceHome() {
   // Last bundle price and CTA scroll fully clear of the floating tab bar and its RP button.
   const tabsInset = useBottomTabsInset();
   const listContent = useMemo(() => ({ paddingBottom: Math.max(tabsInset, TAB_BAR_HEIGHT) + 24 }), [tabsInset]);
-  const { onScroll } = useNavbarScroll();
+  const { onScroll, headerHeight } = useNavbarScroll();
   const { refetch: refetchModuleContent } = useModuleContent('service');
   // CMS banners of the legacy screen follow the same focus, foreground, reconnect and polling rules.
   useServiceAutoRefresh(useCallback(() => refetchModuleContent(), [refetchModuleContent]), { refreshOnMount: true });
@@ -159,12 +159,12 @@ function LegacyServiceHome() {
 
   return (
     <View style={[styles.root, { backgroundColor: canvas }]}>
-      <FlatList
+      <Animated.FlatList
         data={SERVICE_SECTIONS}
         renderItem={renderItem}
         keyExtractor={(item) => item.key}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={listContent}
+        contentContainerStyle={[listContent, { paddingTop: headerHeight }]}
         ListHeaderComponent={ServicePromotionalBanner}
         initialNumToRender={3}
         maxToRenderPerBatch={2}
@@ -233,7 +233,6 @@ function HomeRetry({ onRetry }: { onRetry: () => void }) {
  */
 function HomeScreen() {
   const canvas = useHomeCanvas();
-  const { onScroll } = useNavbarScroll();
   const { data, layout, isLoading, isError, refetch } = useServiceHomeLayout();
   const [pulling, setPulling] = useState(false);
   useServiceHomeAutoRefresh();
@@ -246,7 +245,7 @@ function HomeScreen() {
   if (layout) {
     return (
       <View style={[styles.root, { backgroundColor: canvas }]}>
-        <DynamicServiceHome layout={layout} refreshing={pulling} onRefresh={onRefresh} onScroll={onScroll} />
+        <DynamicServiceHome layout={layout} refreshing={pulling} onRefresh={onRefresh} />
       </View>
     );
   }

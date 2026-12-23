@@ -10,7 +10,7 @@ import { useKeyboardVisibility } from "../bottombar/hooks/useKeyboardVisibility"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCart } from "../modules/ecommerce/context/CartContext";
 import { useServiceCartCount } from "../modules/services/hooks/useServiceCartCount";
-import { NavbarScrollProvider, useNavbarScroll } from "../navbar/NavbarScrollContext";
+import { NavbarScrollProvider, useNavbarLayout } from "../navbar/NavbarScrollContext";
 
 export type ModuleStackParamList = {
   ProductModule: { moduleName?: string } | undefined;
@@ -168,7 +168,7 @@ function MainLayoutContent() {
   const route = useRoute<any>();
   const navigationState = useNavigationState((state) => state);
   const moduleNavigationRef = React.useRef<any>(null);
-  const { resetScroll } = useNavbarScroll();
+  const { activeScroll, headerHeight } = useNavbarLayout();
 
   const routeChain = React.useMemo(
     () => getActiveRouteChain(navigationState as unknown as RouteStateLike),
@@ -187,13 +187,6 @@ function MainLayoutContent() {
   React.useLayoutEffect(() => {
     if (requestedMode) setActiveMode(requestedMode);
   }, [requestedMode]);
-
-  // A module frozen mid-scroll (freezeOnBlur) doesn't refire onScroll on
-  // return, so the shared scrollY would otherwise keep Navbar collapsed
-  // when switching into a module screen that hasn't scrolled at all yet.
-  React.useEffect(() => {
-    resetScroll();
-  }, [activeMode, resetScroll]);
 
   const moduleScreenListeners = React.useCallback(
     ({
@@ -364,7 +357,7 @@ function MainLayoutContent() {
 
   return (
     <View style={styles.container}>
-      <View style={showNavbar ? styles.navbarSlot : styles.navbarSlotHidden}>
+      <View pointerEvents="box-none" style={showNavbar ? [styles.navbarSlot, { marginBottom: activeScroll ? -headerHeight : 0 }] : styles.navbarSlotHidden}>
         <Navbar activeModule={activeMode} onModuleChange={handleModuleChange} />
       </View>
       <View style={styles.content}>
@@ -423,6 +416,7 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
   },
   navbarSlot: {
+    zIndex: 1,
     display: "flex",
   },
   navbarSlotHidden: {

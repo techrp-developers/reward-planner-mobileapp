@@ -4,46 +4,23 @@ import {
   Image,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from "react-native";
 import LinearGradient from "react-native-linear-gradient";
 import { NavbarBannerMap } from "./api/NavbarContentApi";
 import { TopTab } from "./navbarConstants";
-import { rs } from "../utils/responsive";
-import { CMS_IMAGE_ASPECT_RATIOS } from "../modules/common/cms/cmsImageLayout";
+
 
 type Props = {
   activeTab: TopTab;
   banners: NavbarBannerMap;
-  insetsTop: number;
   isDark: boolean;
-  scrollY: Animated.Value;
 };
-
-export const NAVBAR_BACKGROUND_HEIGHT = 230;
-export const NAVBAR_BACKGROUND_ASPECT_RATIO = CMS_IMAGE_ASPECT_RATIOS.navbarBackground;
-// Collapsed state still needs to cover the pinned module-tabs row once the
-// profile/search block collapses away above it.
-export const NAVBAR_COLLAPSED_BACKGROUND_HEIGHT = 105;
-export const NAVBAR_COLLAPSE_DISTANCE = 90;
-export const NAVBAR_SCROLLED_BACKGROUND_OFFSET = NAVBAR_COLLAPSE_DISTANCE;
 
 export default function Navbar_Background({
   activeTab,
   banners,
-  insetsTop,
   isDark,
-  scrollY,
 }: Props) {
-  const { width } = useWindowDimensions();
-  const animatedHeight = scrollY.interpolate({
-    inputRange: [0, NAVBAR_COLLAPSE_DISTANCE],
-    outputRange: [
-      NAVBAR_BACKGROUND_HEIGHT + insetsTop,
-      NAVBAR_COLLAPSED_BACKGROUND_HEIGHT + insetsTop,
-    ],
-    extrapolate: "clamp",
-  });
   const [previousTab, setPreviousTab] = React.useState<TopTab>(activeTab);
   const [failedImages, setFailedImages] = React.useState<Record<string, true>>({});
   const fade = React.useRef(new Animated.Value(1)).current;
@@ -72,11 +49,7 @@ export default function Navbar_Background({
   const hasVisibleImage = (banner: typeof currentBanner) =>
     Boolean(banner?.imageUrl && !failedImages[banner.imageUrl]);
   const showOverlay = hasVisibleImage(currentBanner) || hasVisibleImage(previousBanner);
-  // The CMS only stores a single navbar_background color per module — when
-  // no color/image has been published for a module at all, fall back to a
-  // theme-aware surface instead of "transparent", which let whatever sits
-  // behind Navbar show through and read as a stuck-white bar in dark mode.
-  const defaultBgColor = isDark ? "#09090B" : "transparent";
+  const defaultBgColor = isDark ? "#09090B" : "#FFFFFF";
 
   const renderLayer = (tab: TopTab, opacity?: Animated.Value | number) => {
     const banner = banners[tab];
@@ -111,68 +84,24 @@ export default function Navbar_Background({
     );
   };
 
-  const resolvedBgColor =
-    isDark ? defaultBgColor : currentBanner?.bgColor ?? previousBanner?.bgColor ?? defaultBgColor;
-  const hasDynamicBackground =
-    resolvedBgColor !== "transparent" || showOverlay;
-  const backgroundFrameStyle = React.useMemo(
-    () => ({
-      width,
-      height: animatedHeight,
-      backgroundColor: resolvedBgColor,
-      shadowOpacity: hasDynamicBackground ? 0.12 : 0,
-      elevation: hasDynamicBackground ? 6 : 0,
-    }),
-    [animatedHeight, hasDynamicBackground, resolvedBgColor, width],
-  );
-
   return (
-    // Shadow lives on this outer view (no overflow:hidden — iOS clips away
-    // any shadow on a view that also clips its own content) so the rounded
-    // bottom edge reads as a soft drop shadow instead of a hard color cutoff.
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.shadowWrap,
-        backgroundFrameStyle,
-      ]}
-    >
-      <View style={styles.root}>
-        {previousTab !== activeTab ? renderLayer(previousTab, 1) : null}
-        {renderLayer(activeTab, previousTab === activeTab ? 1 : fade)}
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: defaultBgColor }]}>
+      {previousTab !== activeTab ? renderLayer(previousTab, 1) : null}
+      {renderLayer(activeTab, previousTab === activeTab ? 1 : fade)}
 
-        {showOverlay ? (
-          <LinearGradient
-            colors={
-              isDark
-                ? ["rgba(0,0,0,0.72)", "rgba(0,0,0,0.78)"]
-                : ["rgba(0,0,0,0.04)", "rgba(0,0,0,0.35)"]
-            }
-            style={StyleSheet.absoluteFill}
-          />
-        ) : null}
-      </View>
-    </Animated.View>
+      {/* Light mode shows the uploaded artwork exactly as designed; only
+          dark mode keeps a scrim. */}
+      {showOverlay && isDark ? (
+        <LinearGradient
+          colors={
+            isDark
+              ? ["rgba(0,0,0,0.72)", "rgba(0,0,0,0.78)"]
+              : ["rgba(0,0,0,0.04)", "rgba(0,0,0,0.35)"]
+          }
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
+
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  shadowWrap: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    borderBottomLeftRadius: rs(28),
-    borderBottomRightRadius: rs(28),
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: rs(6) },
-    shadowOpacity: 0.12,
-    shadowRadius: rs(10),
-    elevation: 6,
-  },
-  root: {
-    flex: 1,
-    overflow: "hidden",
-    borderBottomLeftRadius: rs(28),
-    borderBottomRightRadius: rs(28),
-  },
-});
