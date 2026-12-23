@@ -22,6 +22,7 @@ import type { FAQItem } from '../../types/ServiceTypes';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import ServicePriceDisplay, { RpPriceTag, RP_PRICE_COLOR } from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
+import { SERVICE_CTA, ctaBarBottom } from '../common/ServiceBottomBar';
 import { useKeyboardHiddenFooter } from '../../hooks/useKeyboardHiddenFooter';
 import { useServiceSupport } from '../../utils/serviceSupport';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
@@ -601,7 +602,7 @@ export const BookingBar = memo(function BookingBar({
   return (
     <RNAnimated.View
       onLayout={onLayout}
-      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 6 + bottomOffset, opacity: footer.opacity }, footer.hidden && styles.barHidden]}
+      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: ctaBarBottom(bottomOffset), opacity: footer.opacity }, footer.hidden && styles.barHidden]}
     >
       {isEnquiryOnly ? (
         <ServiceCardPressable containerStyle={styles.barFull} style={[styles.barPrimary, { backgroundColor: theme.button }]} onPress={onEnquire}>
@@ -643,7 +644,11 @@ export const BookingBar = memo(function BookingBar({
             accessibilityState={{ disabled: !bookable }}
           >
             <Text style={[styles.barPrimaryText, { color: theme.buttonText }]}>Book Now</Text>
-            <MaterialCommunityIcons name="arrow-right" size={18} color={theme.buttonText} />
+            {bookable ? (
+              <View style={styles.barArrowChip}>
+                <MaterialCommunityIcons name="arrow-right" size={14} color={theme.buttonText} />
+              </View>
+            ) : null}
           </ServiceCardPressable>
         </>
       )}
@@ -749,16 +754,19 @@ const styles = StyleSheet.create({
   barRp: { color: RP_PRICE_COLOR, fontSize: 11.5, fontWeight: '700', marginTop: 1 },
   barRpCond: { fontSize: 10.5, fontWeight: '500' },
   bar: {
-    position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: DETAILS_MARGIN, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth,
+    position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: SERVICE_CTA.gap,
+    paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 20, borderTopRightRadius: 20,
+    shadowColor: '#0F172A', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 14,
   },
   barPrice: { flex: 1 },
   barPriceLabel: { fontSize: 11, marginTop: 0 },
-  barPriceValue: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  barCart: { width: 40, height: 40, borderRadius: SERVICE_RADIUS.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  barPrimary: { flexDirection: 'row', gap: 6, minHeight: 40, borderRadius: SERVICE_RADIUS.button, paddingHorizontal: 14, paddingVertical: 2, alignItems: 'center', justifyContent: 'center' },
-  barAction: { maxWidth: '48%', flexShrink: 1 },
+  barPriceValue: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  barCart: { width: SERVICE_CTA.height, height: SERVICE_CTA.height, borderRadius: SERVICE_CTA.radius, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  barArrowChip: { width: SERVICE_CTA.chip, height: SERVICE_CTA.chip, borderRadius: SERVICE_CTA.chip / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
+  barPrimary: { flexDirection: 'row', gap: 10, height: SERVICE_CTA.height, borderRadius: SERVICE_CTA.radius, paddingLeft: 18, paddingRight: 8, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4, alignItems: 'center', justifyContent: 'center' },
+  barAction: { width: '52%' },
   barFull: { flex: 1 },
   barDisabled: { opacity: 0.45 },
-  barPrimaryText: { flexShrink: 1, color: '#FFFFFF', fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  barPrimaryText: { flexShrink: 1, color: '#FFFFFF', fontSize: SERVICE_CTA.font, letterSpacing: 0.3, fontWeight: '700', textAlign: 'center' },
 });

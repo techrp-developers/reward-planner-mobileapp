@@ -661,6 +661,15 @@ export default function ServiceCheckoutScreen({
     ? Math.min(summary.rp.rpRedeemCoins, redeemableCoins)
     : redeemableCoins;
 
+  // Use RP coins is on by default whenever coins can be redeemed, until the customer turns it off.
+  const userToggledCoins = useRef(false);
+  useEffect(() => {
+    if (!userToggledCoins.current && !useRewardCoins && !placing && redeemableCoins > 0 && coinsForRpPrice > 0) {
+      setUseRewardCoins(true);
+      setRequestedRedeemCoins(coinsForRpPrice);
+    }
+  }, [redeemableCoins, coinsForRpPrice, useRewardCoins, placing]);
+
   // Redemption switched off server-side: never send coins Place Order would refuse.
   useEffect(() => {
     if (summary.wallet && !summary.wallet.redemptionEnabled && (useRewardCoins || requestedRedeemCoins > 0)) {
@@ -1173,6 +1182,7 @@ export default function ServiceCheckoutScreen({
               {
                 text: 'Continue Without RP Coins',
                 onPress: () => {
+                  userToggledCoins.current = true;
                   setUseRewardCoins(false);
                   setRequestedRedeemCoins(0);
                 },
@@ -1433,6 +1443,7 @@ export default function ServiceCheckoutScreen({
             enabled: useRewardCoins,
             disabled: placing,
             onToggle: (enabled) => {
+              userToggledCoins.current = true;
               setUseRewardCoins(enabled);
               setRequestedRedeemCoins(enabled ? coinsForRpPrice : 0);
             },

@@ -171,7 +171,7 @@ function ServiceBillCard({
               {taxRows.map(([label, value]) => (
                 <View key={label} style={styles.taxRow}>
                   <Text style={[styles.taxLabel, { color: colors.muted }]}>{label}</Text>
-                  <Text style={[styles.taxValue, { color: colors.text }]}>{formatInr(value)}</Text>
+                  <Text style={[styles.taxValue, { color: colors.subtle }]}>{formatInr(value)}</Text>
                 </View>
               ))}
             </Animated.View>
@@ -218,11 +218,13 @@ function ServiceBillCard({
 /** MRP excl. GST, Redeem Rewards, GST (with CGST/SGST/IGST), fees: server amounts only. */
 function BreakdownRows({ breakdown: b, updating, rewardInk }: { breakdown: BillBreakdown; updating: boolean; rewardInk: string }) {
   const { colors } = useServicesTheme();
-  const line = (label: string, value: string | null, sign: '' | '+' | '−', opts: { sub?: boolean; ink?: string } = {}) =>
+  // GST and statutory rows: light grey, still readable.
+  const soft = colors.subtle;
+  const line = (label: string, value: string | null, sign: '' | '+' | '−', opts: { sub?: boolean; ink?: string; soft?: boolean } = {}) =>
     value && formatInr(value) ? (
       <View key={label} style={opts.sub ? styles.taxRow : styles.row}>
-        <Text style={[opts.sub ? styles.taxLabel : styles.label, { color: colors.muted }]}>{label}</Text>
-        <Text style={[opts.sub ? styles.taxValue : styles.value, { color: opts.ink ?? colors.text }]}>
+        <Text style={[opts.sub ? styles.taxLabel : styles.label, { color: opts.soft ? soft : colors.muted }]}>{label}</Text>
+        <Text style={[opts.sub ? styles.taxValue : styles.value, { color: opts.ink ?? (opts.soft ? soft : colors.text) }, opts.soft && styles.softValue]}>
           {sign ? `${sign}${formatInr(value)}` : formatInr(value)}
         </Text>
       </View>
@@ -239,13 +241,31 @@ function BreakdownRows({ breakdown: b, updating, rewardInk }: { breakdown: BillB
         </View>
       )) : null}
       {!updating ? line(b.rpCoins > 0 ? `Redeem Rewards (${b.rpCoins} coins)` : 'Redeem Rewards', b.rpDeduction, '−', { ink: rewardInk }) : null}
-      {!updating ? line(b.gstRate ? `GST (${b.gstRate}%)` : 'GST', b.gstAmount, '+') : null}
-      {!updating ? line('CGST', b.cgst, '', { sub: true }) : null}
-      {!updating ? line('SGST', b.sgst, '', { sub: true }) : null}
-      {!updating ? line('IGST', b.igst, '', { sub: true }) : null}
-      {line('Govt. / Statutory Fees', b.govtFee, '+')}
-      {line('Follow-up Fees', b.followUpFee, '+')}
+      {!updating ? line(b.gstRate ? `GST (${b.gstRate}%)` : 'GST', b.gstAmount, '+', { soft: true }) : null}
+      {!updating ? line('CGST', b.cgst, '', { sub: true, soft: true }) : null}
+      {!updating ? line('SGST', b.sgst, '', { sub: true, soft: true }) : null}
+      {!updating ? line('IGST', b.igst, '', { sub: true, soft: true }) : null}
+      {line('Govt. / Statutory Fees', b.govtFee, '+', { soft: true })}
+      {line('Follow-up Fees', b.followUpFee, '+', { soft: true })}
     </>
+  );
+}
+
+/**
+ * The checkout Bill Details rows plus Total Payable, for screens after payment (Order Details).
+ * Same labels, colours and order as Review & Pay; every amount comes from the server.
+ */
+export function ServiceBillSummary({ breakdown, paidLabel = 'Total Paid' }: { breakdown: BillBreakdown; paidLabel?: string }) {
+  const { colors, isDark } = useServicesTheme();
+  const rewardInk = isDark ? '#FDB875' : '#9A430B';
+  return (
+    <View>
+      <BreakdownRows breakdown={breakdown} updating={false} rewardInk={rewardInk} />
+      <View style={[styles.totalRow, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
+        <Text style={[styles.totalLabel, { color: colors.text }]}>{paidLabel}</Text>
+        <Text style={[styles.totalValue, { color: colors.text }]}>{formatInr(breakdown.finalPayable)}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -286,6 +306,7 @@ const styles = StyleSheet.create({
   taxRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, gap: 8 },
   taxLabel: { fontSize: 12.5, flexShrink: 1 },
   taxValue: { fontSize: 12.5, fontWeight: '600' },
+  softValue: { fontWeight: '500' },
   totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 11, borderWidth: 1 },
   totalLabel: { fontSize: 14.5, fontWeight: '700', flexShrink: 1 },
   totalAmount: { flexShrink: 1 },

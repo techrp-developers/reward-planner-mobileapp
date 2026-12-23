@@ -15,7 +15,7 @@ export const resolveApiEnvironment = (
 
 // Debug builds only. Leave null for the local API; set 'live' to point a
 // debug build at production while testing.
-const DEBUG_API_ENVIRONMENT_OVERRIDE: ApiEnvironment | null = 'live';
+const DEBUG_API_ENVIRONMENT_OVERRIDE: ApiEnvironment | null = null;
 
 export const API_ENVIRONMENT: ApiEnvironment =
   resolveApiEnvironment(__DEV__, DEBUG_API_ENVIRONMENT_OVERRIDE);
@@ -28,11 +28,11 @@ const IS_LOCAL_ENVIRONMENT = isLocalEnvironment(API_ENVIRONMENT);
 // renewal, new Wi-Fi network, etc). Run `ipconfig` (Windows) / `ifconfig`
 // (Mac/Linux) to find it — physical devices need this because 'localhost'
 // on-device points back at the device itself, not your PC.
-export const LOCAL_API_HOST = '192.168.1.158';
+export const LOCAL_API_HOST = '192.168.1.213';
 
 // Debug + local API only (release builds never resolve a local host).
-// Physical Android devices use the dev machine's LAN IP by default; set this
-// to true only while `adb reverse tcp:5000 tcp:5000` is running.
+// Physical Android devices use `adb reverse tcp:5000 tcp:5000`.
+// Set this to false for a device on the same LAN without USB forwarding.
 export const USE_ADB_REVERSE_FOR_ANDROID_PHYSICAL = true;
 
 // Resolve the right local host per target automatically:

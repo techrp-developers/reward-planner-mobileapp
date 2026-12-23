@@ -30,6 +30,8 @@ import { ORDER_PAYMENT_FLOW_ROUTES } from '../../../../modules/common/order/retu
 
 // ── Service-specific components ──────────────────────────────────────────────
 import ServiceOrderItemCard from './ServiceOrderItemCard';
+import { ServiceBillSummary } from '../common/ServiceBillCard';
+import { parseBillBreakdown } from '../../utils/serviceBillBreakdown';
 import ServiceBundleCard from './ServiceBundleCard';
 
 // ── API & types ──────────────────────────────────────────────────────────────
@@ -461,6 +463,9 @@ export default function ServiceOrderDetail() {
     0,
   ) || 0;
   const orderTotal = Number(serverTotal ?? 0);
+  // Same Bill Details as Review & Pay and the invoice, from the order-time snapshot.
+  const orderBill = parseBillBreakdown((order as { bill?: unknown }).bill);
+  const paymentDone = String((order as { payment_status?: string }).payment_status ?? order.items?.[0]?.payment_status ?? '') === 'paid';
   // Historical GST/fees: the order-time snapshot, only when the server sends it for a single
   // line (never summed here). The customer endpoint does not send it today.
   const breakdown = (order as { pricing_breakdown?: Array<Record<string, unknown>> }).pricing_breakdown;
@@ -624,8 +629,10 @@ export default function ServiceOrderDetail() {
         ) : null}
 
         {/* ── Price summary (reused ecommerce component) ────────────── */}
-        <SectionCard icon="receipt" title="Payment Summary">
-          {amountsAvailable ? (
+        <SectionCard icon="receipt" title={orderBill ? 'Bill Details' : 'Payment Summary'}>
+          {orderBill ? (
+            <ServiceBillSummary breakdown={orderBill} paidLabel={paymentDone ? 'Total Paid' : 'Total Payable'} />
+          ) : amountsAvailable ? (
             <PriceDetailsCard
               offerSavings={allServiceItems.reduce((sum, item) => sum + Number(item.offer?.savings || 0), 0)}
               itemTotal={itemSubtotal}
