@@ -52,7 +52,10 @@ test('sessions resume, belong to their owner, and completion is idempotent', asy
   assert.equal(result.status, 'completed');
   assert.equal(result.score, 10);
   assert.equal(result.question.correctIndex, undefined);
-  assert.notEqual((await call('start', 1)).value.data.id, first.id);
+  const replay = (await call('start', 1)).value.data;
+  assert.equal(replay.id, first.id);
+  assert.equal(replay.status, 'completed');
+  assert.equal(players.get(1).total_games, 1);
 });
 
 test('a scheduled quiz replaces an unfinished random round, then resumes itself', async () => {

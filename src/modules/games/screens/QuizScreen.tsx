@@ -62,12 +62,16 @@ export default function QuizScreen() {
       const data = await getQuizLeaderboard();
       // Older API versions do not include the daily completion flag.
       const played = data.playedToday ?? (await AsyncStorage.getItem(completionKey)) === quizDay(Date.now());
-      if (mounted.current) { setLeaders(data.players); setRules(data.rules); setPlayedToday(played); }
+      if (mounted.current) {
+        setLeaders(data.players.slice(0, 10));
+        setRules(data.rules);
+        setPlayedToday(played);
+      }
     } catch (e) { if (mounted.current) setError(errorMessage(e)); }
     finally { if (mounted.current) setLoadingLeaders(false); }
   }, [completionKey]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (page !== 'leaderboard') return;
     loadLeaders();
     const listener = AppState.addEventListener('change', state => {
@@ -76,7 +80,7 @@ export default function QuizScreen() {
     const day = 86400000;
     const reset = setTimeout(loadLeaders, day - ((Date.now() + 330 * 60000) % day));
     return () => { listener.remove(); clearTimeout(reset); };
-  }, [page, loadLeaders]);
+  }, [page, loadLeaders]));
 
   const request = useCallback(async (operation: () => Promise<QuizSession>) => {
     if (requestActive.current) return;
@@ -172,12 +176,17 @@ export default function QuizScreen() {
             <View style={styles.trophy}><Icon name="trophy" size={40} color="#FFCB42" /></View>
             <Text style={styles.playTitle}>{translateUi('games:dailyQuiz')}</Text>
             <Text style={styles.tagline}>Boost knowledge daily, win challenges,{ '\n' }become smarter every day.</Text>
-            {playedToday ? <Text style={styles.previewNote}>{translateUi('games:quizComplete')}</Text> : (
-            <Pressable accessibilityRole="button" accessibilityLabel={translateUi('games:startQuiz')} disabled={busy || loadingLeaders || !!error} onPress={start} style={styles.startWrap}>
-              <LinearGradient colors={['#FFE363', '#FFB800', '#FF9C00']} style={styles.start}>
-                {busy || loadingLeaders ? <ActivityIndicator color="#121212" /> : <><Text style={styles.startText}>{session?.status === 'playing' ? 'Resume' : 'Start'}</Text><Icon name="play-outline" size={25} color="#121212" /></>}
-              </LinearGradient>
-            </Pressable>
+            {playedToday ? (
+              <View accessible accessibilityLiveRegion="polite" style={styles.completedNotice}>
+                <Text style={styles.completedTitle}>{translateUi('games:playedToday')}</Text>
+                <Text style={styles.nextQuiz}>{translateUi('games:nextQuiz')}</Text>
+              </View>
+            ) : (
+              <Pressable accessibilityRole="button" accessibilityLabel={translateUi('games:startQuiz')} disabled={busy || loadingLeaders || !!error} onPress={start} style={styles.startWrap}>
+                <LinearGradient colors={['#FFE363', '#FFB800', '#FF9C00']} style={styles.start}>
+                  {busy || loadingLeaders ? <ActivityIndicator color="#121212" /> : <><Text style={styles.startText}>{session?.status === 'playing' ? 'Resume' : 'Start'}</Text><Icon name="play-outline" size={25} color="#121212" /></>}
+                </LinearGradient>
+              </Pressable>
             )}
             <View style={styles.leaderboard}>
               <Text accessibilityRole="header" style={styles.leaderTitle}>{translateUi('games:leaderboardTrophy')}</Text>
@@ -273,6 +282,7 @@ export default function QuizScreen() {
             unanswered: (session?.total ?? 5) - (session?.correctCount ?? 0) - (session?.wrongCount ?? 0),
           })}</Text>
           <Text style={styles.previewNote}>{translateUi('games:bestRound')}</Text>
+          <Text style={styles.nextQuiz}>{translateUi('games:nextQuiz')}</Text>
           {!!error && <Text style={styles.error}>{error}</Text>}
           <Pressable accessibilityRole="button" onPress={goBack} style={styles.action}><Text style={styles.actionText}>{translateUi('games:back')}</Text></Pressable>
         </View>
@@ -300,6 +310,9 @@ const styles = StyleSheet.create({
   startWrap: { alignSelf: 'center', width: '68%', marginVertical: 14, borderRadius: 26, borderWidth: 1, borderColor: '#FFEB97', overflow: 'hidden' },
   start: { minHeight: 44, flexDirection: 'row', gap: 14, alignItems: 'center', justifyContent: 'center' },
   startText: { fontSize: 19, fontWeight: '700', color: '#111111' },
+  completedNotice: { marginVertical: 14, padding: 12, backgroundColor: '#0D2C32', borderRadius: 14 },
+  completedTitle: { color: '#83E9BD', fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  nextQuiz: { color: '#E0EBFA', textAlign: 'center', fontSize: 13, lineHeight: 19, marginTop: 4 },
   leaderboard: { borderWidth: 1, borderColor: '#2476C5', borderRadius: 18, padding: 6 },
   leaderTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', textAlign: 'center', paddingVertical: 6 },
   table: { borderWidth: 1, borderColor: '#1C3049', borderRadius: 10, overflow: 'hidden' },

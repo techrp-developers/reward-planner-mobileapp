@@ -27,6 +27,8 @@
   "backLabel": "Back to leaderboard",
   "seconds": "Seconds",
   "quizComplete": "Quiz complete!",
+  "playedToday": "You’ve already played today’s quiz.",
+  "nextQuiz": "You can play again at midnight IST.",
   "bestRound": "Score saved · Your best round counts on the leaderboard",
   "playAgain": "Play Again",
   "back": "Back to Leaderboard",
