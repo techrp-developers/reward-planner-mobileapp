@@ -1,3 +1,5 @@
+import { useFocusEffect } from '@react-navigation/native';
+import { CartCheck, SelectAll, useCartSelection } from '../../../common/CartSelection';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -194,6 +196,7 @@ function CartScreen() {
       if (ticket !== cartGeneration.current) return;
       const normalized = normalizeCartItems(response);
 
+      if (isRefresh) void queryClient.invalidateQueries({ queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals'] });
       setItems(normalized);
       setCartRp(parseCustomerRp((response as any)?.pricing));
       queryClient.setQueryData(cartKey, response);
@@ -213,9 +216,9 @@ function CartScreen() {
     }
   }, [cartKey, items.length, queryClient]);
 
-  useEffect(() => {
-    loadCart();
-  }, [loadCart]);
+  useFocusEffect(useCallback(() => {
+    void loadCart();
+  }, [loadCart]));
 
   /**
    * Silent revalidation on return, foreground and reconnect: the cart lines,
@@ -291,12 +294,16 @@ function CartScreen() {
   // All money comes from the server's checkout preview (no coins here: the
   // customer chooses RP redemption once, on Review & Pay).
   const cartSignature = items.map(item => `${item.id}:${item.variant_id ?? ''}`).join(',');
+  const selection = useCartSelection(items.map(item => String(item.id)));
+  const cartIds = items.filter(item => selection.checked(String(item.id))).flatMap(item =>
+    item.isBundle ? (item.bundle_items ?? []).map(line => Number(line.id)) : [Number(item.id)]);
+  const validSelection = cartIds.length > 0 && cartIds.length <= 100 && cartIds.every(id => Number.isSafeInteger(id) && id > 0);
   const totalsQuery = useQuery({
     // Keyed by account and the exact cart lines: after a removal the old totals are never
     // shown (no placeholder from a previous cart); the bill reappears with the new server totals.
-    queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals', userId, cartSignature],
-    queryFn: () => getCheckoutPreview(0),
-    enabled: isAuthenticated && items.length > 0,
+    queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals', userId, cartSignature, cartIds],
+    queryFn: () => getCheckoutPreview(0, cartIds),
+    enabled: isAuthenticated && validSelection,
     staleTime: 15 * 1000,
   });
   const serverSummary = (totalsQuery.data as { data?: { summary?: Record<string, unknown> } } | undefined)?.data?.summary ?? null;
@@ -304,7 +311,7 @@ function CartScreen() {
     const n = Number(String(value ?? '').replace(/[^0-9.]/g, ''));
     return Number.isFinite(n) ? n : 0;
   };
-  const billRp = useMemo(() => parseCustomerRp(serverSummary?.rp) ?? cartRp, [serverSummary?.rp, cartRp]);
+  const billRp = useMemo(() => parseCustomerRp(serverSummary?.rp) ?? (selection.all ? cartRp : null), [serverSummary?.rp, cartRp, selection.all]);
   const rpPrice = billRp?.rpAvailable ? formatInr(billRp.rpPrice) : null;
   const totals = {
     subtotal: money(serverSummary?.item_total),
@@ -346,13 +353,21 @@ function CartScreen() {
   }, [bookingQuery.data, bookingStatusByCartItem]);
 
   const onContinueBooking = useCallback(() => {
-    navigation.navigate('BookingDetails', { mode: 'cart' });
-  }, [navigation]);
+    if (validSelection) navigation.navigate('BookingDetails', { mode: 'cart', cart_item_ids: cartIds });
+  }, [navigation, validSelection, cartIds]);
 
   const showInitialSkeleton = loading;
 
   const renderItem = useCallback(({ item }: { item: ServiceCartItem }) => (
     <CartCard
+      checkbox={
+        <CartCheck
+          iconOnly
+          label={(item.isBundle ? 'Select bundle ' : 'Select ') + item.service_name}
+          checked={selection.checked(String(item.id))}
+          onPress={() => selection.toggle(String(item.id))}
+        />
+      }
       offer={item.offer}
       id={item.id}
       serviceName={item.service_name}
@@ -369,7 +384,7 @@ function CartScreen() {
       bookingStatus={statusFor(item)}
       removing={busyItemId === item.id}
       onRemove={() => onRemove(item)} />
-  ), [busyItemId, onRemove, statusFor]);
+  ), [selection, busyItemId, onRemove, statusFor]);
 
   const keyExtractor = useCallback((item: ServiceCartItem, index: number) =>
     String(item.id ?? index), []);
@@ -427,7 +442,7 @@ function CartScreen() {
         />
       ) : null}
       {!serverSummary && totalsQuery.isError ? (
-        <Text style={[styles.totalsNote, { color: servicesTheme.colors.muted }]}>Totals will be confirmed on Review & Pay.</Text>
+        <Text style={[styles.totalsNote, { color: servicesTheme.colors.muted }]}>Could not load selected totals. Pull down to refresh.</Text>
       ) : null}
       <View style={styles.listBottomSpace} />
     </>
@@ -481,7 +496,7 @@ function CartScreen() {
 
       <FlatList
         data={items}
-        ListHeaderComponent={listHeader}
+        ListHeaderComponent={<View>{listHeader}<SelectAll selection={selection} total={items.length} /></View>}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         ListFooterComponent={footer}
@@ -500,7 +515,7 @@ function CartScreen() {
         price={serverSummary ? formatInr(String(totals.grandTotal)) ?? null : null}
         caption="Total"
         label="Continue Booking"
-        disabled={!serverSummary}
+        disabled={!validSelection || !serverSummary || totalsQuery.isError || totalsQuery.isFetching || refreshing || busyItemId !== null}
         onPress={onContinueBooking}
         bottomOffset={stickyCTA.bottomOffset}
         onLayout={stickyCTA.onCtaLayout}

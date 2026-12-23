@@ -1,12 +1,12 @@
+import InsuranceActions from "./InsuranceActions";
+import { useInsuranceFooter } from "./useInsuranceFooter";
 import { useTranslation } from 'react-i18next';
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
-  Dimensions,
   FlatList,
   Modal,
   Platform,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,10 +14,7 @@ import {
   View,
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import LinearGradient from "react-native-linear-gradient";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
-import GradientButton from "../../constant/GradientButton";
 import { CITIES } from "../../constant/InsuranceConstants";
 import { getZoneFromCity, filterCities } from "../../utils/InsuranceUtils";
 import {
@@ -102,7 +99,10 @@ function formatDobInput(raw: string) {
 }
 
 export default function Step2PA({ data, setData, onNext, onBack }: Props) {
-  const { t: translateUi } = useTranslation('common');  const insets = useSafeAreaInsets();  const servicesTheme = useServicesTheme();  const [citySearchTerm, setCitySearchTerm] = useState("");
+  const { t: translateUi } = useTranslation('common');
+  const servicesTheme = useServicesTheme();
+  const footerStyle = useInsuranceFooter();
+  const [citySearchTerm, setCitySearchTerm] = useState("");
   const [filteredCities, setFilteredCities] = useState<string[]>(CITIES);
   const [isCityDropdownOpen, setIsCityDropdownOpen] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -238,36 +238,22 @@ export default function Step2PA({ data, setData, onNext, onBack }: Props) {
 
   if (checking) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
+      <View style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
         <View style={styles.centerContainer}>
-          <MaterialIcons name="lock-outline" size={50} color={servicesTheme.colors.primary} />
+          <MaterialIcons name="lock-outline" size={50} color={servicesTheme.colors.accent} />
           <Text style={[styles.loadingText, { color: servicesTheme.colors.primary }]}>{translateUi('common:verifyingAuth')}</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
-  const FOOTER_HEIGHT = 84; // back button (52) + padding (20) + gap (12)
-  const SCREEN_HEIGHT = Dimensions.get("window").height;
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
-      <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.backgroundGradient}
-      >
+    <View style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
       <KeyboardAwareScrollView
         style={styles.keyboardAvoidingView}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            minHeight: SCREEN_HEIGHT + FOOTER_HEIGHT + insets.bottom,
-            paddingBottom: FOOTER_HEIGHT + insets.bottom + 24,
-          },
-        ]}
+        contentContainerStyle={styles.scrollContent}
         enableOnAndroid={true}
         keyboardShouldPersistTaps="handled"
         extraScrollHeight={Platform.OS === "ios" ? 16 : 120}
@@ -332,7 +318,7 @@ export default function Step2PA({ data, setData, onNext, onBack }: Props) {
                   <MaterialIcons
                     name="calendar-today"
                     size={18}
-                    color={servicesTheme.colors.primary}
+                    color={servicesTheme.colors.accent}
                   />
                 </View>
                 {!isDobValid && dobDisplay.length > 0 && (
@@ -356,7 +342,7 @@ export default function Step2PA({ data, setData, onNext, onBack }: Props) {
                       handleInputChange("mobileNumber", v.replace(/\D/g, ""))
                     }
                   />
-                  <MaterialIcons name="phone" size={18} color={servicesTheme.colors.primary} />
+                  <MaterialIcons name="phone" size={18} color={servicesTheme.colors.accent} />
                 </View>
               </View>
             </View>
@@ -403,34 +389,20 @@ export default function Step2PA({ data, setData, onNext, onBack }: Props) {
                   onFocus={() => setIsCityDropdownOpen(true)}
                 />
                 <TouchableOpacity onPress={() => setIsCityDropdownOpen(true)}>
-                  <MaterialIcons name="location-city" size={18} color={servicesTheme.colors.primary} />
+                  <MaterialIcons name="location-city" size={18} color={servicesTheme.colors.accent} />
                 </TouchableOpacity>
               </View>
             </View>
           </View>
       </KeyboardAwareScrollView>
 
-      <View style={[
-        styles.footer,
-        {
-          paddingBottom: 20 + insets.bottom,
-          backgroundColor: servicesTheme.isDark ? "rgba(17,17,19,0.96)" : "rgba(255,255,255,0.95)",
-          borderTopColor: servicesTheme.colors.divider,
-        },
-      ]}>
-        <View style={styles.footerRow}>
-          <TouchableOpacity style={[styles.backButton, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]} onPress={onBack}>
-            <MaterialIcons name="keyboard-backspace" size={24} color={servicesTheme.colors.primary} />
-          </TouchableOpacity>
-          <View style={styles.footerButtonWrapper}>
-            <GradientButton
-              title={translateUi('common:continue')}
-              onPress={handleContinue}
-              disabled={!isFormValid}
-              style={styles.continueButton}
-            />
-          </View>
-        </View>
+      <View style={footerStyle}>
+        <InsuranceActions
+          title={translateUi("common:continue")}
+          onPress={handleContinue}
+          onBack={onBack}
+          disabled={!isFormValid}
+        />
       </View>
 
       <Modal
@@ -457,7 +429,7 @@ export default function Step2PA({ data, setData, onNext, onBack }: Props) {
                 >
                   <Text style={[styles.modalItemText, { color: servicesTheme.colors.text }]}>{item}</Text>
                   {data.details.city === item && (
-                    <MaterialIcons name="check-circle" size={20} color={servicesTheme.colors.primary} />
+                    <MaterialIcons name="check-circle" size={20} color={servicesTheme.colors.accent} />
                   )}
                 </TouchableOpacity>
               )}
@@ -465,25 +437,26 @@ export default function Step2PA({ data, setData, onNext, onBack }: Props) {
           </View>
         </TouchableOpacity>
       </Modal>
-      </LinearGradient>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: "#FFFF" },
-  backgroundGradient: { flex: 1 },
-  scrollContent: { padding: 20 },
-  header: { marginBottom: 25 },
+  keyboardAvoidingView: { flex: 1 },
+  spacer: { width: 12 },
+  mobileInput: { flex: 1 },
+  scrollContent: { padding: 16 },
+  header: { marginBottom: 18 },
   headerTitle: {
-    fontSize: 24,
-    fontWeight: "800",
+    fontSize: 17,
+    fontWeight: "700",
     color: "#1A1A2E",
     marginBottom: 6,
   },
   headerSubtitle: { fontSize: 14, color: "#71717A", lineHeight: 20 },
 
-  formContainer: { gap: 18 },
+  formContainer: { gap: 16 },
   row: { flexDirection: "row", alignItems: "flex-end" },
   flex1: { flex: 1 },
   fieldWrapper: { width: "100%" },
@@ -507,9 +480,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0,
     shadowRadius: 2,
-    elevation: 2,
+    elevation: 0,
   },
   textInput: {
     fontSize: 15,
@@ -537,36 +510,6 @@ const styles = StyleSheet.create({
     color: "#999999",
   },
 
-  footer: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 20,
-    backgroundColor: "rgba(255,255,255,0.95)",
-    borderTopWidth: 1,
-    borderTopColor: "#F2F2F7",
-  },
-  footerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  backButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#F2EBFF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  keyboardAvoidingView: { flex: 1 },
-  spacer: { width: 12 },
-  mobileInput: { flex: 1 },
-  footerButtonWrapper: { flex: 1 },
-  continueButton: { marginTop: 0, height: 52, justifyContent: "center" },
   centerContainer: {
     flex: 1,
     justifyContent: "center",

@@ -14,6 +14,7 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useAppTheme } from '../../../../theme/ThemeContext'
 
 type Props = {
+  checkbox?: React.ReactNode
   offerLine?: OfferLine
   title: string
   image: string
@@ -33,6 +34,7 @@ type Props = {
 }
 
 export default function CartItemCard({
+  checkbox,
   offerLine,
   title,
   image,
@@ -77,7 +79,8 @@ export default function CartItemCard({
 
   return (
     <View style={[styles.group, { backgroundColor: groupBg }]}>
-      <View style={styles.deliveryRow}>
+      {checkbox}
+      <View style={[styles.deliveryRow, checkbox ? { paddingRight: 46, minHeight: 36 } : null]}>
         <MaterialCommunityIcons name="truck-fast-outline" size={16} color="#E8871E" />
         <Text style={[styles.deliveryText, { color: theme.text }]}>{deliveryText}</Text>
       </View>
@@ -133,7 +136,7 @@ export default function CartItemCard({
 const styles = StyleSheet.create({
   group: { marginHorizontal: 14, marginTop: 10, borderRadius: 14, paddingTop: 8, overflow: 'hidden' },
   deliveryRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingBottom: 8 },
-  deliveryText: { fontSize: 12, fontWeight: '700' },
+  deliveryText: { flexShrink: 1, fontSize: 12, fontWeight: '700' },
   card: { borderRadius: 12, padding: 10, margin: 5, marginTop: 0 },
   row: { flexDirection: 'row' },
   imageWrap: { width: 68, height: 68, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 10 },

@@ -1,3 +1,4 @@
+import { CartCheck, SelectAll, useCartSelection } from '../../../common/CartSelection'
 import { orderSavings } from '../../utils/orderSavings'
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../utils/formatMoney';
@@ -62,6 +63,7 @@ const getCartItems = (cartData: any) => {
 // ]
 
 type CartRowProps = {
+  checkbox: React.ReactNode
   item: any
   navigation: Nav
   goToCheckout: (params?: HomeStackParamList['OrderStepUI']) => void
@@ -71,6 +73,7 @@ type CartRowProps = {
 }
 
 const CartRow = React.memo(function CartRow({
+  checkbox,
   item,
   navigation,
   goToCheckout,
@@ -84,6 +87,7 @@ const CartRow = React.memo(function CartRow({
 
   return (
     <CartItemCard
+      checkbox={checkbox}
       offerLine={item}
       title={item.product_name}
       image={getProductImageUrl(item.image)}
@@ -172,26 +176,33 @@ export default function WithoutAddress() {
     return getCartItems(cartData)
   }, [cartData])
 
+  const selection = useCartSelection(items.map((item: any) => String(item.cart_item_id)), true)
+  const selectedItems = items.filter((item: any) => selection.checked(String(item.cart_item_id)))
+  const ids = selectedItems.map((item: any) => Number(item.cart_item_id))
+  const validSelection = ids.length > 0 && ids.length <= 100 && ids.every((id: number) => Number.isSafeInteger(id) && id > 0)
+  const selectionHeader = <SelectAll selection={selection} total={items.length} />
+
   const rewardSummaryQuery = useQuery({
-    queryKey: cartSummaryQueryKey(true),
-    queryFn: () => fetchCartSummary(true),
-    enabled: isAuthenticated && items.length > 0,
+    queryKey: [...cartSummaryQueryKey(true), ids],
+    queryFn: () => fetchCartSummary(true, ids),
+    enabled: isAuthenticated && validSelection,
     staleTime: THIRTY_SECONDS,
     gcTime: THIRTY_MINUTES,
-    refetchOnMount: false,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
   })
 
   const noRewardSummaryQuery = useQuery({
-    queryKey: cartSummaryQueryKey(false),
-    queryFn: () => fetchCartSummary(false),
-    enabled: isAuthenticated && items.length > 0 && !useRewards,
+    queryKey: [...cartSummaryQueryKey(false), ids],
+    queryFn: () => fetchCartSummary(false, ids),
+    enabled: isAuthenticated && validSelection && !useRewards,
     staleTime: THIRTY_SECONDS,
     gcTime: THIRTY_MINUTES,
-    refetchOnMount: false,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
   })
 
+  const activeSummary = useRewards ? rewardSummaryQuery : noRewardSummaryQuery
   const cartSummaryData = useMemo(() => {
     if (useRewards) return rewardSummaryQuery.data
     if (noRewardSummaryQuery.data) return noRewardSummaryQuery.data
@@ -347,6 +358,14 @@ export default function WithoutAddress() {
   const renderItem = useCallback(({ item }: { item: any }) => {
     return (
       <CartRow
+        checkbox={
+          <CartCheck
+            iconOnly
+            label={'Select ' + item.product_name}
+            checked={selection.checked(String(item.cart_item_id))}
+            onPress={() => selection.toggle(String(item.cart_item_id))}
+          />
+        }
         item={item}
         navigation={navigation}
         goToCheckout={goToCheckout}
@@ -355,7 +374,7 @@ export default function WithoutAddress() {
         onRemove={removeItem}
       />
     )
-  }, [decreaseQty, goToCheckout, increaseQty, navigation, removeItem])
+  }, [selection, decreaseQty, goToCheckout, increaseQty, navigation, removeItem])
 
   const keyExtractor = useCallback((item: any, index: number) => {
     return String(item?.cart_item_id ?? item?.id ?? index)
@@ -397,7 +416,7 @@ export default function WithoutAddress() {
     rewardsEnabled,
   ])
 
-  const totalSavings = orderSavings(items, rewardsEnabled ? cartSummary.totalRedeemed : 0)
+  const totalSavings = orderSavings(selectedItems, rewardsEnabled ? cartSummary.totalRedeemed : 0)
 
   const savedPill = totalSavings > 0 ? (
     <View style={styles.savedPill}>
@@ -434,9 +453,14 @@ export default function WithoutAddress() {
 
       <FlatList
         data={items}
+        ListHeaderComponent={selectionHeader}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        ListFooterComponent={footer}
+        ListFooterComponent={validSelection && activeSummary.isError ? (
+          <TouchableOpacity onPress={() => activeSummary.refetch()}>
+            <Text style={{ color: theme.text, padding: 16 }}>Could not load totals. Tap to retry.</Text>
+          </TouchableOpacity>
+        ) : validSelection && activeSummary.data ? footer : null}
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom, backgroundColor: theme.background }]}
         removeClippedSubviews={true}
@@ -454,7 +478,7 @@ export default function WithoutAddress() {
           </Text>
         )}
       <View style={[styles.bottomBar, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
-        <TouchableOpacity onPress={() => navigation.navigate('AddressSelect')}>
+        <TouchableOpacity disabled={!validSelection} style={{ opacity: validSelection ? 1 : 0.5 }} onPress={() => navigation.navigate('AddressSelect')}>
           <LinearGradient colors={['#8665FF', '#5B47A3']} style={styles.button}>
             <Text style={styles.buttonText}>{translateUi('common:selectAddress')}</Text>
           </LinearGradient>

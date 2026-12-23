@@ -9,12 +9,16 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from 'react-native'
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
 import { useAppTheme } from '../../../../theme/ThemeContext'
 
 type Props = {
-  quantity: number
+  quantity: number | undefined
+  label?: string
+  entryTitle?: string
+  strictMax?: boolean
   onChange: (quantity: number) => void
   /** Highest quantity allowed (e.g. stock). Omit for no limit. */
   max?: number | null
@@ -24,8 +28,9 @@ type Props = {
 const QTY_OPTIONS = [1, 2, 3, 4, 5]
 const MENU_WIDTH = 96
 
-export default function QtyDropdown({ quantity, onChange, max, disabled }: Props) {
+export default function QtyDropdown({ quantity, onChange, max, disabled, label = 'Qty', entryTitle = 'Enter Quantity', strictMax = false }: Props) {
   const { theme } = useAppTheme()
+  const { height, fontScale } = useWindowDimensions()
   const pillRef = useRef<View>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [sheetVisible, setSheetVisible] = useState(false)
@@ -35,11 +40,16 @@ export default function QtyDropdown({ quantity, onChange, max, disabled }: Props
   const options = QTY_OPTIONS.filter((n) => n <= limit)
   const showMore = limit > QTY_OPTIONS.length
 
+  const invalid = strictMax && !(Number(qtyInput) > 0 && Number(qtyInput) <= limit)
+  const menuHeight = 10 + (options.length + Number(showMore)) * (14 + 19 * fontScale)
+
   const openMenu = useCallback(() => {
     pillRef.current?.measureInWindow((x, y, w, h) => {
-      setMenu({ x: Math.max(8, x + w - MENU_WIDTH), y: y + h + 4 })
+      const below = y + h + 4
+      const top = below + menuHeight > height && y > menuHeight ? y - menuHeight - 4 : below
+      setMenu({ x: Math.max(8, x + w - MENU_WIDTH), y: top })
     })
-  }, [])
+  }, [height, menuHeight])
 
   const applyCustomQty = useCallback(() => {
     const parsed = parseInt(qtyInput, 10)
@@ -56,7 +66,7 @@ export default function QtyDropdown({ quantity, onChange, max, disabled }: Props
           onPress={openMenu}
           style={[styles.qtyPill, { borderColor: theme.border }, disabled && { opacity: 0.5 }]}
         >
-          <Text style={[styles.qtyLabel, { color: theme.text }]}>Qty: {quantity}</Text>
+          <Text style={[styles.qtyLabel, { color: theme.text }]}>{label}: {quantity ?? 'Select'}</Text>
           <MaterialCommunityIcons name="menu-down" size={18} color={theme.text} />
         </TouchableOpacity>
       </View>
@@ -111,14 +121,14 @@ export default function QtyDropdown({ quantity, onChange, max, disabled }: Props
           </TouchableWithoutFeedback>
           <View style={[styles.sheet, { backgroundColor: theme.card }]}>
             <View style={styles.sheetHeader}>
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>Enter Quantity</Text>
+              <Text style={[styles.sheetTitle, { color: theme.text }]}>{entryTitle}</Text>
               <TouchableOpacity onPress={() => setSheetVisible(false)} hitSlop={10}>
                 <MaterialCommunityIcons name="close" size={26} color={theme.text} />
               </TouchableOpacity>
             </View>
 
             <View style={[styles.inputWrap, { borderColor: theme.text }]}>
-              <Text style={[styles.inputLabel, { color: theme.secondaryText, backgroundColor: theme.card }]}>Enter Quantity</Text>
+              <Text style={[styles.inputLabel, { color: theme.secondaryText, backgroundColor: theme.card }]}>{entryTitle}</Text>
               <TextInput
                 autoFocus
                 keyboardType="number-pad"
@@ -136,7 +146,7 @@ export default function QtyDropdown({ quantity, onChange, max, disabled }: Props
               >
                 <Text style={[styles.sheetBtnText, { color: theme.text }]}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.sheetBtn, styles.applyBtn]} onPress={applyCustomQty}>
+              <TouchableOpacity disabled={invalid} style={[styles.sheetBtn, styles.applyBtn, invalid && { opacity: 0.45 }]} onPress={applyCustomQty}>
                 <Text style={[styles.sheetBtnText, { color: '#FFFFFF' }]}>Apply</Text>
               </TouchableOpacity>
             </View>

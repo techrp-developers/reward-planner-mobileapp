@@ -26,6 +26,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 export type CartCardProps = {
+  checkbox?: React.ReactNode;
   offer?: AppliedOffer | null;
   id: string | number;
   serviceName: string;
@@ -59,6 +60,7 @@ const money = (n: number) => formatInr(String(Number.isInteger(n) ? n : n.toFixe
 
 /** Cart line, styled like Service Details cards. */
 const CartCard = ({
+  checkbox,
   offer,
   serviceName,
   variantName,
@@ -90,7 +92,8 @@ const CartCard = ({
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <View style={styles.row}>
+      {checkbox}
+      <View style={[styles.row, checkbox ? { paddingRight: 46 } : null]}>
         <View style={[styles.thumb, { backgroundColor: theme.iconBackground }]}>
           {imageUrl ? (
             <Image source={{ uri: getServiceImageUrl(imageUrl) }} style={styles.thumbImage} resizeMode="contain" />

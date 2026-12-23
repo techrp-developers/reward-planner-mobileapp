@@ -45,7 +45,7 @@ export default function GamesDrawer({ games: customGames }: Props) {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const games = customGames ?? [
     { id: 'quiz', title: 'Quiz', description: 'Five questions. A new challenge. Test your knowledge with Quivio.', category: 'Trivia', icon: 'head-question-outline', color: '#72DEEF', gradient: ['#67E8F9', '#0EA5E9', '#1E3A8A'], onPlay: () => navigation.navigate('Quiz') },
-    ...DEFAULT_GAMES,
+    { ...DEFAULT_GAMES[0], onPlay: () => navigation.navigate('Sudoku') },
   ];
   const [visible, setVisible] = useState(false);
   const [pendingGame, setPendingGame] = useState<DrawerGame | null>(null);

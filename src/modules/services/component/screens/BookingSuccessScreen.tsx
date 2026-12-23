@@ -4,12 +4,13 @@ import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { HomeStackParamList } from '../../navigation/type';
 import type { PaymentNextAction } from '../../types/ServiceBookingTypes';
 import { fetchParentOrderDocuments } from '../../api/DocumentAPI';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import Successfully, { useConfirmationColors } from '../constant/Successfully';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import { nextActionFromDocuments } from '../../utils/nextActionFromDocuments';
 
 // Kept exported from here too: existing callers and tests import it from this screen.
@@ -22,7 +23,8 @@ type Nav = NativeStackNavigationProp<HomeStackParamList>;
 export default function BookingSuccessScreen() {
   const navigation = useNavigation<Nav>();
   const { params } = useRoute<RouteT>();
-  const { colors } = useServicesTheme();
+  const colors = useConfirmationColors();
+  const bottom = Math.max(useBottomTabsInset(), useSafeAreaInsets().bottom);
 
   // Confirmed through payment-status polling: ask the order what it needs.
   const docsQuery = useQuery({
@@ -70,15 +72,12 @@ export default function BookingSuccessScreen() {
         : 'No documents are needed. We’ll keep you updated as your service progresses.';
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'left', 'right', 'bottom']}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={[styles.badge, { backgroundColor: colors.iconBg }]}>
-          <View style={[styles.badgeInner, { backgroundColor: colors.success }]}>
-            <MaterialIcons name="check" size={44} color="#FFFFFF" />
-          </View>
-        </View>
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Booking Successful!</Text>
-        <Text style={[styles.subtitle, { color: colors.muted }]}>Payment confirmed. Your booking is placed.</Text>
+        <Successfully
+          title="Booking Successful!"
+          description="Payment confirmed. Your booking is placed."
+        />
 
         {refs.length ? (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -100,27 +99,27 @@ export default function BookingSuccessScreen() {
           </View>
         ) : null}
 
-        <View style={[styles.card, styles.nextCard, { backgroundColor: colors.iconBg }]}>
-          <MaterialIcons name={nextAction === 'upload_documents' ? 'upload-file' : 'track-changes'} size={22} color={colors.primary} />
+        <View style={[styles.card, styles.nextCard, { backgroundColor: colors.inset }]}>
+          <MaterialIcons name={nextAction === 'upload_documents' ? 'upload-file' : 'track-changes'} size={22} color={colors.text} />
           <View style={styles.nextBody}>
             <Text style={[styles.nextTitle, { color: colors.text }]}>Next step</Text>
             {nextAction ? (
               <Text style={[styles.nextText, { color: colors.muted }]}>{docsNote}</Text>
             ) : (
-              <ActivityIndicator style={styles.inlineLoader} color={colors.primary} />
+              <ActivityIndicator style={styles.inlineLoader} color={colors.text} />
             )}
           </View>
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { borderTopColor: colors.divider, backgroundColor: colors.surface }]}>
+      <View style={[styles.footer, { paddingBottom: bottom + 16, borderTopColor: colors.border, backgroundColor: colors.surface }]}>
         {nextAction === 'upload_documents' ? (
           <>
             <TouchableOpacity style={[styles.primary, { backgroundColor: colors.button }]} onPress={uploadDocuments} accessibilityRole="button">
-              <Text style={styles.primaryText}>Upload Documents</Text>
+              <Text style={[styles.primaryText, { color: colors.onButton }]}>Upload Documents</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.secondary} onPress={trackService} accessibilityRole="button">
-              <Text style={[styles.secondaryText, { color: colors.primary }]}>I'll Upload Later</Text>
+              <Text style={[styles.secondaryText, { color: colors.text }]}>I'll Upload Later</Text>
             </TouchableOpacity>
           </>
         ) : (
@@ -131,11 +130,11 @@ export default function BookingSuccessScreen() {
               onPress={trackService}
               accessibilityRole="button"
             >
-              <Text style={styles.primaryText}>Track Service</Text>
+              <Text style={[styles.primaryText, { color: colors.onButton }]}>Track Service</Text>
             </TouchableOpacity>
             {nextAction === 'upload_optional_documents_or_track' ? (
               <TouchableOpacity style={styles.secondary} onPress={uploadDocuments} accessibilityRole="button">
-                <Text style={[styles.secondaryText, { color: colors.primary }]}>Upload Optional Documents</Text>
+                <Text style={[styles.secondaryText, { color: colors.text }]}>Upload Optional Documents</Text>
               </TouchableOpacity>
             ) : null}
           </>
@@ -147,23 +146,19 @@ export default function BookingSuccessScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: 24, alignItems: 'center', gap: 14 },
-  badge: { width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
-  badgeInner: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 24, fontWeight: '700', marginTop: 8 },
-  subtitle: { fontSize: 14, textAlign: 'center' },
+  content: { flexGrow: 1, justifyContent: 'center', padding: 16, gap: 14 },
   card: { alignSelf: 'stretch', borderRadius: 16, borderWidth: 1, padding: 16 },
-  cardLabel: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
-  ref: { marginTop: 6, fontSize: 17, fontWeight: '700', letterSpacing: 0.3 },
-  serviceName: { marginTop: 6, fontSize: 14.5, fontWeight: '500' },
+  cardLabel: { fontSize: 13, fontWeight: '500' },
+  ref: { marginTop: 6, fontSize: 16, fontWeight: '700', letterSpacing: 0.3 },
+  serviceName: { marginTop: 6, fontSize: 14, fontWeight: '500' },
   nextCard: { flexDirection: 'row', gap: 12, borderWidth: 0 },
   nextBody: { flex: 1 },
   nextTitle: { fontSize: 15, fontWeight: '700' },
-  nextText: { marginTop: 4, fontSize: 13.5, lineHeight: 19 },
+  nextText: { marginTop: 4, fontSize: 14, lineHeight: 19 },
   inlineLoader: { alignSelf: 'flex-start', marginTop: 6 },
   footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, gap: 4 },
-  primary: { minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  primary: { minHeight: 50, borderRadius: 25, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { textAlign: 'center', fontSize: 15, fontWeight: '700' },
   secondary: { minHeight: 46, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { fontSize: 15, fontWeight: '600' },
   disabled: { opacity: 0.5 },

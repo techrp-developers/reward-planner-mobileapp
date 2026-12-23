@@ -31,7 +31,6 @@ import OrderProcedbutton from './OrderProcedbutton';
 import CheckoutItemCart from './CheckoutItemCart';
 import {
   addToCart,
-  deleteAllCartItems,
   fetchCartItems,
   updateCartQty,
 } from '../../api/CartApi';
@@ -175,7 +174,8 @@ export default function OrderStepUI() {
   alertRef.current = alert;
   const [items, setItems] = useState<any[]>([]);
   // const [showAllCoupons, setShowAllCoupons] = useState(false);
-  const [useRewards, setUseRewards] = useState(true);
+  const route = useRoute<RouteT>();
+  const [useRewards, setUseRewards] = useState(route.params?.use_rewards ?? true);
   const [deliveryPreference, setDeliveryPreference] = useState<DeliveryPreference>('cheapest');
   const [placing, setPlacing] = useState(false);
   const [showRecommendations, setShowRecommendations] = useState(false);
@@ -208,8 +208,8 @@ export default function OrderStepUI() {
     }
   }, [logout, navigation]);
 
-  const route = useRoute<RouteT>();
   const mode = route?.params?.mode === 'buy_now' ? 'buy_now' : 'cart';
+  const cartIds = mode === 'cart' ? route.params?.cart_item_ids : undefined;
   const product_id = Number(route?.params?.product_id);
   const variant_id = Number(route?.params?.variant_id);
   const qty = Math.max(1, Number(route?.params?.qty ?? 1));
@@ -352,7 +352,7 @@ export default function OrderStepUI() {
 
   const checkoutQueryKey = useMemo(
     () =>
-      checkoutPreviewQueryKey({
+      [...checkoutPreviewQueryKey({
         mode,
         product_id,
         variant_id,
@@ -362,8 +362,8 @@ export default function OrderStepUI() {
         use_rewards: useRewards,
         delivery_preference: deliveryPreference,
         address_id: previewAddressId,
-      }),
-    [mode, product_id, variant_id, buyNowQty, campaign_id, content_id, useRewards, deliveryPreference, previewAddressId],
+      }), cartIds],
+    [cartIds, mode, product_id, variant_id, buyNowQty, campaign_id, content_id, useRewards, deliveryPreference, previewAddressId],
   );
 
   const {
@@ -385,7 +385,7 @@ export default function OrderStepUI() {
           deliveryPreference,
         );
       }
-      return fetchCheckoutCart(useRewards, previewAddressId, deliveryPreference);
+      return fetchCheckoutCart(useRewards, previewAddressId, deliveryPreference, cartIds);
     },
     enabled: isAuthenticated && isBuyNowValid,
     staleTime: 0,
@@ -560,32 +560,14 @@ export default function OrderStepUI() {
     );
   }, [items]);
 
-  const markCartAsCleared = useCallback(() => {
-    const emptySummary = emptyCheckoutSummary();
-    const emptyCartSummary = {
-      cartTotal: 0,
-      finalPayable: 0,
-      totalRewardEarn: 0,
-      totalRedeemed: 0,
-    };
-
-    setItems([]);
-    setCartSummary(emptySummary);
-    queryClient.setQueryData(cartItemsQueryKey, { items: [] });
-    queryClient.setQueryData(cartSummaryQueryKey(true), emptyCartSummary);
-    queryClient.setQueryData(cartSummaryQueryKey(false), emptyCartSummary);
-    const emptyCheckoutData = {
-      items: [],
-      summary: emptySummary,
-    };
-    queryClient.setQueryData(
-      checkoutPreviewQueryKey({ mode: 'cart', use_rewards: true }),
-      emptyCheckoutData,
-    );
-    queryClient.setQueryData(
-      checkoutPreviewQueryKey({ mode: 'cart', use_rewards: false }),
-      emptyCheckoutData,
-    );
+  // The server removes only the ordered lines in its transaction.
+  const refreshCart = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: cartItemsQueryKey, refetchType: 'all' }),
+      queryClient.invalidateQueries({ queryKey: cartSummaryQueryKey(true), refetchType: 'none' }),
+      queryClient.invalidateQueries({ queryKey: cartSummaryQueryKey(false), refetchType: 'none' }),
+      queryClient.invalidateQueries({ queryKey: ['ecommerce', 'checkout-preview', 'cart'], refetchType: 'none' }),
+    ]);
   }, [queryClient]);
 
   const navigateToOrderConfirm = useCallback(
@@ -695,23 +677,17 @@ export default function OrderStepUI() {
 
       try {
         const existingCart = await fetchCartItems();
-        const existingItems = existingCart?.items || existingCart?.data || [];
-
-        if (Array.isArray(existingItems) && existingItems.length > 0) {
-          __DEV__ &&
-            console.log(
-              'ℹ️ Cart already has items after payment failure, skipping restore',
-            );
-          await queryClient.invalidateQueries({ queryKey: checkoutQueryKey });
-          return;
-        }
-
+        const existingItems = existingCart?.items ?? existingCart?.data?.items ?? existingCart?.data;
+        if (!Array.isArray(existingItems)) throw new Error('Cart unavailable');
         for (const cartItem of cartSnapshot) {
-          await addToCart(cartItem);
+          const present = existingItems.some((line: any) =>
+            Number(line.variant_id) === cartItem.variant_id && Number(line.product_id) === cartItem.product_id);
+          if (!present) await addToCart(cartItem);
         }
-
-        __DEV__ && console.log('↩️ Cart restored after payment failure/cancel');
-        await queryClient.invalidateQueries({ queryKey: checkoutQueryKey });
+        await refreshCart();
+        // Restored lines have new IDs. Return to the cart for a fresh selection.
+        if (cartIds) navigation.goBack();
+        else await queryClient.invalidateQueries({ queryKey: checkoutQueryKey });
       } catch (restoreErr) {
         console.error(
           '❌ Failed to restore cart after payment failure:',
@@ -793,7 +769,7 @@ export default function OrderStepUI() {
               deliveryPreference,
             );
           }
-          return fetchCheckoutCart(useRewards, safeToNumber(selectedAddressId), deliveryPreference);
+          return fetchCheckoutCart(useRewards, safeToNumber(selectedAddressId), deliveryPreference, cartIds);
         },
         staleTime: 0,
       });
@@ -837,6 +813,7 @@ export default function OrderStepUI() {
         orderRes = await addBuyNowOrder(buyNowOrderPayload);
       } else {
         const cartOrderPayload = {
+          cart_item_ids: cartIds,
           address_id: safeToNumber(selectedAddressId),
           expected_total: safeToNumber(expectedPrice),
           expected_redeemable: useRewards
@@ -882,6 +859,7 @@ export default function OrderStepUI() {
         return;
       }
 
+      if (mode === 'cart') void refreshCart();
       const paymentAmount = expectedPrice;
 
       __DEV__ &&
@@ -940,15 +918,6 @@ export default function OrderStepUI() {
 
             if (isPaymentVerified(verifyRes)) {
               // ✅ Payment verified, proceed with success flow
-              if (mode !== 'buy_now') {
-                try {
-                  await deleteAllCartItems();
-                  markCartAsCleared();
-                  __DEV__ && console.log('🧹 Cart cleared');
-                } catch (clearErr) {
-                  console.error('❌ Cart clear failed:', clearErr);
-                }
-              }
 
               isCreatingOrder.current = false;
               setPlacing(false);
@@ -966,15 +935,6 @@ export default function OrderStepUI() {
 
             if (statusResult.outcome === 'paid') {
               // ✅ Status check passed
-              if (mode !== 'buy_now') {
-                try {
-                  await deleteAllCartItems();
-                  markCartAsCleared();
-                  __DEV__ && console.log('🧹 Cart cleared after status check');
-                } catch (clearErr) {
-                  console.error('❌ Cart clear failed:', clearErr);
-                }
-              }
 
               isCreatingOrder.current = false;
               setPlacing(false);
@@ -1014,7 +974,6 @@ export default function OrderStepUI() {
               isCreatingOrder.current = false;
               setPlacing(false);
               if (statusResult.outcome === 'paid') {
-                if (mode !== 'buy_now') markCartAsCleared();
                 navigateToOrderConfirm(orderId);
               } else if (statusResult.outcome === 'pending') {
                 alert.info(
@@ -1276,21 +1235,12 @@ export default function OrderStepUI() {
     setItems(p => p.filter(i => i.cart_item_id !== item.cart_item_id));
     try {
       await removeFromCart(item.cart_item_id);
+      if (cartIds) navigation.goBack();
     } catch (err) {
       console.error('Error removing item from cart:', err);
       // Restore item on error
       setItems(p => [...p, item]);
     }
-  };
-
-  const removeAll = async () => {
-    if (mode === 'buy_now') {
-      exitBuyNowCheckout();
-      return;
-    }
-
-    await deleteAllCartItems();
-    markCartAsCleared();
   };
 
   const checkoutDataItems = Array.isArray(checkoutData?.items)
@@ -1504,8 +1454,8 @@ export default function OrderStepUI() {
           ) : null}
           {mode !== 'buy_now' && items.length > 0 && (
             <View style={styles.actionsRow}>
-              <TouchableOpacity onPress={removeAll}>
-                <Text style={styles.actionDanger}>Remove all</Text>
+              <TouchableOpacity onPress={() => navigation.goBack()}>
+                <Text style={styles.actionDanger}>Edit selection in cart</Text>
               </TouchableOpacity>
             </View>
           )}

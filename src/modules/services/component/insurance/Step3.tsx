@@ -1,3 +1,4 @@
+import { useInsuranceFooter } from "./useInsuranceFooter";
 import { useTranslation } from 'react-i18next';
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -6,7 +7,6 @@ import {
   TextInput,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
   TouchableOpacity,
   Modal,
   Alert,
@@ -14,17 +14,16 @@ import {
   Keyboard,
 } from "react-native";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
-import LinearGradient from "react-native-linear-gradient";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import GradientButton from "../../constant/GradientButton";
-import { saveStep, completeInsurance, getQuotes, getAllPremiums, mapBasicDetails, mapHealthCoverage, normalizeQuotesForUi } from "../../api/InsuranceApi";
+import InsuranceActions from "./InsuranceActions";
+import { saveStep, completeInsurance, getQuotes, getAllPremiums, getAllSuperTopUpPremiums, mapBasicDetails, mapHealthCoverage, normalizeQuotesForUi } from "../../api/InsuranceApi";
 import { createFirebaseEnquiry } from "../../api/FirebaseService";
-import { COVER_AMOUNTS, CITIES, CoverAmount } from "../../constant/InsuranceConstants";
+import { saveSuperTopUpCoverage } from "./Step3SuperTopUp";
+import { COVER_AMOUNTS, SUPER_COVER_AMOUNTS, CITIES, CoverAmount } from "../../constant/InsuranceConstants";
 import { getZoneFromCity } from "../../utils/InsuranceUtils";
 import { fetchUserInfo, getAuthHeaders, isAuthenticated } from "../../../common/auth/api/AuthAPI";
-import { buildHealthEnquiryData } from "../../api/enquiryPayloadBuilders";
+import { buildHealthEnquiryData, buildSuperTopupEnquiryData } from "../../api/enquiryPayloadBuilders";
 import { useServicesTheme } from "../../utils/useServicesTheme";
 
 type FormData = {
@@ -46,6 +45,7 @@ type FormData = {
 };
 
 type Props = {
+  product: "health" | "super_topup";
   data: FormData;
   setData: (data: FormData) => void;
   onBack: () => void;
@@ -95,7 +95,7 @@ const CityInputDropdown: React.FC<{
         >
           <View style={styles.cityLeft}>
             <View style={[styles.cityIconCircle, { backgroundColor: servicesTheme.colors.surfaceAlt }, (displayCity || "") && styles.cityIconCircleActive]}>
-              <MaterialIcons name="location-city" size={24} color="#6026B5" />
+              <MaterialIcons name="location-city" size={24} color={servicesTheme.colors.accent} />
             </View>
             <View style={styles.cityTextContainer}>
               <Text style={[styles.cityLabel, { color: servicesTheme.colors.textStrong }]}>{translateUi('common:city')}</Text>
@@ -103,7 +103,7 @@ const CityInputDropdown: React.FC<{
             </View>
           </View>
 
-          <View style={[styles.cityInputBox, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }, isOpen && styles.cityInputActive]}>
+          <View style={[styles.cityInputBox, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }, isOpen && { borderColor: servicesTheme.colors.accent, backgroundColor: servicesTheme.colors.primarySoft }]}>
             <Text style={[styles.cityInputText, { color: displayCity ? servicesTheme.colors.text : servicesTheme.colors.subtle }]} numberOfLines={1}>
               {displayCity || "Select City"}
             </Text>
@@ -138,10 +138,10 @@ const CityInputDropdown: React.FC<{
                     }}
                     activeOpacity={0.85}
                   >
-                    <Text style={[styles.cityListItemText, { color: servicesTheme.colors.text }, isSelected && styles.cityListItemTextSelected]}>
+                    <Text style={[styles.cityListItemText, { color: servicesTheme.colors.text }, isSelected && { fontWeight: "700", color: servicesTheme.colors.accent }]}>
                       {item}
                     </Text>
-                    {isSelected && <MaterialIcons name="check" size={18} color="#6026B5" />}
+                    {isSelected && <MaterialIcons name="check" size={18} color={servicesTheme.colors.accent} />}
                   </TouchableOpacity>
                 );
               })}
@@ -152,9 +152,11 @@ const CityInputDropdown: React.FC<{
     );
   };
 
-export default function Step3({ data, setData, onBack, onShowResults }: Props) {
+export default function Step3({ product, data, setData, onBack, onShowResults }: Props) {
+  const isTopUp = product === "super_topup";
+  const coverOptions = isTopUp ? SUPER_COVER_AMOUNTS : COVER_AMOUNTS;
+  const footerStyle = useInsuranceFooter();
   const { t: translateUi } = useTranslation('common');
-  const insets = useSafeAreaInsets();
   const servicesTheme = useServicesTheme();
 
   const [customCity, setCustomCity] = useState("");
@@ -286,7 +288,7 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
 
     return {
       coverAmount,
-      zone,
+      ...(isTopUp ? { deductible: 500000 } : { zone }),
       age: toNum(data.ages?.self, 30),
       sage: spouseAge,
       c1age: childrenAges[0] ?? null,
@@ -302,7 +304,7 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
     (data.details.mobileNumber?.length === 10) &&
     (data.details.pincode?.length === 6) &&
     !!data.details.city &&
-    !!data.details.zone &&
+    (isTopUp || !!data.details.zone) &&
     !!data.details.coverAmount &&
     !!data.details.agreeToTerms;
 
@@ -325,14 +327,18 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
 
     setLoading(true);
     try {
-      const coverAmountObj = COVER_AMOUNTS.find((c) => c.label === data.details.coverAmount);
+      const coverAmountObj = coverOptions.find((c) => c.label === data.details.coverAmount);
       const coverAmountValue = coverAmountObj?.value || 1000000;
 
       // Step 3 – basic details
       await saveStep(enquiryId, 3, "basic", mapBasicDetails(data));
 
       // Step 4 – coverage amount
-      await saveStep(enquiryId, 4, "health", mapHealthCoverage(coverAmountValue));
+      if (isTopUp) {
+        await saveSuperTopUpCoverage(enquiryId, coverAmountValue);
+      } else {
+        await saveStep(enquiryId, 4, "health", mapHealthCoverage(coverAmountValue));
+      }
 
       // Complete enquiry
       await completeInsurance(enquiryId);
@@ -341,7 +347,8 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
 
       // Fetch quotes from PolicyPlanner as primary source.
       const policyPayload = buildPolicyPlannerPayload(coverAmountValue);
-      let plans = await getAllPremiums(policyPayload);
+      const fetchPremiums = isTopUp ? getAllSuperTopUpPremiums : getAllPremiums;
+      let plans = await fetchPremiums(policyPayload);
 
       // CRM fallback if PolicyPlanner gives no success rows.
       if (!plans.some((p: any) => p.success)) {
@@ -350,18 +357,23 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
       }
 
       if (plans.some((p: any) => p.success)) {
-        const enquiryData = buildHealthEnquiryData(data, coverAmountValue);
-        __DEV__ && console.log("[Firebase][Health] enquiry_data:", enquiryData);
-
-        await createFirebaseEnquiry({
-          service_id: 1,
+        const buildEnquiry = isTopUp ? buildSuperTopupEnquiryData : buildHealthEnquiryData;
+        const sync = createFirebaseEnquiry({
+          service_id: isTopUp ? 2 : 1,
           variant_id: 1,
           name: `${data.details.firstName || ""} ${data.details.lastName || ""}`.trim(),
           city: data.details.city,
           mobile: data.details.mobileNumber || "",
           email: "",
-          enquiry_data: enquiryData,
+          enquiry_data: buildEnquiry(data, coverAmountValue),
         });
+
+        // CRM has already completed the enquiry. Keep returned quotes available if sync fails.
+        if (isTopUp) {
+          void sync.catch(() => console.warn("Super Top-Up enquiry sync failed"));
+        } else {
+          await sync;
+        }
 
         onShowResults?.({
           plans,
@@ -381,30 +393,20 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
 
   if (checking) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
-        <LinearGradient
-          colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.backgroundGradient}
-        >
+      <View style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
+        <View style={[styles.backgroundGradient, { backgroundColor: servicesTheme.colors.background }]}>
           <View style={styles.centerContainer}>
-            <MaterialIcons name="lock-outline" size={50} color="#6026B5" />
+            <MaterialIcons name="lock-outline" size={50} color={servicesTheme.colors.accent} />
             <Text style={[styles.loadingText, { color: servicesTheme.colors.primary }]}>{translateUi('common:verifyingAuth')}</Text>
           </View>
-        </LinearGradient>
-      </SafeAreaView>
+        </View>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
-      <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.backgroundGradient}
-      >
+    <View style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
+      <View style={[styles.backgroundGradient, { backgroundColor: servicesTheme.colors.background }]}>
         <KeyboardAwareScrollView
           style={styles.formScroll}
           enableOnAndroid
@@ -455,6 +457,7 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
                 <View style={styles.fieldWrapper}>
                   <Text style={[styles.label, { color: servicesTheme.colors.text }]}>{translateUi('common:mobileNumber')}</Text>
                   <View style={[styles.inputBox, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border, shadowColor: servicesTheme.colors.shadow }]}>
+                    <MaterialIcons name="phone" size={19} color={servicesTheme.colors.accent} style={styles.fieldIcon} />
                     <TextInput
                       style={[styles.textInput, styles.mobileInput, { color: servicesTheme.colors.text }]}
                       placeholder="9876543210"
@@ -465,7 +468,6 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
                       onChangeText={(v) => handleInputChange("mobileNumber", v.replace(/\D/g, ""))}
                       returnKeyType="next"
                     />
-                    <MaterialIcons name="phone" size={18} color="#6026B5" />
                   </View>
                 </View>
 
@@ -489,10 +491,10 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
                   <View style={styles.spacer} />
 
                   <View style={styles.flex1}>
-                    <Text style={[styles.label, { color: servicesTheme.colors.text }]}>Zone</Text>
+                    <Text style={[styles.label, { color: servicesTheme.colors.text }]}>{isTopUp ? "Deductible" : "Zone"}</Text>
                     <View style={[styles.inputBox, styles.disabledBox, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }]}>
                       <Text style={[styles.textInput, styles.disabledText, { color: servicesTheme.colors.subtle }]}>
-                        {data.details.zone || "Auto-filled"}
+                        {isTopUp ? "INR 5 lakh" : data.details.zone || "Auto-filled"}
                       </Text>
                     </View>
                   </View>
@@ -512,6 +514,7 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
                   <View style={styles.fieldWrapper}>
                     <Text style={[styles.label, { color: servicesTheme.colors.text }]}>Enter City</Text>
                     <View style={[styles.inputBox, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
+                      <MaterialIcons name="location-city" size={19} color={servicesTheme.colors.accent} style={styles.fieldIcon} />
                       <TextInput
                         style={[styles.textInput, { color: servicesTheme.colors.text }]}
                         placeholder="Type your city"
@@ -534,6 +537,7 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
                     }}
                     activeOpacity={0.85}
                   >
+                    <MaterialIcons name="security" size={19} color={servicesTheme.colors.accent} style={styles.fieldIcon} />
                     <Text
                       style={[styles.dropdownText, { color: data.details.coverAmount ? servicesTheme.colors.text : servicesTheme.colors.subtle }]}
                       numberOfLines={1}
@@ -553,27 +557,22 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
                     {data.details.agreeToTerms && <MaterialIcons name="check" size={14} color="#FFF" />}
                   </View>
                   <Text style={[styles.termsLabel, { color: servicesTheme.colors.muted }]}>
-                    I agree to the <Text style={styles.boldLink}>{translateUi('common:terms')}</Text>
+                    I agree to the <Text style={[styles.boldLink, { color: servicesTheme.colors.accent }]}>{translateUi('common:terms')}</Text>
                   </Text>
                 </TouchableOpacity>
           </View>
         </KeyboardAwareScrollView>
 
         {/* Footer */}
-        <View style={[styles.footer, { paddingBottom: 20 + insets.bottom, backgroundColor: servicesTheme.isDark ? "rgba(17,17,19,0.96)" : "rgba(255,255,255,0.96)", borderTopColor: servicesTheme.colors.divider }]}>
-          <View style={styles.footerRow}>
-            <TouchableOpacity style={[styles.backButton, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]} onPress={onBack}>
-              <MaterialIcons name="keyboard-backspace" size={24} color="#6026B5" />
-            </TouchableOpacity>
-            <View style={styles.footerButtonWrapper}>
-              <GradientButton
-                title={loading ? "Searching..." : "Get Free Quotes"}
-                onPress={handleSubmit}
-                disabled={!isFormValid || loading}
-                style={styles.quoteButton}
-              />
-            </View>
-          </View>
+        <View style={footerStyle}>
+          <InsuranceActions
+            title={loading ? "Searching..." : "Get Quotes"}
+            icon="search"
+            loading={loading}
+            onBack={onBack}
+            onPress={handleSubmit}
+            disabled={!isFormValid}
+          />
         </View>
 
         {/* Cover Amount Modal */}
@@ -588,7 +587,7 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
 
               {dropdownVisibleFor === "coverAmount" && (
                 <ScrollView keyboardShouldPersistTaps="handled">
-                  {COVER_AMOUNTS.map((item: CoverAmount, idx: number) => (
+                  {coverOptions.map((item: CoverAmount, idx: number) => (
                     <TouchableOpacity
                       key={`${item.label}_${idx}`}
                       style={[styles.modalItem, { borderBottomColor: servicesTheme.colors.divider }]}
@@ -600,7 +599,7 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
                     >
                       <Text style={[styles.modalItemText, { color: servicesTheme.colors.text }]}>{item.label}</Text>
                       {data.details.coverAmount === item.label && (
-                        <MaterialIcons name="check-circle" size={20} color="#6026B5" />
+                        <MaterialIcons name="check-circle" size={20} color={servicesTheme.colors.accent} />
                       )}
                     </TouchableOpacity>
                   ))}
@@ -609,8 +608,8 @@ export default function Step3({ data, setData, onBack, onShowResults }: Props) {
             </View>
           </TouchableOpacity>
         </Modal>
-      </LinearGradient>
-    </SafeAreaView>
+      </View>
+    </View>
   );
 }
 
@@ -618,16 +617,17 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
   backgroundGradient: { flex: 1 },
   formScroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 20 },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 20 },
 
-  header: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 18 },
-  headerTitle: { fontSize: 24, fontWeight: "800", color: "#1A1A2E", marginBottom: 6 },
+  header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 18 },
+  headerTitle: { fontSize: 17, fontWeight: "700", color: "#1A1A2E", marginBottom: 6 },
   headerSubtitle: { fontSize: 14, color: "#71717A", lineHeight: 20 },
 
   formContainer: { gap: 18 },
   row: { flexDirection: "row", alignItems: "flex-end" },
   flex1: { flex: 1 },
   spacer: { width: 12 },
+  fieldIcon: { marginRight: 10 },
   fieldWrapper: { width: "100%" },
 
   label: { fontSize: 13, fontWeight: "700", color: "#4B4B4B", marginBottom: 8, marginLeft: 4 },
@@ -644,9 +644,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0,
     shadowRadius: 2,
-    elevation: 2,
+    elevation: 0,
   },
   textInput: { fontSize: 15, fontWeight: "600", color: "#1A1A2E", flex: 1 },
   mobileInput: { flex: 1 },
@@ -666,9 +666,9 @@ const styles = StyleSheet.create({
     height: 52,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0,
     shadowRadius: 2,
-    elevation: 2,
+    elevation: 0,
   },
   dropdownText: { fontSize: 15, fontWeight: "600", color: "#1A1A2E", flex: 1, marginRight: 8 },
   placeholderText: { color: "#999" },
@@ -687,31 +687,6 @@ const styles = StyleSheet.create({
   checkboxChecked: { backgroundColor: "#6026B5", borderColor: "#6026B5" },
   termsLabel: { fontSize: 13, color: "#71717A" },
   boldLink: { color: "#6026B5", fontWeight: "700" },
-
-  footer: {
-    paddingTop: 20,
-    paddingHorizontal: 20,
-    backgroundColor: "rgba(255,255,255,0.96)",
-    borderTopWidth: 1,
-    borderTopColor: "#F2F2F7",
-  },
-  footerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  quoteButton: {
-    height: 52,
-    marginTop: 0,
-    justifyContent: "center",
-    padding: 0,
-  },
-  backButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#F2EBFF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  footerButtonWrapper: { flex: 1 },
 
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
   modalContent: {
@@ -761,7 +736,6 @@ const styles = StyleSheet.create({
   },
   cityListItemSelected: { backgroundColor: "#F9F8FF" },
   cityListItemText: { fontSize: 15, fontWeight: "500", color: "#1A1A2E", flex: 1 },
-  cityListItemTextSelected: { fontWeight: "700", color: "#6026B5" },
 
   cityCard: {
     flexDirection: "row",
@@ -776,7 +750,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
     shadowRadius: 8,
-    elevation: 2,
+    elevation: 0,
   },
   cityCardFocused: {
     borderColor: "#6026B5",
@@ -793,8 +767,8 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   cityIconCircle: {
-    width: 52,
-    height: 52,
+    width: 48,
+    height: 48,
     borderRadius: 16,
     backgroundColor: "#F8F9FE",
     justifyContent: "center",
@@ -819,6 +793,5 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 4,
   },
-  cityInputActive: { borderColor: "#6026B5", backgroundColor: "#F9F8FF" },
   cityInputText: { fontSize: 15, fontWeight: "600", color: "#1A1A2E", flex: 1 },
 });

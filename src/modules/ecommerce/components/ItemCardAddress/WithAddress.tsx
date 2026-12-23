@@ -1,3 +1,4 @@
+import { CartCheck, SelectAll, useCartSelection } from '../../../common/CartSelection'
 import { orderSavings } from '../../utils/orderSavings'
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../utils/formatMoney';
@@ -34,7 +35,6 @@ import {
   cartItemsQueryKey,
   cartSummaryQueryKey,
   checkoutPreviewQueryKey,
-  prefetchCheckoutScreenData,
 } from '../../navigation/navigationPerformance'
 import { useStickyBottomCTA } from '../../../../bottombar/hooks/useStickyBottomCTA'
 import { useAppTheme } from '../../../../theme/ThemeContext'
@@ -62,6 +62,7 @@ const getCartItems = (cartData: any) => {
 }
 
 type CartRowProps = {
+  checkbox: React.ReactNode
   item: any
   navigation: Nav
   goToCheckout: (params?: HomeStackParamList['OrderStepUI']) => void
@@ -78,6 +79,7 @@ const deliveryLabel = (item: any) => {
 }
 
 const CartRow = React.memo(function CartRow({
+  checkbox,
   item,
   navigation,
   goToCheckout,
@@ -92,6 +94,7 @@ const CartRow = React.memo(function CartRow({
 
   return (
     <CartItemCard
+      checkbox={checkbox}
       offerLine={item}
       title={item.product_name}
       image={getProductImageUrl(item.image)}
@@ -131,15 +134,6 @@ export default function WithAddress() {
 
   const goToCheckout = useCallback((params?: HomeStackParamList['OrderStepUI']) => {
     const checkoutParams = params ?? { mode: 'cart' as const }
-
-    prefetchCheckoutScreenData({
-      mode: checkoutParams.mode === 'buy_now' ? 'buy_now' : 'cart',
-      product_id: checkoutParams.product_id,
-      variant_id: checkoutParams.variant_id,
-      qty: checkoutParams.qty,
-    }).catch(() => {
-      // Ignore prefetch failures and continue navigation.
-    })
 
     navigation.navigate('OrderStepUI', checkoutParams)
   }, [navigation])
@@ -181,26 +175,33 @@ export default function WithAddress() {
     return getCartItems(cartData)
   }, [cartData])
 
+  const selection = useCartSelection(items.map((item: any) => String(item.cart_item_id)), true)
+  const selectedItems = items.filter((item: any) => selection.checked(String(item.cart_item_id)))
+  const ids = selectedItems.map((item: any) => Number(item.cart_item_id))
+  const validSelection = ids.length > 0 && ids.length <= 100 && ids.every((id: number) => Number.isSafeInteger(id) && id > 0)
+  const selectionHeader = <SelectAll selection={selection} total={items.length} />
+
   const rewardSummaryQuery = useQuery({
-    queryKey: cartSummaryQueryKey(true),
-    queryFn: () => fetchCartSummary(true),
-    enabled: isAuthenticated && items.length > 0,
+    queryKey: [...cartSummaryQueryKey(true), ids],
+    queryFn: () => fetchCartSummary(true, ids),
+    enabled: isAuthenticated && validSelection,
     staleTime: THIRTY_SECONDS,
     gcTime: THIRTY_MINUTES,
-    refetchOnMount: false,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
   })
 
   const noRewardSummaryQuery = useQuery({
-    queryKey: cartSummaryQueryKey(false),
-    queryFn: () => fetchCartSummary(false),
-    enabled: isAuthenticated && items.length > 0 && !useRewards,
+    queryKey: [...cartSummaryQueryKey(false), ids],
+    queryFn: () => fetchCartSummary(false, ids),
+    enabled: isAuthenticated && validSelection && !useRewards,
     staleTime: THIRTY_SECONDS,
     gcTime: THIRTY_MINUTES,
-    refetchOnMount: false,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
   })
 
+  const activeSummary = useRewards ? rewardSummaryQuery : noRewardSummaryQuery
   const cartSummaryData = useMemo(() => {
     if (useRewards) return rewardSummaryQuery.data
     if (noRewardSummaryQuery.data) return noRewardSummaryQuery.data
@@ -371,6 +372,14 @@ export default function WithAddress() {
   const renderItem = useCallback(({ item }: { item: any }) => {
     return (
       <CartRow
+        checkbox={
+          <CartCheck
+            iconOnly
+            label={'Select ' + item.product_name}
+            checked={selection.checked(String(item.cart_item_id))}
+            onPress={() => selection.toggle(String(item.cart_item_id))}
+          />
+        }
         item={item}
         navigation={navigation}
         goToCheckout={goToCheckout}
@@ -380,13 +389,13 @@ export default function WithAddress() {
         onRemove={removeItem}
       />
     )
-  }, [decreaseQty, goToCheckout, increaseQty, navigation, removeItem, setQuantity])
+  }, [selection, decreaseQty, goToCheckout, increaseQty, navigation, removeItem, setQuantity])
 
   const keyExtractor = useCallback((item: any, index: number) => {
     return String(item?.cart_item_id ?? item?.id ?? index)
   }, [])
 
-  const totalSavings = orderSavings(items, rewardsEnabled ? cartSummary.totalRedeemed : 0)
+  const totalSavings = orderSavings(selectedItems, rewardsEnabled ? cartSummary.totalRedeemed : 0)
 
   const savedPill = totalSavings > 0 ? (
     <View style={styles.savedPill}>
@@ -492,8 +501,12 @@ export default function WithAddress() {
         data={items}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        ListHeaderComponent={addressHeader}
-        ListFooterComponent={footer}
+        ListHeaderComponent={<View>{addressHeader}{selectionHeader}</View>}
+        ListFooterComponent={validSelection && activeSummary.isError ? (
+          <TouchableOpacity onPress={() => activeSummary.refetch()}>
+            <Text style={{ color: theme.text, padding: 16 }}>Could not load totals. Tap to retry.</Text>
+          </TouchableOpacity>
+        ) : validSelection && activeSummary.data ? footer : null}
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom, backgroundColor: theme.background }]}
         removeClippedSubviews={true}
@@ -507,7 +520,8 @@ export default function WithAddress() {
       <CheckoutSummary
         total={checkoutTotal}
         earnText={cartSummary.totalRewardEarn > 0 ? `You'll earn ${cartSummary.totalRewardEarn} Reward Points (1 RP = ₹1)` : undefined}
-        onProceedToBuy={() => goToCheckout()}
+        disabled={!validSelection || !activeSummary.data || activeSummary.isFetching || activeSummary.isError}
+        onProceedToBuy={() => goToCheckout({ mode: 'cart', cart_item_ids: ids, use_rewards: rewardsEnabled })}
         bottomOffset={0}
         onLayout={stickyCTA.onCtaLayout}
       />
