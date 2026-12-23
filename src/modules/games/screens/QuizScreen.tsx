@@ -155,6 +155,14 @@ export default function QuizScreen() {
       {page === 'leaderboard' ? (
         <ScrollView contentContainerStyle={styles.landing} showsVerticalScrollIndicator={false}>
           <View style={styles.brandRow}>
+            <Pressable
+              accessibilityLabel={translateUi('common:back')}
+              accessibilityRole="button"
+              onPress={goBack}
+              style={styles.homeBack}
+            >
+              <Icon name="arrow-left" color="#FFFFFF" size={25} />
+            </Pressable>
             <Text style={styles.brand}>Quivio <Text style={styles.gold}>🏆</Text></Text>
           </View>
           <View style={[styles.hero, { height: heroHeight }]}>
@@ -294,7 +302,8 @@ export default function QuizScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#080B13' },
   landing: { paddingHorizontal: 20, paddingBottom: 20, maxWidth: 540, width: '100%', alignSelf: 'center' },
-  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brandRow: { alignItems: 'center', justifyContent: 'center', minHeight: 42, marginTop: 6, paddingHorizontal: 42 },
+  homeBack: { position: 'absolute', left: 0, width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   brand: { color: '#FFFFFF', fontSize: 23, fontWeight: '700' },
   gold: { color: '#FFCB42' },
   touchTarget: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
