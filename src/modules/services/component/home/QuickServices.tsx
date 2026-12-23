@@ -13,6 +13,7 @@ import type { ServiceItem } from '../../navigation/type';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import ServiceCardPressable from '../common/ServiceCardPressable';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
+import { MrpExclGstLabel } from '../common/ServicePriceDisplay';
 import CachedImage from '../../../common/components/CachedImage';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { SectionOf } from '../../types/ServiceHomeTypes';
@@ -83,12 +84,17 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
             <Text style={[dynamicStyles.label, { color: servicesTheme.isDark ? servicesTheme.colors.text : HOME_COLORS.text }]} numberOfLines={2}>
               {item.title}
             </Text>
-            {/* A shortcut, not a product card: one compact price line at most (full pricing is on Details). */}
-            {price ? (
-              <Text style={[dynamicStyles.price, { color: servicesTheme.isDark ? servicesTheme.colors.muted : HOME_COLORS.muted }]} numberOfLines={1}>
-                {price.payable}
-              </Text>
-            ) : null}
+            {/* Fixed price slot so every card is the same height, priced or not. */}
+            <View style={dynamicStyles.priceSlot}>
+              {price ? (
+                <>
+                  <MrpExclGstLabel align="center" color={servicesTheme.isDark ? servicesTheme.colors.muted : HOME_COLORS.muted} />
+                  <Text style={[dynamicStyles.price, { color: servicesTheme.isDark ? servicesTheme.colors.text : HOME_COLORS.text }]} numberOfLines={1}>
+                    {price.payable}
+                  </Text>
+                </>
+              ) : null}
+            </View>
 
           </ServiceCardPressable>
         );
@@ -131,8 +137,10 @@ const dynamicStyles = StyleSheet.create({
   },
   // Soft grey rounded image well.
   circle: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  label: { marginTop: 9, fontSize: 12.5, lineHeight: 16, fontFamily: 'Manrope', fontWeight: '600', textAlign: 'center' },
-  price: { marginTop: 3, fontSize: 12, fontFamily: 'Manrope', fontWeight: '700', fontVariant: ['tabular-nums'] },
+  // Title always reserves two lines; with the fixed price slot every card matches.
+  label: { marginTop: 9, fontSize: 12.5, lineHeight: 16, minHeight: 32, fontFamily: 'Manrope', fontWeight: '600', textAlign: 'center' },
+  priceSlot: { marginTop: 4, minHeight: 30, alignItems: 'center', justifyContent: 'flex-start' },
+  price: { fontSize: 12, fontFamily: 'Manrope', fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
 
 /** No published layout: the legacy rows drawn as the same circular shortcuts. */

@@ -11,7 +11,7 @@ import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { SectionOf } from '../../types/ServiceHomeTypes';
 import { legacyServiceToCardItem, type HomeCardItem } from '../../utils/legacyHomeItems';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
-import { EarnCoinsRow, RpPriceTag } from '../common/ServicePriceDisplay';
+import { MrpExclGstLabel } from '../common/ServicePriceDisplay';
 import ServiceCardPressable from '../common/ServiceCardPressable';
 import { prefersLightText } from '../../utils/colorContrast';
 import { useServicesTheme } from '../../utils/useServicesTheme';
@@ -62,6 +62,7 @@ export const ServiceOfferCard = memo(function ServiceOfferCard({ item, onOpen }:
 
           {price?.kind === 'price' ? (
             <View style={offerStyles.priceBlock}>
+              <MrpExclGstLabel color={mutedColor} />
               <View style={offerStyles.priceRow}>
                 {price.regular ? (
                   <Text style={[offerStyles.regular, { color: mutedColor }]}>{price.regular}</Text>
@@ -75,8 +76,6 @@ export const ServiceOfferCard = memo(function ServiceOfferCard({ item, onOpen }:
                   </Text>
                 </View>
               </View>
-              {price.rp ? <RpPriceTag rp={price.rp} mutedColor={mutedColor} /> : null}
-              {price.earnCoins ? <EarnCoinsRow coins={price.earnCoins} /> : null}
             </View>
           ) : price?.kind === 'enquiry' ? (
             <Text style={[offerStyles.enquiry, { color: titleColor }]}>Price on enquiry</Text>
@@ -141,6 +140,7 @@ const ServiceOfferTile = memo(function ServiceOfferTile({ item, onOpen, width }:
         <CachedImage uri={item.image_url} style={tileStyles.art} resizeMode="contain" />
       </View>
       <Text style={[tileStyles.title, { color: textColor }]} numberOfLines={2}>{item.title}</Text>
+      {price?.kind === 'price' ? <MrpExclGstLabel color={mutedColor} /> : null}
       {price?.kind === 'price' ? (
         <View style={tileStyles.priceRow}>
           <Text style={[tileStyles.price, { color: textColor }]} numberOfLines={1}>{price.payable}</Text>
@@ -149,8 +149,6 @@ const ServiceOfferTile = memo(function ServiceOfferTile({ item, onOpen, width }:
       ) : price?.kind === 'enquiry' ? (
         <Text style={[tileStyles.enquiry, { color: mutedColor }]} numberOfLines={1}>Price on enquiry</Text>
       ) : null}
-      {price?.kind === 'price' && price.rp ? <RpPriceTag rp={price.rp} mutedColor={mutedColor} /> : null}
-      {price?.kind === 'price' && price.earnCoins ? <EarnCoinsRow coins={price.earnCoins} /> : null}
       {price?.feeNotice ? <Text style={[tileStyles.fee, { color: mutedColor }]} numberOfLines={2}>{price.feeNotice}</Text> : null}
       <View style={[tileStyles.cta, { backgroundColor: accent }]}>
         <Text style={tileStyles.ctaText} numberOfLines={1}>{ctaLabel}</Text>

@@ -24,6 +24,19 @@ const OFFER_BG = '#E7F7EE';
 const OFFER_BG_DARK = '#14321F';
 const OFFER_COLOR_DARK = '#86EFAC';
 
+/** Every service price is the base price before GST; cards label it so. */
+export const MRP_EXCL_GST_LABEL = 'MRP excl. GST';
+
+/** Small caption shown above a service price on every card. */
+export const MrpExclGstLabel = memo(function MrpExclGstLabel({ color, align = 'left' }: { color?: string; align?: 'left' | 'center' | 'right' }) {
+  const { colors } = useServicesTheme();
+  return (
+    <Text style={[styles.exclLabel, { color: color ?? colors.muted, textAlign: align }]} numberOfLines={1}>
+      {MRP_EXCL_GST_LABEL}
+    </Text>
+  );
+});
+
 export type ServicePriceMode =
   /** Category / related cards: price row, RP row, earn row. */
   | 'card'
@@ -111,6 +124,8 @@ function PriceLine({ display, size, fromPrefix, ink }: {
   const from = fromPrefix ? 'From ' : '';
 
   return (
+    <View>
+    <MrpExclGstLabel align={size === 'variant' ? 'right' : 'left'} />
     <View style={[styles.priceRow, size === 'variant' && styles.priceRowEnd]}>
       <Text
         style={[
@@ -138,6 +153,7 @@ function PriceLine({ display, size, fromPrefix, ink }: {
           <Text style={[styles.offText, { color: isDark ? OFFER_COLOR_DARK : OFFER_COLOR }]}>{display.discountLabel}</Text>
         </View>
       ) : null}
+    </View>
     </View>
   );
 }
@@ -213,6 +229,7 @@ export const FeeNotice = memo(function FeeNotice({ text, compact = false }: { te
 export default memo(ServicePriceDisplay);
 
 const styles = StyleSheet.create({
+  exclLabel: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.2, marginBottom: 1 },
   // RP pill
   rpWrap: { marginTop: 4, maxWidth: '100%' },
   rpRow: {
