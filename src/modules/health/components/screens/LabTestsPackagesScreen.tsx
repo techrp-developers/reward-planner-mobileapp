@@ -25,8 +25,8 @@ type NavigationProp = NativeStackNavigationProp<HealthStackParamList>;
 type ScreenRouteProp = RouteProp<HealthStackParamList, 'LabTestsPackagesScreen'>;
 
 // Left Rail Category Icons (clean native PNGs)
-const WomenCatImg = require('../../assets/images/women.png');
-const MenCatImg = require('../../assets/images/men.png');
+const WomenCatImg = require('../../assets/images/women.jpg');
+const MenCatImg = require('../../assets/images/men.jpg');
 const ChildrenCatImg = require('../../assets/images/children.png');
 const ScanningCatImg = require('../../assets/images/scanning.png');
 const FeverCatImg = require('../../assets/images/fever.png');
