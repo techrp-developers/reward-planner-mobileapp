@@ -5,7 +5,7 @@ export type QuizRules = { questionCount: number; secondsPerQuestion: number; cor
 export type QuizSession = {
   id: string; status: 'playing' | 'completed'; index: number; total: number;
   score: number; correctCount: number; wrongCount: number; deadline: number; serverNow: number;
-  attempts: number[]; selected: number | null; feedback: 'correct' | 'timeout' | null;
+  attempts: number[]; selected: number | null; feedback: 'correct' | 'wrong' | 'timeout' | null;
   question: { question: string; options: string[] }; rules: QuizRules;
 };
 export type QuizLeader = { user_id: number; name: string; score: number; total_games: number };

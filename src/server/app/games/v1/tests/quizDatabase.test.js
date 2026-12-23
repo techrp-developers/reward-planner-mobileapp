@@ -24,11 +24,12 @@ test('real database serializes concurrent scoring and completion', { skip: proce
       const option = snapshot.questions[index].correctIndex;
       await Promise.all(Array.from({ length: 3 }, () => call('answer', id, { index, option: (option + 1) % 4 })));
       const answers = await Promise.all(Array.from({ length: 3 }, () => call('answer', id, { index, option })));
-      assert.equal(answers[0].score, index + 1);
+      assert.equal(answers[0].feedback, 'wrong');
+      assert.equal(answers[0].score, -(index + 1));
       await Promise.all(Array.from({ length: 3 }, () => call('next', id, { index })));
     }
     const [[result]] = await db.execute('SELECT best_score, total_games FROM quiz_players WHERE user_id = ?', [userId]);
-    assert.equal(result.best_score, 5);
+    assert.equal(result.best_score, -5);
     assert.equal(result.total_games, 1);
     const fresh = await call('start');
     const [[active]] = await db.execute('SELECT state FROM quiz_players WHERE user_id = ?', [userId]);

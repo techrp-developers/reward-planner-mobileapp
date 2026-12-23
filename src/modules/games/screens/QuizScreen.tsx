@@ -25,7 +25,7 @@ export default function QuizScreen() {
   const heroHeight = quizInfoCards.reduce((height, card) => height + cardWidth / card.aspectRatio, 24);
   const [page, setPage] = useState<Page>('leaderboard');
   const [session, setSession] = useState<QuizSession | null>(null);
-  const [selected, setSelected] = useState<number | null>(null);
+  const selected = session?.selected ?? null;
   const [leaders, setLeaders] = useState<QuizLeader[]>([]);
   const [rules, setRules] = useState(defaultRules);
   const [loadingLeaders, setLoadingLeaders] = useState(false);
@@ -39,7 +39,8 @@ export default function QuizScreen() {
   const question = session?.question;
   const correct = session?.feedback === 'correct';
   const timedOut = session?.feedback === 'timeout';
-  const wrong = selected !== null && !correct && !timedOut;
+  const resolved = session?.feedback != null;
+  const advanceDisabled = busy || (!error && !resolved);
 
   useEffect(() => {
     mounted.current = true;
@@ -73,7 +74,6 @@ export default function QuizScreen() {
       setSeconds(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
       setSession(data);
       setRules(data.rules);
-      setSelected(data.selected);
       setPage(data.status === 'completed' ? 'result' : 'question');
     } catch (e) { if (mounted.current) setError(errorMessage(e)); }
     finally { requestActive.current = false; if (mounted.current) setBusy(false); }
@@ -116,11 +116,7 @@ export default function QuizScreen() {
   const advance = () => {
     if (!session || busy) return;
     if (error) { request(() => getQuiz(session.id)); return; }
-    if (wrong) {
-      setSelected(null);
-      return;
-    }
-    if (correct || timedOut) request(() => nextQuizQuestion(session.id, session.index));
+    if (resolved) request(() => nextQuizQuestion(session.id, session.index));
   };
 
   return (
@@ -224,10 +220,10 @@ export default function QuizScreen() {
           </View>
         </ScrollView>
         <View style={styles.questionFooter}>
-          <Text accessibilityLiveRegion="polite" style={styles.feedback}>{timedOut ? `Time’s up! −${rules.timeoutPenalty} point` : selected === null ? ' ' : correct ? `Correct! +${rules.correctPoints} points` : `Incorrect. −${rules.wrongPenalty} point. Try another answer.`}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.feedback}>{timedOut ? `Time’s up! −${rules.timeoutPenalty} point` : selected === null ? ' ' : correct ? `Correct! +${rules.correctPoints} points` : `Incorrect. −${rules.wrongPenalty} point.`}</Text>
           {!!error && <Text style={styles.error}>{error}</Text>}
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || (!error && selected === null && !timedOut) }} disabled={busy || (!error && selected === null && !timedOut)} onPress={advance} style={[styles.action, styles.questionAction, !error && selected === null && !timedOut && styles.disabledAction, wrong && styles.retryAction]}>
-            {busy ? <ActivityIndicator color="#030B12" /> : <Text style={[styles.actionText, styles.questionActionText]}>{translateUi(error ? 'games:reconnect' : wrong ? 'common:tryAgain' : questionIndex === session.total - 1 ? 'games:finish' : 'common:continue')}</Text>}
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: advanceDisabled }} disabled={advanceDisabled} onPress={advance} style={[styles.action, styles.questionAction, advanceDisabled && styles.disabledAction]}>
+            {busy ? <ActivityIndicator color="#030B12" /> : <Text style={[styles.actionText, styles.questionActionText]}>{translateUi(error ? 'games:reconnect' : questionIndex === session.total - 1 ? 'games:finish' : 'common:continue')}</Text>}
           </Pressable>
         </View>
         </View>
@@ -240,7 +236,7 @@ export default function QuizScreen() {
             correct: session?.correctCount ?? 0,
             total: session?.total ?? 5,
             wrong: session?.wrongCount ?? 0,
-            unanswered: (session?.total ?? 5) - (session?.correctCount ?? 0),
+            unanswered: (session?.total ?? 5) - (session?.correctCount ?? 0) - (session?.wrongCount ?? 0),
           })}</Text>
           <Text style={styles.previewNote}>{translateUi('games:bestRound')}</Text>
           {!!error && <Text style={styles.error}>{error}</Text>}
@@ -314,7 +310,6 @@ const styles = StyleSheet.create({
   feedback: { minHeight: 20, color: '#C9D3E0', fontSize: 12, textAlign: 'center', marginTop: 12 },
   action: { minHeight: 60, borderRadius: 30, backgroundColor: '#00DFED', alignItems: 'center', justifyContent: 'center', padding: 14, marginTop: 22, width: '100%' },
   disabledAction: { backgroundColor: '#E5E5E5' },
-  retryAction: { backgroundColor: '#FFD0DA', borderWidth: 1, borderColor: '#FF343F' },
   actionText: { color: '#030B12', fontSize: 21, fontWeight: '600' },
   questionAction: { minHeight: 52, borderRadius: 26, padding: 12, marginTop: 14 },
   questionActionText: { fontSize: 18 },
