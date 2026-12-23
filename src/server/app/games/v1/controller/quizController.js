@@ -2,6 +2,7 @@ const { randomUUID } = require('crypto');
 const db = require('../../../../config/database');
 const policy = require('../quizPolicy');
 const { liveQuestions, istNow } = require('../quizSchedule');
+const { awardQuizCoins } = require('../quizRewards');
 const parseJSON = value => typeof value === 'string' ? JSON.parse(value) : value;
 
 function completedToday(state, player, now) {
@@ -20,7 +21,7 @@ async function mutate(req, res, operation) {
     await connection.beginTransaction();
     const userId = req.user.user_id;
     await connection.execute('INSERT INTO quiz_players (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)', [userId]);
-    const [[player]] = await connection.execute('SELECT state, UNIX_TIMESTAMP(updated_at) * 1000 AS updated_ms FROM quiz_players WHERE user_id = ? FOR UPDATE', [userId]);
+    const [[player]] = await connection.execute('SELECT *, UNIX_TIMESTAMP(updated_at) * 1000 AS updated_ms FROM quiz_players WHERE user_id = ? FOR UPDATE', [userId]);
     let state = parseJSON(player.state);
     const wasCompleted = state?.status === 'completed';
     const now = Date.now();
@@ -66,7 +67,10 @@ async function mutate(req, res, operation) {
     }
     policy.expire(state, now);
     const finished = !wasCompleted && state.status === 'completed';
-    if (finished) state.completedOn = istNow(now).date;
+    if (finished) {
+      state.completedOn = istNow(now).date;
+      state.coinsEarned = await awardQuizCoins(connection, userId, state);
+    }
     await connection.execute(
       `UPDATE quiz_players SET state = ?, best_score = CASE WHEN ? THEN GREATEST(COALESCE(best_score, ?), ?) ELSE best_score END,
        total_games = total_games + ? WHERE user_id = ?`,
