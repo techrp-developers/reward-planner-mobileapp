@@ -25,7 +25,7 @@ import StickyCategoryBar from './StickyCategoryBar';
 
 const PromotionalPlacement = ({ section }: { section: SectionOf<'promotional_banner'> }) => (
   <View style={styles.cmsPlacement}>
-    <PromotionalBanner module="service" zone="promotional_banner" content={section.content} />
+    <PromotionalBanner module="service" zone="promotional_banner" content={section.content} peek />
   </View>
 );
 
