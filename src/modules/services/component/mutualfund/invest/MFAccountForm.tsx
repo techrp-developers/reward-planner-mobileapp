@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../../navigation/type';
-import { getMasters, registerAccount, toMFError } from '../../../api/MutualFundInvestAPI';
+import { getMasters, modifyAccount, registerAccount, toMFError } from '../../../api/MutualFundInvestAPI';
 import { Btn, Card, Chips, ErrorBox, Field, H, MFScreen, Muted, useLoad, Loading, useMF } from './ui';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -13,6 +13,8 @@ export default function MFAccountForm() {
   const t = useMF();
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const { params } = useRoute<RouteProp<HomeStackParamList, 'MFAccountForm'>>();
+  const correcting = params?.mode === 'modify';
+  const title = correcting ? 'Correct account details' : 'Create account';
   const [f, setF] = useState<Record<string, string>>({
     pan: params?.pan ?? '', first: '', last: '', dob: '', gender: 'M', occupation: '',
     address: '', city: '', state: '', pincode: '', email: '', mobile: '',
@@ -35,18 +37,27 @@ export default function MFAccountForm() {
       {open === field && <Chips value={f[field]} options={options} onChange={(value: string) => {set(field)(value); setOpen('');}}/>}
     </View>;
   };
-  if (!masters.data?.ready_for_launch) return <MFScreen title="Create account">
+  if (!masters.data?.ready_for_launch) return <MFScreen title={title}>
     {masters.loading ? <Loading/> : <ErrorBox message={masters.error || 'Account opening is coming soon.'} onRetry={masters.reload}/>}
   </MFScreen>;
 
-  const submit = async () => {
+  const submit = () => {
+    if (busy) return;
     const missing = ['occupation', 'pan', 'first', 'dob', 'address', 'city', 'state', 'pincode', 'email', 'mobile', 'acctNo', 'ifsc'].find(k => !f[k].trim());
     if (missing) return setError('Please fill in all the required fields.');
     if (!DATE_RE.test(f.dob)) return setError('Date of birth must be YYYY-MM-DD.');
     if (f.nominate === 'Y' && (!f.nomName.trim() || !f.nomRel.trim())) return setError('Enter the nominee name and relationship, or choose to opt out.');
+    if (!correcting) return save();
+    Alert.alert('Submit corrections?',
+      'This replaces all saved bank accounts with the single bank account entered here and updates your nomination. You must authorise the changes again with NSE.',
+      [{ text: 'Cancel', style: 'cancel' }, { text: 'Submit corrections', onPress: save }]);
+  };
+
+  const save = async () => {
     setBusy(true); setError(null);
     try {
-      await registerAccount({
+      const saveAccount = correcting ? modifyAccount : registerAccount;
+      await saveAccount({
         primary_holder_first_name: f.first.trim().toUpperCase(),
         primary_holder_last_name: f.last.trim().toUpperCase(),
         primary_holder_dob: f.dob,
@@ -64,14 +75,20 @@ export default function MFAccountForm() {
           nominees: [{ name: f.nomName.trim().toUpperCase(), relationship: f.nomRel.trim().toUpperCase(), applicable: f.nomPct.trim(), minor_flag: 'N' }],
         } : {}),
       });
-      navigation.replace('MFInvestHome');
+      if (correcting) {
+        navigation.goBack();
+        Alert.alert('Corrections sent', 'Please authorise your updated details again with NSE.');
+      } else {
+        navigation.replace('MFInvestHome');
+      }
     } catch (e) {
-      setError(toMFError(e, 'Unable to register your account.').message);
+      setError(toMFError(e, correcting ? 'Unable to update your account.' : 'Unable to register your account.').message);
     } finally { setBusy(false); }
   };
 
   return (
-    <MFScreen title="Create account" footer={<Btn label="Create investment account" onPress={submit} loading={busy} />}>
+    <MFScreen title={title} footer={<Btn label={correcting ? 'Review corrections' : 'Create investment account'} onPress={submit} loading={busy} />}>
+      {correcting && <Muted>Re-enter all details using your original PAN. The bank account below will replace all saved bank accounts.</Muted>}
       <Muted>Details must match your PAN and bank records. This is for a single resident individual.</Muted>
       <Card>
         <H>Personal</H>
