@@ -24,13 +24,19 @@ test('real database serializes concurrent scoring and completion', { skip: proce
       const option = snapshot.questions[index].correctIndex;
       await Promise.all(Array.from({ length: 3 }, () => call('answer', id, { index, option: (option + 1) % 4 })));
       const answers = await Promise.all(Array.from({ length: 3 }, () => call('answer', id, { index, option })));
-      assert.equal(answers[0].score, index + 1);
+      assert.equal(answers[0].feedback, 'wrong');
+      assert.equal(answers[0].score, -(index + 1));
       await Promise.all(Array.from({ length: 3 }, () => call('next', id, { index })));
     }
     const [[result]] = await db.execute('SELECT best_score, total_games FROM quiz_players WHERE user_id = ?', [userId]);
-    assert.equal(result.best_score, 5);
+    assert.equal(result.best_score, -5);
     assert.equal(result.total_games, 1);
+    assert.equal((await call('leaderboard')).playedToday, true);
+    assert.equal((await call('start')).id, id);
+    await db.execute("UPDATE quiz_players SET state = JSON_SET(state, '$.completedOn', '2000-01-01') WHERE user_id = ?", [userId]);
+    assert.equal((await call('leaderboard')).playedToday, false);
     const fresh = await call('start');
+    assert.notEqual(fresh.id, id);
     const [[active]] = await db.execute('SELECT state FROM quiz_players WHERE user_id = ?', [userId]);
     const state = typeof active.state === 'string' ? JSON.parse(active.state) : active.state;
     state.deadline = Date.now() - 1;

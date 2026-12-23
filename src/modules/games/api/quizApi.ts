@@ -5,12 +5,12 @@ export type QuizRules = { questionCount: number; secondsPerQuestion: number; cor
 export type QuizSession = {
   id: string; status: 'playing' | 'completed'; index: number; total: number;
   score: number; correctCount: number; wrongCount: number; deadline: number; serverNow: number;
-  attempts: number[]; selected: number | null; feedback: 'correct' | 'timeout' | null;
+  attempts: number[]; selected: number | null; feedback: 'correct' | 'wrong' | 'timeout' | null;
   question: { question: string; options: string[] }; rules: QuizRules;
 };
 export type QuizLeader = { user_id: number; name: string; score: number; total_games: number };
 const url = `${API_V1_URL}/quiz`;
-export async function getQuizLeaderboard(): Promise<{ players: QuizLeader[]; rules: QuizRules }> {
+export async function getQuizLeaderboard(): Promise<{ players: QuizLeader[]; rules: QuizRules; playedToday?: boolean }> {
   return (await api.get(`${url}/leaderboard`, { timeout: 15000 })).data.data;
 }
 export async function startQuiz(): Promise<QuizSession> {

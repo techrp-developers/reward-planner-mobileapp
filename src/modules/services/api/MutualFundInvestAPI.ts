@@ -117,6 +117,8 @@ export const registerKyc = (body: { amc_code: string; pan: string; mobile: strin
   call<{ link: string; message: string | null }>(() => api.post(`${BASE}/onboarding/kyc/register`, body), 'Unable to start KYC.');
 export const registerAccount = (body: Record<string, unknown>) =>
   call<MFAccount>(() => api.post(`${BASE}/onboarding/ucc`, body), 'Unable to register your account.');
+export const modifyAccount = (body: Record<string, unknown>) =>
+  call<MFAccount>(() => api.post(`${BASE}/onboarding/ucc/modify`, body), 'Unable to update your account.');
 export const reconcileAccount = () => call<MFAccount>(() => api.post(`${BASE}/onboarding/ucc/reconcile`), 'Unable to check registration.');
 export const submitFatca = (body: Record<string, unknown>) => call<unknown>(() => api.post(`${BASE}/onboarding/fatca`, body), 'Unable to submit FATCA.');
 export const submitConsent = () => call<unknown>(() => api.post(`${BASE}/onboarding/consent`, { consent: true }), 'Unable to record consent.');

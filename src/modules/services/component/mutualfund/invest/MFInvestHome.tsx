@@ -72,6 +72,10 @@ export default function MFInvestHome() {
               <Muted>Open a paperless investment account to start investing.</Muted>
             )}
             {data.account?.status_remark ? <Text style={{ color: '#D97706', fontSize: 12 }}>{data.account.status_remark}</Text> : null}
+            {data.account?.status === 'REGISTERED' && (
+              <Btn label="Correct account details" variant="outline"
+                onPress={() => navigation.navigate('MFAccountForm', { mode: 'modify' })} />
+            )}
           </Card>
 
           {!data.ready_to_invest ? (

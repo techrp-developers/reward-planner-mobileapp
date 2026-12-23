@@ -118,7 +118,7 @@ export type HomeStackParamList = CleaningRestorationParamList & {
   // Mutual fund investing (/v1/mf)
   MFInvestHome: undefined;
   MFKyc: undefined;
-  MFAccountForm: { pan?: string } | undefined;
+  MFAccountForm: { pan?: string; mode?: 'modify' } | undefined;
   MFFatca: undefined;
   MFConsent: undefined;
   MFSchemes: undefined;
