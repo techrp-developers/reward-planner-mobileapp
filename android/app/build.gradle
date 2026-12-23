@@ -101,6 +101,14 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
+    // CMake 3.31.6 bundles ninja 1.12.1, which supports Windows paths > 260 chars
+    // (needed for @react-native-firebase/messaging codegen files).
+    externalNativeBuild {
+        cmake {
+            version "3.31.6"
+        }
+    }
+
     configurations.all {
         resolutionStrategy {
             force "androidx.health.connect:connect-client:1.1.0"

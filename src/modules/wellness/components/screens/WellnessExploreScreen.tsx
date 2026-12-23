@@ -1,5 +1,6 @@
 ﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -13,7 +14,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useWellnessTheme } from '../../constants/wellnessTheme';
-import type { WellnessService } from '../../constants/wellnessData';
+import { getServicePriceForMode, type WellnessService } from '../../constants/wellnessData';
 import { useWellness } from '../../context/WellnessContext';
 import type {
   ExploreFilterKey,
@@ -35,7 +36,7 @@ const FILTERS: ExploreFilterKey[] = ['All', 'Online', 'In person', 'Packages'];
 export default function WellnessExploreScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const w = useWellnessTheme();
-  const { services, startBookingDraft } = useWellness();
+  const { services, isLoadingData, refreshWellnessData, startBookingDraft } = useWellness();
 
   const [searchQuery, setSearchQuery] = useState(
     route.params?.initialConcern ?? '',
@@ -84,7 +85,12 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
     () =>
       services.filter(
         item =>
-          item.kind === 'single' && matchesFilter(item) && matchesSearch(item),
+          item.kind === 'single' &&
+          item.id !== 'free-intro-15' &&
+          item.targetAudience !== 'first_time_users' &&
+          item.targetAudience !== 'all_users_once' &&
+          matchesFilter(item) &&
+          matchesSearch(item),
       ),
     [matchesFilter, matchesSearch, services],
   );
@@ -134,6 +140,13 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
 
         <ScrollView
           style={styles.flex}
+          refreshControl={
+            <RefreshControl
+              refreshing={isLoadingData}
+              onRefresh={() => void refreshWellnessData()}
+              tintColor={w.primary}
+            />
+          }
           contentContainerStyle={[
             styles.scrollContent,
             {
@@ -258,12 +271,16 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
 
             {singleSessions.map(service => {
               const isHighlighted = highlightServiceId === service.id;
+              const displayPrice = getServicePriceForMode(
+                service,
+                service.modes.includes('online') ? 'online' : service.modes[0],
+              );
               return (
                 <TouchableOpacity
                   key={service.id}
                   activeOpacity={0.86}
                   accessibilityRole="button"
-                  accessibilityLabel={`${service.title}, ${formatRupees(service.price)}`}
+                  accessibilityLabel={`${service.title}, ${formatRupees(displayPrice)}`}
                   onPress={() => handleOpenService(service)}
                   style={[
                     styles.serviceCard,
@@ -280,7 +297,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                       {service.title}
                     </Text>
                     <Text style={[styles.cardPrice, { color: w.text }]}>
-                      {formatRupees(service.price)}
+                      {formatRupees(displayPrice)}
                     </Text>
                   </View>
 
@@ -346,6 +363,10 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
 
             {packageSessions.map(pkg => {
               const isCareForHer = pkg.id === 'care-for-her';
+              const displayPrice = getServicePriceForMode(
+                pkg,
+                pkg.modes.includes('online') ? 'online' : pkg.modes[0],
+              );
 
               if (isCareForHer) {
                 return (
@@ -353,7 +374,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                     key={pkg.id}
                     activeOpacity={0.88}
                     accessibilityRole="button"
-                    accessibilityLabel={`${pkg.title}, ${formatRupees(pkg.price)}`}
+                    accessibilityLabel={`${pkg.title}, ${formatRupees(displayPrice)}`}
                     onPress={() => handleOpenService(pkg)}
                     style={styles.careHerCardShadow}
                   >
@@ -390,7 +411,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                             { color: w.heroTitleColor },
                           ]}
                         >
-                          {formatRupees(pkg.price)}
+                          {formatRupees(displayPrice)}
                         </Text>
                       </View>
 
@@ -429,7 +450,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                   key={pkg.id}
                   activeOpacity={0.88}
                   accessibilityRole="button"
-                  accessibilityLabel={`${pkg.title}, ${formatRupees(pkg.price)}`}
+                  accessibilityLabel={`${pkg.title}, ${formatRupees(displayPrice)}`}
                   onPress={() => handleOpenService(pkg)}
                   style={[
                     styles.packageCard,
@@ -445,7 +466,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                       {pkg.title} · {pkg.sessionsCount} sessions
                     </Text>
                     <Text style={[styles.cardPrice, { color: w.text }]}>
-                      {formatRupees(pkg.price)}
+                      {formatRupees(displayPrice)}
                     </Text>
                   </View>
 

@@ -33,8 +33,16 @@ type Props = NativeStackScreenProps<WellnessStackParamList, 'WellnessHelp'>;
 export default function WellnessHelpScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const w = useWellnessTheme();
-  const { bookings, complaints, submitComplaint } = useWellness();
+  const { bookings, complaints, helplines, submitComplaint } = useWellness();
   const [complaintModalVisible, setComplaintModalVisible] = useState(false);
+
+  const emergencyLine = helplines.find(h => h.kind === 'emergency');
+  const primaryLine = helplines.find(h => h.kind === 'primary');
+  const partnerLines = helplines.filter(
+    h => !h.kind || h.kind === 'partner',
+  );
+  const displayPartnerLines =
+    partnerLines.length > 0 ? partnerLines : SUPPORT_HELPLINES;
 
   const dialHelpline = useCallback((label: string, phone: string) => {
     const dialable = phone.replace(/[^+\d]/g, '');
@@ -125,11 +133,20 @@ export default function WellnessHelpScreen({ navigation }: Props) {
             activeOpacity={0.88}
             accessibilityRole="button"
             accessibilityLabel="Emergency Call 112"
-            onPress={() => dialHelpline('Emergency', EMERGENCY_CALL_NUMBER)}
+            onPress={() =>
+              dialHelpline(
+                emergencyLine?.label || 'Emergency',
+                emergencyLine?.phoneDial || EMERGENCY_CALL_NUMBER,
+              )
+            }
             style={[styles.helplineBtn, { backgroundColor: w.navyEmergency }]}
           >
-            <Text style={styles.helplineLeftText}>Emergency</Text>
-            <Text style={styles.helplineRightText}>Call 112</Text>
+            <Text style={styles.helplineLeftText}>
+              {emergencyLine?.label || 'Emergency'}
+            </Text>
+            <Text style={styles.helplineRightText}>
+              {emergencyLine?.phone || 'Call 112'}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -137,7 +154,10 @@ export default function WellnessHelpScreen({ navigation }: Props) {
             accessibilityRole="button"
             accessibilityLabel="Tele-MANAS mental health line 14416"
             onPress={() =>
-              dialHelpline('Tele-MANAS mental health line', TELE_MANAS_NUMBER)
+              dialHelpline(
+                primaryLine?.label || 'Tele-MANAS mental health line',
+                primaryLine?.phoneDial || TELE_MANAS_NUMBER,
+              )
             }
             style={[
               styles.helplineBtn,
@@ -145,22 +165,24 @@ export default function WellnessHelpScreen({ navigation }: Props) {
             ]}
           >
             <Text style={[styles.helplineLeftText, { color: w.primaryText }]}>
-              Tele-MANAS mental health line
+              {primaryLine?.label || 'Tele-MANAS mental health line'}
             </Text>
             <Text style={[styles.helplineRightText, { color: w.primaryText }]}>
-              14416
+              {primaryLine?.phone || '14416'}
             </Text>
           </TouchableOpacity>
 
-          {SUPPORT_HELPLINES.map((line, idx) => {
-            const isLast = idx === SUPPORT_HELPLINES.length - 1;
+          {displayPartnerLines.map((line, idx) => {
+            const isLast = idx === displayPartnerLines.length - 1;
             return (
               <TouchableOpacity
                 key={line.id}
                 activeOpacity={0.86}
                 accessibilityRole="button"
                 accessibilityLabel={`${line.label} ${line.phone}`}
-                onPress={() => dialHelpline(line.label, line.phone)}
+                onPress={() =>
+                  dialHelpline(line.label, line.phoneDial || line.phone)
+                }
                 style={[
                   styles.partnerHelplineBtn,
                   isLast && styles.helplineBtnLast,

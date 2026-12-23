@@ -15,7 +15,8 @@ export const resolveApiEnvironment = (
 
 // Debug builds only. Leave null for the local API; set 'live' to point a
 // debug build at production while testing.
-const DEBUG_API_ENVIRONMENT_OVERRIDE: ApiEnvironment | null = 'live';
+// const DEBUG_API_ENVIRONMENT_OVERRIDE: ApiEnvironment | null = 'live';
+const DEBUG_API_ENVIRONMENT_OVERRIDE: ApiEnvironment | null = null;
 
 export const API_ENVIRONMENT: ApiEnvironment =
   resolveApiEnvironment(__DEV__, DEBUG_API_ENVIRONMENT_OVERRIDE);
