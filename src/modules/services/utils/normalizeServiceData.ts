@@ -77,7 +77,7 @@ function normalizeVariant(raw: ServiceVariantRaw): NormalizedVariant {
       ? raw.trust_stats.map(trustStatText).filter((text): text is string => Boolean(text))
       : [],
     // customer_pricing.v1: the one price for this variant (same engine as checkout).
-    pricing: parseCustomerPricing((raw as { customer_pricing?: unknown }).customer_pricing),
+    pricing: parseCustomerPricing((raw as { customer_pricing?: unknown }).customer_pricing, raw),
     paragraphs: Array.isArray(raw.paragraphs) ? raw.paragraphs : [],
     when_required: Array.isArray(raw.when_required) ? raw.when_required : [],
     journey: Array.isArray(raw.journey) ? raw.journey : [],

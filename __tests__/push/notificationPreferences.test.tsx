@@ -14,12 +14,12 @@ jest.mock('@react-navigation/native', () => ({
     require('react').useEffect(callback, [callback]);
   },
 }));
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('react-native').View }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }) }));
 jest.mock('react-native-vector-icons/MaterialCommunityIcons', () => 'Icon');
 jest.mock('../../src/theme/ThemeContext', () => ({
   useAppTheme: () => ({ isDark: false, theme: { text: '#111', secondaryText: '#555' } }),
 }));
-jest.mock('../../src/modules/ecommerce/constants/heading/OrderHeading', () => () => null);
+jest.mock('../../src/modules/ecommerce/components/ItemCardAddress/AddressHeader', () => () => null);
 jest.mock('../../src/modules/common/notifications/NotificationPermissionPrompt', () => ({
   NotificationPermissionPrompt: () => null,
 }));

@@ -3,12 +3,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { NormalizedServiceData } from '../types/ServiceTypes';
 import type { BundleEnquiryField } from '../api/BundleAPI';
 
-<<<<<<< HEAD
 export type HomeStackParamList = CleaningRestorationParamList & {
-=======
-
-export type HomeStackParamList = {
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   Home: undefined;
   ServiceCampaign: (
     { campaignId: number; contentId?: never; imageId?: never } |
@@ -215,6 +210,9 @@ export type MainTabParamList = {
 export type ServiceItem = {
   /** customer_pricing.v1 (raw); parsed by listingPriceFromCustomerPricing. */
   customer_pricing?: unknown;
+  display_price?: string | number | null;
+  mrp_excl_gst?: string | number | null;
+  pricing?: { display_price?: string | number | null } | null;
   service_id: number;
   variant_id: number;
   name: string;

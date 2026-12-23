@@ -40,6 +40,7 @@ type NavProps = NativeStackNavigationProp<HomeStackParamList>;
 
 import { getAppliedOffer } from '../../../common/order/appliedOffer';
 import { parseCustomerPricing, parseCustomerRp } from '../../utils/customerPricing';
+import { parseBillBreakdown } from '../../utils/serviceBillBreakdown';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import { getServiceBillEarnCoins } from '../../utils/serviceBillRewards';
 import ServiceCardPressable from '../common/ServiceCardPressable';
@@ -142,7 +143,7 @@ const normalizeCartItems = (response: any): ServiceCartItem[] => {
       price: Number(item.price),
       mrp: Number(item.regular_price ?? item.original_price ?? item.price),
       offer: getAppliedOffer(item),
-      pricing: parseCustomerPricing(item.customer_pricing),
+      pricing: parseCustomerPricing(item.customer_pricing, item),
       priceMatchesCatalogue: typeof item.price_matches_catalogue === 'boolean' ? item.price_matches_catalogue : null,
       imageUrl: item.image_url || item.variant_image
         ? String(item.image_url || item.variant_image)
@@ -313,10 +314,12 @@ function CartScreen() {
   };
   const billRp = useMemo(() => parseCustomerRp(serverSummary?.rp) ?? (selection.all ? cartRp : null), [serverSummary?.rp, cartRp, selection.all]);
   const rpPrice = billRp?.rpAvailable ? formatInr(billRp.rpPrice) : null;
+  const billBreakdown = useMemo(() => parseBillBreakdown(serverSummary?.bill), [serverSummary?.bill]);
+  const billTotal = (serverSummary?.bill as { totals?: { final_payable?: unknown } } | undefined)?.totals?.final_payable;
   const totals = {
     subtotal: money(serverSummary?.item_total),
     discount: money(serverSummary?.discount),
-    grandTotal: money(serverSummary?.final_payable_amount ?? serverSummary?.total),
+    grandTotal: money(billTotal ?? serverSummary?.final_payable_amount ?? serverSummary?.total),
     earnCoins: getServiceBillEarnCoins(serverSummary),
   };
 
@@ -438,6 +441,7 @@ function CartScreen() {
           total={totals.grandTotal}
           earnCoins={totals.earnCoins}
           rpOffer={billRp && rpPrice ? { amount: rpPrice, coins: billRp.rpRedeemCoins, limitedByWallet: billRp.limitedByWallet } : null}
+          breakdown={billBreakdown}
           footnote="Add booking details next. Apply RP coins to this bill on Review & Pay."
         />
       ) : null}
@@ -446,7 +450,7 @@ function CartScreen() {
       ) : null}
       <View style={styles.listBottomSpace} />
     </>
-  ), [billRp, rpPrice, navigation, priceChanged, serverSummary, servicesTheme.colors.primarySoft, servicesTheme.colors.textStrong, servicesTheme.colors.border, servicesTheme.colors.iconBg, servicesTheme.colors.muted, servicesTheme.colors.primaryDark, servicesTheme.colors.surface, servicesTheme.colors.text, totals.discount, totals.earnCoins, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
+  ), [billBreakdown, billRp, rpPrice, navigation, priceChanged, serverSummary, servicesTheme.colors.primarySoft, servicesTheme.colors.textStrong, servicesTheme.colors.border, servicesTheme.colors.iconBg, servicesTheme.colors.muted, servicesTheme.colors.primaryDark, servicesTheme.colors.surface, servicesTheme.colors.text, totals.discount, totals.earnCoins, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
 
   if (!loading && !error && !refreshing && items.length === 0) {
     return (

@@ -70,7 +70,7 @@ const YouMayNeedServicesCarousel = ({ excludeServiceId }: Props = {}) => {
           const imageSource = imageUri ? { uri: imageUri } : fallbackImg;
           // customer_pricing decides strike-through, discount and RP Price; older rows
           // keep the plain listing price with no unconfirmed claims.
-          const listing = listingPriceFromCustomerPricing(item.customer_pricing);
+          const listing = listingPriceFromCustomerPricing(item.customer_pricing, item);
           const hasReviews = Number(item.review_count ?? 0) > 0 && Number(item.rating ?? 0) > 0;
 
           return (

@@ -372,14 +372,9 @@ function ServiceDescription() {
         ) : null}
 
         {content.faqs.length ? (
-<<<<<<< HEAD
           <DetailsSection title="FAQs" icon="help-outline" badge={String(content.faqs.length)} collapsible={false}>
             {/* Keyed by variant: switching closes any open answer from the previous variant. */}
             <FaqAccordion key={activeVariant?.id ?? 'service'} faqs={content.faqs} />
-=======
-          <DetailsSection title="FAQs" icon="comment-question-outline" initiallyOpen={false}>
-            <FaqAccordion faqs={content.faqs} />
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
           </DetailsSection>
         ) : null}
 

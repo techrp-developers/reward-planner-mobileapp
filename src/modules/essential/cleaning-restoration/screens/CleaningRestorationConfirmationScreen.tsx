@@ -12,22 +12,14 @@ import {
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-<<<<<<< HEAD
-import type { HomeStackParamList } from '../../../services/navigation/type';
-=======
 import type { CleaningRestorationParamList } from '../navigation';
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 import CleaningRestorationArtwork from '../components/CleaningRestorationArtwork';
 import { Page, PrimaryButton, useCommonStyles } from '../components/CleaningRestorationShared';
 import { lightPalette } from '../theme/cleaningRestorationTokens';
 import { PricingBreakdown } from '../components/CleaningRestorationPricing';
 import { estimateHeadline, summaryRows } from '../utils/cleaningRestorationPricing';
 
-<<<<<<< HEAD
-type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationConfirmation'>;
-=======
 type Props = NativeStackScreenProps<CleaningRestorationParamList, 'CleaningRestorationConfirmation'>;
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 
 const TIMELINE = [
   { title: 'Enquiry received', detail: 'Your request is safely with us.' },
@@ -137,13 +129,8 @@ export default function CleaningRestorationConfirmationScreen({ navigation, rout
             ? navigation.navigate('CleaningRestorationEnquiryDetail', { enquiryId })
             : navigation.navigate('CleaningRestorationEnquiries')}
         />
-<<<<<<< HEAD
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Done, return to Services" onPress={home} style={styles.done}>
-          <Text style={styles.doneText}>Back to Services</Text>
-=======
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Done, return to Cleaning & Restoration" onPress={home} style={styles.done}>
           <Text style={styles.doneText}>Back to Cleaning & Restoration</Text>
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
         </TouchableOpacity>
       </ScrollView>
     </Page>
@@ -153,11 +140,7 @@ export default function CleaningRestorationConfirmationScreen({ navigation, rout
 const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create({
   content: { paddingTop: 28, paddingBottom: 32 },
   successMark: { width: 76, height: 76, borderRadius: 38, backgroundColor: CARE.accentSoft, borderWidth: 8, borderColor: CARE.accent, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 18 },
-<<<<<<< HEAD
-  heading: { color: CARE.text, fontSize: 28, fontWeight: '700', lineHeight: 36, textAlign: 'center' },
-=======
   heading: { color: CARE.text, fontSize: 20, fontWeight: '700', lineHeight: 36, textAlign: 'center' },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   subheading: { color: CARE.muted, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 22 },
   summary: { flexDirection: 'row', alignItems: 'center', backgroundColor: CARE.accentSoft, borderRadius: 18, padding: 14, marginBottom: 14 },
   summaryText: { flex: 1, marginLeft: 12, gap: 4 },
@@ -172,13 +155,8 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
   estimateCard: { borderWidth: 1, borderColor: CARE.border, borderRadius: 16, padding: 14, marginTop: 12, gap: 6 },
   estimateRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   estimateLabel: { flex: 1, color: CARE.text, fontSize: 15, fontWeight: '600' },
-<<<<<<< HEAD
-  estimateAmount: { color: CARE.text, fontSize: 22, fontWeight: '800' },
-  nextTitle: { color: CARE.text, fontSize: 18, fontWeight: '700', marginTop: 24, marginBottom: 14 },
-=======
   estimateAmount: { color: CARE.text, fontSize: 17, fontWeight: '700' },
   nextTitle: { color: CARE.text, fontSize: 16, fontWeight: '700', marginTop: 24, marginBottom: 14 },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   timeline: { marginBottom: 24 },
   timelineRow: { minHeight: 62, flexDirection: 'row' },
   timelineRail: { width: 30, alignItems: 'center' },

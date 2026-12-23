@@ -534,42 +534,8 @@ function Notification() {
               colors={[isDark ? "#E5E5E5" : "#292929"]}
             />
           }
-<<<<<<< HEAD
           ListHeaderComponent={
             <View>
-              <LinearGradient
-                colors={isDark
-                  ? ["#18181B", "#27233A", "#4338CA"]
-                  : ["#2F225F", "#6D5AE6", "#8B5CF6"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.summaryCard}
-              >
-                <View style={styles.summaryIcon}>
-                  <MaterialCommunityIcons
-                    name={badgeCount > 0 ? "bell-ring-outline" : "bell-check-outline"}
-                    size={23}
-                    color="#FFFFFF"
-                  />
-                </View>
-                <View style={styles.summaryCopy}>
-                  <Text style={styles.summaryKicker}>NOTIFICATION CENTER</Text>
-                  <Text style={styles.summaryText}>
-                    {badgeCount > 0
-                      ? `${badgeCount} new notification${badgeCount > 1 ? "s" : ""}`
-                      : "You are all caught up"}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={translateUi('common:notificationSettings')}
-                  activeOpacity={0.78}
-                  style={[styles.summaryIcon, styles.settingsButton]}
-                  onPress={() => navigation.navigate("NotificationSettings")}
-                >
-                  <MaterialCommunityIcons name="cog-outline" size={21} color="#FFFFFF" />
-                </TouchableOpacity>
-              </LinearGradient>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -605,39 +571,12 @@ function Notification() {
               </ScrollView>
               {notifications.length > 0 ? (
                 <View style={styles.sectionHeader}>
-                  <Text style={[styles.sectionTitle, themed.mutedText]}>Recent updates</Text>
-                  <TouchableOpacity
-                    activeOpacity={0.78}
-                    disabled={badgeCount <= 0}
-                    style={[
-                      styles.markAllButton,
-                      themed.softButton,
-                      badgeCount <= 0 && styles.markAllButtonDisabled,
-                      badgeCount <= 0 && themed.disabledButton,
-                    ]}
-                    onPress={handleMarkAllRead}
-                  >
-                    <Text
-                      style={[
-                        styles.markAllText,
-                        themed.actionText,
-                        badgeCount <= 0 && styles.markAllTextDisabled,
-                        badgeCount <= 0 && themed.disabledText,
-                      ]}
-                    >
-                      Mark all read
-                    </Text>
-                  </TouchableOpacity>
+                  <Text style={[styles.sectionTitle, themed.text]}>Recent updates</Text>
+                  <Text style={[styles.time, themed.mutedText]}>{badgeCount} unread</Text>
                 </View>
               ) : null}
-=======
-          ListHeaderComponent={notifications.length > 0 ? (
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, themed.text]}>Recent updates</Text>
-              <Text style={[styles.time, themed.mutedText]}>{badgeCount} unread</Text>
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
             </View>
-          ) : null}
+          }
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <View style={[styles.emptyIconWrap, themed.emptyIcon]}>
@@ -660,7 +599,6 @@ function Notification() {
 export default Notification;
 
 const styles = StyleSheet.create({
-<<<<<<< HEAD
   tabRow: {
     gap: 8,
     paddingBottom: 12,
@@ -706,10 +644,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
   },
-=======
   toolbar: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 16 },
   preferencesButton: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 999, minHeight: 44, paddingHorizontal: 10, paddingVertical: 10 },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   safe: {
     flex: 1,
     backgroundColor: "#FAFAFA",

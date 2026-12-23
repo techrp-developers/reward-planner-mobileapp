@@ -22,11 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useAuth } from '../../../common/auth/context/AuthContext';
 import api from '../../../common/auth/api/axios';
-<<<<<<< HEAD
-import type { HomeStackParamList } from '../../../services/navigation/type';
-=======
 import type { CleaningRestorationParamList } from '../navigation';
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 import {
   getCategoryForm,
   getCategoryFormWithPricing,
@@ -65,11 +61,7 @@ import {
 } from '../utils/cleaningRestorationPricing';
 import { footerContentPadding, lightPalette } from '../theme/cleaningRestorationTokens';
 
-<<<<<<< HEAD
-type Props = NativeStackScreenProps<HomeStackParamList, 'CleaningRestorationEnquiry'>;
-=======
 type Props = NativeStackScreenProps<CleaningRestorationParamList, 'CleaningRestorationEnquiry'>;
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 type Address = {
   address_id: string | number;
   address1?: string;
@@ -1384,11 +1376,7 @@ export default function CleaningRestorationEnquiryScreen({ navigation, route }: 
       )}
 
       <View style={styles.infoStrip}>
-<<<<<<< HEAD
-        <MaterialCommunityIcons name="information-outline" size={22} color={lightPalette.selectedBorder} />
-=======
         <MaterialCommunityIcons name="information-outline" size={22} color={CARE.text} />
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
         <Text style={styles.infoText}>
           {hasPricing
             ? 'Prices are estimates. Our team confirms the final quote on call. No reward coins are deducted now.'
@@ -1518,44 +1506,25 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
 
   categoryBanner: { flexDirection: 'row', alignItems: 'center', borderRadius: 22, paddingLeft: 18, paddingRight: 10, marginBottom: 22, overflow: 'hidden' },
   categoryBannerCopy: { flex: 1, paddingVertical: 16, paddingRight: 6 },
-<<<<<<< HEAD
-  categoryBannerTitle: { color: lightPalette.ink, fontSize: 23, lineHeight: 28, fontWeight: '800', letterSpacing: -0.4 },
-  categoryBannerSubtitle: { color: '#4B4F58', fontSize: 15, lineHeight: 20, marginTop: 6, fontWeight: '500' },
-  chooserTitle: { color: CARE.text, fontSize: 16, fontWeight: '700', marginBottom: 10 },
-  stepTitle: { color: CARE.text, fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.4 },
-  stepSubtitle: { color: CARE.muted, fontSize: 14.5, lineHeight: 20, marginTop: 4 },
-=======
   categoryBannerTitle: { color: lightPalette.ink, fontSize: 17, lineHeight: 28, fontWeight: '700', letterSpacing: -0.4 },
   categoryBannerSubtitle: { color: '#4B4F58', fontSize: 15, lineHeight: 20, marginTop: 6, fontWeight: '500' },
   chooserTitle: { color: CARE.text, fontSize: 16, fontWeight: '700', marginBottom: 10 },
   stepTitle: { color: CARE.text, fontSize: 17, lineHeight: 28, fontWeight: '700', letterSpacing: -0.4 },
   stepSubtitle: { color: CARE.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   noOptions: { marginTop: 16 },
   priceSection: { marginTop: 0 },
   treatmentSummary: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 18, borderRadius: 16, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card },
   treatmentSummaryIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: CARE.accent, alignItems: 'center', justifyContent: 'center' },
   treatmentSummaryCopy: { flex: 1 },
-<<<<<<< HEAD
-  treatmentSummaryLabel: { color: CARE.muted, fontSize: 12.5, fontWeight: '600' },
-=======
   treatmentSummaryLabel: { color: CARE.muted, fontSize: 13, fontWeight: '600' },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   treatmentSummaryValue: { color: CARE.text, fontSize: 15, lineHeight: 20, fontWeight: '700', marginTop: 2 },
   serviceOptions: { gap: 10, marginTop: 14 },
   addOnHeading: { color: CARE.text, fontSize: 17, fontWeight: '700', marginTop: 22 },
   onEnquiryCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, backgroundColor: CARE.surfaceSoft },
-<<<<<<< HEAD
-  onEnquiryText: { flex: 1, color: CARE.muted, fontSize: 13.5, lineHeight: 19 },
-  priceNotice: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: CARE.info, borderWidth: 1, borderColor: CARE.selectedBorder, marginBottom: 12 },
-  priceNoticeText: { flex: 1, color: CARE.text, fontSize: 14.5, lineHeight: 20, fontWeight: '600' },
-  reviewItemPrice: { color: CARE.text, fontSize: 14.5, fontWeight: '800', marginTop: 2 },
-=======
   onEnquiryText: { flex: 1, color: CARE.muted, fontSize: 13, lineHeight: 19 },
   priceNotice: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: CARE.info, borderWidth: 1, borderColor: CARE.selectedBorder, marginBottom: 12 },
   priceNoticeText: { flex: 1, color: CARE.text, fontSize: 14, lineHeight: 20, fontWeight: '600' },
   reviewItemPrice: { color: CARE.text, fontSize: 14, fontWeight: '700', marginTop: 2 },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   reviewItemPricePending: { color: '#B7791F', fontWeight: '600' },
   reviewItemPriceMuted: { color: CARE.muted, fontWeight: '600' },
 
@@ -1589,20 +1558,12 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
 
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stepperButton: { width: 60, height: 50, borderRadius: 14, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center' },
-<<<<<<< HEAD
-  stepperInput: { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '700' },
-=======
   stepperInput: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700' },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   switchRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
   notes: { minHeight: 50, maxHeight: 140, textAlignVertical: 'top', paddingTop: 14, paddingBottom: 12 },
 
   photoHint: { color: CARE.muted, fontSize: 12, marginTop: 12 },
-<<<<<<< HEAD
-  photoError: { color: CARE.error, fontSize: 12.5, lineHeight: 17, marginTop: 10 },
-=======
   photoError: { color: CARE.error, fontSize: 13, lineHeight: 17, marginTop: 10 },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   addPhotoRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
   addPhotoIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center' },
   photoThumbFailed: { borderWidth: 2, borderColor: CARE.error },
@@ -1630,22 +1591,13 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
   segmented: { flexDirection: 'row', gap: 8 },
   segment: { flex: 1, minHeight: 48, flexDirection: 'row', gap: 6, borderRadius: 14, borderWidth: 1.5, borderColor: CARE.border, backgroundColor: CARE.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   segmentSelected: { backgroundColor: CARE.accentSoft, borderColor: CARE.selectedBorder },
-<<<<<<< HEAD
-  segmentText: { color: CARE.muted, fontSize: 13.5, textAlign: 'center', flexShrink: 1 },
-=======
   segmentText: { color: CARE.muted, fontSize: 13, textAlign: 'center', flexShrink: 1 },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   segmentTextSelected: { color: CARE.text, fontWeight: '700' },
   addressList: { gap: 8 },
   addressCard: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: CARE.border, backgroundColor: CARE.card },
   addressCopy: { flex: 1 },
-<<<<<<< HEAD
-  addressText: { color: CARE.text, fontSize: 14.5, fontWeight: '500' },
-  addressLine: { color: CARE.muted, fontSize: 12.5, marginTop: 2 },
-=======
   addressText: { color: CARE.text, fontSize: 14, fontWeight: '500' },
   addressLine: { color: CARE.muted, fontSize: 13, marginTop: 2 },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#B9BDC6', alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: lightPalette.ink, backgroundColor: CARE.accent },
   radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: lightPalette.ink },
@@ -1658,11 +1610,7 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
 
   reviewItemTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   reviewItemCopy: { flex: 1, gap: 4 },
-<<<<<<< HEAD
-  reviewItemName: { color: CARE.text, fontSize: 16.5, lineHeight: 22, fontWeight: '700' },
-=======
   reviewItemName: { color: CARE.text, fontSize: 16, lineHeight: 22, fontWeight: '700' },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   reviewItemCategory: { color: CARE.muted, fontSize: 12.5 },
   reviewItemAnswers: { marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARE.border, paddingTop: 4 },
   serviceBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: CARE.info },
@@ -1672,11 +1620,7 @@ const useStyles = createCareStyles(({ CARE, visualColors }) => StyleSheet.create
   reviewPhoto: { width: 60, height: 60, borderRadius: 12, backgroundColor: CARE.border },
   reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, paddingVertical: 5 },
   reviewRowIcon: { width: 22 },
-<<<<<<< HEAD
-  reviewRowLabel: { width: 98, color: CARE.muted, fontSize: 13.5, lineHeight: 19 },
-=======
   reviewRowLabel: { width: 98, color: CARE.muted, fontSize: 13, lineHeight: 19 },
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   reviewRowValue: { flex: 1, color: CARE.text, fontSize: 14, lineHeight: 19, fontWeight: '600' },
   infoStrip: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16, backgroundColor: CARE.info, marginTop: 2 },
   infoText: { flex: 1, color: CARE.text, fontSize: 15, fontWeight: '500' },

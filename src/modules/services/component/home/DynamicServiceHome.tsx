@@ -113,16 +113,10 @@ function DynamicServiceHome({ layout, refreshing, onRefresh, onScroll }: Props) 
   // The floating tab bar (with its RP button) plus the device's bottom inset, measured once.
   const tabsInset = useBottomTabsInset();
   const contentStyle = useMemo(() => ({ paddingBottom: Math.max(tabsInset, TAB_BAR_HEIGHT) + 24 }), [tabsInset]);
-<<<<<<< HEAD
   const firstGrid = layout.sections.find(section => section.renderer === 'category_grid');
   const renderItem = useCallback(({ item }: { item: HomeSection }) => (
     <HomeSectionView section={item} showCleaning={item === firstGrid} />
   ), [firstGrid]);
-=======
-  const renderItem = useCallback(({ item }: { item: HomeSection }) => (
-    <HomeSectionView section={item} />
-  ), []);
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 
   return (
     <FlatList

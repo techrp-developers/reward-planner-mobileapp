@@ -31,14 +31,9 @@ import {
   type CategoryDescriptor,
 } from '../../theme/serviceTheme';
 
-<<<<<<< HEAD
 import CleaningRestorationCard from '../../../essential/cleaning-restoration/components/CleaningRestorationCard';
 
 type ExploreProps = { section: SectionOf<'category_grid'>; showCleaning?: boolean };
-=======
-
-type ExploreProps = { section: SectionOf<'category_grid'> };
->>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 
 /**
  * Explore tile: a compact circle holding the category's

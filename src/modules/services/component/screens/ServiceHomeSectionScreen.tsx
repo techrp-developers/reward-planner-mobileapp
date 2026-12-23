@@ -253,6 +253,9 @@ function catalogRowToServiceItem(row: any): ServiceItem | null {
     title: row.name,
     description: row.description ?? undefined,
     service_image: row.service_image ?? null,
+    display_price: row.display_price,
+    mrp_excl_gst: row.mrp_excl_gst,
+    pricing: row.pricing,
     customer_pricing: row.customer_pricing ?? null,
     enquiry: Boolean(row.enquiry_only),
   } as unknown as ServiceItem;

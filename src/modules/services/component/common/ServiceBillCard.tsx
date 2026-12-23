@@ -9,6 +9,7 @@ import RewardCoin from '../../../../assets/product/rewards.svg';
 import { RpPriceTag } from './ServicePriceDisplay';
 import ServiceCardPressable from './ServiceCardPressable';
 import type { TaxBreakdown } from '../../types/ServiceBookingTypes';
+import type { BillBreakdown } from '../../utils/serviceBillBreakdown';
 
 type Row = { label: string; amount: number | null; negative?: boolean; accent?: boolean };
 
@@ -53,6 +54,12 @@ type Props = {
   gstRate?: string | null;
   feeNotices?: string[];
   footnote?: string | null;
+  /**
+   * Server bill breakdown (summary.bill lines and totals) for prices excluding GST. When set,
+   * the bill lists MRP excl. GST, Redeem Rewards, GST, fees and Total Payable from it instead
+   * of the GST-inclusive rows above.
+   */
+  breakdown?: BillBreakdown | null;
 };
 
 const money = (n: number) => formatInr(String(Number.isInteger(n) ? n : n.toFixed(2))) ?? `₹${n}`;
@@ -63,7 +70,7 @@ const billReveal = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 /** Bill summary for the service journey. Every amount comes from the server preview. */
 function ServiceBillCard({
   title = 'Bill Details', itemTotal, discount = 0, coinsUsed = 0, coinsValue = 0, total, rewards, earnCoins = 0,
-  rewardsNote, rpOffer, refreshing = false, taxBreakdown, gstRate, feeNotices = [], footnote,
+  rewardsNote, rpOffer, refreshing = false, taxBreakdown, gstRate, feeNotices = [], footnote, breakdown,
 }: Props) {
   const { colors, isDark } = useServicesTheme();
   const [taxExpanded, setTaxExpanded] = useState(false);
@@ -80,7 +87,7 @@ function ServiceBillCard({
     });
   }
 
-  const taxRows: Array<[string, string]> = taxBreakdown
+  const taxRows: Array<[string, string]> = taxBreakdown && !breakdown
     ? ([
         ['Taxable value', taxBreakdown.taxable_amount],
         [gstRate ? `GST (${gstRate}%)` : 'GST', taxBreakdown.gst_amount],
@@ -136,7 +143,7 @@ function ServiceBillCard({
         </View>
       ) : null}
 
-      {rows.map(row => (
+      {breakdown ? <BreakdownRows breakdown={breakdown} updating={!!updating} rewardInk={rewardInk} /> : rows.map(row => (
         <View key={row.label} style={styles.row}>
           <Text style={[styles.label, { color: colors.muted }]}>{row.label}</Text>
           {row.amount !== null ? (
@@ -173,7 +180,7 @@ function ServiceBillCard({
       ) : null}
 
       <Animated.View layout={billLayout} style={[styles.totalRow, { backgroundColor: colors.primarySoft, borderColor: colors.border }]} accessibilityLiveRegion="polite">
-        <Text style={[styles.totalLabel, { color: colors.text }]}>Final payable</Text>
+        <Text style={[styles.totalLabel, { color: colors.text }]}>{breakdown ? 'Total Payable' : 'Final payable'}</Text>
         {updating ? (
           <View style={styles.updating}>
             <ActivityIndicator size="small" color={colors.primary} />
@@ -181,7 +188,7 @@ function ServiceBillCard({
           </View>
         ) : (
           <Animated.View entering={billReveal} key={total} style={styles.totalAmount}>
-            <Text style={[styles.totalValue, { color: colors.text }]}>{money(total)}</Text>
+            <Text style={[styles.totalValue, { color: colors.text }]}>{breakdown ? formatInr(breakdown.finalPayable) : money(total)}</Text>
           </Animated.View>
         )}
       </Animated.View>
@@ -205,6 +212,40 @@ function ServiceBillCard({
       {rewardsNote ? <Text style={[styles.footnote, { color: colors.muted }]}>{rewardsNote}</Text> : null}
       {footnote ? <Text style={[styles.footnote, { color: colors.subtle }]}>{footnote}</Text> : null}
     </View>
+  );
+}
+
+/** MRP excl. GST, Redeem Rewards, GST (with CGST/SGST/IGST), fees: server amounts only. */
+function BreakdownRows({ breakdown: b, updating, rewardInk }: { breakdown: BillBreakdown; updating: boolean; rewardInk: string }) {
+  const { colors } = useServicesTheme();
+  const line = (label: string, value: string | null, sign: '' | '+' | '−', opts: { sub?: boolean; ink?: string } = {}) =>
+    value && formatInr(value) ? (
+      <View key={label} style={opts.sub ? styles.taxRow : styles.row}>
+        <Text style={[opts.sub ? styles.taxLabel : styles.label, { color: colors.muted }]}>{label}</Text>
+        <Text style={[opts.sub ? styles.taxValue : styles.value, { color: opts.ink ?? colors.text }]}>
+          {sign ? `${sign}${formatInr(value)}` : formatInr(value)}
+        </Text>
+      </View>
+    ) : null;
+  return (
+    <>
+      {line('MRP excl. GST', b.displayPrice, '')}
+      {b.lines.length > 1 ? b.lines.map((l, i) => (
+        <View key={`${l.name}-${i}`} style={styles.taxRow}>
+          <Text style={[styles.taxLabel, { color: colors.subtle }]} numberOfLines={1}>
+            {l.name}{l.quantity > 1 ? ` × ${l.quantity}` : ''}{l.gstRate ? ` · GST ${l.gstRate}%` : ''}
+          </Text>
+          <Text style={[styles.taxValue, { color: colors.subtle }]}>{formatInr(l.displayPrice)}</Text>
+        </View>
+      )) : null}
+      {!updating ? line(b.rpCoins > 0 ? `Redeem Rewards (${b.rpCoins} coins)` : 'Redeem Rewards', b.rpDeduction, '−', { ink: rewardInk }) : null}
+      {!updating ? line(b.gstRate ? `GST (${b.gstRate}%)` : 'GST', b.gstAmount, '+') : null}
+      {!updating ? line('CGST', b.cgst, '', { sub: true }) : null}
+      {!updating ? line('SGST', b.sgst, '', { sub: true }) : null}
+      {!updating ? line('IGST', b.igst, '', { sub: true }) : null}
+      {line('Govt. / Statutory Fees', b.govtFee, '+')}
+      {line('Follow-up Fees', b.followUpFee, '+')}
+    </>
   );
 }
 

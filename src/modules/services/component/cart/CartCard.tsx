@@ -110,7 +110,7 @@ const CartCard = ({
           ) : null}
           {planTitle ? <Text style={[styles.plan, { color: colors.muted }]} numberOfLines={2}>{planTitle}</Text> : null}
           {/* Catalogue MRP / price / RP only while it matches what this line is charged. */}
-          {pricing && priceMatchesCatalogue !== false ? (
+          {pricing && (pricing.display_price != null || priceMatchesCatalogue !== false) ? (
             <ServicePriceDisplay pricing={pricing} mode="card" />
           ) : (
             <Text style={[styles.price, { color: colors.text }]}>{money(price)}</Text>

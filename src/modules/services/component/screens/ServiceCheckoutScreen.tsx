@@ -68,6 +68,7 @@ const THIRTY_MINUTES = 30 * 60 * 1000;
 
 import { getAppliedOffer } from '../../../common/order/appliedOffer';
 import { parseCustomerPricing, parseCustomerRp, type CustomerRp } from '../../utils/customerPricing';
+import { parseBillBreakdown, type BillBreakdown } from '../../utils/serviceBillBreakdown';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 
 /**
@@ -98,12 +99,13 @@ const parseBill = (raw: any): PreviewBill | null => {
   const rates: unknown[] = Array.isArray(raw.gst_rates) ? raw.gst_rates : [];
   const complete = raw.tax_complete === true;
   const final = num(totals.final_payable);
+  const benefit = totals.rp_deduction ?? totals.rp_benefit;
   return {
     regularPrice: money(totals.regular_price),
     promoDiscount: money(totals.promo_discount),
     rpCoins: totals.rp_coins == null ? null : Math.floor(money(totals.rp_coins)),
-    rpBenefit: money(totals.rp_benefit),
-    rpBenefitText: totals.rp_benefit === null || totals.rp_benefit === undefined ? null : String(totals.rp_benefit),
+    rpBenefit: money(benefit),
+    rpBenefitText: benefit == null ? null : String(benefit),
     taxBreakdown: complete && totals.taxable_amount != null && totals.gst_amount != null
       ? {
           taxable_amount: String(totals.taxable_amount),
@@ -184,6 +186,8 @@ type PreviewSummary = {
   /** The server bill and the final payable disagree: the preview can't be paid. */
   billMismatch: boolean;
   feeNotices: string[];
+  /** Itemised bill (MRP excl. GST, rewards, GST, fees) when the server prices excl. GST. */
+  breakdown: BillBreakdown | null;
   /** summary.rp: this customer's RP Price for the whole order (server customerRp). */
   rp: CustomerRp | null;
   /** reward_discount as the server's decimal string, for display. */
@@ -348,7 +352,7 @@ function normalizePreview(
         price: parseMoney(entry?.price),
         mrp: parseMoney(entry?.regular_price ?? entry?.original_price ?? entry?.mrp ?? entry?.price),
         offer: getAppliedOffer(entry),
-        pricing: parseCustomerPricing(entry?.customer_pricing),
+        pricing: parseCustomerPricing(entry?.customer_pricing, entry),
         priceMatchesCatalogue: typeof entry?.price_matches_catalogue === 'boolean' ? entry.price_matches_catalogue : null,
 
         imageUrl: getFirstImage(entry, ['image_url', 'variant_image']),
@@ -376,7 +380,7 @@ function normalizePreview(
   const discount = bill ? bill.promoDiscount : parseMoney(summaryRaw.discount);
   // Coins and rupees are different units: the coin count is never read from reward_discount.
   const redeemCoins = Math.floor(parseMoney(summaryRaw.wallet_capabilities?.applied_redeem_coins ?? bill?.rpCoins ?? summaryRaw.redeem_coins));
-  const finalRaw = summaryRaw.final_payable_amount ?? summaryRaw.total;
+  const finalRaw = summaryRaw.final_payable_amount ?? bill?.finalPayable ?? summaryRaw.total;
   const finalPayable = finalRaw === undefined || finalRaw === null || finalRaw === '' ? null : parseMoney(finalRaw);
   const booking = raw?.booking && typeof raw.booking === 'object' && Array.isArray(raw.booking.items)
     ? (raw.booking as CheckoutBookingBlock)
@@ -406,6 +410,7 @@ function normalizePreview(
         ? bill.feeNotices
         : Array.isArray(summaryRaw.additional_fee_notices) ? summaryRaw.additional_fee_notices.map(String) : [],
       rp: parseCustomerRp(summaryRaw.rp),
+      breakdown: parseBillBreakdown(summaryRaw.bill),
       rewardDiscountText: bill
         ? bill.rpBenefitText
         : summaryRaw.reward_discount === undefined || summaryRaw.reward_discount === null
@@ -640,7 +645,7 @@ export default function ServiceCheckoutScreen({
     () => checkoutData?.summary ?? {
       subtotal: 0, discount: 0, grandTotal: 0, earnCoins: 0, redeemCoins: 0, maxRedeemCoins: 0, walletBalance: 0,
       rewardDiscount: 0, wallet: null, redemptionRefusedReason: null,
-      finalPayable: null, taxBreakdown: null, gstRate: null, taxIncomplete: false, billMismatch: false, feeNotices: [], rp: null, rewardDiscountText: null,
+      finalPayable: null, taxBreakdown: null, gstRate: null, taxIncomplete: false, billMismatch: false, feeNotices: [], breakdown: null, rp: null, rewardDiscountText: null,
     },
     [checkoutData?.summary]
   );
@@ -1440,7 +1445,10 @@ export default function ServiceCheckoutScreen({
           taxBreakdown={summary.taxBreakdown}
           gstRate={summary.gstRate}
           feeNotices={summary.feeNotices}
-          footnote={summary.taxIncomplete
+          breakdown={summary.breakdown}
+          footnote={summary.breakdown
+            ? 'Documents are uploaded after payment.'
+            : summary.taxIncomplete
             ? 'Prices include applicable GST. Documents are uploaded after payment.'
             : 'Inclusive of applicable taxes. Documents are uploaded after payment.'}
         />

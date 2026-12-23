@@ -62,7 +62,7 @@ const RecommendedServicesCarousel = ({
           const imageSource = imageUri ? { uri: imageUri } : fallbackImg;
           // customer_pricing decides strike-through, discount and RP Price; older rows
           // keep their plain listing price with no unconfirmed claims.
-          const listing = listingPriceFromCustomerPricing(item.customer_pricing);
+          const listing = listingPriceFromCustomerPricing(item.customer_pricing, item);
 
           return (
             <Card

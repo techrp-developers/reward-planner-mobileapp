@@ -15,7 +15,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('react-native').View }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }) }));
 jest.mock('react-native-vector-icons/MaterialCommunityIcons', () => 'Icon');
 jest.mock('react-native-linear-gradient', () => require('react-native').View);
 jest.mock('@d11/react-native-fast-image', () => Object.assign(() => null, {
@@ -26,7 +26,7 @@ jest.mock('../../src/theme/ThemeContext', () => ({
   useAppTheme: () => ({ isDark: false, theme: { card: '#fff', text: '#111', secondaryText: '#555' } }),
 }));
 jest.mock('../../src/query/queryClient', () => ({ queryClient: { invalidateQueries: jest.fn() } }));
-jest.mock('../../src/modules/ecommerce/constants/heading/OrderHeading', () => () => null);
+jest.mock('../../src/modules/ecommerce/components/ItemCardAddress/AddressHeader', () => () => null);
 jest.mock('../../src/modules/common/notifications/chatNotificationTarget', () => ({ openConversationIfOwned: jest.fn() }));
 jest.mock('../../src/modules/dashboard/notification/NotificationAPI', () => ({
   getMyNotifications: jest.fn(),

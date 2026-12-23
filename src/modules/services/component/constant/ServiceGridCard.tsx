@@ -1,3 +1,4 @@
+import { formatInr } from '../../utils/formatInr';
 import React, { memo, useMemo } from 'react';
 import {
   Image,
@@ -59,15 +60,15 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
     item.discount_percent && item.discount_percent > 0
       ? `${item.discount_percent}%`
       : null;
-  const listing = listingPriceFromCustomerPricing(item.customer_pricing);
+  const listing = listingPriceFromCustomerPricing(item.customer_pricing, item);
   const pricing = priceOverride ?? (listing?.kind === 'price'
     ? { ...listing, emptyLabel: 'Get Quote' }
     : listing?.kind === 'enquiry'
       ? { price: null, oldPrice: null, discount: null, rpPrice: null, emptyLabel: 'Enquire Now' }
       : null);
   const discount = pricing ? pricing.discount : legacyDiscount;
-  const priceText = pricing ? pricing.price : price > 0 ? `₹${price}` : null;
-  const oldPriceText = pricing ? pricing.oldPrice : mrp > price && price > 0 ? `₹${mrp}` : null;
+  const priceText = pricing ? pricing.price : price > 0 ? formatInr(String(price)) : null;
+  const oldPriceText = pricing ? pricing.oldPrice : mrp > price && price > 0 ? formatInr(String(mrp)) : null;
   const emptyPriceLabel = pricing?.emptyLabel ?? 'Get Quote';
   const rpPrice = pricing?.rpPrice;
   const showRating = Number.isFinite(rating) && rating > 0;

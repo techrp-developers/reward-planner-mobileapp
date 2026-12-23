@@ -85,7 +85,7 @@ function normalizeListPayload(response: any, categoryId: number): CategoryServic
       service_image: s?.service_image || response?.category?.icon || '',
       rating: Number(s?.rating || 0),
       review_count: Number(s?.review_count || 0),
-      pricing: parseCustomerPricing(s?.customer_pricing),
+      pricing: parseCustomerPricing(s?.customer_pricing, s),
       isStartingPrice: s?.is_starting_price === true,
       startingVariantId: variantIdOf(
         s?.starting_variant_id ?? s?.representative_variant?.variant_id ?? s?.customer_pricing?.variant_id,
@@ -111,7 +111,7 @@ function normalizeListPayload(response: any, categoryId: number): CategoryServic
     service_image: response?.service?.service_image || response?.category?.icon || '',
     rating: Number(response?.service?.rating || 0),
     review_count: Number(response?.service?.review_count || 0),
-    pricing: parseCustomerPricing(v?.customer_pricing),
+    pricing: parseCustomerPricing(v?.customer_pricing, v),
     isStartingPrice: false,
     startingVariantId: variantIdOf(v?.id),
     enquiryOnly: false,

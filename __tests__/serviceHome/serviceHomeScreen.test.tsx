@@ -162,12 +162,12 @@ describe('Service Home (dynamic layout)', () => {
     expect(getServiceHome).toHaveBeenCalledTimes(1);
   });
 
-  it('renders Most Booked prices, discount, fee notice and enquiry from the backend only', async () => {
+  it('renders Most Booked prices, discount and enquiry without fees or redemption', async () => {
     getServiceHome.mockResolvedValueOnce(response([mostBooked]));
     const all = texts((await render(<HomeScreen />)).renderer);
-    expect(all).toEqual(expect.arrayContaining(['₹1,300', '₹1,500', '13% OFF', '₹250.60', 'Govt fees at actuals', 'Enquire Now']));
-    // RP Price with the coins it needs (wallet-dependent), never on its own.
-    expect(all.some(t => /^₹850 with (\d+|eligible) RP Coins$/.test(t))).toBe(true);
+    expect(all).toEqual(expect.arrayContaining(['₹1,300', '₹1,500', '13% OFF', '₹250.60', 'Enquire Now']));
+    expect(all).not.toContain('Govt fees at actuals');
+    expect(all.some(t => /850 with|RP Coins/.test(t))).toBe(false);
     // Only one discount badge (the offer card); no ₹0 or Free anywhere.
     expect(all.filter(t => t.endsWith('% OFF'))).toEqual(['13% OFF']);
     expect(all.some(t => t === '₹0' || /free/i.test(t))).toBe(false);

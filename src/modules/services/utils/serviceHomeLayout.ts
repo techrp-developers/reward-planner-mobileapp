@@ -214,7 +214,7 @@ function parseCategoryItem(raw: Json, index: number): HomeCategoryItem | null {
 function parseServiceItem(raw: Json): HomeServiceItem | null {
   const serviceId = id(raw.service_id);
   const title = str(raw.title) ?? str(raw.service_name);
-  const pricing = parseServicePricing(raw.pricing);
+  const pricing = parseCustomerPricing(raw.customer_pricing ?? raw.pricing, raw);
   // The backend validates every destination; one that doesn't parse is
   // unavailable, so the item is omitted rather than pointed somewhere else.
   const navigation = parseDestination(raw.navigation);
