@@ -54,6 +54,7 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
       {unique.map((item, index) => {
         const display = item.pricing ? getServicePriceDisplay(item.pricing) : null;
         const price = display?.kind === 'price' ? display : null;
+        const enquiry = display?.kind === 'enquiry' || (!display && item.cta_label === 'Enquire Now');
 
         return (
           <ServiceCardPressable
@@ -93,6 +94,10 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
                     {price.payable}
                   </Text>
                 </>
+              ) : enquiry ? (
+                <Text style={[dynamicStyles.enquiry, { color: servicesTheme.isDark ? servicesTheme.colors.text : HOME_COLORS.text }]} numberOfLines={2}>
+                  Price on enquiry
+                </Text>
               ) : null}
             </View>
 
@@ -139,6 +144,7 @@ const dynamicStyles = StyleSheet.create({
   circle: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   // Title always reserves two lines; with the fixed price slot every card matches.
   label: { marginTop: 9, fontSize: 12.5, lineHeight: 16, minHeight: 32, fontFamily: 'Manrope', fontWeight: '600', textAlign: 'center' },
+  enquiry: { fontSize: 11.5, lineHeight: 14, fontFamily: 'Manrope', fontWeight: '700', textAlign: 'center' },
   priceSlot: { marginTop: 4, minHeight: 30, alignItems: 'center', justifyContent: 'flex-start' },
   price: { fontSize: 12, fontFamily: 'Manrope', fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

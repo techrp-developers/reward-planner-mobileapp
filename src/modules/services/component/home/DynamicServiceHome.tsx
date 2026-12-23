@@ -137,7 +137,7 @@ function DynamicServiceHome({ layout, refreshing, onRefresh }: Props) {
 
   const renderItem = useCallback(({ item }: { item: HomeSection }) => (
     <View onLayout={(e) => onSectionLayout(item.section_key, e.nativeEvent.layout.height)}>
-      <HomeSectionView section={item} showCleaning={item === firstGrid} />
+      <HomeSectionView section={item} />
     </View>
   ), [firstGrid, onSectionLayout]);
 

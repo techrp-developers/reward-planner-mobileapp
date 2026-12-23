@@ -31,7 +31,6 @@ import {
   type CategoryDescriptor,
 } from '../../theme/serviceTheme';
 
-import CleaningRestorationCard from '../../../essential/cleaning-restoration/components/CleaningRestorationCard';
 
 type ExploreProps = { section: SectionOf<'category_grid'>; showCleaning?: boolean };
 
@@ -107,13 +106,14 @@ function DynamicExploreServices({ section, showCleaning }: ExploreProps) {
             onPress={() => onPress(item)}
           />
         ))}
-        {showCleaning && <CleaningRestorationCard width={tileWidth} />}
       </View>
     </View>
   );
 }
 
-export default function ServicesHome({ section, showCleaning = true }: Partial<ExploreProps> = {}) {
+// Cleaning & Restoration is no longer hard-coded into the grid: it is managed
+// from the dashboard like every other category.
+export default function ServicesHome({ section, showCleaning = false }: Partial<ExploreProps> = {}) {
   return section ? <DynamicExploreServices section={section} showCleaning={showCleaning} /> : <LegacyServicesHome />;
 }
 
@@ -233,7 +233,6 @@ function LegacyServicesHome() {
                 onPress={() => { void handleCategoryPress(item); }}
               />
             ))}
-            <CleaningRestorationCard width={tileWidth} />
           </View>
         </>
       )}

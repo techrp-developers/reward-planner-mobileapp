@@ -12,7 +12,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import type { ServiceItem } from '../../navigation/type';
 import { useServiceHome } from '../../hooks/useServiceHome';
 import ServiceCardPressable from '../common/ServiceCardPressable';
-import { RpPriceTag } from '../common/ServicePriceDisplay';
+import { MrpExclGstLabel } from '../common/ServicePriceDisplay';
 import CachedImage from '../../../common/components/CachedImage';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { SectionOf } from '../../types/ServiceHomeTypes';
@@ -52,23 +52,27 @@ const ExclusiveOfferCard = memo(function ExclusiveOfferCard({ item, width, onOpe
 
   const body = (
     <>
-      {price?.kind === 'price' && price.discountLabel ? (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{price.discountLabel}</Text>
-        </View>
-      ) : null}
-      {item.image_url ? <CachedImage uri={item.image_url} style={styles.art} resizeMode="contain" /> : null}
+      {/* Every slot below keeps a fixed size (art, 2-line title, 2-line subtitle,
+          price block) so all cards in the row are exactly the same height. */}
+      <View style={styles.artSlot}>
+        {item.image_url ? <CachedImage uri={item.image_url} style={styles.art} resizeMode="contain" /> : null}
+        {price?.kind === 'price' && price.discountLabel ? (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{price.discountLabel}</Text>
+          </View>
+        ) : null}
+      </View>
       <Text style={[styles.title, { color: titleColor }]} numberOfLines={2}>{item.title}</Text>
-      {item.subtitle ? (
-        <Text style={[styles.subtitle, { color: mutedColor }]} numberOfLines={2}>{item.subtitle}</Text>
-      ) : null}
+      <Text style={[styles.subtitle, { color: mutedColor }]} numberOfLines={2}>{item.subtitle ?? ''}</Text>
       <View style={styles.bottomRow}>
         <View style={styles.priceCol}>
           {price?.kind === 'price' ? (
             <>
-              {price.regular ? <Text style={[styles.regular, { color: mutedColor }]}>{price.regular}</Text> : null}
-              <Text style={[styles.payable, { color: titleColor }]} numberOfLines={1}>{price.payable}</Text>
-              {price.rp ? <RpPriceTag rp={price.rp} size="sm" mutedColor={mutedColor} /> : null}
+              <MrpExclGstLabel color={mutedColor} />
+              <View style={styles.priceRow}>
+                <Text style={[styles.payable, { color: titleColor }]} numberOfLines={1}>{price.payable}</Text>
+                {price.regular ? <Text style={[styles.regular, { color: mutedColor }]} numberOfLines={1}>{price.regular}</Text> : null}
+              </View>
             </>
           ) : isEnquiry ? (
             <Text style={[styles.enquiry, { color: titleColor }]}>Price on enquiry</Text>
@@ -181,19 +185,23 @@ const styles = StyleSheet.create({
   cardOuter: { borderRadius: 16 },
   // One height for the row (two-line titles and one-line titles line up); grows if needed.
   card: { flex: 1, minHeight: 192, borderRadius: 16, padding: 12, overflow: 'hidden' },
+  artSlot: { height: 94 },
   badge: {
-    alignSelf: 'flex-start',
+    position: 'absolute',
+    top: 0,
+    left: 0,
     backgroundColor: HOME_COLORS.discount,
     borderRadius: 10,
     paddingHorizontal: 7,
     paddingVertical: 2,
-    marginBottom: 6,
   },
   badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  title: { fontSize: 14, lineHeight: 19, fontWeight: '700' },
-  subtitle: { fontSize: 12, lineHeight: 16, marginTop: 3 },
+  title: { fontSize: 14, lineHeight: 19, minHeight: 38, fontWeight: '700' },
+  subtitle: { fontSize: 12, lineHeight: 16, minHeight: 32, marginTop: 3 },
   bottomRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 'auto', paddingTop: 8, gap: 6 },
-  priceCol: { flex: 1 },
+  // Same height whether the card shows a price or 'Price on enquiry'.
+  priceCol: { flex: 1, minHeight: 38, justifyContent: 'flex-end' },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   regular: { fontSize: 12, textDecorationLine: 'line-through' },
   payable: { fontSize: 16.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
   enquiry: { fontSize: 13, fontWeight: '700' },
