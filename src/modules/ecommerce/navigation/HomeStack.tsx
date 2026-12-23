@@ -88,6 +88,11 @@ export default function HomeStack() {
         options={{ animation: "slide_from_right" }}
       />
       <Stack.Screen
+        name="ProductOffer"
+        getComponent={() => require("../screens/ProductOfferScreen").default}
+        options={{ animation: "slide_from_right" }}
+      />
+      <Stack.Screen
         name="FeaturedCampaignProducts"
         getComponent={() => require("../screens/FeaturedCampaignProductsScreen").default}
         options={{ animation: "slide_from_right" }}

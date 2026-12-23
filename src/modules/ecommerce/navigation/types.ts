@@ -37,6 +37,8 @@ export type HomeStackParamList = {
   ProductScreen: { source: ProductCollectionSource; title?: string; search?: string } | undefined;
   CampaignProducts: { campaignId?: number | string; contentId?: number | string; imageId?: number; title: string };
   FeaturedCampaignProducts: { campaignId: number | string; title: string };
+  /** Admin-picked products by ID (banner / splash with 2+ products), shown in that order. */
+  ProductOffer: { productIds: number[]; title: string };
   ReviewScreen: {
     product_id: number;
     variant_id: number;
