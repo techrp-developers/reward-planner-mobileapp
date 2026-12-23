@@ -132,18 +132,20 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+    flexDirection: "column",
     alignItems: "center",
     paddingHorizontal: 16,
-    marginBottom: 12,
+    marginBottom: 16,
+    gap: 6,
   },
   heading: {
+    textAlign: "center",
     fontSize: 18,
     fontWeight: "700",
     color: "#1A1A1A",
   },
   viewAllBtn: {
+    alignSelf: "flex-end",
     flexDirection: "row",
     alignItems: "center",
   },

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { CalculatorScreen } from './CalculatorScreen';
 import { SliderRow, ResultCard, SectionHeader } from './UIComponents';
@@ -27,8 +27,7 @@ const Card: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       cardStyle.card,
       {
         backgroundColor: servicesTheme.colors.surface,
-        borderColor: servicesTheme.colors.border,
-        shadowColor: servicesTheme.colors.shadow,
+        borderColor: servicesTheme.colors.borderSoft,
       },
     ]}>
       {children}
@@ -38,20 +37,14 @@ const Card: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 const cardStyle = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(134,101,255,0.12)',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#080B26',
-        shadowOpacity: 0.08,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: 8 },
-      },
-      android: { elevation: 4 },
-    }),
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
   },
 });
 
@@ -69,27 +62,9 @@ const MaturityBanner: React.FC<{ label: string; value: string }> = ({ label, val
 );
 
 const bannerStyle = StyleSheet.create({
-  banner: {
-    borderRadius: 24,
-    padding: 18,
-    alignItems: 'center',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#080B26',
-        shadowOpacity: 0.22,
-        shadowRadius: 18,
-        shadowOffset: { width: 0, height: 10 },
-      },
-      android: { elevation: 6 },
-    }),
-  },
-  label: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  value: { color: '#fff', fontSize: 30, fontWeight: '900', letterSpacing: -0.5 },
+  banner: { borderRadius: 20, paddingVertical: 20, paddingHorizontal: 18, alignItems: 'center' },
+  label: { fontFamily: 'Manrope', color: 'rgba(255,255,255,0.8)', fontSize: 13.5, fontWeight: '600', marginBottom: 4 },
+  value: { fontFamily: 'Manrope', color: '#fff', fontSize: 32, fontWeight: '800' },
 });
 
 // ═══════════════════════════════════════════════════════════════════

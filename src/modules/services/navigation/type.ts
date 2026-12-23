@@ -3,7 +3,12 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { NormalizedServiceData } from '../types/ServiceTypes';
 import type { BundleEnquiryField } from '../api/BundleAPI';
 
+<<<<<<< HEAD
 export type HomeStackParamList = CleaningRestorationParamList & {
+=======
+
+export type HomeStackParamList = {
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   Home: undefined;
   ServiceCampaign: (
     { campaignId: number; contentId?: never; imageId?: never } |
@@ -115,6 +120,22 @@ export type HomeStackParamList = CleaningRestorationParamList & {
   ArticleDetails: { articleId: number; sectionId: number };
   MFInvestorsDetail: { categoryId: number };
   MFSectionArticles: { sectionId: number; sectionTitle: string };
+  // Mutual fund investing (/v1/mf)
+  MFInvestHome: undefined;
+  MFKyc: undefined;
+  MFAccountForm: { pan?: string } | undefined;
+  MFFatca: undefined;
+  MFConsent: undefined;
+  MFSchemes: undefined;
+  MFFund: {code: string};
+  MFPortfolio: undefined;
+  MFActivity: undefined;
+  MFBuy: { scheme: import('../api/MutualFundInvestAPI').MFScheme; frequencies?: string[] };
+  MFPaymentStatus: { paymentId: number; orderId?: number };
+  MFOrders: undefined;
+  MFOrderDetail: { orderId: number };
+  MFPlans: undefined;
+  MFBanks: undefined;
   AddressSelect: { fromCart?: boolean; manageOnly?: boolean } | undefined;
   AddressDetails:
     | undefined

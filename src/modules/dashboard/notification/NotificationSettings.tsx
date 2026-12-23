@@ -6,15 +6,17 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
+  StatusBar,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBottomTabsInset } from '../../../bottombar/BottomTabsInsetContext';
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useAppTheme } from "../../../theme/ThemeContext";
-import OrderHeading from "../../ecommerce/constants/heading/OrderHeading";
+import AddressHeader from '../../ecommerce/components/ItemCardAddress/AddressHeader';
 import {
   buildQuietHoursUpdate,
   CONSENT_DISCLOSURE_VERSION,
@@ -86,6 +88,8 @@ const REGISTRATION_LABELS: Record<string, string> = {
 function NotificationSettings() {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
+  const tabBarInset = useBottomTabsInset();
   const { isDark, theme } = useAppTheme();
   const [permission, setPermission] = useState<NotificationPermissionState | null>(null);
   const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
@@ -101,15 +105,17 @@ function NotificationSettings() {
   const themed = useMemo(
     () =>
       StyleSheet.create({
-        screen: { backgroundColor: isDark ? "#09090B" : "#F5F3FA" },
+        screen: { backgroundColor: isDark ? "#09090B" : "#FAFAFA" },
         card: {
           backgroundColor: isDark ? "#18181B" : "#FFFFFF",
-          borderColor: isDark ? "rgba(255,255,255,0.24)" : "#ECE8F4",
+          borderColor: isDark ? "rgba(255,255,255,0.24)" : "#E5E5E5",
         },
         text: { color: theme.text },
         mutedText: { color: theme.secondaryText },
-        divider: { backgroundColor: isDark ? "rgba(255,255,255,0.12)" : "#ECE8F4" },
-        chip: { borderColor: isDark ? "rgba(255,255,255,0.24)" : "#DDD6FE" },
+        divider: { backgroundColor: isDark ? "rgba(255,255,255,0.12)" : "#E5E5E5" },
+        chip: {
+    minHeight: 40,
+    justifyContent: "center", borderColor: isDark ? "rgba(255,255,255,0.24)" : "#D4D4D4" },
       }),
     [isDark, theme.secondaryText, theme.text],
   );
@@ -226,22 +232,18 @@ function NotificationSettings() {
   const permissionGranted = permission === "granted";
 
   return (
-    <SafeAreaView style={[styles.safe, themed.screen]}>
-      <OrderHeading
-        title={translateUi('common:notificationSettings')}
-        onBackPress={() => navigation.goBack()}
-        showHelp={false}
-        isDark={isDark}
-      />
+    <View style={[styles.safe, themed.screen]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#202020' : '#F1F1F1'} />
+      <AddressHeader title={translateUi('common:notificationSettings')} onBack={() => navigation.goBack()} />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: 24 + Math.max(insets.bottom, tabBarInset) }]}>
         <Text style={[styles.sectionTitle, themed.mutedText]}>{translateUi('notifications:thisDevice')}</Text>
         <View style={[styles.card, themed.card]}>
           <View style={styles.row}>
             <MaterialCommunityIcons
               name={permissionGranted ? "bell-check-outline" : "bell-off-outline"}
               size={22}
-              color={permissionGranted ? "#16A34A" : "#DC2626"}
+              color={theme.text}
             />
             <View style={styles.rowCopy}>
               <Text style={[styles.rowTitle, themed.text]}>
@@ -259,14 +261,14 @@ function NotificationSettings() {
             </View>
           </View>
           {permission !== null && !permissionGranted ? (
-            <TouchableOpacity style={styles.primaryButton} onPress={handlePermissionAction}>
-              <Text style={styles.primaryButtonText}>
+            <TouchableOpacity style={[styles.primaryButton, { backgroundColor: isDark ? "#F5F5F5" : "#292929" }]} onPress={handlePermissionAction}>
+              <Text style={[styles.primaryButtonText, { color: isDark ? "#18181B" : "#FFFFFF" }]}>
                 {permission === "not_requested" ? "Enable notifications" : "Open notification settings"}
               </Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity accessibilityRole="button" onPress={() => openNotificationSystemSettings()}>
-              <Text style={[styles.linkText, styles.settingsLink]}>{translateUi('notifications:openSettings')}</Text>
+              <Text style={[styles.linkText, themed.text, styles.settingsLink]}>{translateUi('notifications:openSettings')}</Text>
             </TouchableOpacity>
           )}
           <View style={[styles.divider, themed.divider]} />
@@ -291,7 +293,7 @@ function NotificationSettings() {
                   style={styles.row}
                   onPress={() => openNotificationSystemSettings(item.channelId)}
                 >
-                  <MaterialCommunityIcons name={item.icon} size={22} color="#6D5AE6" />
+                  <MaterialCommunityIcons name={item.icon} size={22} color={theme.text} />
                   <View style={styles.rowCopy}>
                     <Text style={[styles.rowTitle, themed.text]}>{item.title}</Text>
                     <Text style={[styles.rowDescription, themed.mutedText]}>
@@ -305,14 +307,14 @@ function NotificationSettings() {
           })}
 
           {loading ? (
-            <ActivityIndicator style={styles.loader} color="#6D5AE6" />
+            <ActivityIndicator style={styles.loader} color="#292929" />
           ) : unavailable || !preferences ? (
             <View style={styles.unavailable}>
               <Text style={[styles.rowDescription, themed.mutedText]}>
                 {translateUi('notifications:loadFailed')}
               </Text>
               <TouchableOpacity onPress={loadPreferences}>
-                <Text style={styles.linkText}>{translateUi('common:tryAgainSentence')}</Text>
+                <Text style={[styles.linkText, themed.text]}>{translateUi('common:tryAgainSentence')}</Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -334,8 +336,9 @@ function NotificationSettings() {
                     value={preferences[option.field]}
                     disabled={savingField !== null}
                     onValueChange={value => handleToggle(option.field, value)}
-                    trackColor={{ true: "#A78BFA", false: isDark ? "#3F3F46" : "#D4D4D8" }}
-                    thumbColor={preferences[option.field] ? "#6D5AE6" : "#F4F4F5"}
+                    trackColor={{ true: "#000000", false: isDark ? "#525252" : "#D4D4D4" }}
+                    ios_backgroundColor={isDark ? "#525252" : "#D4D4D4"}
+                    thumbColor="#FFFFFF"
                   />
                 </View>
               </View>
@@ -370,9 +373,9 @@ function NotificationSettings() {
                       accessibilityState={{ selected, disabled: savingField !== null }}
                       disabled={savingField !== null || selected}
                       onPress={() => handleQuietHours(choice.start, choice.end)}
-                      style={[styles.chip, themed.chip, selected && styles.chipSelected]}
+                      style={[styles.chip, themed.chip, selected && [styles.chipSelected, { backgroundColor: isDark ? "#F5F5F5" : "#292929", borderColor: isDark ? "#F5F5F5" : "#292929" }]]}
                     >
-                      <Text style={[styles.chipText, themed.text, selected && styles.chipTextSelected]}>
+                      <Text style={[styles.chipText, themed.text, selected && [styles.chipTextSelected, { color: isDark ? "#18181B" : "#FFFFFF" }]]}>
                         {choice.label}
                       </Text>
                     </TouchableOpacity>
@@ -421,7 +424,7 @@ function NotificationSettings() {
           </>
         ) : null}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -440,23 +443,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: 18,
-    paddingTop: 6,
+    paddingHorizontal: 16,
+    paddingTop: 10,
     paddingBottom: 30,
   },
   sectionTitle: {
-    marginTop: 12,
-    marginBottom: 8,
+    marginTop: 16,
+    marginBottom: 12,
     marginLeft: 2,
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
+    fontSize: 15,
+    fontWeight: "700",
   },
   card: {
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
-    padding: 15,
+    padding: 18,
   },
   row: {
     flexDirection: "row",
@@ -468,7 +469,7 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
     marginBottom: 3,
   },
   rowDescription: {
@@ -482,12 +483,16 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     marginTop: 14,
-    backgroundColor: "#6D5AE6",
-    borderRadius: 10,
-    paddingVertical: 11,
+    backgroundColor: "#292929",
+    borderRadius: 999,
+    minHeight: 48,
+    justifyContent: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     alignItems: "center",
   },
   primaryButtonText: {
+    textAlign: "center",
     color: "#FFFFFF",
     fontSize: 13,
     fontWeight: "700",
@@ -500,7 +505,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   linkText: {
-    color: "#6D5AE6",
+    color: "#292929",
     fontSize: 13,
     fontWeight: "700",
   },
@@ -509,6 +514,7 @@ const styles = StyleSheet.create({
   },
   settingsLink: {
     marginTop: 12,
+    paddingVertical: 12,
   },
   statusRow: {
     flexDirection: "row",
@@ -528,11 +534,11 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   chipSelected: {
-    backgroundColor: "#6D5AE6",
-    borderColor: "#6D5AE6",
+    backgroundColor: "#292929",
+    borderColor: "#292929",
   },
   chipText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700",
   },
   chipTextSelected: {

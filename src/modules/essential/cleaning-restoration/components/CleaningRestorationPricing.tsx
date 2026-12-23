@@ -361,31 +361,54 @@ const useStyles = createCareStyles(({ CARE, isDark }) => StyleSheet.create({
   optionTitle: { flex: 1, color: CARE.text, fontSize: 15.5, lineHeight: 21, fontWeight: '700' },
   unit: { color: CARE.muted, fontSize: 12.5 },
   priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+<<<<<<< HEAD
   standard: { color: CARE.muted, fontSize: 13.5, textDecorationLine: 'line-through' },
   price: { color: CARE.text, fontSize: 17, fontWeight: '800' },
+=======
+  standard: { color: CARE.muted, fontSize: 13, textDecorationLine: 'line-through' },
+  price: { color: CARE.text, fontSize: 17, fontWeight: '700' },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   saveChip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: isDark ? '#173A26' : SAVE_BG },
   saveText: { color: CARE.success, fontSize: 12, fontWeight: '700' },
   onEnquiry: { color: CARE.muted, fontSize: 14, fontWeight: '600', marginTop: 6 },
   coinRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+<<<<<<< HEAD
   coinText: { flex: 1, color: CARE.text, fontSize: 13.5, fontWeight: '600' },
   coinHint: { color: CARE.muted, fontSize: 12, marginTop: 2, marginLeft: 22 },
   remarks: { color: CARE.muted, fontSize: 12.5, lineHeight: 17, marginTop: 6 },
+=======
+  coinText: { flex: 1, color: CARE.text, fontSize: 13, fontWeight: '600' },
+  coinHint: { color: CARE.muted, fontSize: 12, marginTop: 2, marginLeft: 22 },
+  remarks: { color: CARE.muted, fontSize: 13, lineHeight: 17, marginTop: 6 },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#B9BDC6', alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   radioOn: { borderColor: lightPalette.ink, backgroundColor: CARE.accent },
   radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: lightPalette.ink },
 
   addOn: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: CARE.border, backgroundColor: CARE.card },
+<<<<<<< HEAD
   addOnTitle: { color: CARE.text, fontSize: 14.5, fontWeight: '600' },
   addOnPrice: { color: CARE.text, fontSize: 13.5, fontWeight: '700', maxWidth: '42%', textAlign: 'right' },
+=======
+  addOnTitle: { color: CARE.text, fontSize: 14, fontWeight: '600' },
+  addOnPrice: { color: CARE.text, fontSize: 13, fontWeight: '700', maxWidth: '42%', textAlign: 'right' },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: '#B9BDC6', alignItems: 'center', justifyContent: 'center', backgroundColor: CARE.card },
   checkOn: { backgroundColor: CARE.accent, borderColor: CARE.accent },
 
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: CARE.border, marginVertical: 6 },
   breakdownRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, paddingVertical: 4 },
+<<<<<<< HEAD
   breakdownLabel: { flex: 1, color: CARE.muted, fontSize: 13.5, lineHeight: 19 },
   breakdownTotalLabel: { color: CARE.text, fontWeight: '700', fontSize: 15 },
   breakdownValue: { color: CARE.text, fontSize: 13.5, lineHeight: 19, fontWeight: '600', textAlign: 'right', maxWidth: '55%' },
   breakdownTotal: { fontSize: 17, fontWeight: '800' },
+=======
+  breakdownLabel: { flex: 1, color: CARE.muted, fontSize: 13, lineHeight: 19 },
+  breakdownTotalLabel: { color: CARE.text, fontWeight: '700', fontSize: 15 },
+  breakdownValue: { color: CARE.text, fontSize: 13, lineHeight: 19, fontWeight: '600', textAlign: 'right', maxWidth: '55%' },
+  breakdownTotal: { fontSize: 17, fontWeight: '700' },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   saving: { color: CARE.success },
   pending: { color: isDark ? '#F6C36B' : COIN },
   mutedValue: { color: CARE.muted },
@@ -396,11 +419,19 @@ const useStyles = createCareStyles(({ CARE, isDark }) => StyleSheet.create({
   expandedTitle: { color: CARE.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   barCopy: { flex: 1 },
+<<<<<<< HEAD
   barTitle: { color: CARE.muted, fontSize: 12.5, fontWeight: '600' },
   barAmountRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 1 },
   barAmount: { color: CARE.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
   barNote: { color: CARE.muted, fontSize: 12 },
   barPlaceholder: { color: CARE.muted, fontSize: 14.5, fontWeight: '600', marginTop: 2 },
+=======
+  barTitle: { color: CARE.muted, fontSize: 13, fontWeight: '600' },
+  barAmountRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 1 },
+  barAmount: { color: CARE.text, fontSize: 21, fontWeight: '700', letterSpacing: -0.3 },
+  barNote: { color: CARE.muted, fontSize: 12 },
+  barPlaceholder: { color: CARE.muted, fontSize: 14, fontWeight: '600', marginTop: 2 },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   barError: { flex: 1, color: CARE.muted, fontSize: 13.5 },
   retry: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 8 },
   retryText: { color: CARE.text, fontWeight: '700' },
@@ -410,13 +441,21 @@ const useStyles = createCareStyles(({ CARE, isDark }) => StyleSheet.create({
   hero: { borderRadius: 22, padding: 16, marginBottom: 20, overflow: 'hidden' },
   heroTop: { flexDirection: 'row', alignItems: 'center', minHeight: 72, marginBottom: 12 },
   heroCopy: { flex: 1, paddingRight: 8 },
+<<<<<<< HEAD
   heroTitle: { color: lightPalette.ink, fontSize: 20, lineHeight: 25, fontWeight: '800', letterSpacing: -0.3 },
+=======
+  heroTitle: { color: lightPalette.ink, fontSize: 20, lineHeight: 25, fontWeight: '700', letterSpacing: -0.3 },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   heroSubtitle: { color: '#4B4F58', fontSize: 14, marginTop: 3, fontWeight: '500' },
   heroPanel: { borderRadius: 16, padding: 14, backgroundColor: isDark ? CARE.card : 'rgba(255,255,255,0.86)', borderWidth: StyleSheet.hairlineWidth, borderColor: isDark ? CARE.border : 'rgba(17,17,17,0.08)' },
   heroLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   heroLabel: { flex: 1, color: CARE.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
   heroAmountRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 10, marginTop: 4 },
+<<<<<<< HEAD
   heroAmount: { color: CARE.text, fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.6 },
+=======
+  heroAmount: { color: CARE.text, fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.6 },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   heroStandard: { color: CARE.muted, fontSize: 16, textDecorationLine: 'line-through' },
   heroNote: { color: CARE.muted, fontSize: 12.5 },
   heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
@@ -427,5 +466,9 @@ const useStyles = createCareStyles(({ CARE, isDark }) => StyleSheet.create({
   heroRetry: { color: CARE.text, fontWeight: '700' },
   heroBreakdown: { marginTop: 12, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARE.border },
   heroToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 36, marginTop: 6 },
+<<<<<<< HEAD
   heroToggleText: { color: CARE.text, fontSize: 13.5, fontWeight: '700' },
+=======
+  heroToggleText: { color: CARE.text, fontSize: 13, fontWeight: '700' },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 }));

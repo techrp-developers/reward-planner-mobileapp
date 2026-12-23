@@ -348,33 +348,38 @@ function ServiceDescription() {
         />
 
         {content.included.length ? (
-          <DetailsSection title="What's Included" icon="verified" collapsible={false}>
+          <DetailsSection title="What's Included" icon="check-decagram-outline" collapsible={false}>
             <IncludedList items={content.included} />
           </DetailsSection>
         ) : null}
 
         {documents.length ? (
-          <DetailsSection title="Required Documents" icon="description" badge={String(documents.length)} initiallyOpen={false}>
+          <DetailsSection title="Required Documents" icon="file-document-multiple-outline" initiallyOpen={false}>
             <DocumentsList documents={documents} conditional={hasConditionalDocs} />
           </DetailsSection>
         ) : null}
 
         {content.howItWorks ? (
-          <DetailsSection title="How It Works" icon="timeline" initiallyOpen={false}>
+          <DetailsSection title="How It Works" icon="format-list-numbered" initiallyOpen={false}>
             <HowItWorksTimeline data={content.howItWorks} />
           </DetailsSection>
         ) : null}
 
         {content.important.length ? (
-          <DetailsSection title="Important Information" icon="info-outline" tone="amber" initiallyOpen={false}>
+          <DetailsSection title="Important Information" icon="information-outline" tone="amber" initiallyOpen={false}>
             <InfoBlocks blocks={content.important} />
           </DetailsSection>
         ) : null}
 
         {content.faqs.length ? (
+<<<<<<< HEAD
           <DetailsSection title="FAQs" icon="help-outline" badge={String(content.faqs.length)} collapsible={false}>
             {/* Keyed by variant: switching closes any open answer from the previous variant. */}
             <FaqAccordion key={activeVariant?.id ?? 'service'} faqs={content.faqs} />
+=======
+          <DetailsSection title="FAQs" icon="comment-question-outline" initiallyOpen={false}>
+            <FaqAccordion faqs={content.faqs} />
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
           </DetailsSection>
         ) : null}
 

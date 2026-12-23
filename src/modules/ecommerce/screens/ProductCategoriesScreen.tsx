@@ -121,7 +121,7 @@ const CategoryItem = React.memo(({ cat, isActive, onPress, theme }: CategoryItem
       style={[
         styles.underline,
         isActive && styles.underlineActive,
-        isActive && { backgroundColor: theme.primary },
+        isActive && { backgroundColor: theme.text },
       ]}
     />
   </TouchableOpacity>
@@ -287,7 +287,7 @@ const ProductCategory = () => {
           ListFooterComponent={
             isFetchingNextPage ? (
               <View style={styles.footerLoaderWrap}>
-                <ActivityIndicator size="small" color="#1D4ED8" />
+                <ActivityIndicator size="small" color="#000000" />
               </View>
             ) : null
           }
@@ -337,13 +337,13 @@ const styles = StyleSheet.create({
   catItem: {
     alignItems: "center",
     paddingBottom: 10,
-    minWidth: 64,
-    marginRight: 22,
+    minWidth: 68,
+    marginRight: 20,
   },
 
   iconWrap: {
-    width: 34,
-    height: 34,
+    width: 48,
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -353,17 +353,17 @@ const styles = StyleSheet.create({
   },
 
   categoryImage: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     marginBottom: 2,
   },
 
   catLabel: {
     marginTop: 6,
-    fontSize: 11,
+    fontSize: 12,
     color: "#6B7280",
-    fontWeight: "500",
+    fontWeight: "600",
   },
 
   catLabelActive: {
@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
   },
 
   underlineActive: {
-    backgroundColor: "#1D4ED8",
+    backgroundColor: "#000000",
   },
 
   emptyWrap: {

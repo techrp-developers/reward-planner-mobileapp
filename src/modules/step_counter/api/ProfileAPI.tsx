@@ -164,8 +164,6 @@ export const fetchProfilePlan = async () => {
       data: res?.data as ProfilePlanResponse,
     };
   } catch (error: any) {
-    console.error("Profile plan error", error);
-
     return {
       success: false,
       data: null,

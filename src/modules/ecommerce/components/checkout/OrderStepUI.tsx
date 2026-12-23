@@ -1,3 +1,4 @@
+import { orderSavings } from '../../utils/orderSavings'
 import { useTranslation } from 'react-i18next';
 import React, {
   useState,
@@ -1051,7 +1052,6 @@ export default function OrderStepUI() {
         .catch(async (error: any) => {
           isCreatingOrder.current = false;
           setPlacing(false);
-          console.error('❌ Payment cancelled/failed:', error);
 
           const errorCode = String(error?.code ?? '');
           let errorText =
@@ -1104,6 +1104,7 @@ export default function OrderStepUI() {
           }
 
           // Payment failed
+          console.error('Payment failed:', errorCode, String(errorText));
           const released = await cancelOrderAndRestoreCart(orderId);
           if (released) {
             alert.error('Payment Failed', String(errorText));
@@ -1190,6 +1191,41 @@ export default function OrderStepUI() {
         'Update Failed',
         'Could not update quantity. Please try again.',
       );
+    }
+  };
+
+  const setQty = async (item: any, newQty: number) => {
+    if (!Number.isFinite(newQty) || newQty < 1 || newQty === item.quantity) return;
+
+    if (Number.isFinite(Number(item?.stock)) && newQty > Number(item.stock)) {
+      alert.warning('Stock Limit', 'Only limited stock available');
+      return;
+    }
+
+    if (mode === 'buy_now') {
+      setBuyNowQty(newQty);
+      setItems(prev => prev.map(i => ({ ...i, quantity: newQty })));
+      return;
+    }
+
+    setItems(p =>
+      p.map(i =>
+        i.cart_item_id === item.cart_item_id ? { ...i, quantity: newQty } : i,
+      ),
+    );
+    try {
+      await updateCartQty(item.cart_item_id, newQty);
+      skipItemsRefresh.current = true;
+      await queryClient.invalidateQueries({ queryKey: checkoutQueryKey });
+    } catch {
+      setItems(p =>
+        p.map(i =>
+          i.cart_item_id === item.cart_item_id
+            ? { ...i, quantity: item.quantity }
+            : i,
+        ),
+      );
+      alert.error('Update Failed', 'Could not update quantity. Please try again.');
     }
   };
 
@@ -1363,11 +1399,13 @@ export default function OrderStepUI() {
     );
   }
 
+  const totalSavings = orderSavings(items, useRewards ? cartSummary.reward.redeemCoins : 0);
+
   if (isEmptyCheckoutState) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <ProductHeadColor
-          title={translateUi('common:cart')}
+          title="Review Order"
           onBackPress={handleEmptyCheckoutBack}
           showSearch={false}
           isDark={isDark}
@@ -1383,10 +1421,17 @@ export default function OrderStepUI() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ProductHeadColor
-        title={translateUi('common:checkout')}
+        title="Review Order"
         onBackPress={() => navigation.goBack()}
         showSearch={false}
         isDark={isDark}
+        rightContent={
+          totalSavings > 0 ? (
+            <View style={styles.savedPill}>
+              <Text style={styles.savedText}>You saved {formatMoney(totalSavings)}</Text>
+            </View>
+          ) : null
+        }
       />
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -1396,54 +1441,34 @@ export default function OrderStepUI() {
         ]}
       >
         <View style={styles.scrollPadding}>
-          {/* Step Counter */}
-          <View style={styles.stepRow}>
-            <Step status="done" label={translateUi('common:address')} />
-            <Line />
-            <Step status="current" label={translateUi('common:orderSummary')} />
-            <Line />
-            <Step status="upcoming" label="Payment" />
-          </View>
-
-          {/* Address Card */}
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: theme.card, borderColor: theme.border },
-            ]}
-          >
-            <View style={styles.cardRow}>
-              <MaterialCommunityIcons
-                name="home-variant"
-                size={30}
-                color={theme.text}
-                style={styles.homeIcon}
-              />
-
-              <View style={styles.cardContent}>
-                <View style={styles.cardTopRow}>
-                  <Text style={[styles.title, { color: theme.text }]}>
-                    {address
-                      ? `Delivering to ${address.contact_name || 'User'}`
-                      : 'Delivery address'}
-                  </Text>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => navigation.navigate('AddressSelect')}
-                  >
-                    <Text style={styles.change}>
-                      {address ? 'Change' : 'Add'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={[styles.address, { color: theme.secondaryText }]}>
-                  {address
-                    ? addressLine || 'No address selected'
-                    : 'No address selected'}
-                </Text>
-              </View>
+          {/* Address */}
+          <View style={styles.addressWrap}>
+            <View style={styles.addressTop}>
+              <MaterialCommunityIcons name="map-marker-outline" size={18} color={theme.text} />
+              <Text style={[styles.addressTitle, { color: theme.text }]} numberOfLines={1}>
+                {address ? `Deliver to: ${address.address_type || address.label || 'Home'}` : 'Delivery address'}
+              </Text>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={[styles.changeBtn, { backgroundColor: theme.card }]}
+                onPress={() => navigation.navigate('AddressSelect')}
+              >
+                <Text style={[styles.changeText, { color: theme.text }]}>{address ? 'Change' : 'Add'}</Text>
+              </TouchableOpacity>
             </View>
+            {address ? (
+              <>
+                <Text style={[styles.addressLineText, { color: theme.text }]} numberOfLines={2}>
+                  <Text style={styles.addressName}>{address.contact_name || 'User'}  </Text>
+                  {addressLine}
+                </Text>
+                <Text style={[styles.addressLineText, { color: theme.text }]} numberOfLines={1}>
+                  {[address.contact_phone || address.phone, address.contact_email || address.email].filter(Boolean).join('  •  ')}
+                </Text>
+              </>
+            ) : (
+              <Text style={[styles.addressLineText, { color: theme.secondaryText }]}>No address selected</Text>
+            )}
           </View>
 
           {/* Select/Remove Row */}
@@ -1459,7 +1484,7 @@ export default function OrderStepUI() {
                   onPress={() => setDeliveryPreference(choice.preference)}
                   style={styles.deliveryOption}
                 >
-                  <MaterialCommunityIcons name={deliveryPreference === choice.preference ? 'radiobox-marked' : 'radiobox-blank'} size={24} color={PURPLE_1} />
+                  <MaterialCommunityIcons name={deliveryPreference === choice.preference ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={isDark ? '#FFFFFF' : '#000000'} />
                   <View style={styles.cardContent}>
                     <Text style={[styles.title, { color: theme.text }]}>{choice.label}</Text>
                     <Text style={[styles.address, { color: theme.secondaryText }]}>
@@ -1486,6 +1511,7 @@ export default function OrderStepUI() {
           )}
 
           {/* Cart Items */}
+          <View style={{ marginHorizontal: -14 }}>
           {items.map((item, index) => (
             <CheckoutItemCart
               key={String(
@@ -1497,6 +1523,7 @@ export default function OrderStepUI() {
               item={item}
               onIncrease={() => increaseQty(item)}
               onDecrease={() => decreaseQty(item)}
+              onSetQuantity={(qty) => setQty(item, qty)}
               onRemove={() => removeItem(item)}
               onPress={() =>
                 Number(item?.product_id) > 0 &&
@@ -1507,6 +1534,7 @@ export default function OrderStepUI() {
               }
             />
           ))}
+          </View>
 
           {/* Coupons */}
           {/* <View style={styles.wrapper}>
@@ -1524,7 +1552,6 @@ export default function OrderStepUI() {
             cartTotal={cartSummary.productTotal}
             finalPayable={cartSummary.payableAmount}
             totalRedeemed={cartSummary.reward.redeemCoins}
-            totalRewardEarn={cartSummary.reward.earnCoins}
             shippingCharges={cartSummary.shippingTotal}
             shippingLabel="Shipping Fee"
             handlingFees={0}
@@ -1536,26 +1563,10 @@ export default function OrderStepUI() {
 
         </View>
 
-        {showRecommendations && (
-          <>
-            <RecommendedProducts />
-            {relatedProductId ? (
-              <View style={styles.relatedSection}>
-                <Text style={[styles.relatedTitle, { color: theme.text }]}>
-                  {translateUi('common:relatedProducts')}
-                </Text>
-                <ProductGrid
-                  key={`related-${relatedProductId}`}
-                  useFlatList={false}
-                  relatedProductId={relatedProductId}
-                  take={8}
-                />
-              </View>
-            ) : null}
-          </>
-        )}
       </ScrollView>
       <OrderProcedbutton
+        reviewStyle
+        earnText={cartSummary.reward.earnCoins > 0 ? `You'll earn ${cartSummary.reward.earnCoins} Reward Points (1 RP = ₹1)` : undefined}
         total={checkoutPayableAmount}
         count={checkoutItemCount}
         loading={placing}
@@ -1696,10 +1707,10 @@ const styles = StyleSheet.create({
   address: { marginTop: 6, fontSize: 13, color: '#555', lineHeight: 18 },
   actionsRow: {
     marginTop: 10,
-    marginBottom: 6,
-    paddingHorizontal: 14,
+    marginBottom: 0,
+    paddingHorizontal: 0,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
   },
   actionLink: {
@@ -1708,10 +1719,19 @@ const styles = StyleSheet.create({
     color: '#3585FF',
   },
   actionDanger: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#3585FF',
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#000000',
   },
+  savedPill: { backgroundColor: '#D7F5DE', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 },
+  savedText: { color: '#15803D', fontSize: 11, fontWeight: '800' },
+  addressWrap: { paddingTop: 2, paddingBottom: 4, gap: 4 },
+  addressTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  addressTitle: { flex: 1, fontSize: 14, fontWeight: '800' },
+  changeBtn: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  changeText: { fontSize: 11.5, fontWeight: '700' },
+  addressLineText: { fontSize: 11, fontWeight: '500' },
+  addressName: { fontWeight: '800' },
 
   wrapper: { paddingHorizontal: 14, marginTop: 10 },
 

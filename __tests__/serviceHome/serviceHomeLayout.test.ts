@@ -364,6 +364,12 @@ describe('navigation', () => {
     expect(n.navigate).toHaveBeenLastCalledWith('ServiceDescription', expect.objectContaining({ variantId: 12 }));
   });
 
+  it.each(['MF Planner', 'MF Calculator', 'Mutual Fund'])('opens %s in MF Planner', async title => {
+    const n = nav();
+    await openServiceCategory(n, { categoryId: 7, displayType: 'list', title });
+    expect(n.navigate).toHaveBeenCalledWith('MutualFundCalculators');
+  });
+
   it('opens a list category on the listing screen', async () => {
     const n = nav();
     await openServiceCategory(n, { categoryId: 7, displayType: 'list', title: 'Loans' });

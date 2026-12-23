@@ -29,7 +29,7 @@ export default function ServiceTimelineCard({ steps }: Props) {
                   styles.dot,
                   { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.divider },
                   step.completed && styles.dotDone,
-                  step.completed && { backgroundColor: servicesTheme.colors.primary, borderColor: servicesTheme.colors.primary },
+                  step.completed && { backgroundColor: servicesTheme.colors.button, borderColor: servicesTheme.colors.primary },
                 ]}
               >
                 {step.completed && (
@@ -75,10 +75,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  dotDone: { backgroundColor: '#7C3AED', borderColor: '#7C3AED' },
+  dotDone: { backgroundColor: '#111111', borderColor: '#111111' },
 
   connector: { width: 2, flex: 1, backgroundColor: '#E5E7EB', marginTop: 2 },
-  connectorDone: { backgroundColor: '#7C3AED' },
+  connectorDone: { backgroundColor: '#111111' },
 
   label: { fontSize: 13, color: '#9CA3AF', paddingTop: 2, flex: 1 },
   labelDone: { color: '#111827', fontWeight: '600' },

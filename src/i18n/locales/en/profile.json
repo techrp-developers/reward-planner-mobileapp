@@ -19,6 +19,8 @@
   "myCards": "My Cards",
   "visitingCard": "Visiting Card",
   "visitingCardActions": "Tap to view, download or share your digital card",
+  "mediclaim": "Mediclaim",
+  "claimInsurance": "Claim Insurance",
   "mediclaimCard": "Mediclaim Card",
   "showHealthCard": "Tap to view your health insurance card",
   "closeMediclaim": "Close mediclaim card",
@@ -35,5 +37,16 @@
   "logoutDescription": "Are you sure you want to logout?",
   "logoutHelp": "You will need to login again to access your account.",
   "logoutConfirm": "Yes, Logout",
-  "loggingOut": "Logging out..."
+  "loggingOut": "Logging out...",
+  "hello": "Hello",
+  "yourNotes": "Your Notes",
+  "profileDetails": "Profile Details",
+  "myAddress": "My Address",
+  "darkMode": "Dark Mode",
+  "addAddress": "Add your address",
+  "noMediclaim": "No mediclaim card is available for your account.",
+  "appVersion": "App version {{version}} ({{build}})",
+  "validPhone": "Enter a valid phone number.",
+  "saveError": "Could not save your profile. Please try again.",
+  "managedDetails": "Name and email cannot be changed here. You can update your phone number."
 }

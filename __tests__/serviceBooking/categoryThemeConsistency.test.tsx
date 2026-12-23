@@ -36,7 +36,7 @@ const texts = (r: TestRenderer.ReactTestRenderer) => r.root.findAllByType(Text).
 }).filter(Boolean);
 
 describe('category colours reach inner booking components', () => {
-  it('Government Documents: accents are orange, not the default purple', () => {
+  it('Government Documents: uses the service palette', () => {
     const t = themeIn({ name: 'Government Documents' });
     const gov = getServiceCategoryTheme({ name: 'Government Documents' }, false);
     expect(t.colors.primary).toBe(SERVICE_THEME_SEEDS.government.primary);
@@ -46,14 +46,14 @@ describe('category colours reach inner booking components', () => {
     expect(t.category.key).toBe('government');
   });
 
-  it('Tax Filing: accents are berry', () => {
+  it('Tax Filing: shares the service palette', () => {
     expect(themeIn({ name: 'Tax Filing' }).colors.primary).toBe(SERVICE_THEME_SEEDS.tax.primary);
   });
 
   it('outside a category journey (Service Home, mixed cart) the brand colours stay', () => {
     const t = themeIn(undefined);
     expect(t.category).toBeNull();
-    expect(t.colors.primary).toBe('#8665FF');
+    expect(t.colors.primary).toBe('#111111');
   });
 
   it('exposes the named booking roles', () => {

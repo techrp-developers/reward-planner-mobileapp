@@ -9,6 +9,7 @@ import {
   Image,
   ScrollView,
   TouchableOpacity,
+  TextInput,
   useWindowDimensions,
 } from "react-native";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -17,8 +18,8 @@ import { RouteProp, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import ProductCard from "../../../constants/product_cart/ProductCard";
-import ProductHead from "../../../constants/heading/Product_Head_Img";
-import FilterChipsRow from "./FilterChipsRow";
+import ProductHead from "../../../constants/heading/ProductDetailHeader";
+import FilterSheet from "./FilterSheet";
 import AllIcons from "../../../../../assets/menu/AllCategories.svg";
 import { useAppTheme } from "../../../../../theme/ThemeContext";
 
@@ -114,6 +115,13 @@ export default function Categories_Product() {
   );
   const [filterQuery, setFilterQuery] = useState<string>("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setSearchQuery(searchText.trim()), 350);
+    return () => clearTimeout(t);
+  }, [searchText]);
   const [loadingCategories, setLoadingCategories] = useState(() => cachedCategoryTree.length === 0);
   const { isDark, theme } = useAppTheme();
 
@@ -175,7 +183,7 @@ export default function Categories_Product() {
     fetchNextPage,
     hasNextPage,
   } = useInfiniteQuery<CategoryProductsPage>({
-    queryKey: ["category-products", selectedCategoryId, selectedSubcategoryId, filterQuery],
+    queryKey: ["category-products", selectedCategoryId, selectedSubcategoryId, filterQuery, searchQuery],
     enabled: Boolean(selectedCategoryId),
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => {
@@ -184,6 +192,7 @@ export default function Categories_Product() {
       const queryOptions = {
         page,
         limit: PAGE_LIMIT,
+        ...(searchQuery ? { search: searchQuery } : {}),
         ...parseQueryParams(filterQuery),
       };
 
@@ -226,10 +235,16 @@ export default function Categories_Product() {
   });
 
   // Flatten all pages into a single list; new pages are appended, not replaced
-  const products = useMemo(
-    () => (paginatedData?.pages ?? []).flatMap((page) => page.products),
-    [paginatedData?.pages]
-  );
+  const products = useMemo(() => {
+    const all = (paginatedData?.pages ?? []).flatMap((page) => page.products);
+    if (!searchQuery) return all;
+    const needle = searchQuery.toLowerCase();
+    return all.filter((item: any) =>
+      `${item?.product_name ?? ""} ${item?.title ?? ""} ${item?.brand_name ?? ""} ${item?.brand ?? ""}`
+        .toLowerCase()
+        .includes(needle)
+    );
+  }, [paginatedData?.pages, searchQuery]);
 
   const handleLoadMore = useCallback(() => {
     if (!hasNextPage || isFetchingNextPage) return;
@@ -308,18 +323,16 @@ export default function Categories_Product() {
   if (loadingCategories) {
     return (
       <View style={[styles.loaderScreen, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
+        <ActivityIndicator size="large" color={theme.text} />
       </View>
     );
   }
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={[styles.fixedHeader, { height: HEADER_HEIGHT }]}>
-        <ProductHead headerHeight={HEADER_HEIGHT} topSpacing={topSpacing} />
-      </View>
+      <ProductHead onSearchPress={() => setSearchOpen((v) => !v)} />
 
-      <View style={[styles.mainContainer, { marginTop: HEADER_HEIGHT, backgroundColor: theme.background }]}>
+      <View style={[styles.mainContainer, { backgroundColor: theme.background }]}>
         <View style={[styles.contentArea, { backgroundColor: theme.background }]}>
           <FlatList
             key={`products-${numColumns}`}
@@ -335,17 +348,35 @@ export default function Categories_Product() {
             viewabilityConfig={viewabilityConfig}
             ListHeaderComponent={
               <View>
+                {searchOpen && (
+                  <View style={[styles.inlineSearch, { backgroundColor: isDark ? "#2A2A30" : "#EEEEEE" }]}>
+                    <MaterialIcons name="search" size={20} color={theme.secondaryText} />
+                    <TextInput
+                      autoFocus
+                      value={searchText}
+                      onChangeText={setSearchText}
+                      placeholder={`Search in ${selectedCategory?.name || title}`}
+                      placeholderTextColor={theme.secondaryText}
+                      style={[styles.inlineSearchInput, { color: theme.text }]}
+                      returnKeyType="search"
+                    />
+                    {searchText.length > 0 && (
+                      <TouchableOpacity onPress={() => setSearchText("")} hitSlop={10}>
+                        <MaterialIcons name="close" size={18} color={theme.secondaryText} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
                 <View style={styles.categoryHeaderRow}>
                   <View style={styles.categoryTitleRow}>
-                  <MaterialIcons name="category" size={20} color={isDark ? "#FACC15" : "#D69A33"} />
                   <Text style={[styles.categoryText, { color: theme.text }]} numberOfLines={1}>
                     {selectedCategory?.name || title}
                   </Text>
                   </View>
                   <TouchableOpacity
-                    style={[styles.filterButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+                    style={[styles.filterButton, { backgroundColor: theme.card, borderColor: theme.text }]}
                     activeOpacity={0.85}
-                    onPress={() => setFiltersOpen((prev) => !prev)}
+                    onPress={() => setFiltersOpen(true)}
                   >
                     <MaterialIcons name="tune" size={20} color={theme.text} />
                   </TouchableOpacity>
@@ -362,18 +393,18 @@ export default function Categories_Product() {
                     style={[
                       styles.sliderPill,
                       {
-                        backgroundColor: selectedSubcategoryId === null ? "#FACC15" : theme.card,
-                        borderColor: selectedSubcategoryId === null ? "#111827" : theme.border,
+                        backgroundColor: selectedSubcategoryId === null ? theme.text : theme.card,
+                        borderColor: selectedSubcategoryId === null ? theme.text : theme.border,
                       },
                     ]}
                   >
-                    <View style={[styles.sliderPillIconWrap, { backgroundColor: selectedSubcategoryId === null ? "rgba(17,24,39,0.12)" : theme.background }]}>
+                    <View style={[styles.sliderPillIconWrap, { backgroundColor: selectedSubcategoryId === null ? "#FFFFFF" : theme.background }]}>
                       <AllIcons width={18} height={18} />
                     </View>
                     <Text
                       style={[
                         styles.sliderPillText,
-                        { color: selectedSubcategoryId === null ? "#111827" : theme.text },
+                        { color: selectedSubcategoryId === null ? theme.background : theme.text },
                       ]}
                       numberOfLines={1}
                     >
@@ -391,8 +422,8 @@ export default function Categories_Product() {
                         style={[
                           styles.sliderPill,
                           {
-                            backgroundColor: isActive ? "#FACC15" : theme.card,
-                            borderColor: isActive ? "#111827" : theme.border,
+                            backgroundColor: isActive ? theme.text : theme.card,
+                            borderColor: isActive ? theme.text : theme.border,
                           },
                         ]}
                       >
@@ -402,12 +433,12 @@ export default function Categories_Product() {
                             style={styles.sliderPillImage}
                           />
                         ) : (
-                          <View style={[styles.sliderPillPlaceholder, { backgroundColor: isActive ? "rgba(17,24,39,0.18)" : theme.border }]} />
+                          <View style={[styles.sliderPillPlaceholder, { backgroundColor: isActive ? "rgba(255,255,255,0.35)" : theme.border }]} />
                         )}
                         <Text
                           style={[
                             styles.sliderPillText,
-                            { color: isActive ? "#111827" : theme.text },
+                            { color: isActive ? theme.background : theme.text },
                           ]}
                           numberOfLines={1}
                         >
@@ -418,12 +449,7 @@ export default function Categories_Product() {
                   })}
                 </ScrollView>
 
-                {filtersOpen && <FilterChipsRow
-                  onSelect={(chip) => {
-                    setFilterQuery(chip.query || "");
-                    // queryKey includes filterQuery → useInfiniteQuery reruns automatically
-                  }}
-                />}
+
               </View>
             }
             renderItem={({ item }) => {
@@ -450,7 +476,7 @@ export default function Categories_Product() {
             ListFooterComponent={
               isFetchingNextPage ? (
                 <View style={styles.footerLoader}>
-                  <ActivityIndicator size="small" color={theme.primary} />
+                  <ActivityIndicator size="small" color={theme.text} />
                 </View>
               ) : null
             }
@@ -458,8 +484,14 @@ export default function Categories_Product() {
         </View>
       </View>
 
+      <FilterSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        onApply={(query) => setFilterQuery(query)}
+      />
+
       {isProductsLoading && !isFetchingNextPage && (
-        <ActivityIndicator style={styles.loadingIndicator} color={theme.primary} />
+        <ActivityIndicator style={styles.loadingIndicator} color={theme.text} />
       )}
     </View>
   );
@@ -642,18 +674,30 @@ const styles = StyleSheet.create({
   },
 
   filterButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
 
+  inlineSearch: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 6,
+    marginBottom: 6,
+    paddingHorizontal: 14,
+    height: 42,
+    borderRadius: 999,
+  },
+  inlineSearchInput: { flex: 1, fontSize: 14, fontWeight: "600", paddingVertical: 0 },
+
   categoryText: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: "700",
+    fontSize: 19,
+    fontWeight: "800",
     color: "#111827",
   },
 

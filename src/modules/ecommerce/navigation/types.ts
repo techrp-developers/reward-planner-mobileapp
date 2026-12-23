@@ -12,6 +12,7 @@ export type ProductCollectionSource =
 
 export type HomeStackParamList = {
   Home: undefined;
+  Department: { section: 'men' | 'women' | 'kids'; title: string };
   BrandProducts: { brandName: string };
   Category: {
     categoryId: number | string;
@@ -33,7 +34,7 @@ export type HomeStackParamList = {
   CategoriesScreen: undefined;
   OrderReceipt:  undefined;
   Explore : undefined;
-  ProductScreen: { source: ProductCollectionSource; title?: string } | undefined;
+  ProductScreen: { source: ProductCollectionSource; title?: string; search?: string } | undefined;
   CampaignProducts: { campaignId?: number | string; contentId?: number | string; imageId?: number; title: string };
   FeaturedCampaignProducts: { campaignId: number | string; title: string };
   ReviewScreen: {

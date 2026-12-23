@@ -7,7 +7,7 @@ import {
   FlatList,
   Modal,
   Platform,
-  SafeAreaView,
+  KeyboardAvoidingView,
   ScrollView,
   Share,
   StatusBar,
@@ -20,7 +20,8 @@ import {
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import LinearGradient from "react-native-linear-gradient";
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AddressHeader from '../components/ItemCardAddress/AddressHeader';
 import { useAppTheme } from "../../../theme/ThemeContext";
 import BottomTabs, { TAB_BAR_HEIGHT, type TabKey } from "../../../bottombar/BottomTabs";
 
@@ -67,13 +68,13 @@ type DateItem = {
   isToday?: boolean;
 };
 
-const PRIMARY = "#4F46E5";
-const PRIMARY_DARK = "#111827";
+const PRIMARY = "#292929";
+const PRIMARY_DARK = "#292929";
 
-const PINK_SOFT = "#EEF2FF";
-const PINK_BORDER = "#E5E7EB";
+const PINK_SOFT = "#F0F0F0";
+const PINK_BORDER = "#D4D4D4";
 
-const PAGE_BG = "#F8FAFC";
+const PAGE_BG = "#F5F5F5";
 const CARD_BG = "#FFFFFF";
 const TEXT_DARK = "#111111";
 const TEXT_MUTED = "#777777";
@@ -108,6 +109,7 @@ const getDayName = (date: Date) => {
 const TodoListScreen = () => {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const handleFooterPress = useCallback((tab: TabKey) => {
     if (tab === "Chat") navigation.navigate("Chat");
   }, [navigation]);
@@ -156,27 +158,24 @@ const TodoListScreen = () => {
   const themed = useMemo(
     () =>
       StyleSheet.create({
-        screen: { backgroundColor: isDark ? "#0B1120" : "#F6F5FA" },
+        screen: { backgroundColor: isDark ? "#09090B" : "#F5F5F5" },
         surface: {
-          backgroundColor: isDark ? "#1F2937" : CARD_BG,
-          borderColor: isDark ? "#374151" : "#E7E5EE",
+          backgroundColor: isDark ? "#18181B" : CARD_BG,
+          borderColor: isDark ? "#404040" : "#DDDDDD",
         },
         text: { color: theme.text },
-        accentText: { color: isDark ? "#FFFFFF" : "#111827" },
+        accentText: { color: isDark ? "#FFFFFF" : "#292929" },
         mutedText: { color: theme.secondaryText },
-        secondaryText: { color: isDark ? "#D1D5DB" : "#444444" },
-        completedSurface: { backgroundColor: isDark ? "#111827" : "#F3F3F3" },
+        secondaryText: { color: isDark ? "#D4D4D4" : "#444444" },
+        completedSurface: { backgroundColor: isDark ? "#292929" : "#F3F3F3" },
         overlay: { backgroundColor: isDark ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.15)" },
-        divider: { borderBottomColor: isDark ? "#374151" : "#EEEEEE" },
-        softButton: { backgroundColor: isDark ? "#374151" : "#F1EFF8" },
+        divider: { borderBottomColor: isDark ? "#404040" : "#EEEEEE" },
+        softButton: { backgroundColor: isDark ? "#404040" : "#F0F0F0" },
       }),
     [isDark, theme.secondaryText, theme.text],
   );
-  const placeholderColor = isDark ? "#9CA3AF" : TEXT_MUTED;
-  const accentColor = isDark ? "#FFFFFF" : "#111827";
-  const headerColors = isDark
-    ? ["#18181B", "#27233A", "#4338CA"]
-    : ["#111827", "#312E81", "#4F46E5"];
+  const placeholderColor = isDark ? "#A3A3A3" : TEXT_MUTED;
+  const accentColor = isDark ? "#FFFFFF" : "#292929";
 
   const normalizeTodos = useCallback((apiTodos: any[]): Todo[] => {
     return (apiTodos || []).map(item => ({
@@ -674,58 +673,34 @@ const TodoListScreen = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, themed.screen]}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor={headerColors[0]}
+    <View style={[styles.safeArea, themed.screen]}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#202020" : "#F1F1F1"} />
+      <AddressHeader
+        title={translateUi('common:todo')}
+        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Dashboard"))}
       />
-
-      <LinearGradient
-        colors={headerColors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.header}
-      >
+      <View style={styles.header}>
         <View style={styles.topBar}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={translateUi('common:back')}
-            style={styles.headerActionBtn}
-            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Dashboard"))}
-          >
-            <MaterialCommunityIcons name="arrow-left" size={21} color="#fff" />
-          </TouchableOpacity>
-
-          <Text style={styles.headerDate}>{formatHeaderDate(selectedDate)}</Text>
-
+          <Text style={[styles.headerDate, themed.text]}>{formatHeaderDate(selectedDate)}</Text>
           <View style={styles.headerActions}>
-            <TouchableOpacity style={styles.headerActionBtn} onPress={() => setMenuVisible(true)}>
-              <MaterialCommunityIcons name="view-grid" size={20} color="#fff" />
+            <TouchableOpacity accessibilityLabel="Filter tasks" style={[styles.headerActionBtn, themed.surface]} onPress={() => setMenuVisible(true)}>
+              <MaterialCommunityIcons name="filter-variant" size={20} color={accentColor} />
             </TouchableOpacity>
-
-            <TouchableOpacity style={styles.headerActionBtn} onPress={openAlarmModal}>
-              <MaterialCommunityIcons name="alarm" size={22} color="#fff" />
+            <TouchableOpacity accessibilityLabel="Set reminder" style={[styles.headerActionBtn, themed.surface]} onPress={openAlarmModal}>
+              <MaterialCommunityIcons name="alarm" size={22} color={accentColor} />
             </TouchableOpacity>
           </View>
         </View>
-
         <View style={styles.todayRow}>
           <View>
-            <Text style={styles.todayText}>
-              {filterType === "TODAY"
-                ? "Today"
-                : selectedDate === todayKey
-                ? "Today"
-                : "Tasks"}
-            </Text>
-            <Text style={styles.taskCount}>{filteredTodos.length} Tasks</Text>
+            <Text style={[styles.todayText, themed.text]}>{selectedDate === todayKey ? "Today" : "Tasks"}</Text>
+            <Text style={[styles.taskCount, themed.mutedText]}>{filteredTodos.length} Tasks</Text>
           </View>
-
           <TouchableOpacity style={styles.addButton} onPress={openAddModal}>
-            <Text style={styles.addButtonText}>Add New</Text>
+            <Text style={styles.addButtonText}>+ Add New</Text>
           </TouchableOpacity>
         </View>
-      </LinearGradient>
+      </View>
 
       <View style={[styles.body, themed.screen]}>
         <View style={styles.dateStripWrapper}>
@@ -768,7 +743,7 @@ const TodoListScreen = () => {
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleCompleteTodo}>
-              <Text style={styles.completeText}>{translateUi('common:done')}</Text>
+              <Text style={[styles.completeText, themed.accentText]}>{translateUi('common:done')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -889,7 +864,7 @@ const TodoListScreen = () => {
                   </Text>
 
                   {todo.reminder ? (
-                    <Text style={[styles.reminderText, themed.accentText]}>
+                    <Text style={[styles.reminderText, themed.accentText, active && !showCheckbox && styles.selectedTaskText]}>
                       Alarm: {todo.reminder}
                     </Text>
                   ) : null}
@@ -897,7 +872,7 @@ const TodoListScreen = () => {
 
                 {showCheckbox && (
                   <View
-                    style={[styles.checkbox, isChecked && styles.checkedBox]}
+                    style={[styles.checkbox, { borderColor: accentColor }, isChecked && styles.checkedBox]}
                   >
                     {isChecked && (
                       <MaterialCommunityIcons
@@ -914,13 +889,13 @@ const TodoListScreen = () => {
         </ScrollView>
       </View>
 
-      <Modal visible={menuVisible} transparent animationType="fade">
+      <Modal visible={menuVisible} transparent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
         <TouchableOpacity
           style={[styles.menuOverlay, themed.overlay]}
           activeOpacity={1}
           onPress={() => setMenuVisible(false)}
         >
-          <View style={[styles.menuBox, themed.surface]}>
+          <View style={[styles.menuBox, themed.surface, { top: insets.top + 64, left: undefined, right: 16 }]}>
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => applyFilter("ALL")}
@@ -972,30 +947,12 @@ const TodoListScreen = () => {
         </TouchableOpacity>
       </Modal>
 
-      <Modal visible={modalVisible} transparent animationType="slide">
+      <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
         <View style={[styles.createTaskModal, themed.screen]}>
-          <SafeAreaView style={[styles.createTaskContainer, themed.screen]}>
-            <View style={[styles.createTaskHeader, themed.surface]}>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <MaterialCommunityIcons
-                  name="arrow-left"
-                  size={22}
-                  color={theme.text}
-                />
-              </TouchableOpacity>
-
-              <Text style={[styles.createTaskTitle, themed.text]}>
-                {editingId ? "Edit Task" : "Create Task"}
-              </Text>
-
-              <MaterialCommunityIcons
-                name="calendar-clock"
-                size={22}
-                color={theme.text}
-              />
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
+          <View style={[styles.createTaskContainer, themed.screen]}>
+            <AddressHeader title={editingId ? "Edit Task" : "Create Task"} onBack={() => setModalVisible(false)} />
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}>
               <View style={[styles.calendarBox, themed.surface]}>
                 <View style={styles.calendarHeader}>
                   <TouchableOpacity onPress={() => changeCalendarMonth("prev")}>
@@ -1044,7 +1001,7 @@ const TodoListScreen = () => {
                         onPress={() => setSelectedDate(dateKey)}
                         style={[
                           styles.calendarDateCell,
-                          isToday && !active && styles.calendarTodayCell,
+                          isToday && !active && [styles.calendarTodayCell, themed.softButton],
                           active && styles.calendarDateActive,
                         ]}
                       >
@@ -1126,7 +1083,8 @@ const TodoListScreen = () => {
                 )}
               </TouchableOpacity>
             </ScrollView>
-          </SafeAreaView>
+            </KeyboardAvoidingView>
+          </View>
         </View>
       </Modal>
 
@@ -1161,7 +1119,7 @@ const TodoListScreen = () => {
         </View>
       </Modal>
 
-      <Modal visible={alarmModalVisible} transparent animationType="fade">
+      <Modal visible={alarmModalVisible} transparent animationType="fade" onRequestClose={() => setAlarmModalVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, themed.surface]}>
             <Text style={[styles.modalTitle, themed.text]}>Set Alarm Reminder</Text>
@@ -1195,7 +1153,7 @@ const TodoListScreen = () => {
         onTabPress={handleFooterPress}
         onCenterPress={() => navigation.navigate("Dashboard")}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -1208,30 +1166,15 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    height: 215,
-    backgroundColor: PRIMARY,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-    borderBottomLeftRadius: 34,
-    borderBottomRightRadius: 34,
-
-    shadowColor: PRIMARY_DARK,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 7,
-
-    overflow: "hidden",
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
 
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 30,
+    marginTop: 0,
   },
 
   headerDate: {
@@ -1245,9 +1188,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerActionBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.14)",
@@ -1256,7 +1199,7 @@ const styles = StyleSheet.create({
   },
 
   todayRow: {
-    marginTop: 42,
+    marginTop: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1264,21 +1207,21 @@ const styles = StyleSheet.create({
 
   todayText: {
     color: "#fff",
-    fontSize: 27,
-    fontWeight: "500",
+    fontSize: 17,
+    fontWeight: "700",
   },
 
   taskCount: {
-    color: "#F6EAFE",
-    fontSize: 11,
+    color: "#737373",
+    fontSize: 13,
     marginTop: 2,
   },
 
   addButton: {
-    backgroundColor: "#F8F2FC",
+    backgroundColor: "#292929",
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingVertical: 12,
+    borderRadius: 999,
     shadowColor: PRIMARY_DARK,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.16,
@@ -1287,7 +1230,7 @@ const styles = StyleSheet.create({
   },
 
   addButtonText: {
-    color: "#111827",
+    color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 13,
   },
@@ -1302,7 +1245,7 @@ const styles = StyleSheet.create({
   },
 
   dateStripWrapper: {
-    marginTop: -18,
+    marginTop: 0,
     marginBottom: 10,
     zIndex: 10,
   },
@@ -1358,7 +1301,7 @@ const styles = StyleSheet.create({
 
   dateDay: {
     color: "#555",
-    fontSize: 11,
+    fontSize: 13,
     marginTop: 2,
   },
 
@@ -1386,19 +1329,19 @@ const styles = StyleSheet.create({
   actionText: {
     color: PRIMARY,
     fontWeight: "700",
-    fontSize: 12,
+    fontSize: 13,
   },
 
   deleteText: {
     color: "#DC2626",
     fontWeight: "700",
-    fontSize: 12,
+    fontSize: 13,
   },
 
   completeText: {
-    color: "#16A34A",
+    color: "#595959",
     fontWeight: "700",
-    fontSize: 12,
+    fontSize: 13,
   },
 
   myTaskHeader: {
@@ -1411,7 +1354,7 @@ const styles = StyleSheet.create({
   },
 
   myTaskTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "700",
     color: TEXT_DARK,
   },
@@ -1432,7 +1375,7 @@ const styles = StyleSheet.create({
 
   loadingText: {
     color: TEXT_MUTED,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "500",
   },
 
@@ -1450,7 +1393,7 @@ const styles = StyleSheet.create({
   },
 
   emptyText: {
-    fontSize: 12,
+    fontSize: 13,
     color: TEXT_MUTED,
     marginTop: 4,
   },
@@ -1493,7 +1436,7 @@ const styles = StyleSheet.create({
   },
 
   taskTime: {
-    fontSize: 10,
+    fontSize: 13,
     color: "#333",
   },
 
@@ -1508,13 +1451,13 @@ const styles = StyleSheet.create({
   },
 
   taskSubtitle: {
-    fontSize: 10,
+    fontSize: 13,
     color: "#444",
     marginTop: 3,
   },
 
   reminderText: {
-    fontSize: 9,
+    fontSize: 13,
     color: PRIMARY,
     marginTop: 3,
     fontWeight: "700",
@@ -1590,23 +1533,6 @@ const styles = StyleSheet.create({
     backgroundColor: PAGE_BG,
   },
 
-  createTaskHeader: {
-    height: 54,
-    backgroundColor: CARD_BG,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: PINK_BORDER,
-  },
-
-  createTaskTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: TEXT_DARK,
-  },
-
   calendarBox: {
     marginHorizontal: 12,
     marginTop: 12,
@@ -1646,7 +1572,7 @@ const styles = StyleSheet.create({
   weekText: {
     width: "14.2%",
     textAlign: "center",
-    fontSize: 10,
+    fontSize: 13,
     color: TEXT_MUTED,
   },
 
@@ -1675,7 +1601,7 @@ const styles = StyleSheet.create({
   },
 
   calendarDateText: {
-    fontSize: 11,
+    fontSize: 13,
     color: TEXT_DARK,
   },
 
@@ -1700,7 +1626,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
     height: 44,
-    fontSize: 12,
+    fontSize: 13,
     color: TEXT_DARK,
     backgroundColor: CARD_BG,
   },
@@ -1714,7 +1640,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 10,
     height: 80,
-    fontSize: 12,
+    fontSize: 13,
     color: TEXT_DARK,
     textAlignVertical: "top",
     backgroundColor: CARD_BG,
@@ -1742,7 +1668,7 @@ const styles = StyleSheet.create({
 
   timePickerText: {
     color: TEXT_DARK,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
   },
 
@@ -1752,7 +1678,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     height: 46,
     backgroundColor: PRIMARY,
-    borderRadius: 14,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: PRIMARY,
@@ -1800,45 +1726,10 @@ const styles = StyleSheet.create({
   },
 
   modalTitle: {
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: "700",
     marginBottom: 14,
     color: TEXT_DARK,
-  },
-
-  timeList: {
-    maxHeight: 350,
-  },
-
-  timeOption: {
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#EEE",
-  },
-
-  timeOptionText: {
-    fontSize: 15,
-    color: TEXT_DARK,
-  },
-
-  cancelFullButton: {
-    marginTop: 12,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: PINK_SOFT,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  input: {
-    backgroundColor: CARD_BG,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 12,
-    color: TEXT_DARK,
-    borderWidth: 1,
-    borderColor: PINK_BORDER,
   },
 
   modalActions: {
@@ -1861,7 +1752,7 @@ const styles = StyleSheet.create({
     backgroundColor: PRIMARY,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    borderRadius: 12,
+    borderRadius: 999,
   },
 
   saveText: {

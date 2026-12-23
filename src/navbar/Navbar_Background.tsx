@@ -76,17 +76,17 @@ export default function Navbar_Background({
   // no color/image has been published for a module at all, fall back to a
   // theme-aware surface instead of "transparent", which let whatever sits
   // behind Navbar show through and read as a stuck-white bar in dark mode.
-  const defaultBgColor = "transparent";
+  const defaultBgColor = isDark ? "#09090B" : "transparent";
 
   const renderLayer = (tab: TopTab, opacity?: Animated.Value | number) => {
     const banner = banners[tab];
     const imageUrl = banner?.imageUrl;
     const showImage = Boolean(imageUrl && !failedImages[imageUrl]);
-    const bgColor = banner?.bgColor ?? defaultBgColor;
+    const bgColor = isDark ? defaultBgColor : banner?.bgColor ?? defaultBgColor;
 
     return (
       <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>
-        {banner?.gradient ? (
+        {banner?.gradient && !isDark ? (
           <LinearGradient {...banner.gradient} style={StyleSheet.absoluteFill} />
         ) : bgColor !== "transparent" ? (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: bgColor }]} />
@@ -112,7 +112,7 @@ export default function Navbar_Background({
   };
 
   const resolvedBgColor =
-    currentBanner?.bgColor ?? previousBanner?.bgColor ?? defaultBgColor;
+    isDark ? defaultBgColor : currentBanner?.bgColor ?? previousBanner?.bgColor ?? defaultBgColor;
   const hasDynamicBackground =
     resolvedBgColor !== "transparent" || showOverlay;
   const backgroundFrameStyle = React.useMemo(
@@ -145,7 +145,7 @@ export default function Navbar_Background({
           <LinearGradient
             colors={
               isDark
-                ? ["rgba(0,0,0,0.12)", "rgba(0,0,0,0.58)"]
+                ? ["rgba(0,0,0,0.72)", "rgba(0,0,0,0.78)"]
                 : ["rgba(0,0,0,0.04)", "rgba(0,0,0,0.35)"]
             }
             style={StyleSheet.absoluteFill}

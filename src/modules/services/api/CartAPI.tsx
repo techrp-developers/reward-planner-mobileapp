@@ -142,7 +142,7 @@ export const getServiceCartItems = async () => {
         continue;
       }
 
-      console.error('❌ Get Service Cart Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
+      console.warn('❌ Get Service Cart Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
       throw error?.response?.data || error;
     }
   }
@@ -170,7 +170,7 @@ export const getServiceCartItems = async () => {
       console.error('🚨 404 ERROR - Check BASE_API_URL or endpoint path');
       return EMPTY_SERVICE_CART;
     }
-    console.error('❌ Get Service Cart Fallback Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
+    console.warn('❌ Get Service Cart Fallback Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -327,7 +327,7 @@ export const getCheckoutPreview = async (redeem_coins = 0) => {
       };
     }
 
-    console.error("❌ Checkout Preview Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
+    console.warn("❌ Checkout Preview Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };

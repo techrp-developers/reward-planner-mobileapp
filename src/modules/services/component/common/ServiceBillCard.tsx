@@ -221,10 +221,10 @@ function Stat({ label, value }: { label: string; value: string }) {
 export default memo(ServiceBillCard);
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 14, marginTop: 9, borderRadius: 14, borderWidth: 1, padding: 11 },
+  card: { marginHorizontal: 14, marginTop: 9, borderRadius: 14, borderWidth: 1, padding: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 4 },
   headerIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 16, fontWeight: '800', flex: 1 },
+  title: { fontSize: 16, fontWeight: '700', flex: 1 },
   rewards: { borderRadius: 10, borderWidth: 1, padding: 8, marginVertical: 5 },
   rewardsTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rewardsHead: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 11.5 },
   statValue: { fontSize: 13, fontWeight: '700', marginTop: 1 },
   rewardsSub: { fontSize: 12.5, marginTop: 5 },
-  rewardsBenefit: { fontSize: 12.5, fontWeight: '800', marginTop: 5 },
+  rewardsBenefit: { fontSize: 12.5, fontWeight: '700', marginTop: 5 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 6 },
   label: { fontSize: 13, flexShrink: 1 },
   value: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
   totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 11, borderWidth: 1 },
   totalLabel: { fontSize: 14.5, fontWeight: '700', flexShrink: 1 },
   totalAmount: { flexShrink: 1 },
-  totalValue: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  totalValue: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
   updating: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   noticeRow: { flexDirection: 'row', gap: 6, marginTop: 6 },
   noticeText: { flex: 1, color: '#B45309', fontSize: 12.5, lineHeight: 17 },

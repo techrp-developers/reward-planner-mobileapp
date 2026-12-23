@@ -1,11 +1,16 @@
+import { AppState, View } from "react-native";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { useNavigation } from "@react-navigation/native";
+import axios, { AxiosError } from "axios";
+import api from "../modules/common/auth/api/axios";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 
 import { useAuth } from "../modules/common/auth/context/AuthContext";
 import { checkAppVersion } from "../modules/common/versionupdate/checkAppVersion";
 import { AppUpdateModal } from "../modules/common/versionupdate/AppUpdateModal";
+import { DrainModeBanner } from "../modules/common/versionupdate/DrainModeBanner";
 import { RewardModal } from "../modules/common/reward/RewardModal";
 import { shouldOfferPermissionPrompt } from "../modules/common/notifications/pushPermission";
 import { NotificationPermissionPrompt } from "../modules/common/notifications/NotificationPermissionPrompt";
@@ -18,13 +23,13 @@ import SplashScreen from "../modules/common/auth/screens/SplashScreen";
 import { LaunchPresentationProvider, useLaunchPresentation } from "../modules/common/cms/splash/launchPresentation";
 import TermsGateScreen from "../modules/common/auth/screens/TermsGateScreen";
 import LoginScreen from "../modules/common/auth/screens/LoginScreen";
-import BiometricLockScreen from "../modules/common/auth/screens/BiometricLockScreen";
 import OTPScreen from "../modules/common/auth/screens/OTPScreen";
 import type { AuthStackParamList } from "../modules/common/auth/navigation/types";
 import Dashbord from "../modules/dashboard/dashboard/dashbord";
 import { useLanguagePreference } from "../i18n/LanguageContext";
 import { AppLanguageScreen, FirstLanguageScreen } from "../i18n/LanguageScreens";
 import { logFitnessAndroid, readPendingFitnessSetup } from "../modules/step_counter/utils/pendingFitnessSetup";
+import { navigationRef, isAppStackMounted } from "./navigationRef";
 export type { AuthStackParamList };
 
 export type AppStackParamList = {
@@ -44,11 +49,14 @@ export type AppStackParamList = {
   AppLanguage: undefined;
   InssuranceStack: undefined;
   ServiceStack: undefined;
+  HealthStack: undefined;
+  LoanStack: undefined;
+  LabStack: { screen?: string; params?: any } | undefined;
+  CleaningRestorationStack: NavigatorScreenParams<import('../modules/essential/cleaning-restoration/navigation').CleaningRestorationParamList> | undefined;
+  WellnessStack: { screen?: string; params?: any } | undefined;
   RewardStack: { moduleName?: string; resumeSetup?: boolean } | undefined;
   BBPSHomeStack: undefined;
   Search: undefined;
-  GlobalSearchScreen: undefined;
-  TrackOrders: undefined;
   Notification: undefined;
   NotificationSettings: undefined;
   ServiceSearch: undefined;
@@ -59,7 +67,6 @@ export type AppStackParamList = {
   TermsAndConditions: undefined;
   OrderConfirmedScreen: { order_id?: number } | undefined;
   ExploreModule: undefined;
-  AIAssistant: undefined;
   TodoList: undefined;
   Chat: undefined;
   Quiz: undefined;
@@ -188,6 +195,26 @@ function AppNavigator() {
         getComponent={() => require("../modules/services/navigation/ServiceHomeStack").default}
       />
       <AppStack.Screen
+        name="HealthStack"
+        getComponent={() => require("../modules/health/navigation/HealthHomeStack").default}
+      />
+      <AppStack.Screen
+        name="LoanStack"
+        getComponent={() => require("../modules/loan/navigation/LoanStack").default}
+      />
+      <AppStack.Screen
+        name="LabStack"
+        getComponent={() => require("../modules/lab/navigation/LabStack").default}
+      />
+      <AppStack.Screen
+        name="CleaningRestorationStack"
+        getComponent={() => require("../modules/essential/cleaning-restoration/CleaningRestorationStack").default}
+      />
+      <AppStack.Screen
+        name="WellnessStack"
+        getComponent={() => require("../modules/wellness/navigation/WellnessStack").default}
+      />
+      <AppStack.Screen
         name="RewardStack"
         getComponent={() => require("../modules/step_counter/navigation/RewardHomeStack").default}
       />
@@ -228,12 +255,6 @@ function AppNavigator() {
         }
       />
 
-      <AppStack.Screen
-        name="AIAssistant"
-        getComponent={() =>
-          require("../modules/dashboard/aiassist/AIAssistantScreen").default
-        }
-      />
 
       <AppStack.Screen
         name="TodoList"
@@ -284,27 +305,13 @@ function AppNavigator() {
         }
       />
       <AppStack.Screen
-        name="GlobalSearchScreen"
-        getComponent={() =>
-          require("../modules/dashboard/dashboard/GlobalSearchScreen").default
-        }
-      />
-      <AppStack.Screen
-        name="TrackOrders"
-        getComponent={() =>
-          require("../modules/dashboard/globalorder/TrackOrderScreen").default
-        }
+        name="NotificationSettings"
+        getComponent={() => require("../modules/dashboard/notification/NotificationSettings").default}
       />
       <AppStack.Screen
         name="Notification"
         getComponent={() =>
           require("../modules/dashboard/notification/Notification").default
-        }
-      />
-      <AppStack.Screen
-        name="NotificationSettings"
-        getComponent={() =>
-          require("../modules/dashboard/notification/NotificationSettings").default
         }
       />
 
@@ -353,10 +360,18 @@ const MODAL_HIDDEN: VersionModalState = {
 // const BYPASS_LOGIN_SCREEN = true;
 
 export default function RootNavigator() {
+  const navigation = useNavigation();
   const { user, accessToken, isAuthenticated, isInitializing, termsAccepted, firstLoginReward, markFirstLoginRewardShown } = useAuth();
   const { preferenceReady, needsLanguageChoice } = useLanguagePreference();
   const [versionModal, setVersionModal] = useState<VersionModalState>(MODAL_HIDDEN);
-  const [biometricCleared, setBiometricCleared] = useState(false);
+  // App lock screen removed: the gate is always considered cleared.
+  const biometricCleared = true;
+  const [drainMode, setDrainMode] = useState(false);
+  const [drainNoticeDismissed, setDrainNoticeDismissed] = useState(false);
+
+  useEffect(() => {
+    if (!drainMode) setDrainNoticeDismissed(false);
+  }, [drainMode]);
   const restoreAccount = Platform.OS === "android" && isAuthenticated && preferenceReady && !needsLanguageChoice && termsAccepted === true
     ? user?.user_id ?? null : null;
   const [fitnessRestore, setFitnessRestore] = useState<{ account: number; pending: boolean }>();
@@ -385,27 +400,65 @@ export default function RootNavigator() {
   useEffect(() => {
     let mounted = true;
 
+    let checking = false;
+    let checkedVersion = false;
     const checkVersion = async () => {
+      if (checking) return;
+      checking = true;
       const result = await checkAppVersion();
+      checking = false;
 
       if (!mounted || !result.success) return;
+      setDrainMode(result.drainMode);
 
-      if (result.maintenance || result.updateAvailable) {
+      const showUpdate = !checkedVersion && result.updateAvailable;
+      checkedVersion = true;
+      if (result.maintenance || showUpdate) {
         setVersionModal({
           visible: true,
           maintenance: result.maintenance,
           forceUpdate: result.forceUpdate,
           updateUrl: result.updateUrl,
         });
+      } else {
+        setVersionModal(previous => previous.maintenance
+          ? { ...result, visible: result.updateAvailable }
+          : previous);
       }
     };
 
+    // Only an explicit maintenance response locks browsing. Drain-mode 503s
+    // reject new transactions without locking the rest of the app.
+    const onApiError = (error: AxiosError<{ maintenance?: boolean; drain_mode?: boolean }>) => {
+      if (mounted && error.response?.status === 503 && error.response.data?.drain_mode === true) {
+        setDrainMode(true);
+      }
+      if (mounted && error.response?.status === 503 && error.response.data?.maintenance === true) {
+        setVersionModal({ ...MODAL_HIDDEN, visible: true, maintenance: true });
+      }
+      return Promise.reject(error);
+    };
+    const apiInterceptor = api.interceptors.response.use(undefined, onApiError);
+    const legacyInterceptor = axios.interceptors.response.use(undefined, onApiError);
+    const unsubscribeNavigation = navigation.addListener("state", () => void checkVersion());
+
     checkVersion();
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") void checkVersion();
+    }, 15000);
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") void checkVersion();
+    });
 
     return () => {
+      clearInterval(timer);
+      subscription.remove();
+      unsubscribeNavigation();
+      api.interceptors.response.eject(apiInterceptor);
+      axios.interceptors.response.eject(legacyInterceptor);
       mounted = false;
     };
-  }, []);
+  }, [navigation]);
 
   // Show Splash while: (a) session is hydrating, OR (b) authenticated but
   // terms status API call hasn't resolved yet (termsAccepted is still null).
@@ -503,24 +556,33 @@ export default function RootNavigator() {
 
   return (
     <>
-      <LaunchPresentationProvider value={launch}>{navigator}</LaunchPresentationProvider>
-      <BiometricLockScreen
-        // The biometric gate protects an existing authenticated session. Showing
-        // it over the logged-out auth stack can leave users on its dark modal
-        // while the native biometric availability check is still pending.
-        visible={!showLaunch && isAuthenticated && !biometricCleared}
-        onSuccess={() => setBiometricCleared(true)}
-        onUseFallback={() => setBiometricCleared(true)}
-      />
+      <View style={{ flex: 1 }}>
+        {drainMode && !drainNoticeDismissed && !versionModal.visible && !showLaunch && (
+          <DrainModeBanner onClose={() => setDrainNoticeDismissed(true)} />
+        )}
+        <LaunchPresentationProvider value={launch}>{navigator}</LaunchPresentationProvider>
+      </View>
       <AppUpdateModal
         visible={versionModal.visible}
         forceUpdate={versionModal.forceUpdate}
         maintenance={versionModal.maintenance}
         updateUrl={versionModal.updateUrl}
-        onLater={() => setVersionModal(MODAL_HIDDEN)}
+        onLater={async () => {
+          if (versionModal.maintenance) {
+            const result = await checkAppVersion();
+            if (result.success) {
+              setDrainMode(result.drainMode);
+              setVersionModal({ ...result, visible: result.maintenance || result.updateAvailable });
+            }
+          } else if (!versionModal.forceUpdate) {
+            setVersionModal(MODAL_HIDDEN);
+            // "Maybe later" while signed in lands on the main dashboard.
+            if (canEnterApp && isAppStackMounted()) navigationRef.navigate("App", { screen: "Dashboard" });
+          }
+        }}
       />
       <RewardModal
-        visible={showRewardModal}
+        visible={!versionModal.visible && showRewardModal}
         points={firstLoginReward ?? 0}
         onClose={markFirstLoginRewardShown}
       />

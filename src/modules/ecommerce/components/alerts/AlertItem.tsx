@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { AlertConfig, AlertType } from "./AlertTypes";
+import { useAppTheme } from "../../../../theme/ThemeContext";
 
 interface AlertItemProps {
   alert: AlertConfig;
@@ -54,9 +55,17 @@ const getAlertStyles = (type: AlertType) => {
 };
 
 export function AlertItem({ alert, onDismiss }: AlertItemProps) {
+  const { theme } = useAppTheme();
   const slideAnim = useRef(new Animated.Value(1000)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
-  const alertStyles = getAlertStyles(alert.type);
+  const alertStyles = {
+    ...getAlertStyles(alert.type),
+    bgColor: theme.card,
+    borderColor: theme.border,
+    titleColor: theme.text,
+    messageColor: theme.secondaryText,
+    iconColor: theme.text,
+  };
 
   useEffect(() => {
     // Animate in
@@ -97,20 +106,20 @@ export function AlertItem({ alert, onDismiss }: AlertItemProps) {
   };
 
   return (
-    <Animated.View style={[styles.alertContainer, customStyle]}>
+    <Animated.View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.alertContainer, customStyle]}>
       <View
         style={[
           styles.alert,
           {
             backgroundColor: alertStyles.bgColor,
-            borderLeftColor: alertStyles.borderColor,
+            borderColor: alertStyles.borderColor,
           },
         ]}
       >
         {/* Icon */}
         <MaterialCommunityIcons
           name={alertStyles.icon}
-          size={24}
+          size={21}
           color={alertStyles.iconColor}
           style={styles.icon}
         />
@@ -145,6 +154,8 @@ export function AlertItem({ alert, onDismiss }: AlertItemProps) {
         {/* Close Button */}
         <TouchableOpacity
           onPress={handleDismiss}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss alert"
           style={styles.closeBtn}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
@@ -167,8 +178,8 @@ const styles = StyleSheet.create({
 
   alert: {
     flexDirection: "row",
-    borderRadius: 12,
-    borderLeftWidth: 4,
+    borderRadius: 16,
+    borderWidth: 1,
     padding: 14,
     paddingRight: 12,
     shadowColor: "#000",
@@ -196,7 +207,7 @@ const styles = StyleSheet.create({
   message: {
     fontSize: 13,
     lineHeight: 18,
-    marginBottom: 8,
+    fontWeight: "500",
   },
 
   actionBtn: {

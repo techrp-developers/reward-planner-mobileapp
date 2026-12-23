@@ -14,9 +14,8 @@ describe('Explore tile colours', () => {
       const theme = themeOf(name);
       expect(homeTilePastel(theme)).toBe(theme.headerGradient[0]);
     }
-    // e.g. Insurance pages are purple, so the tile is too (not a separate Home colour).
-    expect(homeTilePastel(themeOf('Insurance'))).toBe('#E4D9FF');
-    expect(homeTilePastel(themeOf('Government Documents'))).toBe('#FFE4C9');
+    expect(homeTilePastel(themeOf('Insurance'))).toBe('#F3F4F6');
+    expect(homeTilePastel(themeOf('Government Documents'))).toBe('#F3F4F6');
   });
 
   it('a backend category colour flows to both the page and the tile', () => {

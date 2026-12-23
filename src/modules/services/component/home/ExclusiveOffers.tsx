@@ -26,22 +26,13 @@ const GRID_GAP = 10;
 /** About two cards on screen, the next one peeking in (Figma). */
 const CARDS_VISIBLE = 2.1;
 
-/** Figma pastel pairs (blush, peach, sky, lilac, mint), cycled when the manager set no colour. */
-const OFFER_GRADIENTS: Array<[string, string]> = [
-  ['#FFEEF3', '#FFDCE7'],
-  ['#FFF3E3', '#FFE3C9'],
-  ['#EAF3FF', '#D8E8FF'],
-  ['#F3EEFF', '#E4D9FF'],
-  ['#E9F8F0', '#D3F1E1'],
-];
-const OFFER_DARK = ['#3A2630', '#3D3024', '#1F2E40', '#2E2840', '#22362A'];
 
 const CardSeparator = () => <View style={styles.cardGap} />;
 
 type DynamicProps = { section: SectionOf<'service_carousel'> };
 
 /** Compact pastel offer card: title, short line, price, illustration, CTA. */
-const ExclusiveOfferCard = memo(function ExclusiveOfferCard({ item, index, width, onOpen }: {
+const ExclusiveOfferCard = memo(function ExclusiveOfferCard({ item, width, onOpen }: {
   item: HomeCardItem;
   index: number;
   width: number;
@@ -51,14 +42,13 @@ const ExclusiveOfferCard = memo(function ExclusiveOfferCard({ item, index, width
   const accent = useHomeAccent();
   const price = item.pricing ? getServicePriceDisplay(item.pricing) : null;
   const managerGradient = !isDark && item.background ? [item.background.from, item.background.to] : null;
-  const flat = isDark ? OFFER_DARK[index % OFFER_DARK.length] : item.background_color;
-  const gradient = managerGradient ?? (flat ? null : OFFER_GRADIENTS[index % OFFER_GRADIENTS.length]);
+  const flat = isDark ? colors.surface : item.background_color;
+  const gradient = managerGradient ?? (flat ? null : [colors.surfaceAlt, colors.iconBg]);
   const lightCopy = isDark || prefersLightText(managerGradient ? item.background : item.background_color, HOME_COLORS.text);
   const titleColor = lightCopy ? '#F9FAFB' : HOME_COLORS.text;
   const mutedColor = lightCopy ? colors.muted : '#475467';
   const isEnquiry = price ? price.kind === 'enquiry' : item.cta_label === 'Enquire Now';
   const ctaLabel = item.cta_label || (isEnquiry ? 'Enquire Now' : 'Book Now');
-  const ctaColor = lightCopy ? '#F9FAFB' : accent;
 
   const body = (
     <>
@@ -67,6 +57,7 @@ const ExclusiveOfferCard = memo(function ExclusiveOfferCard({ item, index, width
           <Text style={styles.badgeText}>{price.discountLabel}</Text>
         </View>
       ) : null}
+      {item.image_url ? <CachedImage uri={item.image_url} style={styles.art} resizeMode="contain" /> : null}
       <Text style={[styles.title, { color: titleColor }]} numberOfLines={2}>{item.title}</Text>
       {item.subtitle ? (
         <Text style={[styles.subtitle, { color: mutedColor }]} numberOfLines={2}>{item.subtitle}</Text>
@@ -83,9 +74,10 @@ const ExclusiveOfferCard = memo(function ExclusiveOfferCard({ item, index, width
             <Text style={[styles.enquiry, { color: titleColor }]}>Price on enquiry</Text>
           ) : null}
         </View>
-        <CachedImage uri={item.image_url} style={styles.art} resizeMode="contain" />
       </View>
-      <Text style={[styles.cta, { color: ctaColor }]} numberOfLines={1}>{`${ctaLabel} ›`}</Text>
+      <View style={[styles.action, { backgroundColor: accent }]}>
+        <Text style={styles.cta} numberOfLines={2}>{ctaLabel}</Text>
+      </View>
     </>
   );
 
@@ -197,14 +189,15 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     marginBottom: 6,
   },
-  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
-  title: { fontSize: 15, lineHeight: 19, fontWeight: '700' },
+  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  title: { fontSize: 14, lineHeight: 19, fontWeight: '700' },
   subtitle: { fontSize: 12, lineHeight: 16, marginTop: 3 },
   bottomRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 'auto', paddingTop: 8, gap: 6 },
   priceCol: { flex: 1 },
   regular: { fontSize: 12, textDecorationLine: 'line-through' },
-  payable: { fontSize: 16.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  payable: { fontSize: 16.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
   enquiry: { fontSize: 13, fontWeight: '700' },
-  art: { width: 56, height: 56 },
-  cta: { marginTop: 8, fontSize: 13, fontWeight: '700' },
+  art: { width: '100%', height: 84, marginBottom: 10 },
+  action: { marginTop: 10, minHeight: 36, padding: 6, borderRadius: 22, justifyContent: 'center' },
+  cta: { color: '#FFFFFF', textAlign: 'center', fontSize: 13, fontWeight: '700' },
 });

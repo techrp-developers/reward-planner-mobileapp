@@ -17,8 +17,9 @@ function LanguageScreen({ firstRun, onBack }: { firstRun: boolean; onBack?: () =
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const selected = firstRun ? choice : active;
-  const accent = isDark ? theme.primary : '#6D28D9';
+  const accent = firstRun ? (isDark ? theme.primary : '#6D28D9') : (isDark ? '#FFFFFF' : '#292929');
   const iconBackground = isDark ? '#35225C' : '#F3E8FF';
+  const background = firstRun ? theme.background : (isDark ? '#141414' : '#F5F5F5');
 
   async function commit(language: AppLanguage) {
     if (saving) return;
@@ -34,13 +35,18 @@ function LanguageScreen({ firstRun, onBack }: { firstRun: boolean; onBack?: () =
   }
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.screen, { backgroundColor: background }]}>
       {onBack && (
-        <Pressable accessibilityRole="button" accessibilityLabel={t('common:back')} onPress={onBack} style={styles.back}>
-          <Icon name="arrow-left" size={24} color={theme.text} />
-        </Pressable>
+        <View style={[styles.header, { backgroundColor: isDark ? '#202020' : '#F1F1F1' }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('common:back')} onPress={onBack} style={styles.headerButton}>
+            <Icon name="chevron-left" size={28} color={accent} />
+          </Pressable>
+          <Text accessibilityRole="header" style={[styles.headerTitle, { color: accent }]}>{t('language:title')}</Text>
+          <View style={styles.headerButton} />
+        </View>
       )}
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, !firstRun && styles.settingsContent]} keyboardShouldPersistTaps="handled">
+        {firstRun && <>
         <View style={[styles.icon, { backgroundColor: iconBackground }]}>
           <Icon name="translate" size={28} color={accent} />
         </View>
@@ -48,7 +54,8 @@ function LanguageScreen({ firstRun, onBack }: { firstRun: boolean; onBack?: () =
           {t(firstRun ? 'language:welcome' : 'language:title')}
         </Text>
         {firstRun && <Text style={[styles.subheading, { color: theme.text }]}>{t('language:choose')}</Text>}
-        <Text style={[styles.description, { color: theme.secondaryText }]}>{t(firstRun ? 'language:intro' : 'language:description')}</Text>
+        </>}
+        <Text style={[styles.description, !firstRun && styles.settingsDescription, { color: firstRun ? theme.secondaryText : (isDark ? '#B0B0B0' : '#707070') }]}>{t(firstRun ? 'language:intro' : 'language:description')}</Text>
         <View accessibilityRole="radiogroup" style={styles.choices}>
           {SUPPORTED_LANGUAGES.map(language => {
             const { nativeName, englishName } = LANGUAGES[language];
@@ -66,14 +73,14 @@ function LanguageScreen({ firstRun, onBack }: { firstRun: boolean; onBack?: () =
                   if (firstRun) setChoice(language);
                   else if (!checked) return commit(language);
                 }}
-                style={[styles.card, {
-                  borderColor: checked ? accent : theme.border,
-                  backgroundColor: checked ? (isDark ? '#281C40' : '#FAF5FF') : theme.card,
+                style={[styles.card, !firstRun && styles.settingsCard, {
+                  borderColor: checked ? accent : firstRun ? theme.border : (isDark ? '#444444' : '#DEDEDE'),
+                  backgroundColor: firstRun ? (checked ? (isDark ? '#281C40' : '#FAF5FF') : theme.card) : (isDark ? '#242424' : '#FFFFFF'),
                 }]}
               >
                 <View style={styles.cardText}>
-                  <Text style={[styles.nativeName, { color: theme.text }]}>{nativeName}</Text>
-                  {englishName !== nativeName && <Text style={{ color: theme.secondaryText }}>{englishName}</Text>}
+                  <Text style={[styles.nativeName, !firstRun && styles.settingsNativeName, { color: firstRun ? theme.text : accent }]}>{nativeName}</Text>
+                  {englishName !== nativeName && <Text style={[!firstRun && styles.settingsEnglishName, { color: theme.secondaryText }]}>{englishName}</Text>}
                 </View>
                 <Icon name={checked ? 'check-circle' : 'checkbox-blank-circle-outline'} size={24} color={checked ? accent : theme.secondaryText} />
               </Pressable>
@@ -109,7 +116,14 @@ export function AppLanguageScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  back: { marginHorizontal: 12, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  header: { minHeight: 58, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center' },
+  headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700' },
+  settingsContent: { paddingHorizontal: 16, paddingTop: 20 },
+  settingsDescription: { fontSize: 13, lineHeight: 20, fontWeight: '500' },
+  settingsCard: { minHeight: 76, padding: 18, borderRadius: 16 },
+  settingsNativeName: { fontSize: 15, fontWeight: '700' },
+  settingsEnglishName: { fontSize: 13, marginTop: 4 },
   content: { paddingHorizontal: 24, paddingVertical: 24, gap: 8 },
   icon: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   heading: { fontSize: 28, fontWeight: '800' },

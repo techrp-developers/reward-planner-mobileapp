@@ -140,7 +140,7 @@ const dynamicStyles = StyleSheet.create({
   // No tinted wrapper behind the artwork (Figma): the image itself fills the rounded frame.
   banner: { width: '100%', borderRadius: 18, overflow: 'hidden', backgroundColor: 'transparent' },
   copy: { position: 'absolute', left: 16, top: 14, bottom: 14, width: '58%', justifyContent: 'center' },
-  copyTitle: { fontSize: 19, fontWeight: '800', color: '#1E1B4B' },
+  copyTitle: { fontSize: 19, fontWeight: '700', color: '#1E1B4B' },
   copySubtitle: { fontSize: 12.5, color: '#374151', marginTop: 4 },
   copyCta: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
   copyCtaText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
@@ -229,7 +229,7 @@ function LegacyBannerSliderManual() {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="small" color="#7045DB" />
+        <ActivityIndicator size="small" color="#6026B5" />
       </View>
     );
   }

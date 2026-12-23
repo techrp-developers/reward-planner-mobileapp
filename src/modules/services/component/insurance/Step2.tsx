@@ -77,7 +77,7 @@ const AgeInputDropdown: React.FC<{
           styles.ageCard,
           { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border, shadowColor: servicesTheme.colors.shadow },
           isOpen && styles.ageCardFocused,
-          isOpen && { backgroundColor: servicesTheme.isDark ? "#18112A" : "#F9F8FF", borderColor: servicesTheme.colors.primary },
+          isOpen && { backgroundColor: servicesTheme.isDark ? "#2B1E40" : "#F9F8FF", borderColor: servicesTheme.colors.primary },
         ]}
       >
         <View style={styles.memberLeft}>
@@ -131,7 +131,7 @@ const AgeInputDropdown: React.FC<{
                   styles.ageListItem,
                   { borderBottomColor: servicesTheme.colors.divider },
                   selectedAge === item && styles.ageListItemSelected,
-                  selectedAge === item && { backgroundColor: servicesTheme.isDark ? "#18112A" : "#F9F8FF" },
+                  selectedAge === item && { backgroundColor: servicesTheme.isDark ? "#2B1E40" : "#F9F8FF" },
                 ]}
                 onPress={() => {
                   onAgeSelect(item);
@@ -148,7 +148,7 @@ const AgeInputDropdown: React.FC<{
                   {item} years
                 </Text>
                 {selectedAge === item && (
-                  <MaterialIcons name="check" size={18} color="#8665FF" />
+                  <MaterialIcons name="check" size={18} color="#6026B5" />
                 )}
               </TouchableOpacity>
             ))}
@@ -197,7 +197,7 @@ export default function Step2({ data, setData, onNext, onBack }: Props) {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
       <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F7F3FF", "#EFE7FF", "#EDE9FE"]}
+        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.backgroundGradient}
@@ -236,7 +236,7 @@ export default function Step2({ data, setData, onNext, onBack }: Props) {
       <View style={[styles.footer, { backgroundColor: servicesTheme.isDark ? "rgba(17,17,19,0.96)" : "rgba(255,255,255,0.95)", borderTopColor: servicesTheme.colors.divider }]}>
         <View style={styles.buttonRow}>
           <TouchableOpacity style={[styles.backBtn, { borderColor: servicesTheme.colors.border, backgroundColor: servicesTheme.colors.surface }]} onPress={onBack}>
-            <MaterialIcons name="arrow-back" size={20} color="#8665FF" />
+            <MaterialIcons name="arrow-back" size={20} color="#6026B5" />
           </TouchableOpacity>
           <View style={styles.buttonWrapper}>
             <GradientButton
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFF",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#EBEBF5",
+    borderColor: "#F2EBFF",
     marginTop: 8,
     maxHeight: 300,
     shadowColor: "#000",
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   },
   ageListItemSelected: { backgroundColor: "#F9F8FF" },
   ageListItemText: { fontSize: 15, fontWeight: "500", color: "#1A1A2E", flex: 1 },
-  ageListItemTextSelected: { fontWeight: "700", color: "#8665FF" },
+  ageListItemTextSelected: { fontWeight: "700", color: "#6026B5" },
 
   footer: {
     position: "absolute",
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#EBEBf5",
+    borderColor: "#F2EBFF",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#EBEBF5",
+    borderColor: "#F2EBFF",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   ageCardFocused: {
-    borderColor: "#8665FF",
+    borderColor: "#6026B5",
     backgroundColor: "#F9F8FF",
     borderWidth: 1.5,
     shadowOpacity: 0.06,
@@ -378,14 +378,14 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#EBEBF5",
+    borderColor: "#F2EBFF",
     paddingHorizontal: 12,
     width: 128,
     height: 44,
     justifyContent: "center",
     gap: 4,
   },
-  ageInputActive: { borderColor: "#8665FF", backgroundColor: "#F9F8FF" },
+  ageInputActive: { borderColor: "#6026B5", backgroundColor: "#F9F8FF" },
   ageInput: {
     fontSize: 15,
     fontWeight: "600",

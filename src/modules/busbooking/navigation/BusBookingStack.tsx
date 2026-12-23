@@ -15,7 +15,8 @@ import BusOrderDetailScreen from "../components/screens/BusOrderDetailScreen";
 import type { BusListingFacets } from "../utils/busListingFilters";
 
 export type BusBookingStackParamList = {
-  DineOutModule: { moduleName?: string } | undefined;
+  Profile: { context: "bus" };
+  DineOutModule: { moduleName?: string; searchRequest?: number } | undefined;
   BookingHomeScreen: undefined;
   BusListingScreen: {
   buses: any[];
@@ -132,6 +133,11 @@ export default function BusBookingStack() {
       />
       <Stack.Screen name="BusSummaryScreen" component={BusSummaryScreen} />
       <Stack.Screen name="PaymentScreen" component={PaymentScreen} />
+      <Stack.Screen
+        name="Profile"
+        initialParams={{ context: "bus" }}
+        getComponent={() => require("../../ecommerce/profile/ProfileScreen").default}
+      />
       <Stack.Screen name="BusOrdersScreen" component={BusOrdersScreen} />
       <Stack.Screen
         name="BusOrderDetailScreen"

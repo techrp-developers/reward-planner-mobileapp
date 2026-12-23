@@ -8,6 +8,7 @@ import {
   type ServiceKind,
 } from '../assets/cleaningRestorationAssets';
 import type { CatalogueItem, CategoryPricing } from '../api/cleaningRestorationAPI';
+<<<<<<< HEAD
 import { lightPalette, radii } from '../theme/cleaningRestorationTokens';
 import { iconNameFor } from './CleaningRestorationArtwork';
 import ServiceArtwork from './ServiceArtwork';
@@ -21,6 +22,13 @@ const ARROW_SIZE = 26;
 // A bold 13.5 pt character is about this wide; used to decide whether the struck price fits.
 const PRICE_CHAR_WIDTH = 7.9;
 
+=======
+import { createCareStyles, lightPalette, radii } from '../theme/cleaningRestorationTokens';
+import { iconNameFor } from './CleaningRestorationArtwork';
+import ServiceArtwork from './ServiceArtwork';
+import { compactPriceText, formatRupees, isPriceOnEnquiry } from '../utils/cleaningRestorationPricing';
+
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 /** The struck-through standard price, only for a single fixed option (never for a "From" teaser). */
 function standardPriceOf(pricing?: CategoryPricing | null) {
   if (!pricing || pricing.isStartingFrom || (pricing.optionCount ?? 1) > 1) return undefined;
@@ -30,6 +38,7 @@ function standardPriceOf(pricing?: CategoryPricing | null) {
 }
 
 
+<<<<<<< HEAD
 /**
  * A category tile on the category's pastel. Text and artwork have separate
  * boxes. With published prices, a frosted pill at the bottom carries the
@@ -37,6 +46,8 @@ function standardPriceOf(pricing?: CategoryPricing | null) {
  * `columnWidth` is a half-row card's width; a full-row card keeps the same
  * artwork size so a lone last card does not get an oversized product.
  */
+=======
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 function ServiceCategoryCard({
   item,
   serviceKind,
@@ -56,17 +67,26 @@ function ServiceCategoryCard({
 }) {
   const key = categoryArtworkKey(item, serviceKind);
   const art = key ? CATEGORY_ART[key] : undefined;
+<<<<<<< HEAD
   const { artWidth, titleSize } = fitTitle(item.name, width, columnWidth, art?.width ?? 0.4);
+=======
+  const { styles } = useStyles();
+  const artHeight = Math.min(104, Math.round(columnWidth * 0.56));
+  const artWidth = Math.round(columnWidth * 0.78);
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   // The server's text is already formatted; a narrow card shows its first part.
   const fullPrice = item.pricing?.displayText?.trim();
   const price = compactPriceText(fullPrice);
   const onEnquiry = isPriceOnEnquiry(price);
   const priced = !!price;
   const standard = onEnquiry ? undefined : standardPriceOf(item.pricing);
+<<<<<<< HEAD
   const pillChars = Math.floor((width - CARD_PAD * 2 - ARROW_SIZE - 22) / PRICE_CHAR_WIDTH);
   const showStandard = !!standard && !!price && price.length + standard.length + 1 <= pillChars;
   const artArea = priced ? height - CARD_PAD * 2 - PILL_HEIGHT - PILL_GAP : height;
   const artHeight = Math.round(priced ? artArea * Math.min(1, (art?.height ?? 0.7) + 0.14) : height * (art?.height ?? 0.7));
+=======
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   const accessibilityLabel = [
     item.name,
     fullPrice,
@@ -85,6 +105,7 @@ function ServiceCategoryCard({
       style={styles.art}
     />
   );
+<<<<<<< HEAD
   const title = (
     <Text
       numberOfLines={3}
@@ -96,6 +117,8 @@ function ServiceCategoryCard({
     </Text>
   );
 
+=======
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   return (
     <Pressable
       accessibilityRole="button"
@@ -105,12 +128,17 @@ function ServiceCategoryCard({
       onPress={() => onPress(item)}
       style={({ pressed }) => [
         styles.card,
+<<<<<<< HEAD
         priced ? styles.cardPriced : styles.cardPlain,
         { width, minHeight: height, backgroundColor: art?.background ?? NEUTRAL_ART_BACKGROUND },
+=======
+        { width, minHeight: height },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
         unavailable && styles.unavailable,
         pressed && styles.pressed,
       ]}
     >
+<<<<<<< HEAD
       {priced ? (
         <>
           <View style={[styles.top, { minHeight: artArea }]}>
@@ -146,10 +174,34 @@ function ServiceCategoryCard({
           {artwork}
         </>
       )}
+=======
+      <View style={[styles.media, { backgroundColor: art?.background ?? NEUTRAL_ART_BACKGROUND }]}>
+        {artwork}
+      </View>
+      <View style={styles.details}>
+        <View style={styles.copy}>
+          <Text style={styles.title}>{item.name}</Text>
+          {unavailable ? (
+            <Text style={styles.muted}>Unavailable</Text>
+          ) : priced ? (
+            <View style={styles.priceRow}>
+              <Text style={onEnquiry ? styles.muted : styles.price}>{price}</Text>
+              {!!standard && <Text style={styles.standard}>{standard}</Text>}
+            </View>
+          ) : null}
+        </View>
+        {!unavailable && (
+          <View style={styles.arrow}>
+            <MaterialCommunityIcons name="chevron-right" size={18} color={lightPalette.ink} />
+          </View>
+        )}
+      </View>
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
     </Pressable>
   );
 }
 
+<<<<<<< HEAD
 const styles = StyleSheet.create({
   card: { borderRadius: radii.category, overflow: 'hidden' },
   cardPlain: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 8 },
@@ -190,5 +242,22 @@ const styles = StyleSheet.create({
   unavailableText: { marginTop: 8, color: '#4B5563', fontSize: 11.5, fontWeight: '700' },
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.94 },
 });
+=======
+const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
+  card: { flex: 1, borderRadius: radii.category, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, overflow: 'hidden' },
+  media: { alignItems: 'center', justifyContent: 'center', paddingVertical: 7 },
+  art: { alignSelf: 'center' },
+  details: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 10, gap: 4 },
+  copy: { flex: 1, gap: 4 },
+  title: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: CARE.text },
+  priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 5 },
+  price: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: CARE.text },
+  standard: { fontSize: 12, color: CARE.muted, textDecorationLine: 'line-through' },
+  muted: { fontSize: 13, lineHeight: 18, color: CARE.muted },
+  arrow: { width: 24, height: 24, borderRadius: 12, backgroundColor: CARE.accent, alignItems: 'center', justifyContent: 'center' },
+  unavailable: { opacity: 0.55 },
+  pressed: { opacity: 0.82 },
+}));
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 
 export default React.memo(ServiceCategoryCard);

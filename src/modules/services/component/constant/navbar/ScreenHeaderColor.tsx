@@ -1,13 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import React, { useRef } from 'react';
 import { I18nManager, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useServicesTheme } from '../../../utils/useServicesTheme';
 import { navigateBackSafely } from '../../../../common/order/returnToModuleHome';
-import { SERVICE_SPACE, SERVICE_TOUCH, useCategoryTheme } from '../../../theme/serviceTheme';
+import { SERVICE_SPACE, SERVICE_TOUCH } from '../../../theme/serviceTheme';
 
 interface Props {
   title: string;
@@ -20,11 +19,6 @@ interface Props {
   blockedPreviousRouteNames?: string[];
 }
 
-/**
- * Compact Service Module header (~48 dp plus the status bar) on the current
- * category's soft gradient. Anything passed as children (search, steps…) sits
- * on the same gradient.
- */
 const ScreenHeader: React.FC<Props> = ({
   title,
   onBackPress,
@@ -36,7 +30,6 @@ const ScreenHeader: React.FC<Props> = ({
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
   const { colors, isDark } = useServicesTheme();
-  const theme = useCategoryTheme();
   const { top } = useSafeAreaInsets();
   const isNavigatingBack = useRef(false);
 
@@ -56,12 +49,7 @@ const ScreenHeader: React.FC<Props> = ({
   };
 
   return (
-    <LinearGradient
-      colors={theme.headerGradient}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={[styles.headerContainer, { paddingTop: Math.max(top, 8) }]}
-    >
+    <View style={[styles.headerContainer, { backgroundColor: colors.surface, paddingTop: Math.max(top, 8) }]}>
       <View style={styles.headerContent}>
         <TouchableOpacity
           onPress={handleBack}
@@ -90,7 +78,7 @@ const ScreenHeader: React.FC<Props> = ({
       </View>
 
       {children}
-    </LinearGradient>
+    </View>
   );
 };
 
@@ -123,7 +111,7 @@ const styles = StyleSheet.create({
   headerTitleText: {
     flex: 1,
     minWidth: 0,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.1,
     textAlign: 'auto',

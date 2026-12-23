@@ -982,14 +982,14 @@ const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps =
               activeOpacity={0.82}
               onPress={() => choosePickerType('document')}
             >
-              <View style={[styles.pickerOptionIcon, { backgroundColor: '#E0F2FE' }]}>
-                <Ionicons name="document-text-outline" size={24} color="#0284C7" />
+              <View style={[styles.pickerOptionIcon, { backgroundColor: servicesTheme.colors.iconBg }]}>
+                <Ionicons name="document-text-outline" size={24} color={servicesTheme.colors.primaryDark} />
               </View>
               <View style={styles.pickerOptionCopy}>
                 <Text style={[styles.pickerOptionTitle, { color: servicesTheme.colors.textStrong }]}>Browse documents</Text>
                 <Text style={[styles.pickerOptionText, { color: servicesTheme.colors.muted }]}>PDF, Word, Excel, PowerPoint, CSV or text</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#38BDF8" />
+              <Ionicons name="chevron-forward" size={20} color={servicesTheme.colors.primary} />
             </TouchableOpacity>
 
             <View style={[styles.pickerSecurity, { backgroundColor: servicesTheme.colors.primarySoft }]}>
@@ -1054,8 +1054,8 @@ const styles = StyleSheet.create({
   },
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
   progressLabel: { fontSize: 13.5, color: '#374151', fontWeight: '700' },
-  progressPct: { fontSize: 13.5, color: '#7C3AED', fontWeight: '800' },
-  progressTrack: { height: 8, backgroundColor: '#F1EFFF', borderRadius: 99, overflow: 'hidden' },
+  progressPct: { fontSize: 13.5, color: '#111111', fontWeight: '700' },
+  progressTrack: { height: 8, backgroundColor: '#E5E7EB', borderRadius: 99, overflow: 'hidden' },
   progressFillWrap: { height: 8 },
   progressFill: { flex: 1, borderRadius: 99 },
 
@@ -1064,7 +1064,7 @@ const styles = StyleSheet.create({
 
   // Section
   sectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  sectionDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#7C3AED', marginRight: 8 },
+  sectionDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#111111', marginRight: 8 },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: '#374151', letterSpacing: 0.4, textTransform: 'uppercase' },
 
   // Card
@@ -1085,7 +1085,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 10,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#F3F4F6',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -1100,18 +1100,18 @@ const styles = StyleSheet.create({
   docName: { fontSize: 14, fontWeight: '700', color: '#111827', flexShrink: 1 },
 
   mandatoryBadge: {
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#F3F4F6',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
-  mandatoryText: { fontSize: 10, fontWeight: '700', color: '#7C3AED' },
+  mandatoryText: { fontSize: 10, fontWeight: '700', color: '#111111' },
 
   expiryHint: { fontSize: 11, color: '#F59E0B', fontWeight: '500', marginBottom: 2 },
   docNumberText: { fontSize: 11, color: '#6B7280', marginBottom: 2 },
   hintText: { fontSize: 12, color: '#9CA3AF' },
   uploadedLabel: { fontSize: 12, color: '#16A34A', fontWeight: '600' },
-  selectedLabel: { fontSize: 12, color: '#7C3AED', fontWeight: '600' },
+  selectedLabel: { fontSize: 12, color: '#111111', fontWeight: '600' },
   errorLabel: { fontSize: 12, color: '#DC2626', fontWeight: '500' },
 
   cardRight: { alignItems: 'center', justifyContent: 'center' },
@@ -1120,13 +1120,13 @@ const styles = StyleSheet.create({
   uploadBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#F3F4F6',
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 8,
     gap: 4,
   },
-  uploadBtnText: { fontSize: 12, fontWeight: '700', color: '#7C3AED' },
+  uploadBtnText: { fontSize: 12, fontWeight: '700', color: '#111111' },
 
   pickerOverlay: {
     flex: 1,
@@ -1147,15 +1147,15 @@ const styles = StyleSheet.create({
   },
   pickerHandle: { width: 42, height: 5, borderRadius: 99, backgroundColor: '#D1D5DB', alignSelf: 'center', marginBottom: 18 },
   pickerHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
-  pickerHeaderIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3E8FF' },
+  pickerHeaderIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3F4F6' },
   pickerHeaderCopy: { flex: 1, marginLeft: 12 },
-  pickerTitle: { fontSize: 18, fontWeight: '800' },
+  pickerTitle: { fontSize: 18, fontWeight: '700' },
   pickerSubtitle: { fontSize: 12, marginTop: 4 },
   pickerClose: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(148,163,184,0.12)' },
   pickerOption: { minHeight: 78, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 17, padding: 13, marginBottom: 11 },
   pickerOptionIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   pickerOptionCopy: { flex: 1, marginHorizontal: 12 },
-  pickerOptionTitle: { fontSize: 14, fontWeight: '800' },
+  pickerOptionTitle: { fontSize: 14, fontWeight: '700' },
   pickerOptionText: { fontSize: 11, lineHeight: 17, marginTop: 4 },
   pickerSecurity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 12, padding: 11, marginTop: 3 },
   pickerSecurityText: { fontSize: 11, fontWeight: '600' },
@@ -1171,12 +1171,12 @@ const styles = StyleSheet.create({
   footerHint: { fontSize: 12, color: '#EF4444', fontWeight: '500', textAlign: 'center', marginBottom: 8 },
   submitBtn: {
     flexDirection: 'row',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#111111',
     borderRadius: 14,
     height: 52,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#7C3AED',
+    shadowColor: '#111111',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.3,
     shadowRadius: 14,
@@ -1189,7 +1189,7 @@ const styles = StyleSheet.create({
   centeredWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
   loadingText: { marginTop: 12, fontSize: 14, color: '#6B7280' },
   errorText: { fontSize: 14, color: '#B91C1C', textAlign: 'center', marginTop: 12, marginBottom: 16, lineHeight: 20 },
-  retryBtn: { backgroundColor: '#7C3AED', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
+  retryBtn: { backgroundColor: '#111111', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
   retryBtnText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
 });
 

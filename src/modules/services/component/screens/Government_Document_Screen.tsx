@@ -23,7 +23,6 @@ import type { CategoryServiceItem } from '../../services/categoryServices';
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
 import HeaderCartButton from '../common/HeaderCartButton';
 import ServiceSearchBar from '../common/ServiceSearchBar';
-import CachedImage from '../../../common/components/CachedImage';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import { formatInr } from '../../utils/formatInr';
 import { normalizeText } from '../../utils/serviceDetailsContent';
@@ -96,34 +95,6 @@ function GovernmentDocumentSkeleton() {
           </View>
         </View>
       ))}
-    </View>
-  );
-}
-
-/** Category identity on the header gradient: icon, description and service count. */
-function CategoryIntro({ icon, description, count }: { icon: string | null; description: string | null; count: number | null }) {
-  const { colors, isDark } = useServicesTheme();
-  const theme = useCategoryTheme();
-  if (!icon && !description && count == null) return null;
-  return (
-    <View style={styles.intro}>
-      {icon ? (
-        <View style={[styles.introIcon, { backgroundColor: isDark ? theme.iconBg : 'rgba(255,255,255,0.8)' }]}>
-          <CachedImage uri={icon} style={styles.introArt} resizeMode="contain" />
-        </View>
-      ) : null}
-      <View style={styles.introCopy}>
-        {description ? (
-          <Text style={[styles.introText, { color: colors.muted }]} numberOfLines={2}>{description}</Text>
-        ) : null}
-        {count != null ? (
-          <View style={[styles.countChip, { backgroundColor: theme.badgeBg }]}>
-            <Text style={[styles.countText, { color: theme.badgeText }]}>
-              {count} service{count === 1 ? '' : 's'}
-            </Text>
-          </View>
-        ) : null}
-      </View>
     </View>
   );
 }
@@ -221,6 +192,9 @@ function CategoryScreenBody({
     );
   }, []);
 
+  const description = category?.description?.trim();
+  const showDescription = description && description !== title;
+  const showSearch = services.length >= SEARCH_MIN_SERVICES;
   const header = (
     <ScreenHeader
       title={title}
@@ -228,21 +202,23 @@ function CategoryScreenBody({
       rightAction={<HeaderCartButton onPress={() => navigation.navigate('CartScreen')} />}
       compact
     >
-      <View style={styles.headerExtras}>
-        <CategoryIntro
-          icon={category?.icon ?? null}
-          description={category?.description ?? null}
-          count={!loading && !error && !directServiceId ? services.length : null}
-        />
-        {services.length >= SEARCH_MIN_SERVICES ? (
-          <ServiceSearchBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder={`Search in ${title}`}
-            style={styles.search}
-          />
-        ) : null}
-      </View>
+      {showDescription || showSearch ? (
+        <View style={styles.headerExtras}>
+          {showDescription ? (
+            <Text style={[styles.introText, { color: servicesTheme.colors.muted }]} numberOfLines={2}>
+              {description}
+            </Text>
+          ) : null}
+          {showSearch ? (
+            <ServiceSearchBar
+              value={query}
+              onChangeText={setQuery}
+              placeholder={`Search in ${title}`}
+              style={{ borderRadius: 24, backgroundColor: servicesTheme.colors.surfaceAlt }}
+            />
+          ) : null}
+        </View>
+      ) : null}
     </ScreenHeader>
   );
 
@@ -308,38 +284,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     gap: 8,
   },
-  intro: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  introIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  introArt: { width: 34, height: 34 },
-  introCopy: {
-    flex: 1,
-    gap: 4,
-    alignItems: 'flex-start',
-  },
-  introText: {
-    fontSize: 12.5,
-    lineHeight: 17,
-  },
-  countChip: {
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-  },
-  countText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  search: {},
+  introText: { fontSize: 13, lineHeight: 19 },
   scrollContent: {
     paddingTop: 10,
     // Clear the floating bottom tab bar so the help card is fully visible.

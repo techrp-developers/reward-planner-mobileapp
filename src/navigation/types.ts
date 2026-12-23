@@ -8,6 +8,7 @@ export type RootStackParamList = {
   AppStack: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   ServiceStack: undefined;
+  HealthStack: undefined;
   RewardStack: { moduleName?: string } | undefined;
   ComingSoon: { moduleName?: string } | undefined;
   BottomTabs: undefined;
@@ -21,6 +22,7 @@ export type RootStackParamList = {
   Address: undefined;
   WalletHistory: undefined;
   Notification: undefined;
+  NotificationSettings: undefined;
   SearchScreen: undefined;
   BBPSHomeStack: undefined;
   ExploreModule: undefined;

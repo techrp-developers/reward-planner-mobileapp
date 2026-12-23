@@ -29,16 +29,16 @@ export const SERVICE_SPACE = {
   cardPad: 12,
 } as const;
 
-export const SERVICE_RADIUS = { card: 16, small: 12, button: 12, pill: 999 } as const;
+export const SERVICE_RADIUS = { card: 14, small: 10, button: 24, pill: 999 } as const;
 
 export const SERVICE_TYPE = {
-  pageTitle: 21,
+  pageTitle: 17,
   sectionTitle: 17,
   serviceTitle: 15,
   cardTitle: 13.5,
   body: 13.5,
   support: 12.5,
-  price: 19,
+  price: 17,
   badge: 11.5,
 } as const;
 
@@ -108,18 +108,20 @@ export type ServiceThemeKey =
 
 type Seed = { primary: string; background: string; gradient: [string, string] };
 
-/** The agreed colour direction for each category family. */
+// Built-in categories share a purple palette. Explicit CMS colors still take precedence.
+// Black / white / grey like ecommerce: near-black accent and buttons on neutral greys.
+const purple: Seed = { primary: '#111111', background: '#F3F4F6', gradient: ['#F3F4F6', '#FFFFFF'] };
 export const SERVICE_THEME_SEEDS: Record<Exclude<ServiceThemeKey, 'custom'>, Seed> = {
-  home: { primary: '#7045DB', background: '#F3EFFF', gradient: ['#EEE7FF', '#FFFFFF'] },
-  government: { primary: '#C45B12', background: '#FFF0E1', gradient: ['#FFE4C9', '#FFFAF5'] },
-  insurance: { primary: '#7040CE', background: '#EEE8FF', gradient: ['#E4D9FF', '#FAF8FF'] },
-  tax: { primary: '#AC315F', background: '#FCE6EF', gradient: ['#FAD8E8', '#FFFAFC'] },
-  legal: { primary: '#345FCC', background: '#E5EFFF', gradient: ['#DCE9FF', '#F8FAFF'] },
-  loans: { primary: '#996000', background: '#FFF4C9', gradient: ['#FFEDAE', '#FFFCF2'] },
-  cleaning: { primary: '#087E76', background: '#E1F7F2', gradient: ['#D8F5EF', '#F8FFFD'] },
-  laundry: { primary: '#1672B8', background: '#E3F4FF', gradient: ['#D9EFFF', '#F8FCFF'] },
-  business: { primary: '#237A45', background: '#E7F6EB', gradient: ['#DDF5E4', '#FAFFFB'] },
-  bundles: { primary: '#8B3FC0', background: '#F5E7FF', gradient: ['#EDD9FF', '#FCF8FF'] },
+  home: purple,
+  government: purple,
+  insurance: purple,
+  tax: purple,
+  legal: purple,
+  loans: purple,
+  cleaning: purple,
+  laundry: purple,
+  business: purple,
+  bundles: purple,
 };
 
 /** Checked in order: more specific families first (laundry before cleaning). */
@@ -219,8 +221,8 @@ function withRoles(base: BaseTheme, seedPrimary: string): ServiceCategoryTheme {
   };
 }
 
-const DARK_PAGE = '#09090B';
-const DARK_SURFACE = '#26262B';
+const DARK_PAGE = '#000000';
+const DARK_SURFACE = '#19161F';
 
 function buildTheme(key: ServiceThemeKey, seed: Seed, isDark: boolean): ServiceCategoryTheme {
   return withRoles(buildBaseTheme(key, seed, isDark), seed.primary);
@@ -250,21 +252,21 @@ function buildBaseTheme(key: ServiceThemeKey, seed: Seed, isDark: boolean): Base
       highlight: mixColor(seed.primary, '#FFFFFF', 0.94),
     };
   }
-  const bright = mixColor(seed.primary, '#FFFFFF', 0.38);
+  const bright = seed === purple ? "#F5F5F5" : mixColor(seed.primary, '#FFFFFF', 0.38);
   const badgeBg = mixColor(seed.primary, DARK_SURFACE, 0.7);
   return {
     key,
     isDark,
     primary: bright,
     accentText: withContrast(bright, DARK_SURFACE, '#FFFFFF'),
-    background: mixColor(seed.primary, DARK_PAGE, 0.86),
+    background: seed === purple ? DARK_PAGE : mixColor(seed.primary, DARK_PAGE, 0.86),
     backgroundAlt: mixColor(seed.primary, DARK_SURFACE, 0.9),
     headerGradient: [mixColor(seed.primary, DARK_PAGE, 0.72), DARK_PAGE],
     iconBg: mixColor(seed.primary, DARK_SURFACE, 0.78),
     selectedBg: mixColor(seed.primary, DARK_SURFACE, 0.8),
     selectedBorder: bright,
     border: mixColor(seed.primary, DARK_SURFACE, 0.6),
-    button: withContrast(seed.primary, '#FFFFFF', '#000000'),
+    button: seed === purple ? '#2E2E30' : withContrast(seed.primary, '#FFFFFF', '#000000'),
     buttonText: '#FFFFFF',
     badgeBg,
     badgeText: withContrast(bright, badgeBg, '#FFFFFF'),

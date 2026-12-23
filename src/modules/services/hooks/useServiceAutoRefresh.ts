@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useCallback, useEffect, useRef } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -110,3 +111,10 @@ export function useServiceAutoRefresh(
     return () => clearInterval(timer);
   }, [active, intervalMs, run]);
 }
+=======
+export {
+  useScreenAutoRefresh as useServiceAutoRefresh,
+  SCREEN_POLL_INTERVAL_MS as SERVICE_POLL_INTERVAL_MS,
+  type ScreenRefreshReason as ServiceRefreshReason,
+} from '../../common/hooks/useScreenAutoRefresh';
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e

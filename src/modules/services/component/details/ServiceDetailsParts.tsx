@@ -13,7 +13,6 @@ import {
   useWindowDimensions,
   Animated as RNAnimated,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 
@@ -45,11 +44,18 @@ const SHORT_VARIANT_LABEL = 22;
 
 /* ── Hero ─────────────────────────────────────────────────────────────── */
 
-/**
- * Compact service introduction on the category's soft gradient: name, overview
- * and processing time on the left, the service artwork (≈96 dp, never cropped
- * or stretched) on the right.
- */
+const serviceIcons: Record<string, string> = {
+  government: 'card-account-details-outline',
+  insurance: 'shield-check-outline',
+  tax: 'calculator-variant-outline',
+  legal: 'scale-balance',
+  loans: 'bank-outline',
+  cleaning: 'broom',
+  laundry: 'washing-machine',
+  business: 'briefcase-outline',
+  bundles: 'package-variant-closed',
+};
+
 export const DetailsHero = memo(function DetailsHero({
   uri, title, overview, processingTime, rating,
 }: {
@@ -59,7 +65,7 @@ export const DetailsHero = memo(function DetailsHero({
   processingTime: string | null;
   rating: { value: number; count: number } | null;
 }) {
-  const { colors, isDark } = useServicesTheme();
+  const { colors } = useServicesTheme();
   const theme = useCategoryTheme();
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -68,42 +74,28 @@ export const DetailsHero = memo(function DetailsHero({
   useEffect(() => { setFailed(false); }, [uri]);
 
   return (
-    <LinearGradient
-      colors={[theme.background, theme.highlight]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[styles.hero, { borderColor: theme.border }]}
-    >
+    <View style={[styles.hero, { backgroundColor: colors.surface }]}>
+      <View style={[styles.heroArt, { backgroundColor: colors.surfaceAlt }]}>
+        {uri && !failed ? (
+          <Image source={{ uri }} style={styles.heroImage} resizeMode="contain"
+            onError={() => setFailed(true)} accessibilityIgnoresInvertColors />
+        ) : (
+          <MaterialCommunityIcons name={serviceIcons[theme.key] ?? 'view-grid-outline'} size={56} color={colors.primary} />
+        )}
+      </View>
       <View style={styles.heroCopy}>
         <Text style={[styles.heroTitle, { color: colors.text }]} accessibilityRole="header">{title}</Text>
-        {overview ? (
-          <Text
-            style={[styles.heroOverview, { color: colors.muted }]}
-            numberOfLines={longOverview && !expanded ? 3 : undefined}
-          >
-            {overview}
-          </Text>
-        ) : null}
-        {longOverview ? (
-          <TouchableOpacity
-            onPress={() => { animate(); setExpanded(v => !v); }}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.moreLink, { color: theme.accentText }]}>{expanded ? 'Show less' : 'Read more'}</Text>
-          </TouchableOpacity>
-        ) : null}
         {processingTime || rating ? (
           <View style={styles.heroChips}>
             {processingTime ? (
-              <View style={[styles.chip, { backgroundColor: isDark ? theme.iconBg : 'rgba(255,255,255,0.8)' }]}>
-                <MaterialIcons name="schedule" size={13} color={theme.primary} />
-                <Text style={[styles.chipText, { color: colors.text }]} numberOfLines={1}>{processingTime}</Text>
+              <View style={[styles.chip, { backgroundColor: colors.surfaceAlt }]}>
+                <MaterialCommunityIcons name="clock-outline" size={15} color={colors.text} />
+                <Text style={[styles.chipText, { color: colors.text }]}>{processingTime}</Text>
               </View>
             ) : null}
             {rating ? (
-              <View style={[styles.chip, { backgroundColor: isDark ? theme.iconBg : 'rgba(255,255,255,0.8)' }]}>
-                <MaterialIcons name="star" size={13} color="#F5A524" />
+              <View style={[styles.chip, { backgroundColor: colors.surfaceAlt }]}>
+                <MaterialCommunityIcons name="star" size={15} color="#E59A16" />
                 <Text style={[styles.chipText, { color: colors.text }]}>
                   {rating.value.toFixed(1)} ({rating.count} review{rating.count === 1 ? '' : 's'})
                 </Text>
@@ -112,20 +104,25 @@ export const DetailsHero = memo(function DetailsHero({
           </View>
         ) : null}
       </View>
-      <View style={[styles.heroArt, { backgroundColor: isDark ? theme.iconBg : 'rgba(255,255,255,0.72)' }]}>
-        {uri && !failed ? (
-          <Image
-            source={{ uri }}
-            style={styles.heroImage}
-            resizeMode="contain"
-            onError={() => setFailed(true)}
-            accessibilityIgnoresInvertColors
-          />
-        ) : (
-          <MaterialCommunityIcons name="file-document-outline" size={40} color={theme.primary} />
-        )}
-      </View>
-    </LinearGradient>
+      {overview ? (
+        <Text style={[styles.heroOverview, { color: colors.muted }]}
+          numberOfLines={longOverview && !expanded ? 2 : undefined}>
+          {overview}
+        </Text>
+      ) : null}
+      {longOverview ? (
+        <TouchableOpacity
+          onPress={() => { animate(); setExpanded(v => !v); }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          style={styles.moreLink}
+        >
+          <Text style={[styles.toggleText, { color: colors.primary }]}>{expanded ? 'Show less' : 'Read more'}</Text>
+          <MaterialCommunityIcons name={expanded ? 'chevron-up' : 'chevron-down'} size={17} color={colors.primary} />
+        </TouchableOpacity>
+      ) : null}
+    </View>
   );
 });
 
@@ -238,9 +235,6 @@ export const VariantSelector = memo(function VariantSelector({
     <View style={styles.block} accessibilityRole="radiogroup">
       <View style={styles.blockHead}>
         <Text style={[styles.blockTitle, { color: colors.text }]}>Select Service Type</Text>
-        <View style={[styles.badge, { backgroundColor: theme.badgeBg }]}>
-          <Text style={[styles.badgeText, { color: theme.badgeText }]}>{options.length} options</Text>
-        </View>
       </View>
       {asCards ? (
         <View style={styles.variantCards}>
@@ -261,7 +255,7 @@ export const VariantSelector = memo(function VariantSelector({
           accessibilityState={{ expanded: showAll }}
         >
           <Text style={[styles.toggleText, { color: theme.accentText }]}>
-            {showAll ? 'Show fewer options' : `Show all ${options.length} options`}
+            {showAll ? 'Show fewer options' : 'Show all options'}
           </Text>
           <MaterialIcons name={showAll ? 'expand-less' : 'expand-more'} size={18} color={theme.accentText} />
         </TouchableOpacity>
@@ -291,9 +285,8 @@ export const PriceCard = memo(function PriceCard({
   isEnquiryOnly: boolean;
 }) {
   const { colors } = useServicesTheme();
-  const theme = useCategoryTheme();
   return (
-    <View style={[styles.summary, { backgroundColor: theme.highlight, borderColor: theme.border }]}>
+    <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.borderSoft }]}>
       {isEnquiryOnly ? (
         <Text style={[styles.priceEnquiry, { color: colors.text }]}>Price on enquiry</Text>
       ) : pricing ? (
@@ -307,7 +300,7 @@ export const PriceCard = memo(function PriceCard({
       {description ? <Text style={[styles.priceDesc, { color: colors.text }]}>{description}</Text> : null}
       {!isEnquiryOnly ? (
         <View style={styles.inlineRow}>
-          <MaterialIcons name="info-outline" size={13} color={colors.subtle} />
+          <MaterialCommunityIcons name="information-outline" size={16} color={colors.subtle} />
           <Text style={[styles.priceNote, { color: colors.muted }]}>Final amount, taxes, fees and any RP coins are confirmed on Review & Pay.</Text>
         </View>
       ) : null}
@@ -329,18 +322,15 @@ export function DetailsSection({
   collapsible?: boolean;
   /** 'amber' for important notices. */
   tone?: 'plain' | 'amber';
-  /** MaterialIcons name shown before the title. */
+  /** MaterialCommunityIcons glyph for this section. */
   icon?: string;
 }) {
   const { colors, isDark } = useServicesTheme();
   const theme = useCategoryTheme();
   const [open, setOpen] = useState(initiallyOpen);
   const amber = isDark ? AMBER.dark : AMBER.light;
-  const shell = tone === 'amber'
-    ? { backgroundColor: amber.bg, borderColor: amber.border }
-    : { backgroundColor: colors.surface, borderColor: isDark ? colors.border : theme.border };
   return (
-    <View style={[styles.card, shell]}>
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSoft }]}>
       <TouchableOpacity
         disabled={!collapsible}
         onPress={() => { animate(); setOpen(v => !v); }}
@@ -348,14 +338,18 @@ export function DetailsSection({
         accessibilityRole={collapsible ? 'button' : 'header'}
         accessibilityState={collapsible ? { expanded: open } : undefined}
       >
-        {icon ? <MaterialIcons name={icon} size={18} color={tone === 'amber' ? amber.icon : theme.primary} /> : null}
+        {icon ? (
+          <View style={[styles.sectionIcon, { backgroundColor: tone === 'amber' ? amber.bg : colors.iconBg }]}>
+            <MaterialCommunityIcons name={icon} size={20} color={tone === 'amber' ? amber.icon : colors.primary} />
+          </View>
+        ) : null}
         <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
         {badge ? (
           <View style={[styles.badge, { backgroundColor: theme.badgeBg }]}>
             <Text style={[styles.badgeText, { color: theme.badgeText }]}>{badge}</Text>
           </View>
         ) : null}
-        {collapsible ? <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={22} color={colors.muted} /> : null}
+        {collapsible ? <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={22} color={colors.muted} /> : null}
       </TouchableOpacity>
       {open ? <View style={styles.sectionBody}>{children}</View> : null}
     </View>
@@ -368,7 +362,7 @@ function ListToggle({ open, total, onPress }: { open: boolean; total: number; on
   return (
     <TouchableOpacity onPress={onPress} style={styles.toggle} accessibilityRole="button" accessibilityState={{ expanded: open }}>
       <Text style={[styles.toggleText, { color: theme.accentText }]}>{open ? 'Show less' : `View all ${total}`}</Text>
-      <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={18} color={theme.accentText} />
+      <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={theme.accentText} />
     </TouchableOpacity>
   );
 }
@@ -491,7 +485,7 @@ export const FaqAccordion = memo(function FaqAccordion({ faqs }: { faqs: FAQItem
               accessibilityState={{ expanded: open }}
             >
               <Text style={[styles.faqQ, { color: colors.text }]}>{faq.question}</Text>
-              <MaterialIcons name={open ? 'remove' : 'add'} size={20} color={theme.accentText} />
+              <MaterialCommunityIcons name={open ? 'minus' : 'plus'} size={20} color={theme.accentText} />
             </TouchableOpacity>
             {open ? <Text style={[styles.faqA, { color: colors.muted }]}>{faq.answer}</Text> : null}
           </View>
@@ -513,7 +507,7 @@ export const SupportCard = memo(function SupportCard({ serviceId, onHelp }: { se
   const open = (url: string | null) => { if (url) Linking.openURL(url).catch(() => undefined); };
   const button = [styles.supportBtn, { backgroundColor: theme.button }];
   return (
-    <View style={[styles.card, { backgroundColor: theme.highlight, borderColor: theme.border }]}>
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSoft }]}>
       <View style={styles.supportTop}>
         <View style={[styles.supportIcon, { backgroundColor: theme.iconBg }]}>
           <MaterialCommunityIcons name="headset" size={22} color={theme.primary} />
@@ -539,7 +533,7 @@ export const SupportCard = memo(function SupportCard({ serviceId, onHelp }: { se
             accessibilityRole="button"
             accessibilityLabel={support.callDisplay ? `Call us on ${support.callDisplay}` : 'Call us'}
           >
-            <MaterialIcons name="call" size={16} color={theme.buttonText} />
+            <MaterialCommunityIcons name="phone-outline" size={17} color={theme.buttonText} />
             <Text style={[styles.supportBtnText, { color: theme.buttonText }]}>Call Us</Text>
           </TouchableOpacity>
         ) : null}
@@ -561,7 +555,7 @@ export const SupportCard = memo(function SupportCard({ serviceId, onHelp }: { se
             accessibilityRole="button"
             accessibilityLabel="Email us"
           >
-            <MaterialIcons name="mail-outline" size={16} color={theme.buttonText} />
+            <MaterialCommunityIcons name="email-outline" size={17} color={theme.buttonText} />
             <Text style={[styles.supportBtnText, { color: theme.buttonText }]}>Email</Text>
           </TouchableOpacity>
         ) : null}
@@ -572,7 +566,7 @@ export const SupportCard = memo(function SupportCard({ serviceId, onHelp }: { se
             accessibilityRole="button"
             accessibilityLabel="Get help with this service"
           >
-            <MaterialIcons name="support-agent" size={17} color={theme.buttonText} />
+            <MaterialCommunityIcons name="message-text-outline" size={17} color={theme.buttonText} />
             <Text style={[styles.supportBtnText, { color: theme.buttonText }]}>Get Help</Text>
           </TouchableOpacity>
         ) : null}
@@ -607,16 +601,17 @@ export const BookingBar = memo(function BookingBar({
   return (
     <RNAnimated.View
       onLayout={onLayout}
-      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 8 + bottomOffset, opacity: footer.opacity }, footer.hidden && styles.barHidden]}
+      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: 6 + bottomOffset, opacity: footer.opacity }, footer.hidden && styles.barHidden]}
     >
       {isEnquiryOnly ? (
         <ServiceCardPressable containerStyle={styles.barFull} style={[styles.barPrimary, { backgroundColor: theme.button }]} onPress={onEnquire}>
           <Text style={[styles.barPrimaryText, { color: theme.buttonText }]}>Enquire Now</Text>
+          <MaterialCommunityIcons name="message-text-outline" size={18} color={theme.buttonText} />
         </ServiceCardPressable>
       ) : (
         <>
           <View style={styles.barPrice}>
-            <Text style={[styles.barPriceValue, { color: colors.text }]} numberOfLines={1}>{price ?? '—'}</Text>
+            <Text style={[styles.barPriceValue, { color: colors.text }]} adjustsFontSizeToFit numberOfLines={1}>{price ?? '—'}</Text>
             {rpPrice ? (
               <Text
                 style={styles.barRp}
@@ -637,7 +632,7 @@ export const BookingBar = memo(function BookingBar({
               accessibilityState={{ disabled: addingToCart || !bookable, busy: addingToCart }}
               accessibilityLabel="Add to cart"
             >
-              {addingToCart ? <ActivityIndicator size="small" color={theme.primary} /> : <MaterialIcons name="add-shopping-cart" size={20} color={theme.accentText} />}
+              {addingToCart ? <ActivityIndicator size="small" color={theme.primary} /> : <MaterialCommunityIcons name="cart-plus" size={20} color={theme.accentText} />}
             </ServiceCardPressable>
           ) : null}
           <ServiceCardPressable
@@ -648,6 +643,7 @@ export const BookingBar = memo(function BookingBar({
             accessibilityState={{ disabled: !bookable }}
           >
             <Text style={[styles.barPrimaryText, { color: theme.buttonText }]}>Book Now</Text>
+            <MaterialCommunityIcons name="arrow-right" size={18} color={theme.buttonText} />
           </ServiceCardPressable>
         </>
       )}
@@ -659,34 +655,31 @@ const styles = StyleSheet.create({
   barHidden: { display: 'none' },
   struck: { textDecorationLine: 'line-through' },
   // hero
-  hero: {
-    marginHorizontal: DETAILS_MARGIN, marginTop: 8, borderRadius: SERVICE_RADIUS.card, borderWidth: 1,
-    padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10,
-  },
-  heroCopy: { flex: 1 },
-  heroTitle: { fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.2 },
-  heroOverview: { fontSize: SERVICE_TYPE.body, lineHeight: 19, marginTop: 4 },
-  moreLink: { fontSize: 12.5, fontWeight: '700', marginTop: 2 },
-  heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, maxWidth: '100%' },
-  chipText: { fontSize: 11.5, fontWeight: '600', flexShrink: 1 },
-  heroArt: { width: 96, height: 96, borderRadius: 18, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  heroImage: { width: 84, height: 84 },
+  hero: { paddingHorizontal: DETAILS_MARGIN, paddingTop: 8, paddingBottom: 14 },
+  heroCopy: { marginTop: 14 },
+  heroTitle: { fontSize: 22, lineHeight: 29, fontFamily: 'Manrope', fontWeight: '800', letterSpacing: -0.3 },
+  heroOverview: { fontSize: 14, lineHeight: 21, marginTop: 10 },
+  moreLink: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 6 },
+  heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
+  chipText: { fontSize: 12.5, fontWeight: '600', flexShrink: 1 },
+  heroArt: { width: '100%', height: 190, borderRadius: 22, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  heroImage: { width: '72%', height: '86%', borderRadius: 12 },
   // variants
   block: { marginHorizontal: DETAILS_MARGIN, marginTop: 14, gap: 6 },
   blockHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
-  blockTitle: { flex: 1, fontSize: 15.5, fontWeight: '700' },
+  blockTitle: { flex: 1, fontSize: 15, fontWeight: '700' },
   variantCards: { flexDirection: 'row', gap: 8 },
   variantCardWrap: { flex: 1 },
   variantCard: {
-    flex: 1, minHeight: 64, borderWidth: 1.5, borderRadius: SERVICE_RADIUS.small, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8, gap: 3,
+    flex: 1, minHeight: 64, borderWidth: 1, borderRadius: SERVICE_RADIUS.small, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8, gap: 3,
   },
   variantCardRadio: { marginBottom: 1 },
   variantCardLabel: { fontSize: 13, lineHeight: 17, fontWeight: '700' },
-  variantCardPrice: { fontSize: 14.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  variantCardPrice: { fontSize: 14.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
   variantCardMrp: { fontSize: 11.5, fontWeight: '500' },
   variant: {
-    minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1.5, borderRadius: SERVICE_RADIUS.small,
+    minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: SERVICE_RADIUS.small,
     paddingHorizontal: 10, paddingVertical: 8,
   },
   variantBody: { flex: 1 },
@@ -696,9 +689,9 @@ const styles = StyleSheet.create({
   toggle: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, minHeight: 36 },
   toggleText: { fontSize: 13, fontWeight: '700' },
   // summary
-  summary: { marginHorizontal: DETAILS_MARGIN, marginTop: 10, borderRadius: SERVICE_RADIUS.card, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
+  summary: { marginHorizontal: DETAILS_MARGIN, marginTop: 12, borderRadius: 18, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 14 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 2 },
-  priceAmount: { fontSize: 22, fontWeight: '800' },
+  priceAmount: { fontSize: 24, fontFamily: 'Manrope', fontWeight: '800' },
   priceRegular: { fontSize: 14, textDecorationLine: 'line-through' },
   priceEnquiry: { fontSize: 17, fontWeight: '700' },
   priceDesc: { fontSize: 13.5, lineHeight: 19, marginTop: 8 },
@@ -706,10 +699,14 @@ const styles = StyleSheet.create({
   inlineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 8 },
   inlineText: { flex: 1, fontSize: 12.5, lineHeight: 17 },
   // sections
-  card: { marginHorizontal: DETAILS_MARGIN, marginTop: 10, borderRadius: SERVICE_RADIUS.card, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
-  sectionTitle: { flex: 1, fontSize: 15.5, fontWeight: '700' },
-  sectionBody: { marginTop: 6 },
+  card: {
+    marginHorizontal: DETAILS_MARGIN, marginTop: 12, borderRadius: 18, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 14,
+    shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
+  },
+  sectionIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 40 },
+  sectionTitle: { flex: 1, fontSize: 15.5, fontFamily: 'Manrope', fontWeight: '700' },
+  sectionBody: { marginTop: 10 },
   badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { fontSize: SERVICE_TYPE.badge, fontWeight: '700' },
   checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 7 },
@@ -726,7 +723,7 @@ const styles = StyleSheet.create({
   stepRow: { flexDirection: 'row', gap: 10 },
   stepRail: { alignItems: 'center', width: 22 },
   stepDot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  stepNumber: { fontSize: 11.5, fontWeight: '800' },
+  stepNumber: { fontSize: 11.5, fontWeight: '700' },
   stepLine: { width: 2, flex: 1, marginVertical: 2 },
   stepBody: { flex: 1, paddingBottom: 12 },
   stepBodyLast: { paddingBottom: 2 },
@@ -749,19 +746,19 @@ const styles = StyleSheet.create({
   whatsapp: { backgroundColor: '#1A8D4C' },
   supportBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
   // bar
-  barRp: { color: RP_PRICE_COLOR, fontSize: 11.5, fontWeight: '800', marginTop: 1 },
+  barRp: { color: RP_PRICE_COLOR, fontSize: 11.5, fontWeight: '700', marginTop: 1 },
   barRpCond: { fontSize: 10.5, fontWeight: '500' },
   bar: {
     position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: DETAILS_MARGIN, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: DETAILS_MARGIN, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth,
   },
   barPrice: { flex: 1 },
-  barPriceLabel: { fontSize: 11.5, marginTop: 1 },
-  barPriceValue: { fontSize: 19, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  barCart: { width: 48, height: 48, borderRadius: SERVICE_RADIUS.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  barPrimary: { minHeight: 48, borderRadius: SERVICE_RADIUS.button, paddingHorizontal: 20, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  barPriceLabel: { fontSize: 11, marginTop: 0 },
+  barPriceValue: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  barCart: { width: 40, height: 40, borderRadius: SERVICE_RADIUS.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  barPrimary: { flexDirection: 'row', gap: 6, minHeight: 40, borderRadius: SERVICE_RADIUS.button, paddingHorizontal: 14, paddingVertical: 2, alignItems: 'center', justifyContent: 'center' },
   barAction: { maxWidth: '48%', flexShrink: 1 },
   barFull: { flex: 1 },
   barDisabled: { opacity: 0.45 },
-  barPrimaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  barPrimaryText: { flexShrink: 1, color: '#FFFFFF', fontSize: 14, fontWeight: '700', textAlign: 'center' },
 });

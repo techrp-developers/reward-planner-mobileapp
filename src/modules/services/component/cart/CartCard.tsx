@@ -145,8 +145,8 @@ const CartCard = ({
           ) : null}
           {onRemove ? (
             <ServiceCardPressable onPress={onRemove} disabled={removing} style={styles.footerBtn} accessibilityLabel={`Remove ${serviceName}`} accessibilityState={{ disabled: removing, busy: removing }}>
-              {removing ? <ActivityIndicator size={14} color="#B91C1C" /> : <MaterialIcons name="delete-outline" size={17} color="#B91C1C" />}
-              <Text style={[styles.footerText, styles.remove]}>{removing ? 'Removing…' : 'Remove'}</Text>
+              {removing ? <ActivityIndicator size={14} color="#B91C1C" /> : <MaterialIcons name="delete-outline" size={19} color={colors.text} />}
+              <Text style={[styles.footerText, { color: colors.text }]}>{removing ? 'Removing…' : 'Remove'}</Text>
             </ServiceCardPressable>
           ) : null}
         </View>
@@ -171,16 +171,16 @@ const CartCard = ({
 export default React.memo(CartCard);
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 14, marginTop: 8, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  card: { marginHorizontal: 14, marginTop: 10, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
   row: { flexDirection: 'row', gap: 8, padding: 10 },
-  thumb: { width: 52, height: 52, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 62, height: 62, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   thumbImage: { width: '86%', height: '86%' },
   body: { flex: 1 },
   title: { fontSize: 14, fontWeight: '700', lineHeight: 18 },
   chip: { alignSelf: 'flex-start', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, marginTop: 4, maxWidth: '100%' },
   chipText: { fontSize: 12, fontWeight: '600' },
   plan: { fontSize: 12, marginTop: 2 },
-  price: { fontSize: 15, fontWeight: '800', marginTop: 4 },
+  price: { fontSize: 15, fontWeight: '700', marginTop: 4 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingBottom: 7 },
   statusText: { fontSize: 12.5, fontWeight: '600' },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 5 },

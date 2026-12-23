@@ -103,7 +103,7 @@ ServicePromotionalBanner.displayName = 'ServicePromotionalBanner';
 /** Figma: one white canvas; colour lives inside tiles, cards and illustrations. */
 const useHomeCanvas = () => {
   const { colors, isDark } = useServicesTheme();
-  return isDark ? colors.surface : HOME_COLORS.canvas;
+  return isDark ? colors.background : HOME_COLORS.canvas;
 };
 
 /** The original hard-coded screen, used whenever no valid layout is available. */
@@ -216,7 +216,7 @@ function HomeRetry({ onRetry }: { onRetry: () => void }) {
         We couldn't load services. Check your connection and try again.
       </Text>
       <TouchableOpacity
-        style={[styles.retryButton, { backgroundColor: colors.primary }]}
+        style={[styles.retryButton, { backgroundColor: colors.button }]}
         onPress={onRetry}
         accessibilityRole="button"
       >

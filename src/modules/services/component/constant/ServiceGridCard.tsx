@@ -81,8 +81,9 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
           width: cardWidth,
           minHeight: calculations.cardMinHeight,
           borderRadius: SERVICE_RADIUS.card,
-          backgroundColor: servicesTheme.isDark ? servicesTheme.appTheme.card : '#FFFFFF',
-          borderColor: servicesTheme.isDark ? servicesTheme.appTheme.border : theme.border,
+          backgroundColor: servicesTheme.colors.surface,
+          borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent',
+          shadowColor: '#000000',
         },
       ]}
     >
@@ -131,7 +132,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
             styles.title,
             {
               fontSize: calculations.fontSizeLabel,
-              color: servicesTheme.appTheme.text,
+              color: servicesTheme.colors.text,
             },
           ]}
           numberOfLines={2}
@@ -147,7 +148,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
               styles.ratingText,
               {
                 fontSize: calculations.fontSizeReview,
-                color: servicesTheme.appTheme.secondaryText,
+                color: servicesTheme.colors.muted,
               },
             ]}
             numberOfLines={1}
@@ -175,7 +176,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
                 styles.oldPrice,
                 {
                   fontSize: calculations.fontSizePrice,
-                  color: servicesTheme.appTheme.secondaryText,
+                  color: servicesTheme.colors.muted,
                 },
               ]}
               numberOfLines={1}
@@ -193,11 +194,15 @@ function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Pro
 export default memo(ServiceGridCard);
 
 const styles = StyleSheet.create({
-  // Thin tinted border instead of a drop shadow.
+  // Ecommerce-style flat white card with a soft purple-tinted shadow.
   card: {
-    padding: 6,
+    padding: 8,
     borderWidth: 1,
     justifyContent: 'space-between',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
   imageWrap: {
     width: '100%',
@@ -239,8 +244,9 @@ const styles = StyleSheet.create({
   title: {
     flexShrink: 1,
     minHeight: 32,
-    fontWeight: '700',
-    lineHeight: 16,
+    fontFamily: 'Manrope',
+    fontWeight: '600',
+    lineHeight: 17,
   },
   ratingRow: {
     flexDirection: 'row',
@@ -262,6 +268,7 @@ const styles = StyleSheet.create({
     rowGap: 3,
   },
   price: {
+    fontFamily: 'Manrope',
     fontWeight: '800',
   },
   oldPrice: {

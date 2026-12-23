@@ -33,7 +33,7 @@ import TrophyIcon from "../../assets/StepCount/trophy.svg";
 import { useTranslation } from "react-i18next";
 import i18n from "../../../../i18n";
 
-import { useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 
 
 type ProgressNav = NativeStackNavigationProp<FitnessStackParamList, "PlanProcess">;
@@ -50,17 +50,17 @@ type CalendarCell = {
 
 
 const VD_DARK = {
-  bg: ["#070A16", "#111735", "#201A3F"],
-  ink: "#F6F7FF",
-  muted: "#A8AEC8",
-  softText: "#979EBC",
-  accent: "#8EA2FF",
-  accentDark: "#B9C4FF",
-  accentFaint: "rgba(142,162,255,0.12)",
-  cardBg: "rgba(255,255,255,0.075)",
+  bg: steel.backdrop,
+  ink: steel.ink,
+  muted: steel.muted,
+  softText: steel.muted,
+  accent: steel.blue,
+  accentDark: steel.silver,
+  accentFaint: "rgba(159,202,235,0.12)",
+  cardBg: steel.panel,
   cardSoft: "rgba(255,255,255,0.10)",
-  cardBorder: "rgba(174,188,255,0.16)",
-  success: "#9AAEFF",
+  cardBorder: "rgba(159,202,235,0.16)",
+  success: steel.silver,
   warning: "#F8B84E",
   danger: "#F38C9A",
   shadow: "#02030A",
@@ -69,16 +69,16 @@ const VD_DARK = {
 type Palette = typeof VD_DARK;
 
 const VD_LIGHT: Palette = {
-  bg: ["#F5F9FF", "#EEF4FF", "#F3EEFF"],
-  ink: "#10152D",
-  muted: "#777FA5",
-  softText: "#8A92B2",
-  accent: "#426BFF",
-  accentDark: "#5B3FD9",
+  bg: daylight.backdrop,
+  ink: daylight.ink,
+  muted: daylight.muted,
+  softText: daylight.muted,
+  accent: daylight.blue,
+  accentDark: daylight.blue,
   accentFaint: "rgba(66,107,255,0.10)",
   cardBg: "#FFFFFF",
-  cardSoft: "#F3F6FD",
-  cardBorder: "#E9EEFA",
+  cardSoft: daylight.raised,
+  cardBorder: daylight.edge,
   success: "#16A34A",
   warning: "#C27C00",
   danger: "#E5484D",
@@ -407,7 +407,7 @@ const DayItem = React.memo(({ cell, onSelectDate }: DayItemProps) => {
         ]}
       >
         {completed ? (
-          <MaterialCommunityIcons name="check" size={16} color={cell.isSelected ? VD.accentDark : "#FFFFFF"} />
+          <MaterialCommunityIcons name="check" size={16} color={cell.isSelected ? VD.accentDark : VD.cardBg} />
         ) : (
           <Text
             style={[
@@ -514,7 +514,7 @@ const createStyles = (VD: Palette) => StyleSheet.create({
     color: VD.muted,
   },
   monthTextActive: {
-    color: "#FFFFFF",
+    color: VD.cardBg,
   },
   subText: {
     ...TYPOGRAPHY.caption,
@@ -586,7 +586,7 @@ const createStyles = (VD: Palette) => StyleSheet.create({
     borderWidth: 2,
   },
   selectedDay: {
-    backgroundColor: "rgba(142,162,255,0.18)",
+    backgroundColor: "rgba(159,202,235,0.18)",
     borderColor: VD.accentDark,
     borderWidth: 2,
   },

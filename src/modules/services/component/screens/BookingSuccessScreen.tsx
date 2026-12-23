@@ -116,7 +116,7 @@ export default function BookingSuccessScreen() {
       <View style={[styles.footer, { borderTopColor: colors.divider, backgroundColor: colors.surface }]}>
         {nextAction === 'upload_documents' ? (
           <>
-            <TouchableOpacity style={[styles.primary, { backgroundColor: colors.primary }]} onPress={uploadDocuments} accessibilityRole="button">
+            <TouchableOpacity style={[styles.primary, { backgroundColor: colors.button }]} onPress={uploadDocuments} accessibilityRole="button">
               <Text style={styles.primaryText}>Upload Documents</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.secondary} onPress={trackService} accessibilityRole="button">
@@ -127,7 +127,7 @@ export default function BookingSuccessScreen() {
           <>
             <TouchableOpacity
               disabled={!nextAction}
-              style={[styles.primary, { backgroundColor: colors.primary }, !nextAction && styles.disabled]}
+              style={[styles.primary, { backgroundColor: colors.button }, !nextAction && styles.disabled]}
               onPress={trackService}
               accessibilityRole="button"
             >
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   content: { padding: 24, alignItems: 'center', gap: 14 },
   badge: { width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
   badgeInner: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 24, fontWeight: '800', marginTop: 8 },
+  title: { fontSize: 24, fontWeight: '700', marginTop: 8 },
   subtitle: { fontSize: 14, textAlign: 'center' },
   card: { alignSelf: 'stretch', borderRadius: 16, borderWidth: 1, padding: 16 },
   cardLabel: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },

@@ -125,6 +125,7 @@ export default function ServiceHomeStack() {
                 getComponent={() => require("../component/screens/SubmittedSuccessful").default}
             />
 
+
             {/* ── Mutual Fund Calculators ─────────────────────────────── */}
             <Stack.Screen
                 name="MutualFundCalculators"
@@ -191,6 +192,22 @@ export default function ServiceHomeStack() {
                 name="MFSectionArticles"
                 getComponent={() => require("../component/mutualfund/MFSectionArticles").default}
             />
+            {/* Mutual Fund investing (NSE) */}
+            <Stack.Screen name="MFInvestHome" getComponent={() => require("../component/mutualfund/invest/MFInvestHome").default} />
+            <Stack.Screen name="MFKyc" getComponent={() => require("../component/mutualfund/invest/MFKycScreen").default} />
+            <Stack.Screen name="MFAccountForm" getComponent={() => require("../component/mutualfund/invest/MFAccountForm").default} />
+            <Stack.Screen name="MFFatca" getComponent={() => require("../component/mutualfund/invest/MFFatcaScreen").default} />
+            <Stack.Screen name="MFConsent" getComponent={() => require("../component/mutualfund/invest/MFConsentScreen").default} />
+            <Stack.Screen name="MFFund" getComponent={() => require("../component/mutualfund/invest/Planner").MFFund} />
+            <Stack.Screen name="MFPortfolio" getComponent={() => require("../component/mutualfund/invest/Planner").MFPortfolio} />
+            <Stack.Screen name="MFActivity" getComponent={() => require("../component/mutualfund/invest/Planner").MFActivity} />
+            <Stack.Screen name="MFSchemes" getComponent={() => require("../component/mutualfund/invest/MFSchemesScreen").default} />
+            <Stack.Screen name="MFBuy" getComponent={() => require("../component/mutualfund/invest/MFBuyScreen").default} />
+            <Stack.Screen name="MFPaymentStatus" getComponent={() => require("../component/mutualfund/invest/MFPaymentStatus").default} />
+            <Stack.Screen name="MFOrders" getComponent={() => require("../component/mutualfund/invest/MFOrdersScreen").default} />
+            <Stack.Screen name="MFOrderDetail" getComponent={() => require("../component/mutualfund/invest/MFOrderDetail").default} />
+            <Stack.Screen name="MFPlans" getComponent={() => require("../component/mutualfund/invest/MFPlansScreen").default} />
+            <Stack.Screen name="MFBanks" getComponent={() => require("../component/mutualfund/invest/MFBanksScreen").default} />
         </Stack.Navigator>
     );
 }

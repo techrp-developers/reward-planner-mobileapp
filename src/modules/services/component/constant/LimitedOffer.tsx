@@ -40,7 +40,7 @@ export default function LimitedOffer() {
           end={{ x: 1, y: 1 }}
           style={[styles.container, styles.loadingBox]}
         >
-          <ActivityIndicator size="large" color="#5B47A3" />
+          <ActivityIndicator size="large" color="#6026B5" />
         </LinearGradient>
       </View>
     );

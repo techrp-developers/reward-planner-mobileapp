@@ -15,6 +15,10 @@ export function Page({
   steps,
   currentStep = 0,
   close = false,
+<<<<<<< HEAD
+=======
+  rightAction,
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 }: {
   title: string;
   back: () => void;
@@ -24,6 +28,10 @@ export function Page({
   steps?: string[];
   currentStep?: number;
   close?: boolean;
+<<<<<<< HEAD
+=======
+  rightAction?: React.ReactNode;
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 }) {
   const { styles, CARE } = useCommonStyles();
   return (
@@ -36,12 +44,20 @@ export function Page({
           hitSlop={6}
           style={styles.back}
         >
+<<<<<<< HEAD
           <MaterialIcons name={close ? 'close' : 'arrow-back'} size={24} color={CARE.text} />
+=======
+          <MaterialIcons name={close ? 'close' : 'chevron-left'} size={24} color={CARE.text} />
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
         </TouchableOpacity>
         <View style={styles.headerText}>
           <Text style={styles.heading} accessibilityRole="header" numberOfLines={1}>{title}</Text>
         </View>
+<<<<<<< HEAD
         <View style={styles.headerSpacer} />
+=======
+        {rightAction ?? <View style={styles.headerSpacer} />}
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
       </View>
       {!!steps?.length && <EnquiryProgressStepper steps={steps} currentStep={currentStep} />}
       {!!progress && <View accessibilityLabel={progress} accessibilityRole="progressbar" style={styles.progressTrack}>{[1, 2, 3].map(index => <View key={index} style={[styles.progressSegment, index <= Number(progress.match(/\d+/)?.[0] || 0) && styles.progressActive]} />)}</View>}
@@ -189,11 +205,19 @@ export function EnquiryStatusBadge({ status, label }: { status: string; label: s
 
 export const useCommonStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   page: { flex: 1, backgroundColor: CARE.surface },
+<<<<<<< HEAD
   header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
   back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   headerSpacer: { width: 48, height: 48 },
   headerText: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   heading: { fontSize: 19, lineHeight: 25, fontWeight: '700', color: CARE.text, textAlign: 'center', letterSpacing: -0.3 },
+=======
+  header: { minHeight: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
+  back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  headerSpacer: { width: 48, height: 48 },
+  headerText: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  heading: { fontSize: 17, lineHeight: 25, fontWeight: '700', color: CARE.text, textAlign: 'center', letterSpacing: -0.3 },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   progressTrack: { flexDirection: 'row', gap: 4, paddingHorizontal: 20, paddingBottom: 8 },
   progressSegment: { flex: 1, height: 3, borderRadius: 2, backgroundColor: CARE.border },
   progressActive: { backgroundColor: CARE.accent },
@@ -213,10 +237,17 @@ export const useCommonStyles = createCareStyles(({ CARE }) => StyleSheet.create(
   stepLabelActive: { color: CARE.text, fontWeight: '700' },
 
   body: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
+<<<<<<< HEAD
   title: { fontSize: 19, fontWeight: '700', color: CARE.text, marginBottom: 12 },
   label: { fontSize: 14, fontWeight: '600', color: CARE.text, marginBottom: 8, marginTop: 14 },
   text: { color: CARE.text, fontSize: 14.5, lineHeight: 21 },
   muted: { color: CARE.muted, fontSize: 13.5, lineHeight: 20 },
+=======
+  title: { fontSize: 17, fontWeight: '700', color: CARE.text, marginBottom: 12 },
+  label: { fontSize: 14, fontWeight: '600', color: CARE.text, marginBottom: 8, marginTop: 14 },
+  text: { color: CARE.text, fontSize: 14, lineHeight: 21 },
+  muted: { color: CARE.muted, fontSize: 13, lineHeight: 20 },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   input: {
     borderWidth: 1.5,
     borderColor: 'transparent',
@@ -225,13 +256,21 @@ export const useCommonStyles = createCareStyles(({ CARE }) => StyleSheet.create(
     paddingHorizontal: 16,
     color: CARE.text,
     backgroundColor: CARE.surfaceSoft,
+<<<<<<< HEAD
     fontSize: 15.5,
+=======
+    fontSize: 14,
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   },
   error: { color: CARE.error, fontSize: 13, marginTop: 6, flexShrink: 1 },
   button: {
     backgroundColor: CARE.ink,
     borderRadius: radii.button,
+<<<<<<< HEAD
     minHeight: 56,
+=======
+    minHeight: 50,
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 52,
@@ -239,7 +278,11 @@ export const useCommonStyles = createCareStyles(({ CARE }) => StyleSheet.create(
   buttonDisabled: { backgroundColor: lightPalette.disabled },
   buttonPressed: { transform: [{ scale: 0.985 }], opacity: 0.92 },
   buttonContent: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+<<<<<<< HEAD
   buttonText: { color: CARE.onInk, fontSize: 17, fontWeight: '700' },
+=======
+  buttonText: { color: CARE.onInk, fontSize: 15, fontWeight: '700' },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
   buttonArrow: { position: 'absolute', right: 20 },
   outline: {
     minHeight: 48,
@@ -264,6 +307,7 @@ export const useCommonStyles = createCareStyles(({ CARE }) => StyleSheet.create(
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
   sectionIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center' },
   sectionCopy: { flex: 1 },
+<<<<<<< HEAD
   sectionTitle: { color: CARE.text, fontSize: 16.5, lineHeight: 22, fontWeight: '700' },
   sectionSubtitle: { color: CARE.muted, fontSize: 12.5, lineHeight: 17, marginTop: 2 },
   sectionBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: CARE.surfaceSoft },
@@ -274,4 +318,16 @@ export const useCommonStyles = createCareStyles(({ CARE }) => StyleSheet.create(
   status: { minHeight: 28, maxWidth: '100%', borderRadius: 14, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { fontSize: 12.5, fontWeight: '700', flexShrink: 1 },
+=======
+  sectionTitle: { color: CARE.text, fontSize: 16, lineHeight: 22, fontWeight: '700' },
+  sectionSubtitle: { color: CARE.muted, fontSize: 13, lineHeight: 17, marginTop: 2 },
+  sectionBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: CARE.surfaceSoft },
+  sectionBadgeText: { color: CARE.muted, fontSize: 11.5, fontWeight: '700' },
+  editButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: CARE.surfaceSoft },
+  editText: { color: CARE.text, fontSize: 13, fontWeight: '700' },
+
+  status: { minHeight: 28, maxWidth: '100%', borderRadius: 14, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
+>>>>>>> c00637b1d8ab02908effc275dd67384540b4fe2e
 }));

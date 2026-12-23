@@ -16,7 +16,8 @@ import {
 } from "react-native";
 
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AddressHeader from '../../components/ItemCardAddress/AddressHeader';
 
 import {
   fetchSupportTickets,
@@ -76,19 +77,19 @@ const getStatusStyle = (status: string) => {
   switch (status) {
     case "in_progress":
       return {
-        backgroundColor: "#FEF3C7",
-        textColor: "#B45309",
+        backgroundColor: "#E5E5E5",
+        textColor: "#404040",
       };
     case "closed":
     case "resolved":
       return {
-        backgroundColor: "#DCFCE7",
-        textColor: "#15803D",
+        backgroundColor: "#292929",
+        textColor: "#FFFFFF",
       };
     default:
       return {
-        backgroundColor: "#EDE9FE",
-        textColor: "#6D28D9",
+        backgroundColor: "#F0F0F0",
+        textColor: "#595959",
       };
   }
 };
@@ -149,7 +150,7 @@ const TicketCard = ({
           <MaterialCommunityIcons
             name={item.support_module === 'services' ? 'briefcase-outline' : item.support_module === 'ecommerce' ? 'shopping-outline' : item.support_module === 'bbps' ? 'receipt-text-outline' : item.support_module === 'step_counter' ? 'walk' : 'help-circle-outline'}
             size={14}
-            color="#7C3AED"
+            color="#737373"
           />
           <Text style={[styles.contextPillText, isDark && darkStyles.secondaryText]}>
             {item.support_module === 'ecommerce' ? 'Shopping' : item.support_module === 'services' ? 'Services' : item.support_module === 'bbps' ? 'Bills & recharge' : item.support_module === 'step_counter' ? 'Step counter' : 'General'}
@@ -157,7 +158,7 @@ const TicketCard = ({
         </View>
         {item.reference_type === 'order' && item.reference_label ? (
           <View style={[styles.contextPill, isDark && darkStyles.contextPill]}>
-            <MaterialCommunityIcons name="package-variant-closed" size={14} color="#7C3AED" />
+            <MaterialCommunityIcons name="package-variant-closed" size={14} color="#737373" />
             <Text style={[styles.contextPillText, isDark && darkStyles.secondaryText]}>
               Order #{item.reference_label}
             </Text>
@@ -187,11 +188,11 @@ const TicketCard = ({
           style={[styles.attachmentLink, isDark && darkStyles.contextPill]}
           onPress={() => Linking.openURL(item.attachment_url!)}
         >
-          <MaterialCommunityIcons name="paperclip" size={16} color="#7C3AED" />
+          <MaterialCommunityIcons name="paperclip" size={16} color="#737373" />
           <Text style={[styles.attachmentLinkText, isDark && darkStyles.secondaryText]}>
             View attachment
           </Text>
-          <MaterialCommunityIcons name="open-in-new" size={14} color="#7C3AED" />
+          <MaterialCommunityIcons name="open-in-new" size={14} color="#737373" />
         </TouchableOpacity>
       ) : null}
 
@@ -200,7 +201,7 @@ const TicketCard = ({
           <MaterialCommunityIcons
             name="ticket-confirmation-outline"
             size={15}
-            color="#8B5CF6"
+            color="#292929"
           />
           <Text style={[styles.metaText, isDark && darkStyles.mutedText]}>
             #{item.ticket_id}
@@ -211,7 +212,7 @@ const TicketCard = ({
           <MaterialCommunityIcons
             name="calendar-month-outline"
             size={15}
-            color="#8B5CF6"
+            color="#292929"
           />
           <Text style={[styles.metaText, isDark && darkStyles.mutedText]}>
             {formatTicketDate(item.created_at || item.updated_at)}
@@ -268,6 +269,7 @@ const FilterCard = ({
 export default function MyTickets({ navigation }: any) {
   const { t: translateUi } = useTranslation('common');
   const tabBarInset = useBottomTabsInset();
+  const insets = useSafeAreaInsets();
   const { isDark } = useAppTheme();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -331,28 +333,12 @@ export default function MyTickets({ navigation }: any) {
   });
 
   return (
-    <SafeAreaView style={[styles.screen, isDark && darkStyles.screen]} edges={["top"]}>
+    <View style={[styles.screen, isDark && darkStyles.screen]}>
       <StatusBar
         barStyle={isDark ? "light-content" : "dark-content"}
-        backgroundColor={isDark ? "#09090B" : "#F7F3FF"}
+        backgroundColor={isDark ? "#09090B" : "#F5F5F5"}
       />
-      <View style={[styles.headerWrap, isDark && darkStyles.headerWrap]}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={[styles.backButton, isDark && darkStyles.backButton]}
-          onPress={() => navigation.goBack()}
-        >
-          <MaterialCommunityIcons
-            name="chevron-left"
-            size={28}
-            color={isDark ? "#F4F4F5" : "#852BAF"}
-          />
-        </TouchableOpacity>
-
-        <Text style={[styles.headerTitle, isDark && darkStyles.primaryText]}>
-          My Tickets
-        </Text>
-      </View>
+      <AddressHeader title="My Tickets" onBack={() => navigation.goBack()} />
 
       <FlatList
         data={filteredTickets}
@@ -364,14 +350,14 @@ export default function MyTickets({ navigation }: any) {
             onPreviewImage={setPreviewImageUrl}
           />
         )}
-        contentContainerStyle={[styles.listContent, { paddingBottom: 28 + tabBarInset }]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 24 + Math.max(tabBarInset, insets.bottom) }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor={isDark ? "#C4B5FD" : "#A654CD"}
-            colors={["#A654CD"]}
+            tintColor={isDark ? "#E5E5E5" : "#292929"}
+            colors={["#292929"]}
             progressBackgroundColor={isDark ? "#27272A" : "#FFFFFF"}
           />
         }
@@ -420,7 +406,7 @@ export default function MyTickets({ navigation }: any) {
         ListEmptyComponent={
           loading ? (
             <View style={styles.loaderWrap}>
-              <ActivityIndicator size="large" color="#A654CD" />
+              <ActivityIndicator size="large" color="#292929" />
               <Text style={[styles.loaderText, isDark && darkStyles.mutedText]}>
                 Loading your tickets...
               </Text>
@@ -430,7 +416,7 @@ export default function MyTickets({ navigation }: any) {
               <MaterialCommunityIcons
                 name="ticket-outline"
                 size={54}
-                color="#C4B5FD"
+                color="#E5E5E5"
               />
               <Text style={[styles.emptyTitle, isDark && darkStyles.primaryText]}>
                 No tickets found
@@ -473,38 +459,14 @@ export default function MyTickets({ navigation }: any) {
           ) : null}
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#F7F3FF",
-  },
-
-  headerWrap: {
-    justifyContent: "center",
-    paddingTop: 20,
-    paddingBottom: 10,
-    minHeight: 48,
-  },
-
-  backButton: {
-    position: "absolute",
-    left: 16,
-    top: 20,
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#852BAF",
-    textAlign: "center",
+    backgroundColor: "#F5F5F5",
   },
 
   listContent: {
@@ -526,18 +488,18 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginRight: 10,
     borderWidth: 1,
-    borderColor: "#F1E8FF",
+    borderColor: "#E5E5E5",
   },
 
   filterCardActive: {
-    backgroundColor: "#A654CD",
-    borderColor: "#A654CD",
+    backgroundColor: "#292929",
+    borderColor: "#292929",
   },
 
   filterCardCount: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "800",
-    color: "#852BAF",
+    color: "#292929",
   },
 
   filterCardCountActive: {
@@ -548,7 +510,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 11,
     fontWeight: "700",
-    color: "#7B728B",
+    color: "#737373",
   },
 
   filterCardLabelActive: {
@@ -556,9 +518,9 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "800",
-    color: "#2F1847",
+    color: "#292929",
     marginBottom: 12,
   },
 
@@ -568,8 +530,8 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#F1E8FF",
-    shadowColor: "#2F1847",
+    borderColor: "#E5E5E5",
+    shadowColor: "#292929",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.05,
     shadowRadius: 12,
@@ -590,14 +552,14 @@ const styles = StyleSheet.create({
   ticketSubject: {
     fontSize: 16,
     fontWeight: "800",
-    color: "#2F1847",
+    color: "#292929",
   },
 
   ticketCategory: {
     marginTop: 4,
     fontSize: 12,
     fontWeight: "700",
-    color: "#9A64B6",
+    color: "#737373",
   },
 
   statusBadge: {
@@ -616,7 +578,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 13,
     lineHeight: 20,
-    color: "#5B5567",
+    color: "#595959",
   },
 
   ticketMetaRow: {
@@ -634,7 +596,7 @@ const styles = StyleSheet.create({
 
   metaText: {
     marginLeft: 6,
-    color: "#7B728B",
+    color: "#737373",
     fontSize: 12,
     fontWeight: "600",
   },
@@ -647,7 +609,7 @@ const styles = StyleSheet.create({
 
   loaderText: {
     marginTop: 12,
-    color: "#7B728B",
+    color: "#737373",
     fontSize: 14,
     fontWeight: "600",
   },
@@ -664,7 +626,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     fontSize: 18,
     fontWeight: "800",
-    color: "#2F1847",
+    color: "#292929",
   },
 
   emptyDescription: {
@@ -672,7 +634,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 22,
     textAlign: "center",
-    color: "#7B728B",
+    color: "#737373",
   },
 
   contextRow: {
@@ -689,22 +651,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: '#F5F3FF',
+    backgroundColor: '#F0F0F0',
     borderWidth: 1,
-    borderColor: '#E9D5FF',
+    borderColor: '#DDDDDD',
   },
 
   contextPillText: {
-    color: '#5B21B6',
+    color: '#595959',
     fontSize: 11,
     fontWeight: '700',
   },
   attachmentLink: {
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6,
     marginTop: 10, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10,
-    backgroundColor: '#F5F3FF', borderWidth: 1, borderColor: '#E9D5FF',
+    backgroundColor: '#F0F0F0', borderWidth: 1, borderColor: '#DDDDDD',
   },
-  attachmentLinkText: { color: '#5B21B6', fontSize: 12, fontWeight: '700' },
+  attachmentLinkText: { color: '#595959', fontSize: 12, fontWeight: '700' },
   imageAttachment: {
     height: 150,
     marginTop: 12,
@@ -738,17 +700,6 @@ const darkStyles = StyleSheet.create({
     backgroundColor: "#09090B",
   },
 
-  headerWrap: {
-    backgroundColor: "#09090B",
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.08)",
-  },
-
-  backButton: {
-    backgroundColor: "#18181B",
-    borderRadius: 18,
-  },
-
   primaryText: {
     color: "#F4F4F5",
   },
@@ -762,7 +713,7 @@ const darkStyles = StyleSheet.create({
   },
 
   accentText: {
-    color: "#C4B5FD",
+    color: "#E5E5E5",
   },
 
   filterCard: {
@@ -771,7 +722,7 @@ const darkStyles = StyleSheet.create({
   },
 
   filterCardCount: {
-    color: "#C4B5FD",
+    color: "#E5E5E5",
   },
 
   filterCardLabel: {

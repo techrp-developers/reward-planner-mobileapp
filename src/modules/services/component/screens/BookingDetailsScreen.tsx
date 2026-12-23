@@ -446,7 +446,7 @@ function BookingFlow() {
               : 'There are no services to book here.'}
           </Text>
           {linesQuery.isError ? (
-            <TouchableOpacity style={[styles.retry, { backgroundColor: colors.primary }]} onPress={() => linesQuery.refetch()}>
+            <TouchableOpacity style={[styles.retry, { backgroundColor: colors.button }]} onPress={() => linesQuery.refetch()}>
               <Text style={styles.retryText}>Retry</Text>
             </TouchableOpacity>
           ) : null}
@@ -828,7 +828,7 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
               : "We couldn't load the booking form. Check your connection and try again."}
         </Text>
         <TouchableOpacity
-          style={[styles.retry, { backgroundColor: colors.primary }]}
+          style={[styles.retry, { backgroundColor: colors.button }]}
           onPress={() => (enquiry ? onEnquiryOnly() : formQuery.refetch())}
         >
           <Text style={styles.retryText}>{enquiry ? 'Send an Enquiry' : 'Retry'}</Text>

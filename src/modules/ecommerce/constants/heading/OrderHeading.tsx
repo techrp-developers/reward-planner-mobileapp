@@ -117,11 +117,11 @@ export default function OrderHeading({
             activeOpacity={0.65}
             accessibilityRole="button"
             accessibilityLabel={translateUi('common:back')}
-            style={[styles.iconButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+            style={styles.iconButton}
           >
             <MaterialCommunityIcons
-              name={I18nManager.isRTL ? "arrow-right" : "arrow-left"}
-              size={23}
+              name={I18nManager.isRTL ? "chevron-right" : "chevron-left"}
+              size={32}
               color={theme.text}
             />
           </TouchableOpacity>
@@ -141,9 +141,9 @@ export default function OrderHeading({
               onPress={handleHelp}
               accessibilityRole="button"
               accessibilityLabel={translateUi('common:help')}
-              style={[styles.iconButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+              style={styles.iconButton}
             >
-              <MaterialCommunityIcons name="help-circle-outline" size={23} color={theme.text} />
+              <MaterialCommunityIcons name="face-agent" size={27} color={theme.text} />
             </TouchableOpacity>
           ) : null}
           {showHomeButton ? <ReturnHomeButton /> : null}
@@ -162,8 +162,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    gap: 8,
+    borderBottomWidth: 0,
+    gap: 4,
   },
   leftSection: {
     flex: 1,
@@ -179,18 +179,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconButton: {
-    width: 44,
+    width: 40,
     height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   title: {
     flex: 1,
     minWidth: 0,
-    fontSize: 17,
-    fontWeight: "700",
+    fontSize: 19,
+    fontWeight: "800",
     textAlign: "auto",
   },
 });

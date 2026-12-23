@@ -5,30 +5,27 @@ import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 
-import OrderHeading from "../constants/heading/OrderHeading";
+import AddressHeader from "../components/ItemCardAddress/AddressHeader";
 import { fetchItemReturnDetails, ItemReturnDetails } from "../api/OrderApi";
 import { HomeStackParamList } from "../navigation/types";
-import { useAppTheme } from "../../../theme/ThemeContext";
+import { useOrderDetailColors } from "../../common/order/useOrderDetailColors";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteProps = RouteProp<HomeStackParamList, "ItemReturnDetails">;
 
-const STATUS_STYLES: Record<string, { label: string; color: string; icon: string; message: string }> = {
+const STATUS_STYLES: Record<string, { label: string; icon: string; message: string }> = {
   pending: {
     label: "Under Review",
-    color: "#D97706",
     icon: "clock-outline",
     message: "The seller is reviewing your request.",
   },
   approved: {
     label: "Approved",
-    color: "#16A34A",
     icon: "check-circle-outline",
     message: "Your request was approved. We'll arrange the pickup.",
   },
   rejected: {
     label: "Rejected",
-    color: "#DC2626",
     icon: "close-circle-outline",
     message: "Your request was not approved.",
   },
@@ -48,7 +45,7 @@ const formatDisplayDate = (value?: string) => {
 export default function ItemReturnDetailsScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProps>();
-  const { isDark, theme } = useAppTheme();
+  const theme = useOrderDetailColors();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,16 +90,16 @@ export default function ItemReturnDetailsScreen() {
 
   if (loading || error || !data) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
-        <OrderHeading title="Request Status" onBackPress={() => navigation.goBack()} isDark={isDark} />
+      <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
+        <AddressHeader title="Request Status" onBack={() => navigation.goBack()} />
         <View style={styles.centeredState}>
           {loading ? (
             <>
-              <ActivityIndicator size="large" color={theme.primary} />
+              <ActivityIndicator size="large" color={theme.text} />
               <Text style={[styles.stateText, { color: theme.secondaryText }]}>Loading request details...</Text>
             </>
           ) : (
-            <Text style={styles.errorText}>{error || "Unable to load request details."}</Text>
+            <Text style={[styles.errorText, { color: theme.text }]}>{error || "Unable to load request details."}</Text>
           )}
         </View>
       </SafeAreaView>
@@ -111,14 +108,13 @@ export default function ItemReturnDetailsScreen() {
 
   const status = STATUS_STYLES[data.status] || {
     label: data.status,
-    color: theme.secondaryText,
     icon: "information-outline",
     message: "",
   };
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
-      <OrderHeading title={title} onBackPress={() => navigation.goBack()} isDark={isDark} />
+    <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
+      <AddressHeader title={title} onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -132,8 +128,8 @@ export default function ItemReturnDetailsScreen() {
 
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.statusRow}>
-            <MaterialCommunityIcons name={status.icon} size={24} color={status.color} />
-            <Text style={[styles.statusLabel, { color: status.color }]}>
+            <MaterialCommunityIcons name={status.icon} size={24} color={theme.text} />
+            <Text style={[styles.statusLabel, { color: theme.text }]}>
               {typeLabel} {status.label}
             </Text>
           </View>
@@ -141,7 +137,7 @@ export default function ItemReturnDetailsScreen() {
             <Text style={[styles.body, { color: theme.secondaryText }]}>{status.message}</Text>
           ) : null}
           {data.vendor_note ? (
-            <View style={[styles.noteBox, { backgroundColor: isDark ? "#111827" : "#F9FAFB", borderColor: theme.border }]}>
+            <View style={[styles.noteBox, { backgroundColor: theme.muted, borderColor: theme.border }]}>
               <Text style={[styles.label, { color: theme.text }]}>Seller note</Text>
               <Text style={[styles.body, { color: theme.text }]}>{data.vendor_note}</Text>
             </View>
@@ -157,12 +153,12 @@ export default function ItemReturnDetailsScreen() {
 
           {data.video_url ? (
             <TouchableOpacity
-              style={[styles.videoButton, { borderColor: theme.primary }]}
+              style={[styles.videoButton, { backgroundColor: theme.text, borderColor: theme.text }]}
               activeOpacity={0.8}
               onPress={() => openVideo(data.video_url as string)}
             >
-              <MaterialCommunityIcons name="play-circle-outline" size={20} color={theme.primary} />
-              <Text style={[styles.videoText, { color: theme.primary }]}>View uploaded video</Text>
+              <MaterialCommunityIcons name="play-circle-outline" size={20} color={theme.card} />
+              <Text style={[styles.videoText, { color: theme.card }]}>View uploaded video</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -181,16 +177,16 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   card: {
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
-    padding: 14,
+    padding: 16,
   },
   productTitle: {
     fontSize: 14,
     fontWeight: "700",
   },
   meta: {
-    fontSize: 12,
+    fontSize: 13,
     marginTop: 6,
   },
   statusRow: {
@@ -199,11 +195,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   statusLabel: {
+    flex: 1,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   label: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700",
     marginBottom: 4,
   },
@@ -220,8 +217,8 @@ const styles = StyleSheet.create({
   },
   videoButton: {
     marginTop: 12,
-    height: 42,
-    borderRadius: 10,
+    minHeight: 44,
+    borderRadius: 24,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
@@ -244,7 +241,6 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 14,
-    color: "#DC2626",
     textAlign: "center",
   },
 });

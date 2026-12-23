@@ -1,10 +1,35 @@
-import { useAppTheme } from "../../../theme/ThemeContext";
+import { useAppTheme } from '../../../theme/ThemeContext';
 
-/**
- * Step-counter screens follow the app-wide light/dark setting (AppThemeProvider).
- * Each screen keeps a light and a dark palette with identical keys and builds
- * its StyleSheet from the active one, the same pattern as useBusStyles.
- */
+export const steel = {
+  top: '#303B48',
+  bg: '#0B1016',
+  panel: '#161E27',
+  raised: '#25303D',
+  edge: '#3B4754',
+  ink: '#F6F9FC',
+  muted: '#B3BFCC',
+  blue: '#99D5FF',
+  silver: '#DBE6F1',
+  tint: '#24394B',
+  action: ['#F7FAFE', '#A7B8C9'],
+  backdrop: ['#303B48', '#17202A', '#0B1016'],
+};
+
+export const daylight: typeof steel = {
+  top: '#FFFFFF',
+  bg: '#F4F6F8',
+  panel: '#FFFFFF',
+  raised: '#EAF0F5',
+  edge: '#D9E1E9',
+  ink: '#17202A',
+  muted: '#536374',
+  blue: '#24628D',
+  silver: '#24394B',
+  tint: '#E3F0FA',
+  action: ['#32495E', '#152332'],
+  backdrop: ['#FFFFFF', '#F7F9FB', '#F4F6F8'],
+};
+
 export function useStepPalette<P>(light: P, dark: P): { palette: P; isDark: boolean } {
   const { isDark } = useAppTheme();
   return { palette: isDark ? dark : light, isDark };

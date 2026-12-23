@@ -173,10 +173,10 @@ describe('Service Home (dynamic layout)', () => {
     expect(all.some(t => t === '₹0' || /free/i.test(t))).toBe(false);
   });
 
-  it('shows See All only when enabled', async () => {
+  it('shows View All only when enabled', async () => {
     getServiceHome.mockResolvedValueOnce(response([quick, explore]));
     const all = texts((await render(<HomeScreen />)).renderer);
-    expect(all.filter(t => t === 'See All')).toHaveLength(1);
+    expect(all.filter(t => t === 'View All')).toHaveLength(1);
   });
 
   it('renders bundles with the checkout basis, never the listed price', async () => {
@@ -350,14 +350,14 @@ describe('Legacy Quick Picks See All (no published layout)', () => {
   }));
   const legacyHome = { success: true, data: [{ section_key: 'quick_services', title: 'Quick Picks', items: legacyQuick }] };
 
-  it('shows two rows on home and opens the full list from See All', async () => {
+  it('shows two rows on home and opens the full list from View All', async () => {
     getServiceHome.mockResolvedValue(legacyHome);
     const { renderer } = await render(<QuickServices />);
     const all = texts(renderer);
     expect(all).toEqual(expect.arrayContaining(['Quick 1', 'Quick 6']));
     expect(all).not.toContain('Quick 7');
 
-    const seeAll = renderer.root.findAll(n => n.props.accessibilityLabel === 'See all Quick Picks' && typeof n.props.onPress === 'function')[0];
+    const seeAll = renderer.root.findAll(n => n.props.accessibilityLabel === 'View all Quick Picks' && typeof n.props.onPress === 'function')[0];
     act(() => seeAll.props.onPress());
     expect(mockNavigate).toHaveBeenCalledWith('ServiceHomeSection', { legacySectionKey: 'quick_services', title: 'Quick Picks' });
   });

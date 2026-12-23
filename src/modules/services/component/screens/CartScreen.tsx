@@ -203,7 +203,9 @@ function CartScreen() {
       queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
       setError('');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unable to fetch cart items.';
+      // CartAPI rethrows the server's JSON body ({ success, message }), which is not an Error.
+      const serverMessage = (err as { message?: unknown } | null)?.message;
+      const message = typeof serverMessage === 'string' && serverMessage ? serverMessage : 'Unable to fetch cart items.';
       setError(message);
     } finally {
       setLoading(false);
@@ -388,17 +390,10 @@ function CartScreen() {
         <Text accessibilityRole="header" style={[styles.listHeaderTitle, { color: servicesTheme.colors.text }]}>
           Your services
         </Text>
-        <View style={[styles.itemCount, { backgroundColor: servicesTheme.colors.iconBg }]}>
-          <Text style={[styles.itemCountText, { color: servicesTheme.colors.primaryDark }]}>
-            {items.length}
-          </Text>
-        </View>
       </View>
-      <Text style={[styles.listHeaderNote, { color: servicesTheme.colors.muted }]}>
-        RP Prices and rewards are shown when available.
-      </Text>
+
     </Animated.View>
-  ), [headerEntrance, items.length, servicesTheme.colors.iconBg, servicesTheme.colors.muted, servicesTheme.colors.primaryDark, servicesTheme.colors.text]);
+  ), [headerEntrance, servicesTheme.colors.text]);
 
   const footer = useMemo(() => (
     <>
@@ -412,7 +407,7 @@ function CartScreen() {
         </View>
         <View style={styles.addMoreCopy}>
           <Text style={[styles.addMoreTitle, { color: servicesTheme.colors.text }]}>Add another service</Text>
-          <Text style={[styles.addMoreNote, { color: servicesTheme.colors.muted }]}>Browse available services</Text>
+
         </View>
         <MaterialIcons name="chevron-right" size={22} color={servicesTheme.colors.muted} />
       </ServiceCardPressable>
@@ -503,7 +498,7 @@ function CartScreen() {
 
       <ServiceBottomBar
         price={serverSummary ? formatInr(String(totals.grandTotal)) ?? null : null}
-        caption={`Total · ${items.length === 1 ? '1 service' : `${items.length} services`}`}
+        caption="Total"
         label="Continue Booking"
         disabled={!serverSummary}
         onPress={onContinueBooking}
@@ -524,20 +519,16 @@ const styles = StyleSheet.create({
   wrapper: { paddingHorizontal: 14, marginTop: 10 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   headerText: { fontSize: 15, fontWeight: '600', color: '#111' },
-  viewAllText: { fontSize: 14, fontWeight: '600', color: '#7C3AED' },
+  viewAllText: { fontSize: 14, fontWeight: '600', color: '#7135C4' },
   listBottomSpace: { height: 12 },
   priceNotice: { marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 12, fontSize: 13, lineHeight: 18 },
   listHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   listHeaderTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  listHeaderTitle: { fontSize: 18, fontWeight: '800' },
-  itemCount: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
-  itemCountText: { fontSize: 12, fontWeight: '800' },
-  listHeaderNote: { fontSize: 12.5, marginTop: 3 },
-  addMore: { marginHorizontal: 14, marginTop: 10, borderWidth: 1, borderRadius: 14, minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 },
+  listHeaderTitle: { fontSize: 16, fontWeight: '700' },
+  addMore: { marginHorizontal: 14, marginTop: 10, borderWidth: 1, borderRadius: 14, minHeight: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 },
   addMoreIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   addMoreCopy: { flex: 1 },
   addMoreTitle: { fontSize: 14, fontWeight: '700' },
-  addMoreNote: { fontSize: 12, marginTop: 2 },
   totalsNote: { fontSize: 12.5, textAlign: 'center', marginHorizontal: 16, marginTop: 8, color: '#6B7280' },
   centeredWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
   errorText: { fontSize: 14, color: '#B91C1C', textAlign: 'center', marginBottom: 14 },

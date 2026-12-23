@@ -4,16 +4,15 @@ import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from "reac
 import { ScrollView } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import LinearGradient from "react-native-linear-gradient";
 
-import OrderHeading from "../../constants/heading/OrderHeading";
+import AddressHeader from "../ItemCardAddress/AddressHeader";
 import OrderItemCard from "../../../common/order/OrderItemCard";
 import Product from "../../../../assets/product/product(1).svg";
 import { HomeStackParamList } from "../../navigation/types";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { requestItemCancellation, CancellationReason, fetchCancellationReasons } from "../../api/OrderApi";
-import { useAppTheme } from "../../../../theme/ThemeContext";
+import { useOrderDetailColors } from "../../../common/order/useOrderDetailColors";
 
 type RouteProps = RouteProp<
     HomeStackParamList,
@@ -25,7 +24,7 @@ type Nav = NativeStackNavigationProp<HomeStackParamList>;
 export default function SelectItemCancellationReason() {
   const { t: translateUi } = useTranslation('common');
     const navigation = useNavigation<Nav>();
-    const { isDark, theme } = useAppTheme();
+    const theme = useOrderDetailColors();
     const [comment, setComment] = useState("");
     const route = useRoute<RouteProps>();
     const [reasons, setReasons] = useState<CancellationReason[]>([]);
@@ -87,11 +86,10 @@ export default function SelectItemCancellationReason() {
     };
 
     return (
-        <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
-            <OrderHeading
+        <SafeAreaView edges={["bottom", "left", "right"]} style={[styles.safe, { backgroundColor: theme.background }]}>
+            <AddressHeader
                 title="Request Item Cancellation"
-                onBackPress={() => navigation.goBack()}
-                isDark={isDark}
+                onBack={() => navigation.goBack()}
             />
 
             <ScrollView
@@ -108,7 +106,7 @@ export default function SelectItemCancellationReason() {
 
                 {/* Reason Section */}
                 <View style={[styles.reasonCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                    <Text style={[styles.reasonTitle, { color: theme.text }]}>Reason For Cancellation</Text>
+                    <Text style={[styles.reasonTitle, { color: theme.text }]}>Reason for cancellation</Text>
 
                     {/* WHEN NO REASON SELECTED → SHOW ALL */}
                     {!selectedReason &&
@@ -119,7 +117,7 @@ export default function SelectItemCancellationReason() {
                                 activeOpacity={0.7}
                                 onPress={() => setSelectedReason(reason)}
                             >
-                                <View style={[styles.radioOuter, { borderColor: theme.border }]} />
+                                <View style={[styles.radioOuter, { borderColor: theme.secondaryText }]} />
                                 <Text style={[styles.reasonText, { color: theme.text }]}>{reason.reason}</Text>
                             </TouchableOpacity>
                         ))}
@@ -132,17 +130,17 @@ export default function SelectItemCancellationReason() {
                     {selectedReason && (
                         <>
                             <View style={styles.reasonRow}>
-                                <View style={[styles.radioOuter, styles.radioOuterActive]}>
-                                    <View style={styles.radioInner} />
+                                <View style={[styles.radioOuter, { borderColor: theme.text }]}>
+                                    <View style={[styles.radioInner, { backgroundColor: theme.text }]} />
                                 </View>
                                 <Text style={[styles.reasonText, { color: theme.text }]}>{selectedReason.reason}</Text>
                             </View>
 
                             {/* Comments Input */}
-                            <View style={[styles.commentBox, { backgroundColor: isDark ? "#111827" : "#F9FAFB", borderColor: theme.border }]}>
-                                <Text style={[styles.commentLabel, { color: theme.text }]}>Comments*</Text>
+                            <View style={[styles.commentBox, { backgroundColor: theme.muted, borderColor: theme.border }]}>
+                                <Text style={[styles.commentLabel, { color: theme.text }]}>{isOtherReason ? "Comments *" : "Comments (optional)"}</Text>
                                 <TextInput
-                                    placeholder="Enter any specific questions or requirements you'd like to share"
+                                    placeholder="Add details about your cancellation"
                                     placeholderTextColor={theme.secondaryText}
                                     value={comment}
                                     onChangeText={setComment}
@@ -151,7 +149,7 @@ export default function SelectItemCancellationReason() {
                                         styles.commentInput,
                                         {
                                             color: theme.text,
-                                            backgroundColor: isDark ? "#111827" : "#FFFFFF",
+                                            backgroundColor: theme.card,
                                             borderColor: theme.border,
                                         },
                                     ]}
@@ -167,17 +165,9 @@ export default function SelectItemCancellationReason() {
                     disabled={isSubmitDisabled}
                     onPress={handleCancelItem}
                 >
-                    <LinearGradient
-                        colors={["#8665FF", "#5B47A3"]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={[
-                            styles.submitButton,
-                            isSubmitDisabled && styles.disabledButton,
-                        ]}
-                    >
-                        <Text style={styles.submitText}>{submitting ? "Submitting..." : "Submit Request"}</Text>
-                    </LinearGradient>
+                    <View style={[styles.submitButton, { backgroundColor: theme.text }, isSubmitDisabled && styles.disabledButton]}>
+                        <Text style={[styles.submitText, { color: theme.card }]}>{submitting ? "Submitting..." : "Submit Request"}</Text>
+                    </View>
                 </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>
@@ -187,7 +177,6 @@ export default function SelectItemCancellationReason() {
 const styles = StyleSheet.create({
     safe: {
         flex: 1,
-        backgroundColor: "#FFFFFF",
     },
 
     scrollContent: {
@@ -197,17 +186,14 @@ const styles = StyleSheet.create({
 
     reasonCard: {
         marginTop: 16,
-        backgroundColor: "#FFFFFF",
-        borderRadius: 12,
+        borderRadius: 16,
         borderWidth: 1,
-        borderColor: "#E5E7EB",
         padding: 16,
     },
 
     reasonTitle: {
         fontSize: 14,
         fontWeight: "700",
-        color: "#111827",
         marginBottom: 12,
     },
 
@@ -222,38 +208,32 @@ const styles = StyleSheet.create({
         height: 18,
         borderRadius: 9,
         borderWidth: 2,
-        borderColor: "#CBD5E1",
         alignItems: "center",
         justifyContent: "center",
         marginRight: 12,
     },
 
-    radioOuterActive: {
-        borderColor: "#6D5AE6",
-    },
 
     radioInner: {
         width: 8,
         height: 8,
         borderRadius: 4,
-        backgroundColor: "#6D5AE6",
     },
 
     reasonText: {
         fontSize: 13,
-        color: "#374151",
         flex: 1,
     },
 
     emptyReasonText: {
         fontSize: 13,
-        color: "#6B7280",
         marginTop: 4,
     },
 
     submitButton: {
-        height: 52,
-        borderRadius: 12,
+        minHeight: 48,
+        paddingVertical: 12,
+        borderRadius: 24,
         alignItems: "center",
         justifyContent: "center",
         marginTop: 24,
@@ -262,7 +242,6 @@ const styles = StyleSheet.create({
     submitText: {
         fontSize: 15,
         fontWeight: "700",
-        color: "#FFFFFF",
     },
 
     disabledButton: {
@@ -273,19 +252,16 @@ const styles = StyleSheet.create({
     },
 
     commentLabel: {
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: "600",
-        color: "#374151",
         marginBottom: 6,
     },
 
     commentInput: {
         borderWidth: 1,
-        borderColor: "#E5E7EB",
         borderRadius: 8,
         padding: 12,
         fontSize: 13,
-        color: "#111827",
         minHeight: 80,
         textAlignVertical: "top",
     },
