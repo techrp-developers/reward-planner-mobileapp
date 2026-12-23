@@ -7,6 +7,10 @@ import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { answerQuiz, getQuiz, getQuizLeaderboard, nextQuizQuestion, startQuiz, type QuizLeader, type QuizRules, type QuizSession } from '../api/quizApi';
 import { startQuizCountdown } from '../utils/quizCountdown';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../../common/auth/context/AuthContext';
+
+const quizDay = (now: number) => new Date(now + 330 * 60000).toISOString().slice(0, 10);
 
 type Page = 'leaderboard' | 'question' | 'result';
 const defaultRules: QuizRules = { questionCount: 5, secondsPerQuestion: 15, correctPoints: 2, wrongPenalty: 1, timeoutPenalty: 1 };
@@ -20,15 +24,18 @@ const quizInfoCards = [
 export default function QuizScreen() {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation();
+  const { user } = useAuth();
+  const completionKey = 'quiz:completed:' + user?.user_id;
+  const [playedToday, setPlayedToday] = useState(false);
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(160, (Math.min(width, 540) - 40) * 0.5);
   const heroHeight = quizInfoCards.reduce((height, card) => height + cardWidth / card.aspectRatio, 24);
   const [page, setPage] = useState<Page>('leaderboard');
   const [session, setSession] = useState<QuizSession | null>(null);
-  const selected = session?.selected ?? null;
+  const selected = session?.selected ?? session?.attempts[0] ?? null;
   const [leaders, setLeaders] = useState<QuizLeader[]>([]);
   const [rules, setRules] = useState(defaultRules);
-  const [loadingLeaders, setLoadingLeaders] = useState(false);
+  const [loadingLeaders, setLoadingLeaders] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [seconds, setSeconds] = useState(15);
@@ -39,7 +46,8 @@ export default function QuizScreen() {
   const question = session?.question;
   const correct = session?.feedback === 'correct';
   const timedOut = session?.feedback === 'timeout';
-  const resolved = session?.feedback != null;
+  const resolved = selected !== null || session?.feedback != null;
+  const optionsDisabled = resolved || busy || !!error || seconds === 0;
   const advanceDisabled = busy || (!error && !resolved);
 
   useEffect(() => {
@@ -52,12 +60,23 @@ export default function QuizScreen() {
     setError('');
     try {
       const data = await getQuizLeaderboard();
-      if (mounted.current) { setLeaders(data.players); setRules(data.rules); }
+      // Older API versions do not include the daily completion flag.
+      const played = data.playedToday ?? (await AsyncStorage.getItem(completionKey)) === quizDay(Date.now());
+      if (mounted.current) { setLeaders(data.players); setRules(data.rules); setPlayedToday(played); }
     } catch (e) { if (mounted.current) setError(errorMessage(e)); }
     finally { if (mounted.current) setLoadingLeaders(false); }
-  }, []);
+  }, [completionKey]);
 
-  useEffect(() => { if (page === 'leaderboard') loadLeaders(); }, [page, loadLeaders]);
+  useEffect(() => {
+    if (page !== 'leaderboard') return;
+    loadLeaders();
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') loadLeaders();
+    });
+    const day = 86400000;
+    const reset = setTimeout(loadLeaders, day - ((Date.now() + 330 * 60000) % day));
+    return () => { listener.remove(); clearTimeout(reset); };
+  }, [page, loadLeaders]);
 
   const request = useCallback(async (operation: () => Promise<QuizSession>) => {
     if (requestActive.current) return;
@@ -74,13 +93,18 @@ export default function QuizScreen() {
       setSeconds(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
       setSession(data);
       setRules(data.rules);
+      if (data.status === 'completed') {
+        setPlayedToday(true);
+        await AsyncStorage.setItem(completionKey, quizDay(data.serverNow)).catch(() => {});
+        if (!mounted.current) return;
+      }
       setPage(data.status === 'completed' ? 'result' : 'question');
     } catch (e) { if (mounted.current) setError(errorMessage(e)); }
     finally { requestActive.current = false; if (mounted.current) setBusy(false); }
-  }, []);
+  }, [completionKey]);
 
   useEffect(() => {
-    if (page !== 'question' || !session || session.feedback) return;
+    if (page !== 'question' || !session || resolved || busy || error) return;
     let stop: (() => void) | undefined;
     const onAppStateChange = (state: string) => {
       stop?.();
@@ -89,13 +113,13 @@ export default function QuizScreen() {
     onAppStateChange(AppState.currentState ?? 'active');
     const listener = AppState.addEventListener('change', onAppStateChange);
     return () => { stop?.(); listener.remove(); };
-  }, [page, session]);
+  }, [page, session, resolved, busy, error]);
 
   useEffect(() => {
-    if (page === 'question' && session && seconds === 0 && !session.feedback && !busy && !error) {
+    if (page === 'question' && session && seconds === 0 && !resolved && !busy && !error) {
       request(() => getQuiz(session.id));
     }
-  }, [page, session, seconds, busy, error, request]);
+  }, [page, session, seconds, resolved, busy, error, request]);
 
   const goBack = useCallback(() => {
     if (requestActive.current) return;
@@ -111,7 +135,9 @@ export default function QuizScreen() {
     return () => listener.remove();
   }, [goBack]));
 
-  const start = () => request(startQuiz);
+  const start = () => {
+    if (!playedToday && !loadingLeaders && !error) request(startQuiz);
+  };
 
   const advance = () => {
     if (!session || busy) return;
@@ -146,11 +172,13 @@ export default function QuizScreen() {
             <View style={styles.trophy}><Icon name="trophy" size={40} color="#FFCB42" /></View>
             <Text style={styles.playTitle}>{translateUi('games:dailyQuiz')}</Text>
             <Text style={styles.tagline}>Boost knowledge daily, win challenges,{ '\n' }become smarter every day.</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={translateUi('games:startQuiz')} disabled={busy || loadingLeaders} onPress={start} style={styles.startWrap}>
+            {playedToday ? <Text style={styles.previewNote}>{translateUi('games:quizComplete')}</Text> : (
+            <Pressable accessibilityRole="button" accessibilityLabel={translateUi('games:startQuiz')} disabled={busy || loadingLeaders || !!error} onPress={start} style={styles.startWrap}>
               <LinearGradient colors={['#FFE363', '#FFB800', '#FF9C00']} style={styles.start}>
                 {busy || loadingLeaders ? <ActivityIndicator color="#121212" /> : <><Text style={styles.startText}>{session?.status === 'playing' ? 'Resume' : 'Start'}</Text><Icon name="play-outline" size={25} color="#121212" /></>}
               </LinearGradient>
             </Pressable>
+            )}
             <View style={styles.leaderboard}>
               <Text accessibilityRole="header" style={styles.leaderTitle}>{translateUi('games:leaderboardTrophy')}</Text>
               <View style={styles.table}>
@@ -191,9 +219,15 @@ export default function QuizScreen() {
           </View>
           <Text style={styles.points}>{translateUi('games:runningScore', { score: session.score, penalty: rules.wrongPenalty })}</Text>
           <View style={styles.timerSpace}>
-            <View style={[styles.timer, seconds <= 5 && !correct && styles.timerUrgent]} accessibilityLabel={translateUi('games:secondsRemaining', { count: seconds })}>
-              <Text style={styles.timerValue}>00:{String(seconds).padStart(2, '0')}</Text><Text style={styles.seconds}>{translateUi('games:seconds')}</Text>
-            </View>
+            {resolved && !timedOut ? (
+              <View style={[styles.timer, correct ? styles.correct : styles.incorrect]}>
+                <Icon name={correct ? 'check' : 'close'} size={42} color={correct ? '#40D335' : '#FF343F'} />
+              </View>
+            ) : (
+              <View style={[styles.timer, seconds <= 5 && styles.timerUrgent]} accessibilityLabel={translateUi('games:secondsRemaining', { count: seconds })}>
+                <Text style={styles.timerValue}>00:{String(seconds).padStart(2, '0')}</Text><Text style={styles.seconds}>{translateUi('games:seconds')}</Text>
+              </View>
+            )}
           </View>
           <Text accessibilityRole="header" style={styles.question}>{question.question}</Text>
           <View style={styles.options}>
@@ -206,10 +240,10 @@ export default function QuizScreen() {
                   key={option}
                   accessibilityRole="button"
                   accessibilityLabel={`${String.fromCharCode(65 + index)}. ${option}${isSelected ? (correct ? ', correct' : ', incorrect') : ''}`}
-                  accessibilityState={{ selected: isSelected, disabled: selected !== null || busy || seconds === 0 || timedOut || session.attempts.includes(index) }}
-                  disabled={selected !== null || busy || seconds === 0 || timedOut || session.attempts.includes(index)}
-                  onPress={() => request(() => answerQuiz(session.id, questionIndex, index))}
-                  style={[styles.option, stateStyle, !isSelected && session.attempts.includes(index) && styles.usedOption]}
+                  accessibilityState={{ selected: isSelected, disabled: optionsDisabled }}
+                  disabled={optionsDisabled}
+                  onPress={() => !optionsDisabled && request(() => answerQuiz(session.id, questionIndex, index))}
+                  style={[styles.option, stateStyle]}
                 >
                   <View style={[styles.letterCircle, isSelected && stateStyle]}><Text style={[styles.letter, textStyle]}>{String.fromCharCode(65 + index)}</Text></View>
                   <Text style={[styles.optionText, textStyle]}>{option}</Text>
@@ -240,8 +274,7 @@ export default function QuizScreen() {
           })}</Text>
           <Text style={styles.previewNote}>{translateUi('games:bestRound')}</Text>
           {!!error && <Text style={styles.error}>{error}</Text>}
-          <Pressable accessibilityRole="button" disabled={busy} onPress={start} style={styles.action}>{busy ? <ActivityIndicator color="#030B12" /> : <Text style={styles.actionText}>{translateUi('games:playAgain')}</Text>}</Pressable>
-          <Pressable accessibilityRole="button" onPress={goBack} style={styles.touchTarget}><Text style={styles.skip}>{translateUi('games:back')}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={goBack} style={styles.action}><Text style={styles.actionText}>{translateUi('games:back')}</Text></Pressable>
         </View>
       )}
     </SafeAreaView>
@@ -283,7 +316,6 @@ const styles = StyleSheet.create({
   error: { color: '#FF9DA9', fontSize: 13, textAlign: 'center', marginVertical: 8 },
   points: { color: '#9BCFF5', fontSize: 12, textAlign: 'center', marginTop: 14 },
   timerUrgent: { borderColor: '#FF5964' },
-  usedOption: { opacity: 0.4 },
   questionContainer: { flex: 1 },
   questionFooter: { paddingHorizontal: 24, paddingBottom: 24, maxWidth: 480, width: '100%', alignSelf: 'center' },
   questionPage: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16, maxWidth: 480, width: '100%', alignSelf: 'center' },

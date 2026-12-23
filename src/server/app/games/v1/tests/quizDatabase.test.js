@@ -31,7 +31,14 @@ test('real database serializes concurrent scoring and completion', { skip: proce
     const [[result]] = await db.execute('SELECT best_score, total_games FROM quiz_players WHERE user_id = ?', [userId]);
     assert.equal(result.best_score, -5);
     assert.equal(result.total_games, 1);
+    const replay = await call('start');
+    assert.equal(replay.id, id);
+    assert.equal(replay.status, 'completed');
+    assert.equal((await call('leaderboard')).playedToday, true);
+    await db.execute("UPDATE quiz_players SET state = JSON_SET(state, '$.completedOn', '2000-01-01') WHERE user_id = ?", [userId]);
+    assert.equal((await call('leaderboard')).playedToday, false);
     const fresh = await call('start');
+    assert.notEqual(fresh.id, id);
     const [[active]] = await db.execute('SELECT state FROM quiz_players WHERE user_id = ?', [userId]);
     const state = typeof active.state === 'string' ? JSON.parse(active.state) : active.state;
     state.deadline = Date.now() - 1;

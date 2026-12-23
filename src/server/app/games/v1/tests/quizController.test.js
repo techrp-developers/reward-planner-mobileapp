@@ -52,6 +52,13 @@ test('sessions resume, belong to their owner, and completion is idempotent', asy
   assert.equal(result.status, 'completed');
   assert.equal(result.score, 10);
   assert.equal(result.question.correctIndex, undefined);
+  const replay = (await call('start', 1)).value.data;
+  assert.equal(replay.id, first.id);
+  assert.equal(replay.status, 'completed');
+  assert.equal(players.get(1).total_games, 1);
+  const saved = JSON.parse(players.get(1).state);
+  saved.completedOn = '2000-01-01';
+  players.get(1).state = JSON.stringify(saved);
   assert.notEqual((await call('start', 1)).value.data.id, first.id);
 });
 
