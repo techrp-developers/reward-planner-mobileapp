@@ -7,7 +7,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../common/ServiceGradient';
 
 import type { ServiceItem } from '../../navigation/type';
 import { useServiceHome } from '../../hooks/useServiceHome';

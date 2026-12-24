@@ -7,7 +7,7 @@ import {
   TextStyle,
   ActivityIndicator,
 } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
+import LinearGradient from '../component/common/ServiceGradient';
 
 type Props = {
   title: string;

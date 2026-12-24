@@ -4,6 +4,7 @@
     "module": "commonjs",
     "jsx": "react-jsx",
     "allowJs": true,
+    "noEmit": true,
     "strict": false,
     "esModuleInterop": true,
     "resolveJsonModule": true,
@@ -13,9 +14,8 @@
     "types": ["react", "react-native", "jest", "node"],
      
 
-    "baseUrl": "./src",
     "paths": {
-      "@/*": ["*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src/**/*", "src/types/**/*"]

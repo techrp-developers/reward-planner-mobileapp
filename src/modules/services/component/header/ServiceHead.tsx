@@ -7,7 +7,7 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
+import LinearGradient from '../common/ServiceGradient';
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useServicesTheme } from "../../utils/useServicesTheme";
 

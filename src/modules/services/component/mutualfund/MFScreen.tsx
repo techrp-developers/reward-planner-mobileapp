@@ -6,7 +6,7 @@ import {
   StyleSheet,
   StatusBar,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../common/ServiceGradient';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import CalculatorCard from './CalculatorCard';

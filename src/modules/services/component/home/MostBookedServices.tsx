@@ -16,7 +16,7 @@ import ServiceCardPressable from '../common/ServiceCardPressable';
 import { prefersLightText } from '../../utils/colorContrast';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import HomeSectionHeader, { HOME_COLORS, HOME_SECTION_GAP, useHomeAccent } from './HomeSectionHeader';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../common/ServiceGradient';
 
 import type { ServiceItem } from '../../navigation/type';
 import { useServiceHome } from '../../hooks/useServiceHome';

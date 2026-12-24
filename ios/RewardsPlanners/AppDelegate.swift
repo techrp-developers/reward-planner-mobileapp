@@ -2,6 +2,8 @@ import UIKit
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
+import FirebaseCore
+import react_native_ota_hot_update
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -14,6 +16,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    FirebaseApp.configure()
+
     let delegate = ReactNativeDelegate()
     let factory = RCTReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()
@@ -33,6 +37,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
   }
 }
 
+// MARK: - ReactNativeDelegate
+
 class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
   override func sourceURL(for bridge: RCTBridge) -> URL? {
     self.bundleURL()
@@ -42,7 +48,19 @@ class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
 #if DEBUG
     RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
 #else
-    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+    // The OTA library checks the marketing version. Also clear a downloaded
+    // bundle when the native build number changes within that same version.
+    let defaults = UserDefaults.standard
+    let buildKey = "RewardsPlannersOtaNativeBuild"
+    if let currentBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+      if let previousBuild = defaults.string(forKey: buildKey), previousBuild != currentBuild {
+        defaults.removeObject(forKey: "PATH")
+        defaults.removeObject(forKey: "VERSION")
+        defaults.removeObject(forKey: "VERSION_NAME")
+      }
+      defaults.set(currentBuild, forKey: buildKey)
+    }
+    return OtaHotUpdate.getBundle()
 #endif
   }
 }
