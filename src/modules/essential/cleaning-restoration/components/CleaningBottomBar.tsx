@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { AppStackParamList } from '../../../../navigation/RootNavigator';
 import type { CleaningRestorationParamList } from '../navigation';
-import { createCareStyles, lightPalette } from '../theme/cleaningRestorationTokens';
+import { createCareStyles } from '../theme/cleaningRestorationTokens';
 
 const tabs = [
   { label: 'Home', icon: 'home-outline', selectedIcon: 'home' },
@@ -50,7 +50,7 @@ export default function CleaningBottomBar({ active }: { active: 'Home' | 'My enq
               <MaterialCommunityIcons
                 name={selected ? tab.selectedIcon : tab.icon}
                 size={23}
-                color={selected ? lightPalette.ink : CARE.muted}
+                color={selected ? CARE.surface : CARE.muted}
               />
             </View>
             <Text style={[styles.label, selected && styles.active]}>{tab.label}</Text>
@@ -70,7 +70,7 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   divider: { width: 1, height: 28, backgroundColor: CARE.border },
   dashboard: { width: 32, height: 32, borderRadius: 10, backgroundColor: CARE.text, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 46, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  highlight: { backgroundColor: CARE.accent },
+  highlight: { backgroundColor: CARE.text },
   label: { fontSize: 11, fontWeight: '500', color: CARE.muted, marginTop: 2, textAlign: 'center' },
   active: { color: CARE.text, fontWeight: '700' },
 }));

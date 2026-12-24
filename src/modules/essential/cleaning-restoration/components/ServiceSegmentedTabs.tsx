@@ -1,12 +1,13 @@
+import { fs } from '../../../../utils/responsive';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { serviceKindOf } from '../assets/cleaningRestorationAssets';
 import type { CatalogueItem } from '../api/cleaningRestorationAPI';
-import { createCareStyles, lightPalette } from '../theme/cleaningRestorationTokens';
+import { createCareStyles } from '../theme/cleaningRestorationTokens';
 
-/** Equal-width service tabs with a sliding yellow indicator. */
+/** Equal-width service tabs with a sliding indicator. */
 function ServiceSegmentedTabs({
   types,
   selectedId,
@@ -49,9 +50,9 @@ function ServiceSegmentedTabs({
             <MaterialCommunityIcons
               name={kind === 'cleaning' ? 'spray-bottle' : kind === 'restoration' ? 'hammer-wrench' : 'view-grid-outline'}
               size={20}
-              color={selected ? lightPalette.ink : CARE.text}
+              color={selected ? CARE.surface : CARE.text}
             />
-            <Text numberOfLines={1} style={[styles.text, selected && styles.textSelected]}>{type.name}</Text>
+            <Text style={[styles.text, selected && styles.textSelected]}>{type.name}</Text>
           </TouchableOpacity>
         );
       })}
@@ -60,11 +61,11 @@ function ServiceSegmentedTabs({
 }
 
 const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
-  tabs: { flexDirection: 'row', backgroundColor: CARE.inactiveTab, borderRadius: 16, padding: 4 },
-  indicator: { position: 'absolute', left: 4, top: 4, bottom: 4, borderRadius: 13, backgroundColor: CARE.accent },
-  tab: { flex: 1, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 10 },
-  text: { fontSize: 14, color: CARE.text, fontWeight: '600', flexShrink: 1 },
-  textSelected: { color: lightPalette.ink, fontWeight: '700' },
+  tabs: { flexDirection: 'row', backgroundColor: CARE.inactiveTab, borderRadius: 30, padding: 4 },
+  indicator: { position: 'absolute', left: 4, top: 4, bottom: 4, borderRadius: 26, backgroundColor: CARE.text },
+  tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 8 },
+  text: { fontSize: fs(13), textAlign: 'center', color: CARE.text, fontWeight: '600', flexShrink: 1 },
+  textSelected: { color: CARE.surface, fontWeight: '700' },
 }));
 
 export default React.memo(ServiceSegmentedTabs);

@@ -68,45 +68,50 @@ const EnquiryCard = React.memo(function EnquiryCard({ item, onOpen, onPay }: { i
   // The estimate saved at submission (never re-priced); older enquiries say "Price on enquiry".
   const price = enquiryPriceText(item.pricingSummary, item.pricingDisplayText);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, enquiry ${item.enquiryNo}, ${formatEnquiryDate(item.createdAt)}, ${status}${price ? `, ${price}` : ''}${extra ? `, and ${extra} more item${extra === 1 ? '' : 's'}` : ''}`}
-      onPress={() => onOpen(item.id)}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-    >
-      <View>
-        <CleaningRestorationArtwork
-          item={{ code: '', name: first?.categoryName || '' }}
-          serviceKind={serviceKindOf(item.serviceTypeName)}
-          size={92}
-        />
-        {extra > 0 && <View style={styles.moreBadge}><Text style={styles.moreText}>+{extra}</Text></View>}
-      </View>
-      <View style={styles.cardCopy}>
-        <View style={styles.titleRow}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
-          <MaterialCommunityIcons name="chevron-right" size={22} color={CARE.muted} />
-        </View>
-        {!!subtitle && <Text style={styles.cardSubtitle} numberOfLines={1}>{subtitle}{extra ? ` · +${extra} more` : ''}</Text>}
-        <Text style={styles.referenceLabel}>REFERENCE</Text>
-        <Text style={styles.referenceValue} numberOfLines={1}>{item.enquiryNo}</Text>
-        {!!price && (
-          <Text style={[styles.price, !item.pricingSummary && styles.priceMuted]} numberOfLines={1}>
-            {itemCount > 0 ? `${itemCount} item${itemCount === 1 ? '' : 's'} · ` : ''}{price}
-          </Text>
-        )}
+    <View style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, enquiry ${item.enquiryNo}, ${formatEnquiryDate(item.createdAt)}, ${status}${price ? `, ${price}` : ''}${extra ? `, and ${extra} more item${extra === 1 ? '' : 's'}` : ''}`}
+        onPress={() => onOpen(item.id)}
+        style={({ pressed }) => [styles.cardBody, pressed && styles.cardPressed]}
+      >
         <View style={styles.meta}>
-          <Text style={styles.date}>{formatEnquiryDate(item.createdAt)}</Text>
-          <View style={styles.badgeWrap}><EnquiryStatus status={item.status} statusLabel={item.statusLabel} compact /></View>
+          <EnquiryStatus status={item.status} statusLabel={item.statusLabel} compact />
+          <View style={styles.dateRow}>
+            <MaterialCommunityIcons name="calendar-blank-outline" size={15} color={CARE.muted} />
+            <Text style={styles.date}>{formatEnquiryDate(item.createdAt)}</Text>
+          </View>
         </View>
-        {canShowPayNow(item) && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Pay for enquiry ${item.enquiryNo}`} onPress={() => onPay(item.id)} style={({ pressed }) => [styles.payPill, pressed && styles.cardPressed]}>
-            <MaterialCommunityIcons name="lock-outline" size={15} color="#FFFFFF" />
-            <Text style={styles.payPillText}>{typeof item.finalAmount === 'number' ? `Pay now · ${formatRupees(item.finalAmount)}` : 'Pay now'}</Text>
-          </Pressable>
-        )}
-      </View>
-    </Pressable>
+        <View style={styles.product}>
+          <View>
+            <CleaningRestorationArtwork
+              item={{ code: '', name: first?.categoryName || '' }}
+              serviceKind={serviceKindOf(item.serviceTypeName)}
+              size={76}
+            />
+            {extra > 0 && <View style={styles.moreBadge}><Text style={styles.moreText}>+{extra}</Text></View>}
+          </View>
+          <View style={styles.cardCopy}>
+            <Text style={styles.cardTitle}>{title}</Text>
+            {!!subtitle && <Text style={styles.cardSubtitle}>{subtitle}</Text>}
+            {!!price && <Text style={[styles.price, !item.pricingSummary && styles.priceMuted]}>{price}</Text>}
+          </View>
+        </View>
+        <View style={styles.footer}>
+          <Text style={styles.referenceValue}>ID {item.enquiryNo}</Text>
+          <View style={styles.detailsLink}>
+            <Text style={styles.linkText}>View details</Text>
+            <MaterialCommunityIcons name="arrow-right" size={16} color={CARE.text} />
+          </View>
+        </View>
+      </Pressable>
+      {canShowPayNow(item) && (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Pay for enquiry ${item.enquiryNo}`} onPress={() => onPay(item.id)} style={({ pressed }) => [styles.payPill, pressed && styles.cardPressed]}>
+          <MaterialCommunityIcons name="lock-outline" size={15} color={CARE.surface} />
+          <Text style={styles.payPillText}>{typeof item.finalAmount === 'number' ? `Pay now · ${formatRupees(item.finalAmount)}` : 'Pay now'}</Text>
+        </Pressable>
+      )}
+    </View>
   );
 });
 
@@ -159,16 +164,16 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
           style={styles.newEnquiry}
           onPress={() => navigation.popToTop()}
         >
-          <MaterialCommunityIcons name="plus" size={22} color="#111111" />
+          <MaterialCommunityIcons name="plus" size={22} color={CARE.surface} />
         </TouchableOpacity>
       }
     >
       <ScrollView
-        contentContainerStyle={[common.body, styles.content, { width: contentWidth, paddingBottom: 16 }]}
+        contentContainerStyle={[common.body, styles.content, { width: contentWidth }]}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} />}
       >
         <View accessibilityRole="tablist" style={styles.filters}>
-          {FILTERS.map((entry, index) => {
+          {FILTERS.map((entry) => {
             const selected = filter === entry.key;
             return (
               <TouchableOpacity
@@ -178,7 +183,7 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
                 accessibilityLabel={`${entry.label} enquiries`}
                 activeOpacity={0.8}
                 onPress={() => setFilter(entry.key)}
-                style={[styles.filter, index > 0 && styles.filterDivider, selected && styles.filterSelected]}
+                style={[styles.filter, selected && styles.filterSelected]}
               >
                 <Text style={[styles.filterText, selected && styles.filterTextSelected]}>{entry.label}</Text>
               </TouchableOpacity>
@@ -211,6 +216,12 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
             <Text style={[common.muted, styles.center]}>
               {enquiries.length ? 'Enquiries with this status will appear here.' : 'Your care requests and updates will appear here.'}
             </Text>
+            {!enquiries.length && (
+              <TouchableOpacity accessibilityRole="button" style={styles.create} onPress={() => navigation.popToTop()}>
+                <MaterialCommunityIcons name="plus" size={18} color={CARE.surface} />
+                <Text style={styles.payPillText}>New enquiry</Text>
+              </TouchableOpacity>
+            )}
             {query.hasNextPage && (
               <TouchableOpacity accessibilityRole="button" disabled={query.isFetchingNextPage} onPress={() => query.fetchNextPage()} style={styles.retry}>
                 {query.isFetchingNextPage ? <ActivityIndicator color={CARE.text} /> : <Text style={styles.retryText}>Load older enquiries</Text>}
@@ -225,40 +236,43 @@ export default function CleaningRestorationEnquiriesScreen({ navigation }: Props
 }
 
 const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
-  newEnquiry: { width: 36, height: 36, marginHorizontal: 6, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: CARE.accent },
-  content: { alignSelf: 'center', paddingTop: 8 },
+  newEnquiry: { width: 36, height: 36, marginHorizontal: 6, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: CARE.text },
+  content: { alignSelf: 'center', paddingTop: 8, paddingBottom: 16 },
   center: { textAlign: 'center' },
-  filters: { flexDirection: 'row', borderRadius: 14, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, padding: 3, marginBottom: 16 },
-  filter: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
-  filterDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: CARE.border },
-  filterSelected: { backgroundColor: CARE.accent, borderLeftColor: 'transparent' },
-  filterText: { color: CARE.text, fontSize: 15, fontWeight: '500' },
-  filterTextSelected: { color: '#111111', fontWeight: '700' },
+  filters: { flexDirection: 'row', borderRadius: 28, backgroundColor: CARE.inactiveTab, padding: 4, marginBottom: 18 },
+  filter: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
+  filterSelected: { backgroundColor: CARE.text },
+  filterText: { color: CARE.muted, fontSize: 14, fontWeight: '600' },
+  filterTextSelected: { color: CARE.surface, fontWeight: '700' },
 
   skeleton: { flexDirection: 'row', gap: 14, padding: 14, borderRadius: 18, backgroundColor: CARE.surfaceSoft, marginBottom: 12 },
-  skeletonIcon: { width: 92, height: 92, borderRadius: 24, backgroundColor: CARE.border },
+  skeletonIcon: { width: 76, height: 76, borderRadius: 24, backgroundColor: CARE.border },
   skeletonLines: { flex: 1, justifyContent: 'center', gap: 10 },
   skeletonLine: { height: 12, width: '70%', borderRadius: 6, backgroundColor: CARE.border },
   skeletonLineShort: { height: 10, width: '40%', borderRadius: 5, backgroundColor: CARE.border },
 
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, marginBottom: 12 },
-  cardPressed: { transform: [{ scale: 0.985 }], opacity: 0.94 },
-  cardCopy: { flex: 1, minWidth: 0 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  cardTitle: { flex: 1, color: CARE.text, fontSize: 16, lineHeight: 22, fontWeight: '700' },
-  cardSubtitle: { color: CARE.muted, fontSize: 14, lineHeight: 19, marginTop: 1 },
-  referenceLabel: { color: CARE.muted, fontSize: 10.5, letterSpacing: 1, fontWeight: '700', marginTop: 8 },
-  referenceValue: { color: CARE.text, fontSize: 16, lineHeight: 21, fontWeight: '700', marginTop: 1 },
-  price: { color: CARE.text, fontSize: 13, fontWeight: '700', marginTop: 4 },
-  payPill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 36, marginTop: 10, paddingHorizontal: 14, borderRadius: 999, backgroundColor: '#111111' },
-  payPillText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  priceMuted: { color: CARE.muted, fontWeight: '600' },
-  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  date: { color: CARE.muted, fontSize: 13.5 },
-  badgeWrap: { flexShrink: 1 },
-  moreBadge: { position: 'absolute', right: -4, bottom: -4, minWidth: 28, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: CARE.ink, borderWidth: 2, borderColor: CARE.card, alignItems: 'center', justifyContent: 'center' },
-  moreText: { color: CARE.onInk, fontSize: 11.5, fontWeight: '700' },
+  card: { borderRadius: 20, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, marginBottom: 16, overflow: 'hidden' },
+  cardBody: { paddingHorizontal: 16, paddingTop: 14 },
+  cardPressed: { opacity: 0.78 },
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  date: { color: CARE.muted, fontSize: 12, fontWeight: '500' },
+  product: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 16 },
+  cardCopy: { flex: 1, gap: 3 },
+  cardTitle: { color: CARE.text, fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  cardSubtitle: { color: CARE.muted, fontSize: 13, lineHeight: 18 },
+  price: { color: CARE.text, fontSize: 15, lineHeight: 20, fontWeight: '700', marginTop: 3 },
+  priceMuted: { color: CARE.muted, fontSize: 13, fontWeight: '500' },
+  footer: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: CARE.border, paddingVertical: 13 },
+  referenceValue: { color: CARE.muted, fontSize: 12, flexShrink: 1 },
+  detailsLink: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  linkText: { color: CARE.text, fontWeight: '700', fontSize: 13 },
+  payPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 46, marginHorizontal: 16, marginBottom: 14, paddingHorizontal: 14, borderRadius: 24, backgroundColor: CARE.text },
+  payPillText: { flexShrink: 1, color: CARE.surface, fontSize: 14, fontWeight: '700' },
+  moreBadge: { position: 'absolute', right: -4, bottom: -4, minWidth: 28, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: CARE.text, borderWidth: 2, borderColor: CARE.card, alignItems: 'center', justifyContent: 'center' },
+  moreText: { color: CARE.surface, fontSize: 11.5, fontWeight: '700' },
 
+  create: { flexDirection: 'row', gap: 6, alignItems: 'center', minHeight: 46, backgroundColor: CARE.text, borderRadius: 24, paddingHorizontal: 18 },
   empty: { minHeight: 250, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, backgroundColor: CARE.surfaceSoft, borderRadius: 18 },
   emptyIllustration: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   emptyDisc: { position: 'absolute', width: 84, height: 84, borderRadius: 42, backgroundColor: CARE.accentSoft },
