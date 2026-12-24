@@ -19,7 +19,7 @@ import {
   BackHandler,
 } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../../common/components/AppGradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import RazorpayCheckout from 'react-native-razorpay';
 import ProductHeadColor from '../../constants/heading/Poduct_Head_Color';

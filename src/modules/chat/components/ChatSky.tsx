@@ -1,6 +1,6 @@
 import React from 'react';
 import { StatusBar, StyleSheet, View } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../common/components/AppGradient';
 import Svg, { Circle } from 'react-native-svg';
 
 // Stable positions keep the backdrop still while messages arrive.

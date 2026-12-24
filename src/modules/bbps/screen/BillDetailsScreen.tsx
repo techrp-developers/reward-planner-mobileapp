@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   Image,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../common/components/AppGradient';
 import { useQuery } from '@tanstack/react-query';
 import BBPSHead from '../constatnt/BBPSHead';
 import {

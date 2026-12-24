@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../../common/components/AppGradient';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import FASTagRecharge from '../../assets/BBPS_Service/FASTagRecharge.svg';
 import Electricity from '../../assets/BBPS_Service/Electricity.svg';

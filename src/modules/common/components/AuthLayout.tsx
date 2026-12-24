@@ -5,7 +5,7 @@ import {
 } from "react-native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import LinearGradient from "react-native-linear-gradient";
+import LinearGradient from './AppGradient';
 import Logo from "../../../assets/menu/logo.png";
 import { useAppTheme } from "../../../theme/ThemeContext";
 import { AuthEntrance, AuthPressable, useAuthReducedMotion } from "./AuthMotion";

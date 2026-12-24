@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { Share, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient'; // Ensure this package is installed
+import LinearGradient from '../../../common/components/AppGradient';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useBbpsTheme } from '../../utils/useBbpsTheme';
 

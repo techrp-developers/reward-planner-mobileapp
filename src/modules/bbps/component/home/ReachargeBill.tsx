@@ -1,7 +1,7 @@
 import { queryClient } from '../../../../query/queryClient';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { View, Text, Image, StyleSheet, TouchableOpacity, Animated } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../../common/components/AppGradient';
 import { useNavigation } from '@react-navigation/native';
 import { SvgProps } from 'react-native-svg';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';

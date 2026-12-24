@@ -7,7 +7,7 @@ import {
   View,
   type ImageSourcePropType,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../common/components/AppGradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Video, { type ReactVideoSource, type VideoRef } from 'react-native-video';
 import { BREATH_PHASES } from '../constants/wellnessData';

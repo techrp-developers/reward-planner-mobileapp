@@ -133,18 +133,9 @@ export const buildLocalNotification = (message: RemoteMessage): Notification | n
 };
 
 export const displayLocalNotification = async (notification: Notification) => {
-  const style = notification.android?.style;
-  const iosAttachments = notification.ios?.attachments;
-  if (iosAttachments?.length) {
-    try {
-      await notifee.displayNotification(notification);
-    } catch {
-      // Image could not be attached: deliver the same alert as text only.
-      await notifee.displayNotification({ ...notification, ios: { ...notification.ios, attachments: [] } });
-    }
-    return;
-  }
-  if (style?.type !== AndroidStyle.BIGPICTURE) {
+  const hasIosImage = Boolean(notification.ios?.attachments?.length);
+  const hasAndroidImage = notification.android?.style?.type === AndroidStyle.BIGPICTURE;
+  if (!hasIosImage && !hasAndroidImage) {
     await notifee.displayNotification(notification);
     return;
   }
@@ -152,12 +143,13 @@ export const displayLocalNotification = async (notification: Notification) => {
     await notifee.displayNotification(notification);
     return;
   } catch {
-    // Keep the same ID and channel if Notifee cannot build the picture.
+    // Keep the same ID and channel if Notifee cannot attach the picture.
   }
-  // Text-only fallback: the brand mark again, since the image thumbnail is
-  // exactly what could not be loaded.
+  // Text-only fallback: no iOS attachment, and on Android the brand mark
+  // again, since the image thumbnail is exactly what could not be loaded.
   await notifee.displayNotification({
     ...notification,
+    ...(notification.ios ? { ios: { ...notification.ios, attachments: [] } } : {}),
     android: {
       ...notification.android,
       largeIcon: NOTIFICATION_LARGE_ICON,

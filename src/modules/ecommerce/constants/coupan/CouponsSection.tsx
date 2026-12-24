@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import React from 'react'
 import { View, Text, StyleSheet } from 'react-native'
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
-import LinearGradient from 'react-native-linear-gradient'
+import LinearGradient from '../../../common/components/AppGradient';
 
 type Coupon = {
   id: number

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { SvgProps } from 'react-native-svg';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../common/components/AppGradient';
 
 import PaymentTop from '../../../navbar/assete/Payment_BG.png';
 import SkeletonBox from '../../services/component/constant/SkeletonBox';

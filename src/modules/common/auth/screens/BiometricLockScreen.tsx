@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../components/AppGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import Logo from "../../../../assets/menu/logo.png";
 

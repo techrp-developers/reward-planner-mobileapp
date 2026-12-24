@@ -15,7 +15,7 @@ import {
   Pressable,
   FlatList,
 } from 'react-native'
-import LinearGradient from 'react-native-linear-gradient'
+import LinearGradient from '../../../common/components/AppGradient';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'

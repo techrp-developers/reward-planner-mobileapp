@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Dimensions, Image } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
+import LinearGradient from '../../../common/components/AppGradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const EMPTY_CART_IMAGE = require("../../../../assets/product/empty_cart_illustration.png");
 import { useAppTheme } from "../../../../theme/ThemeContext";

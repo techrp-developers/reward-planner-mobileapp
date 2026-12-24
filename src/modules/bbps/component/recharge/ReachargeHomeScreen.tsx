@@ -12,7 +12,7 @@ import {
   FlatList,
   ActivityIndicator,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../../common/components/AppGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import BBPSHead from '../../constatnt/BBPSHead';
 import { useAuth } from '../../../common/auth/context/AuthContext';

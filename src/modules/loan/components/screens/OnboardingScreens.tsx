@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../../common/components/AppGradient';
 import type { LoanStackParamList } from '../../navigation/types';
 import { useLoan } from '../../context/LoanContext';
 import { Button, Copy, useLoanColors } from '../LoanUI';

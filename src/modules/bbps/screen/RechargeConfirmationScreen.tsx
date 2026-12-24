@@ -10,7 +10,7 @@ import {
   View,
   Image,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../common/components/AppGradient';
 import RazorpayCheckout from 'react-native-razorpay';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import BBPSHead from '../constatnt/BBPSHead';

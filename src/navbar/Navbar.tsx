@@ -15,8 +15,9 @@ import {
   useWindowDimensions,
 } from "react-native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import LinearGradient from "react-native-linear-gradient";
+import LinearGradient from '../modules/common/components/AppGradient';
 import {
+  useFocusEffect,
   useNavigation,
   useRoute,
   useNavigationState,
@@ -850,6 +851,16 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
     loadNavbarUser(false);
   }, [loadNavbarUser]);
 
+  const navbarBarStyle =
+    isDark || (!onWhite && activeBanner?.imageUrl) ? "light-content" : "dark-content";
+
+  // Pushed screens set the (global) status bar imperatively; restore ours on return.
+  useFocusEffect(
+    React.useCallback(() => {
+      StatusBar.setBarStyle(navbarBarStyle, true);
+    }, [navbarBarStyle]),
+  );
+
   return (
     <Animated.View style={{
       paddingTop: insets.top,
@@ -860,7 +871,7 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
       transform: [{ translateY }],
     }}>
       <StatusBar
-        barStyle={isDark || (!onWhite && activeBanner?.imageUrl) ? "light-content" : "dark-content"}
+        barStyle={navbarBarStyle}
         translucent
         backgroundColor="transparent"
       />

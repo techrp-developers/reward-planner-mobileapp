@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo } from "react";
 import { AppState, ImageBackground, I18nManager, View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import LinearGradient from "react-native-linear-gradient";
+import LinearGradient from '../../../common/components/AppGradient';
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";

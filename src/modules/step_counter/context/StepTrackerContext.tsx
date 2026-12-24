@@ -7,7 +7,7 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState, type AppStateStatus, NativeModules, Platform } from 'react-native';
+import { AppState, type AppStateStatus, Linking, NativeModules, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -545,6 +545,17 @@ function StepTrackerSession({ children, accountId }: { children: ReactNode; acco
     try {
       if (Platform.OS === 'ios') {
         if (!HealthKitManager) return;
+        // iOS shows the HealthKit sheet only once. After that, requestAuthorization
+        // resolves silently, so send the user to Apple Health / app Settings,
+        // where Steps access is managed.
+        const handled = await HealthKitManager.hasHandledAuthorization().catch(() => false);
+        if (handled) {
+          const opened = await Linking.openURL('x-apple-health://').then(() => true, () => false);
+          if (!opened) await Linking.openSettings().catch(() => {});
+          setGrantedPermissions([IOS_STEPS_PERMISSION]);
+          setHealthConnectError(null);
+          return;
+        }
         const authorized = await HealthKitManager.requestAuthorization();
         if (authorized) {
           setGrantedPermissions([IOS_STEPS_PERMISSION]);

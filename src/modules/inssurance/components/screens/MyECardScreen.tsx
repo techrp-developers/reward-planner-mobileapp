@@ -14,7 +14,7 @@ import {
   Linking,
 } from 'react-native';
 import { Svg, Path } from 'react-native-svg';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../../common/components/AppGradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useNavigation } from '@react-navigation/native';
 import RNShare from 'react-native-share';

@@ -15,7 +15,7 @@ import { useQuery, useQueries } from "@tanstack/react-query";
 import HomeSectionSkeleton from "./HomeSectionSkeleton";
 import { useNavigation, useIsFocused } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import LinearGradient from "react-native-linear-gradient";
+import LinearGradient from '../../../common/components/AppGradient';
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 
 import {

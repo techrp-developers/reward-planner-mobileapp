@@ -1,9 +1,16 @@
 import React from "react";
+import { Platform } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import type { HomeStackParamList } from "./types";
 import { useAppTheme } from "../../../theme/ThemeContext";
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
+
+// On iOS, card screens pushed from a "transparentModal" (Buy Now -> Review Order,
+// Cart -> checkout, Profile rows...) are presented *behind* the modal, so taps
+// look dead. iOS keeps the previous screen attached for card pushes anyway, so
+// use "card" there; Android keeps transparentModal (avoids the pop image flash).
+const MODAL_PRESENTATION = Platform.OS === "ios" ? "card" : "transparentModal";
 
 export default function HomeStack() {
   const { theme } = useAppTheme();
@@ -26,7 +33,7 @@ export default function HomeStack() {
         getComponent={() => require("../components/product/product_section/Categories_Product").default}
         options={{
           animation: "fade",
-          presentation: "transparentModal",
+          presentation: MODAL_PRESENTATION,
           contentStyle: { backgroundColor: theme.background },
         }}
       />
@@ -37,7 +44,7 @@ export default function HomeStack() {
           animation: "slide_from_right",
           // Keep Home attached behind this opaque screen so popping cannot
           // briefly expose the outgoing product image while Home reattaches.
-          presentation: "transparentModal",
+          presentation: MODAL_PRESENTATION,
           contentStyle: { backgroundColor: theme.background },
         }}
       />
@@ -46,7 +53,7 @@ export default function HomeStack() {
         getComponent={() => require("../screens/cartScreen").default}
         options={{
           animation: "fade",
-          presentation: "transparentModal",
+          presentation: MODAL_PRESENTATION,
           contentStyle: { backgroundColor: theme.background },
         }}
       />
@@ -62,7 +69,7 @@ export default function HomeStack() {
         getComponent={() => require("../screens/CategoriesScreen").default}
         options={{
           animation: "fade",
-          presentation: "transparentModal",
+          presentation: MODAL_PRESENTATION,
           contentStyle: { backgroundColor: theme.background },
         }}
       />
@@ -72,7 +79,7 @@ export default function HomeStack() {
         getComponent={() => require("../screens/SearchScreen").default}
         options={{
           animation: "fade",
-          presentation: "transparentModal",
+          presentation: MODAL_PRESENTATION,
           contentStyle: { backgroundColor: theme.background },
         }}
       />
@@ -104,7 +111,7 @@ export default function HomeStack() {
         getComponent={() => require("../profile/TodoList").default}
         options={{
           animation: "fade",
-          presentation: "transparentModal",
+          presentation: MODAL_PRESENTATION,
           contentStyle: { backgroundColor: theme.background },
         }}
       />

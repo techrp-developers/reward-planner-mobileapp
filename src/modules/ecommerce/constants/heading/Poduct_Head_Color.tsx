@@ -8,7 +8,8 @@ import {
   Dimensions,
 } from 'react-native';
 import AppIconButton from '../icons/AppIconButton';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/types';
 import { handleNavigateWithPrefetch } from '../../navigation/navigationPerformance';
@@ -16,7 +17,8 @@ import { useAppTheme } from '../../../../theme/ThemeContext';
 
 const { width } = Dimensions.get('window');
 
-const HEADER_HEIGHT = width * 0.24;
+// Single-row header: tall enough for the 44pt tap targets, without dead space.
+const HEADER_HEIGHT = Math.max(56, Math.min(width * 0.16, 68));
 const ICON_SIZE = width * 0.09;
 const BACK_ICON = width * 0.08;
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
@@ -40,6 +42,21 @@ function ProductHeadColor({
   const appTheme = useAppTheme();
   const darkMode = isDark || appTheme.isDark;
   const { theme } = appTheme;
+  const insets = useSafeAreaInsets();
+
+  // The status bar is global (UIViewControllerBasedStatusBarAppearance = NO), so a
+  // previous screen (e.g. the banner navbar) can leave it light-on-light. Re-apply
+  // the right style whenever a screen using this header gains focus.
+  useFocusEffect(
+    React.useCallback(() => {
+      const style = darkMode ? 'light-content' : 'dark-content';
+      StatusBar.setBarStyle(style, true);
+      if (Platform.OS === 'android') {
+        StatusBar.setTranslucent(true);
+        StatusBar.setBackgroundColor('transparent');
+      }
+    }, [darkMode]),
+  );
 
   const handleBack = () => {
     handleNavigateWithPrefetch({
@@ -54,7 +71,18 @@ function ProductHeadColor({
   };
 
   return (
-    <View style={[styles.safe, { backgroundColor: theme.card }]}>
+    <View
+      style={[
+        styles.safe,
+        {
+          backgroundColor: theme.card,
+          paddingTop:
+            Platform.OS === 'android'
+              ? StatusBar.currentHeight ?? insets.top
+              : insets.top,
+        },
+      ]}
+    >
       <View style={[styles.header, { borderBottomColor: theme.border }]}>
         <AppIconButton
           type="back"
@@ -101,10 +129,6 @@ export default ProductHeadColor;
 
 const styles = StyleSheet.create({
   safe: {
-    paddingTop:
-      Platform.OS === 'android'
-        ? StatusBar.currentHeight
-        : width * 0.12,
     backgroundColor: '#fff',
   },
   safeDark: { backgroundColor: '#111113' },

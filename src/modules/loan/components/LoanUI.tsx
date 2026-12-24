@@ -8,7 +8,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../common/components/AppGradient';
 import { useAppTheme } from '../../../theme/ThemeContext';
 
 export const ACCENT = '#4C2D56';

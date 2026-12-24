@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import LinearGradient from '../../../common/components/AppGradient';
 
 /** Keep Yoga layout on a standard View; the native gradient only paints. */
 export default function FitnessGradient({

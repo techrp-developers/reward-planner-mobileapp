@@ -1,7 +1,7 @@
 import { Trans, useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useRef } from "react";
 import { Animated, Easing, Modal, View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
+import LinearGradient from '../components/AppGradient';
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import Reward from "../../../assets/product/rewards.svg";
 import { getAppLocale } from '../../../i18n/format';
