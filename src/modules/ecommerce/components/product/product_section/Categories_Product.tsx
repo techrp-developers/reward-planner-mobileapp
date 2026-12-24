@@ -15,12 +15,10 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import { RouteProp, useRoute } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import ProductCard from "../../../constants/product_cart/ProductCard";
 import ProductHead from "../../../constants/heading/ProductDetailHeader";
 import FilterSheet from "./FilterSheet";
-import AllIcons from "../../../../../assets/menu/AllCategories.svg";
 import { useAppTheme } from "../../../../../theme/ThemeContext";
 
 import {
@@ -98,9 +96,6 @@ export default function Categories_Product() {
   const route = useRoute<CategoryRouteProp>();
   const { categoryId, title, subcategoryId } = route.params;
   const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const topSpacing = Math.max(insets.top, 8);
-  const HEADER_HEIGHT = Math.round(width * 0.25) + topSpacing;
 
   const [categories, setCategories] = useState<CategoryWithSubcategories[]>(() => cachedCategoryTree);
   const initialSelection = useMemo(
@@ -124,6 +119,10 @@ export default function Categories_Product() {
   }, [searchText]);
   const [loadingCategories, setLoadingCategories] = useState(() => cachedCategoryTree.length === 0);
   const { isDark, theme } = useAppTheme();
+  const searchSurface = isDark ? "#292929" : "#EEEEEE";
+  const chipInk = isDark ? "#FFFFFF" : "#000000";
+  const chipSurface = isDark ? "#000000" : "#FFFFFF";
+  const chipBorder = isDark ? "#444444" : "#DDDDDD";
 
   const numColumns = 2;
   const cardWidth = useMemo(() => {
@@ -349,7 +348,7 @@ export default function Categories_Product() {
             ListHeaderComponent={
               <View>
                 {searchOpen && (
-                  <View style={[styles.inlineSearch, { backgroundColor: isDark ? "#2A2A30" : "#EEEEEE" }]}>
+                  <View style={[styles.inlineSearch, { backgroundColor: searchSurface }]}>
                     <MaterialIcons name="search" size={20} color={theme.secondaryText} />
                     <TextInput
                       autoFocus
@@ -393,18 +392,16 @@ export default function Categories_Product() {
                     style={[
                       styles.sliderPill,
                       {
-                        backgroundColor: selectedSubcategoryId === null ? theme.text : theme.card,
-                        borderColor: selectedSubcategoryId === null ? theme.text : theme.border,
+                        backgroundColor: selectedSubcategoryId === null ? chipInk : chipSurface,
+                        borderColor: selectedSubcategoryId === null ? chipInk : chipBorder,
                       },
                     ]}
                   >
-                    <View style={[styles.sliderPillIconWrap, { backgroundColor: selectedSubcategoryId === null ? "#FFFFFF" : theme.background }]}>
-                      <AllIcons width={18} height={18} />
-                    </View>
+                    <MaterialIcons name="grid-view" size={18} color={selectedSubcategoryId === null ? chipSurface : chipInk} />
                     <Text
                       style={[
                         styles.sliderPillText,
-                        { color: selectedSubcategoryId === null ? theme.background : theme.text },
+                        { color: selectedSubcategoryId === null ? chipSurface : chipInk },
                       ]}
                       numberOfLines={1}
                     >
@@ -422,8 +419,8 @@ export default function Categories_Product() {
                         style={[
                           styles.sliderPill,
                           {
-                            backgroundColor: isActive ? theme.text : theme.card,
-                            borderColor: isActive ? theme.text : theme.border,
+                            backgroundColor: isActive ? chipInk : chipSurface,
+                            borderColor: isActive ? chipInk : chipBorder,
                           },
                         ]}
                       >
@@ -433,12 +430,12 @@ export default function Categories_Product() {
                             style={styles.sliderPillImage}
                           />
                         ) : (
-                          <View style={[styles.sliderPillPlaceholder, { backgroundColor: isActive ? "rgba(255,255,255,0.35)" : theme.border }]} />
+                          <View style={[styles.sliderPillPlaceholder, { backgroundColor: isActive ? chipSurface : chipBorder }]} />
                         )}
                         <Text
                           style={[
                             styles.sliderPillText,
-                            { color: isActive ? theme.background : theme.text },
+                            { color: isActive ? chipSurface : chipInk },
                           ]}
                           numberOfLines={1}
                         >
@@ -724,15 +721,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  sliderPillIconWrap: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    marginRight: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
 
   sliderPillImage: {
     width: 24,

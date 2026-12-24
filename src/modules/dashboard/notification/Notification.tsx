@@ -164,10 +164,11 @@ function Notification() {
           backgroundColor: isDark ? "#18181B" : "#FFFFFF",
           borderColor: isDark ? "rgba(255,255,255,0.24)" : "#E5E5E5",
         },
-        unreadCard: {
-          backgroundColor: isDark ? "#222222" : "#FFFFFF",
-          borderColor: isDark ? "#FFFFFF" : "#A3A3A3",
+        notificationCard: {
+          backgroundColor: isDark ? "#191919" : "#FFFFFF",
+          borderColor: isDark ? "#303030" : "#EAEAEA",
         },
+        unreadIcon: { backgroundColor: isDark ? "#FFFFFF" : "#111111" },
         text: { color: theme.text },
         mutedText: { color: theme.secondaryText },
         softButton: { backgroundColor: isDark ? "#292929" : "#F0F0F0" },
@@ -379,7 +380,7 @@ function Notification() {
           accessibilityLabel={cardLabel(item, unread)}
           accessibilityHint={translateUi("notifications:cardHint", "Opens the update. Long press to delete.")}
           activeOpacity={0.85}
-          style={[styles.card, themed.card, unread && themed.unreadCard, styles.artworkCard]}
+          style={[styles.card, themed.notificationCard, styles.artworkCard]}
           onPress={() => handleNotificationPress(item)}
           onLongPress={() => handleDeleteNotification(item)}
         >
@@ -392,8 +393,8 @@ function Notification() {
           />
           <View style={styles.artworkContent}>
             <View style={styles.titleRow}>
-              <Text style={[styles.title, themed.text]}>{item.title}</Text>
-              {unread ? <View style={[styles.unreadDot, { backgroundColor: isDark ? "#FFFFFF" : "#292929" }]} testID="notification-unread" /> : null}
+              <Text style={[styles.title, themed.text, unread && styles.unreadTitle]}>{item.title}</Text>
+              {unread ? <View style={[styles.unreadDot, themed.unreadIcon]} testID="notification-unread" /> : null}
             </View>
             <Text style={[styles.message, themed.mutedText]}>{item.message}</Text>
             <Text style={[styles.time, themed.mutedText, styles.artworkTime]}>{formatNotificationTime(item.created_at)}</Text>
@@ -405,8 +406,6 @@ function Notification() {
 
     const highPriority = item.priority === "high";
     const meta = getModuleMeta(item.module, highPriority);
-    const metaBackground = isDark ? "#292929" : "#F5F5F5";
-    const metaBorder = isDark ? "#404040" : "#E5E5E5";
 
     return (
       <TouchableOpacity
@@ -414,43 +413,29 @@ function Notification() {
         accessibilityLabel={cardLabel(item, unread)}
         accessibilityHint={translateUi("notifications:cardHint", "Opens the update. Long press to delete.")}
         activeOpacity={0.85}
-        style={[
-          styles.card,
-          themed.card,
-          unread && styles.cardUnread,
-          unread && themed.unreadCard,
-        ]}
+        style={[styles.card, themed.notificationCard]}
         onPress={() => handleNotificationPress(item)}
         onLongPress={() => handleDeleteNotification(item)}
       >
-        <View
-          style={[
-            styles.iconWrap,
-            { backgroundColor: metaBackground, borderColor: metaBorder },
-          ]}
-        >
+        <View style={[styles.iconWrap, unread ? themed.unreadIcon : themed.softButton]}>
           <MaterialCommunityIcons
             name={getIconName(item.icon, item.module)}
-            size={21}
-            color={isDark ? "#F5F5F5" : "#292929"}
+            size={20}
+            color={unread === isDark ? "#111111" : "#FFFFFF"}
           />
         </View>
 
         <View style={styles.contentWrap}>
           <View style={styles.metaRow}>
-            <View style={[styles.modulePill, { backgroundColor: metaBackground }]}>
-              <Text style={[styles.moduleText, { color: isDark ? "#F5F5F5" : "#292929" }]}>
-                {meta.label}
-              </Text>
-            </View>
+            <Text style={[styles.moduleText, themed.mutedText]}>{meta.label}</Text>
             <Text style={[styles.time, themed.mutedText]}>{formatNotificationTime(item.created_at)}</Text>
           </View>
           <View style={styles.titleRow}>
-            <Text style={[styles.title, themed.text]} numberOfLines={1}>
+            <Text style={[styles.title, themed.text, unread && styles.unreadTitle]} numberOfLines={2}>
               {item.title}
             </Text>
           </View>
-          <Text style={[styles.message, themed.mutedText]} numberOfLines={2}>
+          <Text style={[styles.message, themed.mutedText]} numberOfLines={3}>
             {item.message}
           </Text>
           {cta ? (
@@ -461,7 +446,7 @@ function Notification() {
         </View>
 
         <View style={styles.cardAction}>
-          {unread ? <View style={styles.unreadDot} /> : null}
+          {unread ? <View style={[styles.unreadDot, themed.unreadIcon]} /> : null}
           {item.action_url ? (
             <MaterialCommunityIcons
               name="chevron-right"
@@ -544,6 +529,7 @@ function Notification() {
               >
                 {INBOX_TABS.map(option => {
                   const selected = option === tab;
+                  const blackChip = selected !== isDark;
                   const unreadInTab = option === "all" ? badgeCount : tabUnread[option] || 0;
                   const label = translateUi(TAB_LABEL_KEYS[option], TAB_FALLBACK_LABELS[option]);
                   return (
@@ -554,13 +540,13 @@ function Notification() {
                       accessibilityState={{ selected }}
                       accessibilityLabel={unreadInTab ? `${label}, ${unreadInTab} ${translateUi("notifications:unread", "Unread").toLowerCase()}` : label}
                       activeOpacity={0.8}
-                      style={[styles.tabChip, themed.softButton, selected && styles.tabChipSelected]}
+                      style={[styles.tabChip, blackChip ? styles.blackFill : styles.whiteFill]}
                       onPress={() => selectTab(option)}
                     >
-                      <Text style={[styles.tabText, themed.actionText, selected && styles.tabTextSelected]}>{label}</Text>
+                      <Text style={[styles.tabText, blackChip ? styles.whiteText : styles.blackText]}>{label}</Text>
                       {unreadInTab > 0 ? (
-                        <View style={[styles.tabCount, selected && styles.tabCountSelected]}>
-                          <Text style={[styles.tabCountText, selected && styles.tabCountTextSelected]}>
+                        <View style={[styles.tabCount, blackChip ? styles.whiteFill : styles.blackFill]}>
+                          <Text style={[styles.tabCountText, blackChip ? styles.blackText : styles.whiteText]}>
                             {unreadInTab > 99 ? "99+" : unreadInTab}
                           </Text>
                         </View>
@@ -610,34 +596,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  tabChipSelected: {
-    backgroundColor: "#6D5AE6",
-  },
+  blackFill: { backgroundColor: "#000000" },
+  whiteFill: { backgroundColor: "#FFFFFF" },
+  blackText: { color: "#000000" },
+  whiteText: { color: "#FFFFFF" },
   tabText: {
     fontSize: 13,
     fontWeight: "700",
-  },
-  tabTextSelected: {
-    color: "#FFFFFF",
   },
   tabCount: {
     marginLeft: 6,
     minWidth: 18,
     paddingHorizontal: 5,
     borderRadius: 9,
-    backgroundColor: "#6D5AE6",
     alignItems: "center",
   },
-  tabCountSelected: {
-    backgroundColor: "#FFFFFF",
-  },
   tabCountText: {
-    color: "#FFFFFF",
     fontSize: 11,
     fontWeight: "800",
-  },
-  tabCountTextSelected: {
-    color: "#6D5AE6",
   },
   ctaText: {
     marginTop: 6,
@@ -652,7 +628,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingTop: 6,
     paddingBottom: 30,
   },
@@ -690,23 +666,12 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   card: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#E5E5E5",
-    padding: 15,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
     marginBottom: 12,
     flexDirection: "row",
     alignItems: "flex-start",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  cardUnread: {
-    borderColor: "#A3A3A3",
-    backgroundColor: "#FFFFFF",
   },
   artworkCard: {
     flexDirection: "column",
@@ -719,16 +684,15 @@ const styles = StyleSheet.create({
     aspectRatio: 2,
   },
   artworkContent: {
-    padding: 15,
+    padding: 16,
   },
   artworkTime: {
     marginTop: 8,
   },
   iconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
-    borderWidth: 1,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 12,
@@ -743,41 +707,21 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     gap: 8,
   },
-  modulePill: {
-    alignSelf: "flex-start",
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
   moduleText: {
-    fontSize: 10,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
+    flexShrink: 1,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 5,
   },
-  title: {
-    fontSize: 15,
-    color: "#292929",
-    fontWeight: "800",
-    flex: 1,
-    letterSpacing: 0,
-  },
-  time: {
-    fontSize: 11,
-    color: "#737373",
-    fontWeight: "700",
-  },
-  message: {
-    fontSize: 13,
-    color: "#595959",
-    lineHeight: 19,
-    fontWeight: "500",
-  },
+  title: { fontSize: 15, lineHeight: 21, fontWeight: "600", flex: 1 },
+  unreadTitle: { fontWeight: "800" },
+  time: { fontSize: 11, fontWeight: "500", flexShrink: 1 },
+  message: { fontSize: 13, lineHeight: 20 },
   cardAction: {
     alignItems: "center",
     justifyContent: "space-between",

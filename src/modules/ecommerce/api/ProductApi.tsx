@@ -39,6 +39,8 @@ export type FetchAllProductsParams = {
   page?: number;
   pageSize?: number;
   search?: string;
+  sortBy?: 'created_at' | 'product_name';
+  sortOrder?: 'ASC' | 'DESC';
 };
 
 export type FeaturedCampaign = {
@@ -131,7 +133,7 @@ export const fetchProductsByBrand = async (brand: string, page = 1, search = '')
 export const fetchAllProducts = async (params?: FetchAllProductsParams) => {
   const res = await api.get(`/v1/product/all-products`, {
     params: params?.page
-      ? { page: params.page, limit: params.pageSize, search: params.search, section: params.section }
+      ? { page: params.page, limit: params.pageSize, search: params.search, section: params.section, sortBy: params.sortBy, sortOrder: params.sortOrder }
       : undefined,
   });
   return res.data;

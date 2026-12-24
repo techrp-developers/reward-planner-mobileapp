@@ -14,7 +14,6 @@ import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HomeStackParamList } from "../navigation/types";
-import AllIcons from "../../../assets/menu/AllCategories.svg";
 import ProductHead from "../constants/heading/ProductDetailHeader";
 import {
   fetchCategoriesScreenAll,
@@ -51,6 +50,10 @@ const CategoriesScreen = () => {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NavigationProp>();
   const { isDark, theme } = useAppTheme();
+  const searchSurface = isDark ? "#292929" : "#EEEEEE";
+  const chipInk = isDark ? "#FFFFFF" : "#000000";
+  const chipSurface = isDark ? "#000000" : "#FFFFFF";
+  const chipBorder = isDark ? "#444444" : "#DDDDDD";
   const [loading, setLoading] = useState(true);
   const [selectedCatId, setSelectedCatId] = useState<string | number | null>(null);
   const [isAllMode, setIsAllMode] = useState(true);
@@ -211,7 +214,7 @@ const CategoriesScreen = () => {
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <ProductHead title={translateUi('common:allCategories')} onSearchPress={() => setSearchOpen((v) => !v)} />
       {searchOpen && (
-        <View style={[styles.searchBar, { backgroundColor: isDark ? "#2A2A30" : "#EEEEEE" }]}>
+        <View style={[styles.searchBar, { backgroundColor: searchSurface }]}>
           <MaterialIcons name="search" size={20} color={theme.secondaryText} />
           <TextInput
             autoFocus
@@ -237,10 +240,10 @@ const CategoriesScreen = () => {
               onPress={loadAllCategories}
               style={[
                 styles.chip,
-                { backgroundColor: isAllMode ? theme.text : theme.card, borderColor: isAllMode ? theme.text : theme.border },
+                { backgroundColor: isAllMode ? chipInk : chipSurface, borderColor: isAllMode ? chipInk : chipBorder },
               ]}
             >
-              <Text style={[styles.chipText, { color: isAllMode ? theme.background : theme.text }]}>
+              <Text style={[styles.chipText, { color: isAllMode ? chipSurface : chipInk }]}>
                 {translateUi('common:all')}
               </Text>
             </TouchableOpacity>
@@ -254,10 +257,10 @@ const CategoriesScreen = () => {
                   onPress={() => handleCategoryPress(category.id)}
                   style={[
                     styles.chip,
-                    { backgroundColor: active ? theme.text : theme.card, borderColor: active ? theme.text : theme.border },
+                    { backgroundColor: active ? chipInk : chipSurface, borderColor: active ? chipInk : chipBorder },
                   ]}
                 >
-                  <Text style={[styles.chipText, { color: active ? theme.background : theme.text }]} numberOfLines={1}>
+                  <Text style={[styles.chipText, { color: active ? chipSurface : chipInk }]} numberOfLines={1}>
                     {category.name?.trim()}
                   </Text>
                 </TouchableOpacity>
@@ -302,6 +305,8 @@ const AllCategoriesView = ({ data, expanded, onToggle, resolveImageUri, showView
   onSubcategoryPress: (category: CategoryWithSubcategories, subcategory: SubCategory) => void;
 }) => {
   const { isDark, theme } = useAppTheme();
+  const tileSurface = isDark ? "#111111" : "#F8F8F8";
+  const tileBorder = isDark ? "#333333" : "#EEEEEE";
 
   return (
     <View>
@@ -323,13 +328,13 @@ const AllCategoriesView = ({ data, expanded, onToggle, resolveImageUri, showView
                     styles.allItem,
                     {
                       backgroundColor: theme.card,
-                      borderColor: isDark ? theme.border : "rgba(17,24,39,0.06)",
+                      borderColor: tileBorder,
                     },
                   ]}
                   onPress={() => onSubcategoryPress(category, sub)}
                   activeOpacity={0.85}
                 >
-                  <View style={[styles.allImageWrap, { backgroundColor: isDark ? "#0B1220" : "#F8FAFC" }]}>
+                  <View style={[styles.allImageWrap, { backgroundColor: tileSurface }]}>
                     {sub.image ? (
                       <CachedImage
                         uri={resolveImageUri(sub.image)}

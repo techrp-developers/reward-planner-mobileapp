@@ -195,9 +195,10 @@ export default function ChatInboxScreen() {
         accessibilityLabel={translateUi('chat:startChat')}
         onPress={() => navigation.navigate('NewChat')}
         activeOpacity={0.85}
-        style={[styles.fab, { bottom: insets.bottom + 20, backgroundColor: isDark ? '#000000' : '#FFFFFF', borderWidth: 1.5, borderColor: isDark ? '#FFFFFF' : '#000000' }]}
+        hitSlop={6}
+        style={[styles.fab, isDark ? styles.fabDark : styles.fabLight, { bottom: insets.bottom + 16 }]}
       >
-        <MaterialCommunityIcons name="message-plus-outline" size={22} color={isDark ? '#FFFFFF' : '#000000'} />
+        <MaterialCommunityIcons name="comment-multiple" size={20} color={isDark ? '#111111' : '#FFFFFF'} />
       </TouchableOpacity>
     </View>
   );
@@ -209,7 +210,14 @@ const styles = StyleSheet.create({
   action: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, fontSize: 26, fontWeight: '700', marginLeft: 4, letterSpacing: 0.3 },
   scroll: { flex: 1 },
-  fab: { position: 'absolute', right: 20, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+  fab: {
+    position: 'absolute', right: 16, width: 40, height: 40, borderRadius: 20,
+    alignItems: 'center', justifyContent: 'center',
+    elevation: 3, shadowColor: '#000000', shadowOpacity: 0.16,
+    shadowRadius: 4, shadowOffset: { width: 0, height: 2 },
+  },
+  fabLight: { backgroundColor: '#111111' },
+  fabDark: { backgroundColor: '#FFFFFF' },
   tail: { flexGrow: 1 },
   recent: { paddingTop: 8, paddingBottom: 20 },
   recentTitle: { marginHorizontal: 20, marginBottom: 14, fontSize: 11, letterSpacing: 2, fontWeight: '700', textTransform: 'uppercase' },
