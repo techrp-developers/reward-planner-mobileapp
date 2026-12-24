@@ -7,8 +7,11 @@ export const ICON_MAP = {
     diwali: 'DiwaliIcon',
     eid: 'EidIcon',
     christmas: 'ChristmasIcon',
+    new_year: 'NewYearIcon',
     holi: 'HoliIcon',
     independence_day: 'IndependenceDayIcon',
+    navratri: 'NavratriIcon',
+    dasera: 'DaseraIcon',
   },
   android: {
     default: 'default',
