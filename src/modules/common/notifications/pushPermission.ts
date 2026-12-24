@@ -1,6 +1,6 @@
 import { PermissionsAndroid, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import notifee from "@notifee/react-native";
+import notifee, { AuthorizationStatus } from "@notifee/react-native";
 import { canDisplayNotifications } from "./pushDisplay";
 
 // Device-level flag: we explain and ask at most once. After that the user
@@ -22,7 +22,20 @@ const wasPrompted = async () => {
 
 const markPrompted = () => AsyncStorage.setItem(PROMPTED_KEY, "1").catch(() => undefined);
 
+// iOS keeps its own record of whether the user was asked. Nothing shows on an
+// iPhone until the user allows it, so "not determined" must lead to the prompt.
+const getIosPermissionState = async (): Promise<NotificationPermissionState> => {
+  try {
+    const { authorizationStatus } = await notifee.getNotificationSettings();
+    if (authorizationStatus === AuthorizationStatus.NOT_DETERMINED) return "not_requested";
+    return authorizationStatus >= AuthorizationStatus.AUTHORIZED ? "granted" : "denied";
+  } catch {
+    return "denied";
+  }
+};
+
 export const getNotificationPermissionState = async (): Promise<NotificationPermissionState> => {
+  if (Platform.OS === "ios") return getIosPermissionState();
   if (await canDisplayNotifications()) return "granted";
   // Android 12 and below have no runtime prompt: "off" means disabled in Settings.
   if (!needsRuntimePermission()) return "denied";
@@ -46,6 +59,13 @@ export const requestNotificationPermission = async (): Promise<NotificationPermi
   if (current !== "not_requested") return current;
 
   await markPrompted();
+  if (Platform.OS === "ios") {
+    // The real iOS dialog. iOS shows it only once; after that only Settings can change it.
+    const settings = await notifee
+      .requestPermission({ alert: true, badge: true, sound: true })
+      .catch(() => null);
+    return settings && settings.authorizationStatus >= AuthorizationStatus.AUTHORIZED ? "granted" : "denied";
+  }
   const result = await PermissionsAndroid.request(
     PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
   ).catch(() => PermissionsAndroid.RESULTS.DENIED);

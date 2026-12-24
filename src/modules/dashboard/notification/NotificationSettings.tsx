@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
+import { Platform,
   ActivityIndicator,
   AppState,
   ScrollView,
@@ -291,7 +291,7 @@ function NotificationSettings() {
                 {index > 0 ? <View style={[styles.divider, themed.divider]} /> : null}
                 <TouchableOpacity
                   accessibilityRole="button"
-                  accessibilityHint={translateUi('notifications:opensAndroid')}
+                  accessibilityHint={Platform.OS === 'android' ? translateUi('notifications:opensAndroid') : undefined}
                   style={styles.row}
                   onPress={() => openNotificationSystemSettings(item.channelId)}
                 >

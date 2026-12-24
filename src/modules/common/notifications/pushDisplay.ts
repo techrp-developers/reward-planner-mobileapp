@@ -94,16 +94,26 @@ export const buildLocalNotification = (message: RemoteMessage): Notification | n
   const imageUrl = getNotificationImage(message.data, message.notification?.android?.imageUrl);
   const key = getDedupeKey(message);
 
+  const channelId = resolveChannelId(
+    message.notification?.android?.channelId ?? message.data?.android_channel_id,
+  );
+
   return {
     // Same backend notification shown twice replaces itself instead of stacking.
     id: key ?? undefined,
     title: title || "Reward Planners",
     body,
     data: stringData(message.data),
+    // iOS: match what APNs shows when the app is closed (sound, grouping by
+    // kind, image attachment), and show the banner while the app is open.
+    ios: {
+      sound: "default",
+      threadId: channelId,
+      foregroundPresentationOptions: { banner: true, list: true, sound: true, badge: true },
+      ...(imageUrl ? { attachments: [{ url: imageUrl }] } : {}),
+    },
     android: {
-      channelId: resolveChannelId(
-        message.notification?.android?.channelId ?? message.data?.android_channel_id,
-      ),
+      channelId,
       smallIcon: NOTIFICATION_SMALL_ICON,
       // Match Android's own rendering of FCM image notifications (background):
       // the collapsed row shows the image as a thumbnail, and the expanded
@@ -124,6 +134,16 @@ export const buildLocalNotification = (message: RemoteMessage): Notification | n
 
 export const displayLocalNotification = async (notification: Notification) => {
   const style = notification.android?.style;
+  const iosAttachments = notification.ios?.attachments;
+  if (iosAttachments?.length) {
+    try {
+      await notifee.displayNotification(notification);
+    } catch {
+      // Image could not be attached: deliver the same alert as text only.
+      await notifee.displayNotification({ ...notification, ios: { ...notification.ios, attachments: [] } });
+    }
+    return;
+  }
   if (style?.type !== AndroidStyle.BIGPICTURE) {
     await notifee.displayNotification(notification);
     return;
