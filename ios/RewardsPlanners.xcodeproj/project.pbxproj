@@ -8,8 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		1D070A15B7F369BE76133B54 /* Roboto-Black.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9D833549F4369924EFDBB3B0 /* Roboto-Black.ttf */; };
+		1FA7E1303CD006A57A15D303 /* Roboto-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 4D44DF17B4DACB007FAA1876 /* Roboto-Light.ttf */; };
 		405F4C558422A3C46D1B8440 /* libPods-RewardsPlanners.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 68C8D4D4E17F65DD53E315BE /* libPods-RewardsPlanners.a */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
+		78F67DEA74C6B84DEE67E9EC /* Roboto-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 155D01158FB75674445D1BBD /* Roboto-Regular.ttf */; };
+		7CD74B3AD21A788F8C7D0679 /* Roboto-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E7C9E643D23C82AE210ECD4B /* Roboto-Medium.ttf */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		9CFAEB345C4AEFEBB71F478A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 74851B6D1DFA0E2F00B11BC1 /* Foundation.framework */; };
 		A11CE00130E1000100ABCDEF /* HealthKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE00230E1000100ABCDEF /* HealthKitManager.swift */; };
@@ -18,6 +22,8 @@
 		AC2A86E9B04F8841F894877E /* libPods-NotificationService.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 07FC1936D43F3AEBD4C65DC5 /* libPods-NotificationService.a */; };
 		D0448B4C30230320009614DA /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = D0448B4B30230320009614DA /* GoogleService-Info.plist */; };
 		D9391CF4F9EA7A37C2E19E30 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
+		D9CBCE99442C3C7C3CD4D95D /* Roboto-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B5D5A004F80F4D784933994C /* Roboto-Bold.ttf */; };
+		F304670057A2D7CA043DE2F3 /* Roboto-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E68DDBC6235EE48C03DE55EF /* Roboto-SemiBold.ttf */; };
 		F346E7094DC71F40C0A06493 /* NotificationService.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = E3BFF13ECA184536E288DE48 /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F351CA120000000000000001 /* AppIconSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = F351CA110000000000000001 /* AppIconSwitcher.swift */; };
 		F351CA120000000000000002 /* AppIconSwitcher.m in Sources */ = {isa = PBXBuildFile; fileRef = F351CA110000000000000002 /* AppIconSwitcher.m */; };
@@ -949,11 +955,13 @@
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = RewardsPlanners/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = RewardsPlanners/Info.plist; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = RewardsPlanners/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		155D01158FB75674445D1BBD /* Roboto-Regular.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Roboto-Regular.ttf"; sourceTree = "<group>"; };
 		243139C8D77842F39BF43D8F /* AntDesign.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = AntDesign.ttf; path = "../node_modules/react-native-vector-icons/Fonts/AntDesign.ttf"; sourceTree = "<group>"; };
 		28E616389B6248FC884775F5 /* FontAwesome6_Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = FontAwesome6_Regular.ttf; path = "../node_modules/react-native-vector-icons/Fonts/FontAwesome6_Regular.ttf"; sourceTree = "<group>"; };
 		2C8180AAE0C3C3972B0003AE /* Pods-RewardsPlanners.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RewardsPlanners.debug.xcconfig"; path = "Target Support Files/Pods-RewardsPlanners/Pods-RewardsPlanners.debug.xcconfig"; sourceTree = "<group>"; };
 		2EA97FA06AC84B039A6E5728 /* FontAwesome6_Solid.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = FontAwesome6_Solid.ttf; path = "../node_modules/react-native-vector-icons/Fonts/FontAwesome6_Solid.ttf"; sourceTree = "<group>"; };
 		38E46F3CE3AC37DF161020E3 /* Pods-RewardsPlanners.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RewardsPlanners.release.xcconfig"; path = "Target Support Files/Pods-RewardsPlanners/Pods-RewardsPlanners.release.xcconfig"; sourceTree = "<group>"; };
+		4D44DF17B4DACB007FAA1876 /* Roboto-Light.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Roboto-Light.ttf"; sourceTree = "<group>"; };
 		5FB6E4BC171F7495C83A6469 /* NotificationService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		61A3ACA09BD34338CC721DEA /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		68C8D4D4E17F65DD53E315BE /* libPods-RewardsPlanners.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-RewardsPlanners.a"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -964,12 +972,14 @@
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = RewardsPlanners/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		90CE755B2952413FA7DC7C83 /* Foundation.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = Foundation.ttf; path = "../node_modules/react-native-vector-icons/Fonts/Foundation.ttf"; sourceTree = "<group>"; };
 		917B2A984D8148A7950ED3EE /* FontAwesome.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = FontAwesome.ttf; path = "../node_modules/react-native-vector-icons/Fonts/FontAwesome.ttf"; sourceTree = "<group>"; };
+		9D833549F4369924EFDBB3B0 /* Roboto-Black.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Roboto-Black.ttf"; sourceTree = "<group>"; };
 		A11CE00230E1000100ABCDEF /* HealthKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitManager.swift; path = RewardsPlanners/HealthKitManager.swift; sourceTree = "<group>"; };
 		A11CE00430E1000100ABCDEF /* HealthKitManagerBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = HealthKitManagerBridge.m; path = RewardsPlanners/HealthKitManagerBridge.m; sourceTree = "<group>"; };
 		A3045F036F9B4D72A6E730E9 /* FontAwesome5_Solid.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = FontAwesome5_Solid.ttf; path = "../node_modules/react-native-vector-icons/Fonts/FontAwesome5_Solid.ttf"; sourceTree = "<group>"; };
 		AEE262B94A7DABC476AD598E /* Pods-NotificationService.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NotificationService.release.xcconfig"; path = "Target Support Files/Pods-NotificationService/Pods-NotificationService.release.xcconfig"; sourceTree = "<group>"; };
 		B05A745BB42243A2A5FA8685 /* Ionicons.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = Ionicons.ttf; path = "../node_modules/react-native-vector-icons/Fonts/Ionicons.ttf"; sourceTree = "<group>"; };
 		B34DEAED4439490F82FD61C0 /* Pods.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = Pods.xcodeproj; path = Pods/Pods.xcodeproj; sourceTree = SOURCE_ROOT; };
+		B5D5A004F80F4D784933994C /* Roboto-Bold.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Roboto-Bold.ttf"; sourceTree = "<group>"; };
 		C2F6DC49D62F44A6AE1F7EF8 /* EvilIcons.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = EvilIcons.ttf; path = "../node_modules/react-native-vector-icons/Fonts/EvilIcons.ttf"; sourceTree = "<group>"; };
 		C9CBE94AA7B6453D845D6F3D /* FontAwesome6_Brands.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = FontAwesome6_Brands.ttf; path = "../node_modules/react-native-vector-icons/Fonts/FontAwesome6_Brands.ttf"; sourceTree = "<group>"; };
 		D01544B859A04D19A6A614CA /* Feather.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = Feather.ttf; path = "../node_modules/react-native-vector-icons/Fonts/Feather.ttf"; sourceTree = "<group>"; };
@@ -979,7 +989,9 @@
 		D3DBB6D3FFB84F2BBB8C93D5 /* Fontisto.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = Fontisto.ttf; path = "../node_modules/react-native-vector-icons/Fonts/Fontisto.ttf"; sourceTree = "<group>"; };
 		E21B7910E8CD400A98645EDD /* MaterialIcons.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = MaterialIcons.ttf; path = "../node_modules/react-native-vector-icons/Fonts/MaterialIcons.ttf"; sourceTree = "<group>"; };
 		E3BFF13ECA184536E288DE48 /* NotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E68DDBC6235EE48C03DE55EF /* Roboto-SemiBold.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Roboto-SemiBold.ttf"; sourceTree = "<group>"; };
 		E71865909FA740ECA95D9FEA /* Octicons.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = Octicons.ttf; path = "../node_modules/react-native-vector-icons/Fonts/Octicons.ttf"; sourceTree = "<group>"; };
+		E7C9E643D23C82AE210ECD4B /* Roboto-Medium.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Roboto-Medium.ttf"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F1F72CC16E5B45DF98B13418 /* Zocial.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = Zocial.ttf; path = "../node_modules/react-native-vector-icons/Fonts/Zocial.ttf"; sourceTree = "<group>"; };
 		F351CA110000000000000001 /* AppIconSwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconSwitcher.swift; sourceTree = "<group>"; };
@@ -1024,6 +1036,7 @@
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
+				5EC35E1E17E3C376211D1A6C /* Fonts */,
 			);
 			name = RewardsPlanners;
 			sourceTree = "<group>";
@@ -1037,6 +1050,20 @@
 				68C8D4D4E17F65DD53E315BE /* libPods-RewardsPlanners.a */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		5EC35E1E17E3C376211D1A6C /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				4D44DF17B4DACB007FAA1876 /* Roboto-Light.ttf */,
+				155D01158FB75674445D1BBD /* Roboto-Regular.ttf */,
+				E7C9E643D23C82AE210ECD4B /* Roboto-Medium.ttf */,
+				B5D5A004F80F4D784933994C /* Roboto-Bold.ttf */,
+				9D833549F4369924EFDBB3B0 /* Roboto-Black.ttf */,
+				E68DDBC6235EE48C03DE55EF /* Roboto-SemiBold.ttf */,
+			);
+			name = Fonts;
+			path = RewardsPlanners/Fonts;
 			sourceTree = "<group>";
 		};
 		7F7C5ADAF15DF60BC50BB28F /* iOS */ = {
@@ -2248,6 +2275,12 @@
 				D0448B4C30230320009614DA /* GoogleService-Info.plist in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				D9391CF4F9EA7A37C2E19E30 /* PrivacyInfo.xcprivacy in Resources */,
+				1FA7E1303CD006A57A15D303 /* Roboto-Light.ttf in Resources */,
+				78F67DEA74C6B84DEE67E9EC /* Roboto-Regular.ttf in Resources */,
+				7CD74B3AD21A788F8C7D0679 /* Roboto-Medium.ttf in Resources */,
+				D9CBCE99442C3C7C3CD4D95D /* Roboto-Bold.ttf in Resources */,
+				1D070A15B7F369BE76133B54 /* Roboto-Black.ttf in Resources */,
+				F304670057A2D7CA043DE2F3 /* Roboto-SemiBold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

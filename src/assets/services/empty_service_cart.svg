@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="541" height="469" viewBox="0 0 541 469" fill="none">
+  <!-- Line-art style matched to assets/product/empty_cart_illustration.png -->
+  <!-- sparkle marks -->
+  <path d="M36 88v30M21 103h30" stroke="#262626" stroke-width="7" stroke-linecap="round"/>
+  <path d="M488 392v30M473 407h30" stroke="#262626" stroke-width="7" stroke-linecap="round"/>
+  <path d="M372 58l-4-36M402 74l26-28M420 108l36-10" stroke="#262626" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- clipboard board -->
+  <rect x="128" y="86" width="232" height="300" rx="26" stroke="#262626" stroke-width="12"/>
+  <!-- clip -->
+  <path d="M196 86v-14a14 14 0 0 1 14-14h68a14 14 0 0 1 14 14v14" stroke="#262626" stroke-width="12" stroke-linejoin="round"/>
+  <rect x="186" y="80" width="116" height="34" rx="12" fill="#FFFFFF" stroke="#262626" stroke-width="12"/>
+
+  <!-- checklist rows: tinted panel like the cart basket -->
+  <path d="M160 140h168l-6 214H166z" fill="#E8D5CE"/>
+  <path d="M174 170l14 14 24-26" stroke="#262626" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M232 172h76" stroke="#262626" stroke-width="10" stroke-linecap="round"/>
+  <path d="M174 236l14 14 24-26" stroke="#262626" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M232 238h60" stroke="#262626" stroke-width="10" stroke-linecap="round"/>
+  <rect x="176" y="290" width="30" height="30" rx="7" stroke="#262626" stroke-width="9"/>
+  <path d="M232 305h70" stroke="#262626" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- open-end wrench leaning on the board -->
+  <g transform="translate(410 250) rotate(35)">
+    <path d="M-13 -36V-12H13V-36A38 38 0 1 1 -13 -36Z" fill="#FFFFFF" stroke="#262626" stroke-width="12" stroke-linejoin="round"/>
+    <rect x="-14" y="30" width="28" height="118" rx="14" fill="#FFFFFF" stroke="#262626" stroke-width="12"/>
+    <circle cx="0" cy="128" r="6" fill="#262626"/>
+  </g>
+</svg>

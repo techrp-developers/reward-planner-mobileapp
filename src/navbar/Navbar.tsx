@@ -529,21 +529,27 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
   const insets = useSafeAreaInsets();
   const { activeScroll, headerHeight, setHeaderHeight } = useNavbarLayout();
   // Move exactly as far as the spacer scrolled. The list viewport stays fixed.
-  const translateY = activeScroll?.y.interpolate({
+  // Always drive these from an Animated value: when a screen without a navbar
+  // scroll (e.g. Bus Booking) takes over, swapping the native-driven
+  // interpolation for a plain 0 leaves iOS stuck at the last collapsed value
+  // (header hidden, tabs slid up, grey gap below). A resting zero value resets it.
+  const restingScrollY = React.useRef(new Animated.Value(0)).current;
+  const scrollY = activeScroll?.y ?? restingScrollY;
+  const translateY = scrollY.interpolate({
     inputRange: [0, headerHeight],
     outputRange: [0, -headerHeight],
     extrapolate: "clamp",
-  }) ?? 0;
-  const headerOpacity = activeScroll?.y.interpolate({
+  });
+  const headerOpacity = scrollY.interpolate({
     inputRange: [0, headerHeight * 0.8],
     outputRange: [1, 0],
     extrapolate: "clamp",
-  }) ?? 1;
-  const surfaceOpacity = activeScroll?.y.interpolate({
+  });
+  const surfaceOpacity = scrollY.interpolate({
     inputRange: [headerHeight * 0.3, headerHeight],
     outputRange: [0, 1],
     extrapolate: "clamp",
-  }) ?? 0;
+  });
   const onWhite = !isDark && activeScroll?.lightSurface;
 
   const [rewardPoints, setRewardPoints] = React.useState(0);
