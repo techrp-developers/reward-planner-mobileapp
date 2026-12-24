@@ -22,8 +22,16 @@ if linkage != nil
   use_frameworks! :linkage => linkage.to_sym
 end
 
+# Firebase: disable SPM so Firebase resolves via CocoaPods (required for static linking)
+$RNFirebaseDisableSPM = true
+
 target 'RewardsPlanners' do
   config = use_native_modules!
+
+  # Firebase Swift pods need GoogleUtilities etc. to expose module maps
+  pod 'GoogleUtilities', :modular_headers => true
+  pod 'FirebaseCoreInternal', :modular_headers => true
+  pod 'FirebaseMessaging', :modular_headers => true
 
   use_react_native!(
     :path => config[:reactNativePath],
