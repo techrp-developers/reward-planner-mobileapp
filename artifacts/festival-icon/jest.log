@@ -1,0 +1,18 @@
+PASS __tests__/festivalIcon.test.tsx
+  ✓ maps known keys and safely defaults unknown/prototype keys (2 ms)
+  ✓ restores with null and absorbs native failures or a missing module (1 ms)
+  ✓ does no native or network work on Android (5 ms)
+  ✓ fetches on mount/foreground, skips an unchanged icon and cleans up (1 ms)
+  ✓ leaves the icon alone on invalid and failed network responses (1 ms)
+  ✓ does not apply a response after unmount
+  ✓ shares overlapping refreshes instead of queuing another request (1 ms)
+  ✓ keeps the current icon for invalid data {"platform":"android","icon_key":"diwali"}
+  ✓ keeps the current icon for invalid data {"platform":"ios","icon_key":123} (1 ms)
+  ✓ restores default after a campaign ends and skips an already default icon (3 ms)
+  ✓ keeps the current icon after a request timeout (1 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       11 passed, 11 total
+Snapshots:   0 total
+Time:        0.503 s, estimated 1 s
+Ran all test suites matching /__tests__\/festivalIcon.test.tsx/i.

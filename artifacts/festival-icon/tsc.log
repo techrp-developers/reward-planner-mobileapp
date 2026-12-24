@@ -1,0 +1,5 @@
+src/modules/common/auth/hooks/useExistenceCheck.ts(2,10): error TS2305: Module '"../api/AuthAPI"' has no exported member 'checkIdentifier'.
+src/modules/common/auth/hooks/useExistenceCheck.ts(2,27): error TS2305: Module '"../api/AuthAPI"' has no exported member 'CheckExistenceResponse'.
+src/modules/common/auth/navigation/types.ts(1,15): error TS2305: Module '"../api/AuthAPI"' has no exported member 'VerifyOtpResponse'.
+src/modules/common/auth/screens/LocationAccessScreen.tsx(26,11): error TS2339: Property 'authenticateWithTokens' does not exist on type 'AuthContextValue'.
+src/modules/common/auth/screens/OnboardingScreen.tsx(6,10): error TS2305: Module '"../api/AuthAPI"' has no exported member 'completeOnboarding'.

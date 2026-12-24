@@ -1,0 +1,6 @@
+Name              Hostname                          Identifier                             State         Model                      
+---------------   -------------------------------   ------------------------------------   -----------   ---------------------------
+Kunmun’s iPhone   Kunmuns-iPhone.coredevice.local   E1CE3FC7-E27E-5DB5-BE60-13E45DC9E99F   connected     iPhone 12 (iPhone13,2)     
+Ujjwal’s iPhone   Ujjwals-iPhone.coredevice.local   A6E3273C-0DFA-5109-AE91-09DAB559D09C   unavailable   iPhone 12 (iPhone13,2)     
+iPhone            iPhone.coredevice.local           8EFC8BC8-0EC1-53B9-9D46-C95DCB490F87   unavailable   iPhone 15 (iPhone15,4)     
+iPhone (3)        iPhone-3.coredevice.local         ADF7716D-C698-55E9-8DBD-851C631F6894   unavailable   iPhone 15 Plus (iPhone15,5)

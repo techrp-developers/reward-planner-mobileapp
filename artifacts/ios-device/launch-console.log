@@ -1,0 +1,44 @@
+13:16:06  Acquired tunnel connection to device.
+13:16:06  Enabling developer disk image services.
+13:16:06  Acquired usage assertion.
+Launched application with com.mpstech.rewardsplanners bundle identifier.
+Waiting for the application to terminate…
+2026-10-10 13:16:07.084 Reward Planners[1590:172755] StandaardCheckout Library loaded — registering StandardCheckoutImplementation
+"[RazorpayCore] Registered checkout flavor: CheckoutFlavor(rawValue: 0)"
+2026-10-10 13:16:07.165 Reward Planners[1590:172755] _setUpFeatureFlags called with release level 2
+2026-10-10 13:16:10.737 Reward Planners[1590:172838] +[RNFBAppModule getCustomDomain:] [Line 255] authDomains: (null)
+2026-10-10 13:16:10.751 Reward Planners[1590:172830] -[RNFBMessagingModule signalBackgroundMessageHandlerSet] [Line 127] signalBackgroundMessageHandlerSet called
+2026-10-10 13:16:10.751 Reward Planners[1590:172830] -[RNFBMessagingAppDelegate signalBackgroundMessageHandlerSet] [Line 82] signalBackgroundMessageHandlerSet sharedInstance.backgroundMessageHandlerSet was NO
+WARNING: Logging before InitGoogleLogging() is written to STDERR
+I1010 13:16:11.379544 1841557504 UIManagerBinding.cpp:135] instanceHandle is null, event of type topWillDisappear will be dropped
+W1010 13:16:23.115154 78029248 Scheduler.cpp:180] Scheduler::~Scheduler() was called (address: 0x1046fc700).
+W1010 13:16:23.148460 1841557504 UIManagerBinding.cpp:59] UIManagerBinding::~UIManagerBinding() was called (address: 0x10450a078).
+W1010 13:16:23.148810 1841557504 UIManager.cpp:57] UIManager::~UIManager() was called (address: 0x10471c318).
+2026-10-10 13:16:25.562 Reward Planners[1590:173029] +[RNFBAppModule getCustomDomain:] [Line 255] authDomains: (null)
+2026-10-10 13:16:25.575 Reward Planners[1590:172822] -[RNFBMessagingModule signalBackgroundMessageHandlerSet] [Line 127] signalBackgroundMessageHandlerSet called
+2026-10-10 13:16:25.575 Reward Planners[1590:172822] -[RNFBMessagingAppDelegate signalBackgroundMessageHandlerSet] [Line 82] signalBackgroundMessageHandlerSet sharedInstance.backgroundMessageHandlerSet was YES
+I1010 13:25:20.172582 78029248 InspectorPackagerConnection.cpp:319] Error occurred, shutting down websocket connection: WebSocket exception Error Domain=NSPOSIXErrorDomain Code=57 "Socket is not connected" UserInfo={_kCFStreamErrorCodeKey=57, _kCFStreamErrorDomainKey=1}
+W1010 13:25:20.172621 78029248 InspectorPackagerConnection.cpp:250] Couldn't connect to packager, will silently retry
+I1010 13:32:53.085502 78029248 InspectorPackagerConnection.cpp:319] Error occurred, shutting down websocket connection: WebSocket exception Error Domain=NSPOSIXErrorDomain Code=57 "Socket is not connected" UserInfo={_kCFStreamErrorCodeKey=57, _kCFStreamErrorDomainKey=1}
+W1010 13:32:56.756397 78029248 Scheduler.cpp:180] Scheduler::~Scheduler() was called (address: 0x11e4f3480).
+W1010 13:32:56.779567 1847816192 UIManagerBinding.cpp:59] UIManagerBinding::~UIManagerBinding() was called (address: 0x1197aaa18).
+W1010 13:32:56.779603 1847816192 UIManager.cpp:57] UIManager::~UIManager() was called (address: 0x11ff0f018).
+2026-10-10 13:33:00.461 Reward Planners[1590:179672] +[RNFBAppModule getCustomDomain:] [Line 255] authDomains: (null)
+2026-10-10 13:33:00.474 Reward Planners[1590:179479] -[RNFBMessagingModule signalBackgroundMessageHandlerSet] [Line 127] signalBackgroundMessageHandlerSet called
+2026-10-10 13:33:00.474 Reward Planners[1590:179479] -[RNFBMessagingAppDelegate signalBackgroundMessageHandlerSet] [Line 82] signalBackgroundMessageHandlerSet sharedInstance.backgroundMessageHandlerSet was YES
+I1010 13:33:01.550661 1848913920 UIManagerBinding.cpp:135] instanceHandle is null, event of type topDisappear will be dropped
+I1010 13:33:45.201521 1848913920 UIManagerBinding.cpp:135] instanceHandle is null, event of type topMomentumScrollEnd will be dropped
+I1010 13:33:55.642300 1848913920 UIManagerBinding.cpp:135] instanceHandle is null, event of type topDisappear will be dropped
+I1010 13:34:15.680655 1848913920 UIManagerBinding.cpp:135] instanceHandle is null, event of type topWillDisappear will be dropped
+error in connection_block_invoke_2: Connection invalid
+W1010 13:38:26.718097 78029248 Scheduler.cpp:180] Scheduler::~Scheduler() was called (address: 0x11b2d3640).
+W1010 13:38:26.747134 1848913920 UIManagerBinding.cpp:59] UIManagerBinding::~UIManagerBinding() was called (address: 0x11974bc78).
+W1010 13:38:26.747172 1848913920 UIManager.cpp:57] UIManager::~UIManager() was called (address: 0x11728a118).
+2026-10-10 13:38:29.059 Reward Planners[1590:181464] +[RNFBAppModule getCustomDomain:] [Line 255] authDomains: (null)
+2026-10-10 13:38:29.073 Reward Planners[1590:181457] -[RNFBMessagingModule signalBackgroundMessageHandlerSet] [Line 127] signalBackgroundMessageHandlerSet called
+2026-10-10 13:38:29.073 Reward Planners[1590:181457] -[RNFBMessagingAppDelegate signalBackgroundMessageHandlerSet] [Line 82] signalBackgroundMessageHandlerSet sharedInstance.backgroundMessageHandlerSet was YES
+I1010 13:38:30.166052 1841557504 UIManagerBinding.cpp:135] instanceHandle is null, event of type topDisappear will be dropped
+ERROR: An error occurred while communicating with a remote process. (com.apple.dt.CoreDeviceError error 3 (0x03))
+       ----------------------------------------
+           The connection was invalidated. (com.apple.Mercury.error error 1001 (0x3E9))
+           XPCConnectionDescription = <RemoteXPCPeerConnection 0x124f06ef0> { <remote connection: 0x124f0f210> { type = preconnected, state = canceled, remote service name = (null), server mode = 0, protocol version number = 1, protocol feature flags = 0x6, local service version = 0, remote service version = 0, traffic class = 0, (root, reply) helo received = (1, 1), next msg id = 5, first msg id = 1, send in progress = 0, preexisting socket = -1 }
