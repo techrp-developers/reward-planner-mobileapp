@@ -270,7 +270,8 @@ describe('ServicePriceDisplay component', () => {
       />,
     );
     const all = texts(r);
-    expect(all).toEqual(expect.arrayContaining(['From ₹250', '₹300', '16% OFF', 'Earn 50 RP Coins']));
+    expect(all).toEqual(expect.arrayContaining(['From ₹250', '₹300', '16% OFF', 'Earn 50']));
+    expect(r.root.findAll(n => n.props.accessibilityLabel === 'Earn 50 RP Coins').length).toBeGreaterThan(0);
     expect(all.join(' ')).not.toMatch(/₹200|with \d+ RP Coins/);
     // The struck amount is announced as the MRP.
     expect(r.root.findAll(n => n.props.accessibilityLabel === 'MRP ₹300').length).toBeGreaterThan(0);
@@ -432,7 +433,7 @@ describe('wallet-enabled fixture: MRP ₹300 / RP ₹250 / 50 coins / earn 15', 
 
   it('card and variant: base price ₹300 only, earn 15', () => {
     const card = texts(mount(<ServicePriceDisplay mode="card" pricing={pricing} />));
-    expect(card).toEqual(['₹300', 'Earn 15 RP Coins']);
+    expect(card).toEqual(['₹300', 'Earn 15']);
     expect(card.join(' ')).not.toMatch(/OFF|%/);
     const variant = texts(mount(<ServicePriceDisplay mode="variant" pricing={pricing} />));
     expect(variant).toEqual(['₹300']);

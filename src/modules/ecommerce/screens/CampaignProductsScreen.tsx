@@ -5,6 +5,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -12,6 +13,8 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { searchCampaignProducts } from '../utils/searchCampaignProducts';
 import ProductHeadColor from '../constants/heading/Poduct_Head_Color';
 import ProductCard from '../constants/product_cart/ProductCard';
 import SkeletonBox from '../../services/component/constant/SkeletonBox';
@@ -84,14 +87,36 @@ export default function CampaignProductsScreen() {
     refetchOnMount: contentId != null,
   });
 
-  const { results, ...listingControls } = useCampaignListing(products, getProductMetrics);
+  const [search, setSearch] = React.useState('');
+  const { results: filtered, ...listingControls } = useCampaignListing(products, getProductMetrics);
+  const results = useMemo(() => searchCampaignProducts(filtered, search), [filtered, search]);
   const skeletonItems = useMemo(() => Array.from({ length: 6 }), []);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}> 
-      <ProductHeadColor title={route.params.title || 'Campaign Products'} onBackPress={() => navigation.goBack()} />
+      <ProductHeadColor showSearch={false} title={route.params.title || 'Campaign Products'} onBackPress={() => navigation.goBack()} />
       {!isLoading && !error && products.length > 0 && (
-        <CampaignListingControls count={results.length} label="product" {...listingControls} />
+        <>
+          <View style={[styles.search, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <MaterialIcons name="search" size={21} color={theme.secondaryText} />
+            <TextInput
+              accessibilityLabel={`Search products in this promotion`}
+              placeholder={`Search products in this promotion`}
+              placeholderTextColor={theme.secondaryText}
+              style={[styles.input, { color: theme.text }]}
+              value={search}
+              onChangeText={setSearch}
+              autoCorrect={false}
+              returnKeyType="search"
+            />
+            {!!search && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setSearch('')}>
+                <MaterialIcons name="close" size={20} color={theme.text} />
+              </Pressable>
+            )}
+          </View>
+          <CampaignListingControls count={results.length} label="product" {...listingControls} />
+        </>
       )}
 
       {isLoading ? (
@@ -112,7 +137,7 @@ export default function CampaignProductsScreen() {
           </Pressable>
         </View>
       ) : (
-        <FlatList
+        <FlatList keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
           data={results}
           numColumns={2}
           keyExtractor={(item: any) => `${item.id}:${item.variant_id}`}
@@ -135,11 +160,11 @@ export default function CampaignProductsScreen() {
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
-                {products.length ? 'No products match your filters.' : 'No products are currently available.'}
+                {products.length ? 'No products match your search or filters.' : 'No products are currently available.'}
               </Text>
               {products.length > 0 && (
-                <Pressable accessibilityRole="button" onPress={() => listingControls.setFilters(defaultCampaignFilters)}>
-                  <Text style={[styles.emptyAction, { color: theme.text }]}>Clear filters</Text>
+                <Pressable accessibilityRole="button" onPress={() => { setSearch(''); listingControls.setFilters(defaultCampaignFilters); }}>
+                  <Text style={[styles.emptyAction, { color: theme.text }]}>{search ? 'Clear search and filters' : 'Clear filters'}</Text>
                 </Pressable>
               )}
             </View>
@@ -154,6 +179,11 @@ export default function CampaignProductsScreen() {
 }
 
 const styles = StyleSheet.create({
+  search: {
+    flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginVertical: 10,
+    paddingHorizontal: 14, minHeight: 44, borderRadius: 22, borderWidth: 1, gap: 8,
+  },
+  input: { flex: 1, paddingVertical: 8, fontSize: 14 },
   screen: { flex: 1 },
   listContent: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 12 },
   row: { justifyContent: 'space-between', marginBottom: 12 },
