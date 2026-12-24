@@ -12,6 +12,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
+import { usePromotionProducts } from './usePromotionProducts';
 import ProductHeadColor from '../constants/heading/Poduct_Head_Color';
 import ProductCard from '../constants/product_cart/ProductCard';
 import SkeletonBox from '../../services/component/constant/SkeletonBox';
@@ -55,6 +56,7 @@ export default function ProductOfferScreen() {
     retry: 1,
   });
 
+  const { results, controls, clear, toggleSearch, clearLabel } = usePromotionProducts(products);
   const goBack = () => (navigation.canGoBack() ? navigation.goBack() : undefined);
   const skeletons = useMemo(() => Array.from({ length: 6 }), []);
 
@@ -89,10 +91,14 @@ export default function ProductOfferScreen() {
     );
   } else if (!products.length) {
     body = message('These products are no longer available', 'Back', goBack);
+  } else if (!results.length) {
+    body = message('No products match your search or filters.', clearLabel, clear);
   } else {
     body = (
       <FlatList
-        data={products}
+        data={results}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         numColumns={2}
         keyExtractor={(item: any) => String(item.id)}
         columnWrapperStyle={styles.row}
@@ -116,7 +122,8 @@ export default function ProductOfferScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      <ProductHeadColor title={params.title || 'Offers'} onBackPress={goBack} />
+      <ProductHeadColor showSearch={products.length > 0} onSearchPress={toggleSearch} title={params.title || 'Offers'} onBackPress={goBack} />
+      {!isError && products.length > 0 && controls}
       {body}
     </View>
   );

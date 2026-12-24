@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, TextInput, StatusBar, FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Keyboard, TextInput, StatusBar, FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -48,6 +48,14 @@ function DepartmentContent({ section, title }: HomeStackParamList['Department'])
   const [filters, setFilters] = useState(defaults);
   const [draft, setDraft] = useState(defaults);
   const [showFilters, setShowFilters] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const toggleSearch = () => {
+    if (searchOpen) {
+      setInput('');
+      setSearch('');
+    }
+    setSearchOpen(!searchOpen);
+  };
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   React.useEffect(() => {
@@ -142,11 +150,28 @@ function DepartmentContent({ section, title }: HomeStackParamList['Department'])
   return (
     <View style={[styles.screen, { backgroundColor }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#202020' : '#F1F1F1'} />
-      <AddressHeader title={title} onBack={() => navigation.goBack()} />
-      <View style={styles.toolbar}>
+      <AddressHeader
+        title={title}
+        onBack={() => navigation.goBack()}
+        rightContent={
+          <View style={styles.toolbar}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close search' : 'Search products'}
+              accessibilityState={{ expanded: searchOpen }} onPress={toggleSearch} style={styles.headerButton}>
+              <MaterialCommunityIcons name="magnify" size={23} color={foreground} />
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Filters, ${activeCount} active`}
+              onPress={() => { Keyboard.dismiss(); setDraft(filters); setShowFilters(true); }}
+              style={styles.headerButton}>
+              <MaterialCommunityIcons name="tune-variant" size={22} color={foreground} />
+              {!!activeCount && <Text style={[styles.chipText, { color: foreground }]}>{activeCount}</Text>}
+            </TouchableOpacity>
+          </View>
+        }
+      />
+      {searchOpen && (
         <View style={[styles.search, { backgroundColor: surface, borderColor: border }]}>
           <MaterialCommunityIcons name="magnify" size={21} color={theme.secondaryText} />
-          <TextInput
+          <TextInput autoFocus
             accessibilityLabel={`Search ${title} products`}
             placeholder={`Search ${title} products`}
             placeholderTextColor={theme.secondaryText}
@@ -157,20 +182,11 @@ function DepartmentContent({ section, title }: HomeStackParamList['Department'])
             onSubmitEditing={() => setSearch(input.trim())}
             onChangeText={setInput}
           />
-          {!!input && (
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10}
-              onPress={() => { setInput(''); setSearch(''); }}>
-              <MaterialCommunityIcons name="close-circle" size={19} color={theme.secondaryText} />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close search" hitSlop={10} onPress={toggleSearch}>
+            <MaterialCommunityIcons name="close-circle" size={19} color={theme.secondaryText} />
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Filters, ${activeCount} active`}
-          onPress={() => { setDraft(filters); setShowFilters(true); }}
-          style={[styles.filterButton, { backgroundColor: foreground }]}>
-          <MaterialCommunityIcons name="tune-variant" size={22} color={surface} />
-          {!!activeCount && <Text style={[styles.chipText, { color: surface }]}>{activeCount}</Text>}
-        </TouchableOpacity>
-      </View>
+      )}
       {showFilters && (
         <FilterSidebar
           visible
@@ -251,13 +267,13 @@ function DepartmentContent({ section, title }: HomeStackParamList['Department'])
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: 16, paddingBottom: 32 },
-  toolbar: { flexDirection: 'row', gap: 10, padding: 16 },
-  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, minHeight: 46 },
+  toolbar: { flexDirection: 'row' },
+  search: { marginHorizontal: 16, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, minHeight: 46 },
   input: { flex: 1, paddingVertical: 9, fontSize: 14 },
-  filterButton: { minWidth: 46, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 12 },
+  headerButton: { minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 },
   sheetTitle: { fontSize: 19, fontWeight: '700' },
   heading: { fontSize: 17, fontWeight: '700', marginTop: 18, marginBottom: 12 },
-  categories: { gap: 8 },
+  categories: { gap: 8, paddingTop: 16 },
   category: { width: 62, alignItems: 'center' },
   categoryImage: { width: 48, height: 48, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   image: { width: 36, height: 36 },

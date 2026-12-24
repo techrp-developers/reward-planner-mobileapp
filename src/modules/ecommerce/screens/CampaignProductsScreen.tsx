@@ -5,7 +5,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -13,8 +12,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import { searchCampaignProducts } from '../utils/searchCampaignProducts';
+import { usePromotionProducts } from './usePromotionProducts';
 import ProductHeadColor from '../constants/heading/Poduct_Head_Color';
 import ProductCard from '../constants/product_cart/ProductCard';
 import SkeletonBox from '../../services/component/constant/SkeletonBox';
@@ -23,8 +21,6 @@ import { getContentOfferProducts } from '../api/ContentOfferAPI';
 import { normalizeProduct } from '../utils/normalizeProduct';
 import type { HomeStackParamList } from '../navigation/types';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import CampaignListingControls, { useCampaignListing } from '../../common/cms/CampaignListingControls';
-import { campaignPrice, defaultCampaignFilters } from '../../common/cms/campaignListing';
 
 type CampaignRoute = RouteProp<HomeStackParamList, 'CampaignProducts'>;
 type Navigation = NativeStackNavigationProp<HomeStackParamList>;
@@ -51,23 +47,6 @@ const normalizeCampaignProducts = (response: any) => {
 
 const noProducts: ReturnType<typeof normalizeCampaignProducts> = [];
 
-function getProductMetrics(product: ReturnType<typeof normalizeProduct>) {
-  const rpPrice = campaignPrice(product.rp_price);
-  const price = rpPrice > 0 ? rpPrice : campaignPrice(product.price);
-  const originalPrice = campaignPrice(product.originalPrice);
-  const discount = Number.parseFloat(product.discount);
-  return {
-    price,
-    rating: Number(product.rating) || 0,
-    discount: Number.isFinite(discount)
-      ? discount
-      : originalPrice > 0 && price < originalPrice
-        ? Math.round(100 * (originalPrice - price) / originalPrice)
-        : 0,
-    brand: typeof product.brand === 'string' ? product.brand.trim() : undefined,
-  };
-}
-
 export default function CampaignProductsScreen() {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<CampaignRoute>();
@@ -87,37 +66,13 @@ export default function CampaignProductsScreen() {
     refetchOnMount: contentId != null,
   });
 
-  const [search, setSearch] = React.useState('');
-  const { results: filtered, ...listingControls } = useCampaignListing(products, getProductMetrics);
-  const results = useMemo(() => searchCampaignProducts(filtered, search), [filtered, search]);
+  const { results, controls, clear, toggleSearch, clearLabel } = usePromotionProducts(products);
   const skeletonItems = useMemo(() => Array.from({ length: 6 }), []);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}> 
-      <ProductHeadColor showSearch={false} title={route.params.title || 'Campaign Products'} onBackPress={() => navigation.goBack()} />
-      {!isLoading && !error && products.length > 0 && (
-        <>
-          <View style={[styles.search, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <MaterialIcons name="search" size={21} color={theme.secondaryText} />
-            <TextInput
-              accessibilityLabel={`Search products in this promotion`}
-              placeholder={`Search products in this promotion`}
-              placeholderTextColor={theme.secondaryText}
-              style={[styles.input, { color: theme.text }]}
-              value={search}
-              onChangeText={setSearch}
-              autoCorrect={false}
-              returnKeyType="search"
-            />
-            {!!search && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setSearch('')}>
-                <MaterialIcons name="close" size={20} color={theme.text} />
-              </Pressable>
-            )}
-          </View>
-          <CampaignListingControls count={results.length} label="product" {...listingControls} />
-        </>
-      )}
+      <ProductHeadColor showSearch={products.length > 0} onSearchPress={toggleSearch} title={route.params.title || 'Campaign Products'} onBackPress={() => navigation.goBack()} />
+      {!isLoading && !error && products.length > 0 && controls}
 
       {isLoading ? (
         <View style={styles.skeletonGrid}>
@@ -163,8 +118,8 @@ export default function CampaignProductsScreen() {
                 {products.length ? 'No products match your search or filters.' : 'No products are currently available.'}
               </Text>
               {products.length > 0 && (
-                <Pressable accessibilityRole="button" onPress={() => { setSearch(''); listingControls.setFilters(defaultCampaignFilters); }}>
-                  <Text style={[styles.emptyAction, { color: theme.text }]}>{search ? 'Clear search and filters' : 'Clear filters'}</Text>
+                <Pressable accessibilityRole="button" onPress={clear}>
+                  <Text style={[styles.emptyAction, { color: theme.text }]}>{clearLabel}</Text>
                 </Pressable>
               )}
             </View>
@@ -179,11 +134,6 @@ export default function CampaignProductsScreen() {
 }
 
 const styles = StyleSheet.create({
-  search: {
-    flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginVertical: 10,
-    paddingHorizontal: 14, minHeight: 44, borderRadius: 22, borderWidth: 1, gap: 8,
-  },
-  input: { flex: 1, paddingVertical: 8, fontSize: 14 },
   screen: { flex: 1 },
   listContent: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 12 },
   row: { justifyContent: 'space-between', marginBottom: 12 },

@@ -93,16 +93,17 @@ type SidebarSection = {
   options: { id: string; label: string; checked: boolean; onPress: () => void }[];
 };
 
-export function FilterSidebar({ visible, sections, onClose, onClear, onApply }: {
+export function FilterSidebar({ visible, sections, initialKey, onClose, onClear, onApply }: {
   visible: boolean;
   sections: SidebarSection[];
+  initialKey?: string;
   onClose: () => void;
   onClear: () => void;
   onApply: () => void;
 }) {
   const { isDark, theme } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const [activeKey, setActiveKey] = useState(sections[0].key);
+  const [activeKey, setActiveKey] = useState(initialKey ?? sections[0].key);
   const section = sections.find(entry => entry.key === activeKey) ?? sections[0];
   const buttonColor = isDark ? "#FFFFFF" : "#111111";
   const buttonText = isDark ? "#111111" : "#FFFFFF";
@@ -205,13 +206,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
-  headerTitle: { fontSize: 19, fontWeight: "800" },
+  headerTitle: { fontSize: 16, fontWeight: "700" },
   body: { flex: 1, flexDirection: "row" },
-  hint: { padding: 16, lineHeight: 21 },
+  hint: { padding: 16, fontSize: 13, lineHeight: 19 },
   left: { flexGrow: 0, width: "40%", borderRightWidth: StyleSheet.hairlineWidth },
   tab: { minHeight: 64, justifyContent: "center", paddingHorizontal: 16, marginBottom: 6 },
   tabBar: { position: "absolute", left: 0, top: 6, bottom: 6, width: 5, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
-  tabText: { fontSize: 16, fontWeight: "800" },
+  tabText: { fontSize: 13, fontWeight: "600" },
   right: { flex: 1 },
   rightContent: { paddingVertical: 8 },
   optionRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 16 },
@@ -223,10 +224,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  optionText: { flex: 1, fontSize: 15, fontWeight: "700" },
-  checkedText: { fontWeight: "800" },
+  optionText: { flex: 1, fontSize: 13, fontWeight: "500" },
+  checkedText: { fontWeight: "700" },
   footer: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 12 },
   footerBtn: { flex: 1, height: 50, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   clearBtn: { borderWidth: 1.5 },
-  footerText: { fontSize: 15, fontWeight: "800", letterSpacing: 0.3 },
+  footerText: { fontSize: 13, fontWeight: "700", letterSpacing: 0.3 },
 });

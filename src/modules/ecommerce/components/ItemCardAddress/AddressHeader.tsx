@@ -5,21 +5,22 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../../theme/ThemeContext';
 
-export default function AddressHeader({ title, onBack, disabled = false }: {
-  title: string; onBack: () => void; disabled?: boolean;
+export default function AddressHeader({ title, onBack, disabled = false, rightContent }: {
+  title: string; onBack: () => void; disabled?: boolean; rightContent?: React.ReactNode;
 }) {
   const { isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation('common');
+  const backgroundColor = isDark ? '#202020' : '#F1F1F1';
   const color = isDark ? '#FFFFFF' : '#292929';
   return (
-    <View style={{ paddingTop: insets.top, backgroundColor: isDark ? '#202020' : '#F1F1F1' }}>
+    <View style={{ paddingTop: insets.top, backgroundColor }}>
       <View style={styles.row}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('back')} disabled={disabled} onPress={onBack} style={styles.button}>
           <MaterialCommunityIcons name="chevron-left" size={28} color={color} />
         </TouchableOpacity>
         <Text style={[styles.title, { color }]}>{title}</Text>
-        <View style={styles.button} />
+        {rightContent ?? <View style={styles.button} />}
       </View>
     </View>
   );
