@@ -3,12 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import LinearGradient from '../../../common/components/AppGradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { ServiceKind } from '../assets/cleaningRestorationAssets';
-import { bannerYellow, lightPalette, radii } from '../theme/cleaningRestorationTokens';
+import { lightPalette, radii } from '../theme/cleaningRestorationTokens';
 import ServiceArtwork from './ServiceArtwork';
 
 const COPY: Record<ServiceKind, { title: string }> = {
-  cleaning: { title: 'Fresh again.\nLoved for longer.' },
-  restoration: { title: 'Restore your\nleather favourites.' },
+  cleaning: { title: 'Fresh starts\nfor favourites' },
+  restoration: { title: 'Revive your\nleather goods' },
 };
 
 /**
@@ -18,14 +18,14 @@ const COPY: Record<ServiceKind, { title: string }> = {
 function ServiceHeroBanner({ width, kind = 'cleaning' }: { width: number; kind?: ServiceKind }) {
   const height = Math.round(Math.min(148, Math.max(120, width / 2.7)));
   const artWidth = Math.round(width * 0.46);
-  // Fit the longest headline line on one line (about 0.44 em per bold character).
+  // Fit the longest headline line on one line (about 0.51 em per bold character).
   const longestLine = Math.max(...COPY[kind].title.split('\n').map(line => line.length));
   const copyWidth = width - artWidth - 24;
-  const titleSize = Math.round(Math.max(16, Math.min(19, width * 0.062, copyWidth / (longestLine * 0.44))));
+  const titleSize = Math.round(Math.max(16, Math.min(24, width * 0.062, copyWidth / (longestLine * 0.51))));
   return (
     <View style={[styles.banner, { minHeight: height }]} accessibilityRole="summary">
       <LinearGradient
-        colors={[bannerYellow.light, bannerYellow.main, bannerYellow.edge]}
+        colors={['#FFF8EB', '#FAEBD4', '#EBD1AC']}
         locations={[0, 0.55, 1]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
@@ -59,8 +59,8 @@ function ServiceHeroBanner({ width, kind = 'cleaning' }: { width: number; kind?:
 const styles = StyleSheet.create({
   banner: { borderRadius: radii.hero, overflow: 'hidden', flexDirection: 'row', alignItems: 'center' },
   copy: { paddingLeft: 18, paddingRight: 6, paddingVertical: 16 },
-  title: { color: lightPalette.ink, fontWeight: '700', letterSpacing: -0.5 },
-  subtitle: { color: '#2B2B2B', fontSize: 13, lineHeight: 18, marginTop: 8, fontWeight: '500' },
+  title: { color: lightPalette.ink, fontWeight: '800', letterSpacing: -0.5 },
+  subtitle: { color: '#2B2B2B', fontSize: 12, lineHeight: 17, marginTop: 8, fontWeight: '500' },
   // Anchored to the bottom, so a taller banner (large text) keeps the still life grounded.
   art: { position: 'absolute', right: 0, bottom: 0 },
   layer: { position: 'absolute' },

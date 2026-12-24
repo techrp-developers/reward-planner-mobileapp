@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
@@ -67,18 +67,46 @@ export default function FilterSheet({
   onClose: () => void;
   onApply: (query: string) => void;
 }) {
+  const [selected, setSelected] = useState<Selected>({});
+  return (
+    <FilterSidebar
+      visible={visible}
+      onClose={onClose}
+      onClear={() => { setSelected({}); onApply(""); }}
+      onApply={() => onApply(buildFilterQuery(selected))}
+      sections={SECTIONS.map(section => ({
+        ...section,
+        options: section.options.map(option => ({
+          ...option,
+          checked: !!selected[option.id],
+          onPress: () => setSelected(prev => ({ ...prev, [option.id]: !prev[option.id] })),
+        })),
+      }))}
+    />
+  );
+}
+
+type SidebarSection = {
+  key: string;
+  title: string;
+  hint?: string;
+  options: { id: string; label: string; checked: boolean; onPress: () => void }[];
+};
+
+export function FilterSidebar({ visible, sections, initialKey, onClose, onClear, onApply }: {
+  visible: boolean;
+  sections: SidebarSection[];
+  initialKey?: string;
+  onClose: () => void;
+  onClear: () => void;
+  onApply: () => void;
+}) {
   const { isDark, theme } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const [activeKey, setActiveKey] = useState<Section["key"]>("price");
-  const [selected, setSelected] = useState<Selected>({});
-
-  const section = useMemo(() => SECTIONS.find((s) => s.key === activeKey) ?? SECTIONS[0], [activeKey]);
-  const countFor = useCallback(
-    (s: Section) => s.options.filter((o) => selected[o.id]).length,
-    [selected]
-  );
-
-  const toggle = (id: string) => setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
+  const [activeKey, setActiveKey] = useState(initialKey ?? sections[0].key);
+  const section = sections.find(entry => entry.key === activeKey) ?? sections[0];
+  const buttonColor = isDark ? "#FFFFFF" : "#111111";
+  const buttonText = isDark ? "#111111" : "#FFFFFF";
   const asideBg = isDark ? "#1C1C1F" : "#F7F7F7";
 
   return (
@@ -86,19 +114,19 @@ export default function FilterSheet({
       <View style={[styles.screen, { backgroundColor: theme.background, paddingTop: insets.top }]}>
         <View style={styles.header}>
           <Text style={[styles.headerTitle, { color: theme.text }]}>Filters</Text>
-          <TouchableOpacity onPress={onClose} hitSlop={10}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close filters" onPress={onClose} hitSlop={10}>
             <MaterialCommunityIcons name="close-circle-outline" size={30} color={theme.text} />
           </TouchableOpacity>
         </View>
 
         <View style={styles.body}>
-          <View style={[styles.left, { borderRightColor: theme.border }]}>
-            {SECTIONS.map((s) => {
+          <ScrollView style={[styles.left, { borderRightColor: theme.border }]}>
+            {sections.map((s) => {
               const active = s.key === activeKey;
-              const count = countFor(s);
+              const count = s.options.filter(option => option.checked).length;
               return (
                 <TouchableOpacity
-                  key={s.key}
+                  key={s.key} accessibilityRole="tab" accessibilityState={{ selected: active }}
                   activeOpacity={0.8}
                   onPress={() => setActiveKey(s.key)}
                   style={[styles.tab, !active && { backgroundColor: asideBg }]}
@@ -110,13 +138,14 @@ export default function FilterSheet({
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
 
-          <ScrollView style={[styles.right, { backgroundColor: asideBg }]} contentContainerStyle={styles.rightContent}>
+          <ScrollView key={section.key} style={[styles.right, { backgroundColor: asideBg }]} contentContainerStyle={styles.rightContent}>
+            {!!section.hint && <Text style={[styles.hint, { color: theme.secondaryText }]}>{section.hint}</Text>}
             {section.options.map((o) => {
-              const checked = !!selected[o.id];
+              const checked = o.checked;
               return (
-                <TouchableOpacity key={o.id} activeOpacity={0.8} style={styles.optionRow} onPress={() => toggle(o.id)}>
+                <TouchableOpacity key={o.id} activeOpacity={0.8} style={styles.optionRow} accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={o.onPress}>
                   <View
                     style={[
                       styles.checkbox,
@@ -129,7 +158,8 @@ export default function FilterSheet({
                   <Text
                     style={[
                       styles.optionText,
-                      { color: checked ? theme.text : theme.secondaryText, fontWeight: checked ? "800" : "700" },
+                      { color: checked ? theme.text : theme.secondaryText },
+                      checked && styles.checkedText,
                     ]}
                   >
                     {o.label}
@@ -145,8 +175,7 @@ export default function FilterSheet({
             activeOpacity={0.85}
             style={[styles.footerBtn, styles.clearBtn, { borderColor: theme.secondaryText }]}
             onPress={() => {
-              setSelected({});
-              onApply("");
+              onClear();
               onClose();
             }}
           >
@@ -154,13 +183,13 @@ export default function FilterSheet({
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.9}
-            style={[styles.footerBtn, { backgroundColor: isDark ? "#FFFFFF" : "#111111" }]}
+            style={[styles.footerBtn, { backgroundColor: buttonColor }]}
             onPress={() => {
-              onApply(buildFilterQuery(selected));
+              onApply();
               onClose();
             }}
           >
-            <Text style={[styles.footerText, { color: isDark ? "#111111" : "#FFFFFF" }]}>APPLY</Text>
+            <Text style={[styles.footerText, { color: buttonText }]}>APPLY</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -177,12 +206,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
-  headerTitle: { fontSize: 19, fontWeight: "800" },
+  headerTitle: { fontSize: 16, fontWeight: "700" },
   body: { flex: 1, flexDirection: "row" },
-  left: { width: "40%", borderRightWidth: StyleSheet.hairlineWidth },
+  hint: { padding: 16, fontSize: 13, lineHeight: 19 },
+  left: { flexGrow: 0, width: "40%", borderRightWidth: StyleSheet.hairlineWidth },
   tab: { minHeight: 64, justifyContent: "center", paddingHorizontal: 16, marginBottom: 6 },
   tabBar: { position: "absolute", left: 0, top: 6, bottom: 6, width: 5, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
-  tabText: { fontSize: 16, fontWeight: "800" },
+  tabText: { fontSize: 13, fontWeight: "600" },
   right: { flex: 1 },
   rightContent: { paddingVertical: 8 },
   optionRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 16 },
@@ -194,9 +224,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  optionText: { flex: 1, fontSize: 15 },
+  optionText: { flex: 1, fontSize: 13, fontWeight: "500" },
+  checkedText: { fontWeight: "700" },
   footer: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 12 },
   footerBtn: { flex: 1, height: 50, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   clearBtn: { borderWidth: 1.5 },
-  footerText: { fontSize: 15, fontWeight: "800", letterSpacing: 0.3 },
+  footerText: { fontSize: 13, fontWeight: "700", letterSpacing: 0.3 },
 });

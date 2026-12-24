@@ -510,7 +510,15 @@ export default function OfferHome({ module = "product" }: Props) {
       {flashCampaignId != null && products.length > 0 && <View style={styles.flashSectionContainer}>
         <BgSales style={StyleSheet.absoluteFillObject} preserveAspectRatio="xMidYMid slice" />
         <View style={styles.flashContentRow}>
-          <View style={styles.flashLeft}>
+          <TouchableOpacity
+            style={styles.flashLeft}
+            disabled={flashSales.length !== 1}
+            accessibilityRole="button"
+            accessibilityLabel="View flash sale"
+            onPress={() => navigation.navigate("CampaignProducts", {
+              campaignId: flashCampaignId, title: flashSales[0].title || "Flash sale",
+            })}
+          >
             {flashSalesPoster ? (
               <RNImage source={{ uri: flashSalesPoster }} style={styles.flashPosterImage} resizeMode="contain" />
             ) : (
@@ -522,7 +530,7 @@ export default function OfferHome({ module = "product" }: Props) {
                 />
               </View>
             )}
-          </View>
+          </TouchableOpacity>
 
           <ScrollView
             horizontal
@@ -543,6 +551,17 @@ export default function OfferHome({ module = "product" }: Props) {
           </ScrollView>
         </View>
       </View>}
+      {flashSales.length > 1 && products.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.saleLinks}>
+          {flashSales.map((sale, index) => flashQueries[index]?.data?.length ? (
+            <TouchableOpacity key={sale.campaign_id} accessibilityRole="button"
+              style={[styles.saleLink, { borderColor: theme.border }]}
+              onPress={() => navigation.navigate("CampaignProducts", { campaignId: sale.campaign_id, title: sale.title })}>
+              <Text style={[styles.saleTitle, { color: theme.text }]}>{sale.title || `Flash sale ${index + 1}`}  {'\u203A'}</Text>
+            </TouchableOpacity>
+          ) : null)}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -596,6 +615,9 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
+  saleLinks: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
+  saleLink: { justifyContent: "center", minHeight: 44, borderRadius: 22, paddingHorizontal: 16, borderWidth: 1 },
+  saleTitle: { fontSize: 13, fontWeight: "700" },
   flashSectionContainer: {
     width: "100%",
     height: CARD_WIDTH * 1.95,

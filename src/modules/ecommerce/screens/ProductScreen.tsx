@@ -15,6 +15,7 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { usePromotionProducts } from './usePromotionProducts';
 import ProductHeadColor from "../constants/heading/Poduct_Head_Color";
 import ProductCard from "../constants/product_cart/ProductCard";
 import { fetchAllProducts } from "../api/ProductApi";
@@ -106,6 +107,11 @@ const fetchCollectionPage = async (
 };
 
 function ProductScreen() {
+  const { params } = useRoute<ProductScreenRoute>();
+  return <ProductCollection key={params?.source ?? 'all'} />;
+}
+
+function ProductCollection() {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const route = useRoute<ProductScreenRoute>();
@@ -162,8 +168,8 @@ function ProductScreen() {
     queryKey: ["ecommerce", "product-collection", source, search],
     queryFn: ({ pageParam }) => fetchCollectionPage(source, pageParam, search),
     initialPageParam: 0,
-    getNextPageParam: (lastPage) =>
-      lastPage.hasMore && lastPage.nextOffset > 0 ? lastPage.nextOffset : undefined,
+    getNextPageParam: (lastPage, _pages, offset) =>
+      lastPage.hasMore && lastPage.products.length > 0 && lastPage.nextOffset > offset ? lastPage.nextOffset : undefined,
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchOnMount: false,
@@ -185,10 +191,17 @@ function ProductScreen() {
     return Array.from(uniqueProducts.values());
   }, [data?.pages]);
 
+  const { results, controls, clear, hasFilters, needsAllPages } = usePromotionProducts(products);
+
   const handleLoadMore = useCallback(() => {
     if (!hasNextPage || isFetching || error) return;
     fetchNextPage();
   }, [fetchNextPage, hasNextPage, isFetching, error]);
+
+  // Keep the section's server search and page through its matches for local sorting and filters.
+  useEffect(() => {
+    if (needsAllPages && searchText.trim() === search) handleLoadMore();
+  }, [needsAllPages, searchText, search, handleLoadMore, data?.pages.length]);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -206,6 +219,8 @@ function ProductScreen() {
           </TouchableOpacity>
         </View>
       ) : null}
+
+      {(products.length > 0 || hasFilters) && controls}
 
       {isLoading ? (
         <View style={[styles.skeletonWrap, { backgroundColor: theme.background }]}>
@@ -231,7 +246,9 @@ function ProductScreen() {
       ) : (
         <FlatList
           key={`${source}:${search}`}
-          data={products}
+          data={results}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           keyExtractor={(item, index) => String(item?.id ?? item?.product_id ?? index)}
           numColumns={2}
           showsVerticalScrollIndicator={false}
@@ -254,11 +271,18 @@ function ProductScreen() {
               </TouchableOpacity>
             ) : null
           }
-          ListEmptyComponent={
+          ListEmptyComponent={hasNextPage ? null : (
             <View style={[styles.centerWrap, { backgroundColor: theme.background }]}>
-              <Text style={[styles.emptyText, { color: theme.secondaryText }]}>{search ? `No products matching "${search}" in ${title}.` : `No ${title.toLowerCase()} found.`}</Text>
+              <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
+                {hasFilters ? 'No products match your filters.' : search ? `No products matching "${search}" in ${title}.` : `No ${title.toLowerCase()} found.`}
+              </Text>
+              {hasFilters && (
+                <TouchableOpacity accessibilityRole="button" onPress={clear} hitSlop={10}>
+                  <Text style={{ color: theme.text }}>Clear filters</Text>
+                </TouchableOpacity>
+              )}
             </View>
-          }
+          )}
         />
       )}
     </View>

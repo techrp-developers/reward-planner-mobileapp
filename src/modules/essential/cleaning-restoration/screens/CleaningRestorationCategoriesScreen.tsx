@@ -1,3 +1,4 @@
+import { fs, rs } from '../../../../utils/responsive';
 import CleaningBottomBar from '../components/CleaningBottomBar';
 import React from 'react';
 import { LayoutAnimation, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
@@ -29,24 +30,24 @@ const STEPS = [
   { icon: 'clipboard-text-outline', label: 'Share details' },
   { icon: 'tag-text-outline', label: 'Get a quote' },
 ];
-const H_PADDING = 16;
+const H_PADDING = rs(16);
 const MAX_CONTENT = 720;
 
-/** Card sizes for the current window: two columns on phones, three on wide screens. */
+/** Card sizes for the current window: one to three columns depending on available space and text size. */
 function useGridMetrics() {
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const contentWidth = Math.min(width, MAX_CONTENT) - H_PADDING * 2;
-  const columns = contentWidth >= 560 ? 3 : 2;
-  const gap = width < 360 ? 10 : 12;
+  const columns = contentWidth >= 560 ? 3 : fontScale > 1.4 || contentWidth < 270 ? 1 : 2;
+  const gap = rs(12);
   const columnWidth = Math.floor((contentWidth - gap * (columns - 1)) / columns);
-  const cardHeight = Math.round(Math.min(118, Math.max(94, columnWidth * 0.6)));
-  return { contentWidth, columns, gap, columnWidth, cardHeight };
+  const cardHeight = Math.round(Math.min(148, Math.max(100, columnWidth * 0.68)));
+  return { contentWidth, gap, columnWidth, cardHeight };
 }
 
 export default function CleaningRestorationCategoriesScreen({ navigation, route }: Props) {
   const { styles, CARE } = useStyles();
   const reducedMotion = useReducedMotion();
-  const { contentWidth, columns, gap, columnWidth, cardHeight } = useGridMetrics();
+  const { contentWidth, gap, columnWidth, cardHeight } = useGridMetrics();
 
   // This is the module's entry screen: when it is opened without a provider,
   // it uses the first active provider that is accepting enquiries.
@@ -117,11 +118,7 @@ export default function CleaningRestorationCategoriesScreen({ navigation, route 
     : serviceKind === 'cleaning'
       ? 'What needs cleaning?'
       : 'What needs care?';
-  // A lone card in the last row takes the full width.
-  const lastIsAlone = categories.length % columns === 1;
-  // Reserve the same price row across the grid.
-  const priced = categories.some(item => !!item.pricing?.displayText);
-  const tileHeight = cardHeight + (priced ? 72 : 52);
+  const tileHeight = cardHeight + rs(72);
 
   const toggleHow = () => {
     if (!reducedMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -155,7 +152,7 @@ export default function CleaningRestorationCategoriesScreen({ navigation, route 
                   <View style={styles.skeletonLine} />
                   <View style={styles.skeletonLineShort} />
                 </View>
-                <View style={[styles.skeletonArt, { width: columnWidth * 0.36, height: cardHeight * 0.62 }]} />
+                <View style={[styles.skeletonArt, { height: cardHeight }]} />
               </View>
             ))}
           </View>
@@ -178,7 +175,6 @@ export default function CleaningRestorationCategoriesScreen({ navigation, route 
         ) : categories.length ? (
           <View style={[styles.grid, { gap }]}>
             {categories.map((item, index) => {
-              const fullWidth = lastIsAlone && index === categories.length - 1;
               return (
                 <Animated.View
                   key={`${selectedTypeId}-${item.id}`}
@@ -187,9 +183,8 @@ export default function CleaningRestorationCategoriesScreen({ navigation, route 
                   <ServiceCategoryCard
                     item={item}
                     serviceKind={serviceKind}
-                    width={fullWidth ? contentWidth : columnWidth}
-                    columnWidth={columnWidth}
-                    height={tileHeight}
+                    width={columnWidth}
+                    mediaHeight={cardHeight}
                     unavailable={!isAcceptingEnquiries(item)}
                     onPress={openCategory}
                   />
@@ -220,7 +215,7 @@ export default function CleaningRestorationCategoriesScreen({ navigation, route 
                   {index > 0 && <View style={styles.stepLine} />}
                   <View style={styles.step}>
                     <View style={styles.stepIcon}>
-                      <MaterialCommunityIcons name={step.icon} size={18} color={CARE.text} />
+                      <MaterialCommunityIcons name={step.icon} size={20} color={CARE.text} />
                     </View>
                     <Text style={styles.stepText}>{step.label}</Text>
                   </View>
@@ -265,17 +260,17 @@ function StateCard({
 }
 
 const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
-  content: { alignSelf: 'center', paddingHorizontal: H_PADDING, paddingTop: 4, paddingBottom: 32 },
+  content: { alignSelf: 'center', paddingHorizontal: H_PADDING, paddingTop: rs(10), paddingBottom: 32 },
 
   serviceRow: { marginTop: 16 },
-  sectionTitle: { color: CARE.text, fontSize: 17, lineHeight: 23, fontWeight: '700', textAlign: 'center', marginTop: 22, marginBottom: 14 },
+  sectionTitle: { color: CARE.text, fontSize: fs(17), lineHeight: fs(23), fontWeight: '700', marginTop: rs(24), marginBottom: rs(12) },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  skeletonCard: { flexDirection: 'row', alignItems: 'center', borderRadius: 18, paddingHorizontal: 14, backgroundColor: CARE.surfaceSoft },
-  skeletonLines: { flex: 1, gap: 8 },
+  skeletonCard: { flexDirection: 'column-reverse', borderRadius: rs(16), overflow: 'hidden', backgroundColor: CARE.surfaceSoft },
+  skeletonLines: { flex: 1, padding: rs(12), gap: 8 },
   skeletonLine: { height: 12, width: '70%', backgroundColor: CARE.border, borderRadius: 6 },
   skeletonLineShort: { height: 12, width: '30%', backgroundColor: CARE.border, borderRadius: 6 },
-  skeletonArt: { borderRadius: 12, backgroundColor: CARE.border },
+  skeletonArt: { backgroundColor: CARE.border },
 
   stateCard: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 22, backgroundColor: CARE.surfaceSoft, borderRadius: 20, marginTop: 20 },
   stateIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
@@ -284,12 +279,12 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   stateAction: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: CARE.ink, marginTop: 16 },
   stateActionText: { color: CARE.onInk, fontWeight: '700', fontSize: 14 },
 
-  howSection: { marginTop: 24, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARE.border },
+  howSection: { marginTop: rs(20), paddingHorizontal: rs(16), borderRadius: rs(16), backgroundColor: CARE.surfaceSoft },
   howHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   howTitle: { color: CARE.text, fontSize: 16, fontWeight: '700' },
-  steps: { flexDirection: 'row', alignItems: 'flex-start', paddingBottom: 8 },
-  step: { width: 84, alignItems: 'center', gap: 8 },
-  stepIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  steps: { flexDirection: 'row', alignItems: 'flex-start', paddingBottom: 18 },
+  step: { flex: 3, alignItems: 'center', gap: 8 },
+  stepIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: CARE.card, alignItems: 'center', justifyContent: 'center' },
   stepLine: { flex: 1, height: 1, backgroundColor: CARE.border, marginTop: 20 },
   stepText: { color: CARE.muted, fontSize: 12, lineHeight: 16, fontWeight: '600', textAlign: 'center' },
 }));

@@ -23,7 +23,6 @@ import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityI
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AddressHeader from '../components/ItemCardAddress/AddressHeader';
 import { useAppTheme } from "../../../theme/ThemeContext";
-import BottomTabs, { TAB_BAR_HEIGHT, type TabKey } from "../../../bottombar/BottomTabs";
 
 import {
   addTodo,
@@ -110,9 +109,6 @@ const TodoListScreen = () => {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
-  const handleFooterPress = useCallback((tab: TabKey) => {
-    if (tab === "Chat") navigation.navigate("Chat");
-  }, [navigation]);
   const { isDark, theme } = useAppTheme();
   const { width: windowWidth } = useWindowDimensions();
   const dateListRef = useRef<FlatList<DateItem>>(null);
@@ -803,7 +799,7 @@ const TodoListScreen = () => {
           </View>
         )}
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: TAB_BAR_HEIGHT }}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}>
           {filteredTodos.map(todo => {
             const active = selectedTodoId === todo.id;
             const isChecked = selectedTodoIds.includes(todo.id);
@@ -1146,13 +1142,6 @@ const TodoListScreen = () => {
           </View>
         </View>
       </Modal>
-
-      <BottomTabs
-        isDashboard
-        activeTabKey="Notes"
-        onTabPress={handleFooterPress}
-        onCenterPress={() => navigation.navigate("Dashboard")}
-      />
     </View>
   );
 };

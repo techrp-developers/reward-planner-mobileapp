@@ -21,7 +21,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import type { HealthStackParamList } from '../../navigation/types';
 import { useAuth } from '../../../common/auth/context/AuthContext';
-import { fetchUserInfo } from '../../../common/auth/api/AuthAPI';
 import { fetchWalletBalance } from '../../../ecommerce/api/WalleteAPI';
 import { getNotificationBadge } from '../../../dashboard/notification/NotificationAPI';
 import { fetchTodaySummary } from '../../../step_counter/api/DashboardAPI';
@@ -35,7 +34,7 @@ import ServiceTwoToneIcon, {
 } from '../home/ServiceTwoToneIcon';
 
 // Header & Homescreen Specific SVGs
-import WalletSvg from '../../../../assets/homepage/navwallet.svg';
+import ModuleHeaderRow from '../../../../navbar/ModuleHeaderRow';
 
 type NavigationProp = NativeStackNavigationProp<HealthStackParamList>;
 
@@ -100,41 +99,19 @@ export default function HomeScreen() {
   const { totalSteps } = useStepTracker();
   const scrollViewRef = useRef<ScrollView>(null);
 
-  const [customerFirstName, setCustomerFirstName] = useState('Devashish');
-  const [walletBalance, setWalletBalance] = useState('₹6,549');
-  const [hasUnreadNotification, setHasUnreadNotification] = useState(true);
+  const [walletBalance, setWalletBalance] = useState('');
+  const [hasUnreadNotification, setHasUnreadNotification] = useState(false);
   const [dailyStepGoal, setDailyStepGoal] = useState(DEFAULT_STEP_GOAL);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCarouselIndex, setActiveCarouselIndex] = useState(0);
   const [selectedExpertCategory, setSelectedExpertCategory] =
     useState<ExpertCategory>('All');
 
-  const timeGreeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good Morning';
-    if (hour < 17) return 'Good Afternoon';
-    return 'Good Evening';
-  }, []);
 
   useEffect(() => {
     let isMounted = true;
     async function loadUserData() {
       if (!isAuthenticated) return;
-      try {
-        const userInfo = await fetchUserInfo();
-        if (userInfo && isMounted) {
-          const rawFirst =
-            userInfo.first_name?.trim() ||
-            (userInfo.name || '').trim().split(/\s+/)[0] ||
-            '';
-          if (rawFirst) {
-            setCustomerFirstName(rawFirst);
-          }
-        }
-      } catch {
-        // Fallback to initial header state
-      }
-
       try {
         const balanceData = await fetchWalletBalance();
         if (
@@ -430,7 +407,7 @@ export default function HomeScreen() {
           },
         ]}
       >
-        {/* TOP HEADER: TIME GREETING + FIRST NAME ONLY */}
+        {/* Module header */}
         <View style={styles.headerRow}>
           <TouchableOpacity
             activeOpacity={0.8}
@@ -445,38 +422,14 @@ export default function HomeScreen() {
             />
           </TouchableOpacity>
 
-          <View style={styles.headerLeft}>
-            <Text style={styles.greetingSub}>{timeGreeting},</Text>
-            <Text style={styles.greetingName} numberOfLines={1}>
-              {customerFirstName}
-            </Text>
-          </View>
-
-          <View style={styles.headerRight}>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.bellCircleBtn}
-              onPress={() => (navigation as any).navigate('Notification')}
-            >
-              <MaterialCommunityIcons
-                name="bell-outline"
-                size={22}
-                color="#111827"
-              />
-              {hasUnreadNotification && <View style={styles.notificationDot} />}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.walletColBtn}
-              onPress={() => (navigation as any).navigate('WalletHistory')}
-            >
-              <WalletSvg width={24} height={24} />
-              <Text style={styles.walletAmountText} numberOfLines={1}>
-                {walletBalance}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <ModuleHeaderRow
+            color="#111827"
+            unread={hasUnreadNotification}
+            onHelp={() => (navigation as any).navigate('HelpForm')}
+            onWallet={() => (navigation as any).navigate('WalletHistory')}
+            walletLabel={walletBalance ? 'Wallet, ' + walletBalance : 'Wallet'}
+            onNotifications={() => (navigation as any).navigate('Notification')}
+          />
         </View>
 
         {/* SEARCH DOCTORS BAR */}

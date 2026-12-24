@@ -59,6 +59,15 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
     setCopied(true);
   };
 
+  const sectionHeading = (icon: string, title: string) => (
+    <View style={styles.headingRow}>
+      <View style={styles.headingIcon}>
+        <MaterialCommunityIcons name={icon} size={18} color={CARE.surface} />
+      </View>
+      <Text accessibilityRole="header" style={styles.cardTitle}>{title}</Text>
+    </View>
+  );
+
   const detailRow = (icon: string, text: string, key?: string) => (
     <View key={key} style={styles.detailRow}>
       <View style={styles.detailIcon}><MaterialCommunityIcons name={icon} size={18} color={CARE.text} /></View>
@@ -72,24 +81,32 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
     const category = { code: '', name: first?.categoryName || '' };
     return (
       <View style={[styles.summary, { backgroundColor: artworkBackgroundFor(category, kind) }]}>
-        <View style={styles.summaryCopy}>
-          <Text style={styles.summaryTitle} numberOfLines={2}>{first?.itemName || 'Care request'}</Text>
-          <View style={styles.referenceRow}>
-            <Text style={styles.reference} selectable>{data.enquiryNo}</Text>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={copied ? 'Reference copied' : 'Copy reference'}
-              hitSlop={10}
-              onPress={() => copyReference(data.enquiryNo)}
-              style={styles.copyButton}
-            >
-              <MaterialCommunityIcons name={copied ? 'check' : 'content-copy'} size={20} color={lightPalette.ink} />
-            </TouchableOpacity>
+        <View style={styles.hero}>
+          <View style={styles.summaryCopy}>
+            <EnquiryStatus status={data.status} statusLabel={data.statusLabel} />
+            <Text style={styles.summaryTitle}>{first?.itemName || 'Care request'}</Text>
+            {data.items.length > 1 && (
+              <Text style={styles.summaryDate}>+{data.items.length - 1} more {data.items.length === 2 ? 'item' : 'items'}</Text>
+            )}
+            <Text style={styles.summaryDate}>{formatEnquiryDate(data.createdAt)}</Text>
           </View>
-          <Text style={styles.summaryDate}>{formatEnquiryDate(data.createdAt)}</Text>
-          <View style={styles.statusRow}><EnquiryStatus status={data.status} statusLabel={data.statusLabel} /></View>
+          <ServiceArtwork category={category} serviceType={kind} width={Math.min(156, contentWidth * 0.30)} height={112} fallbackIcon="shimmer" />
         </View>
-        <ServiceArtwork category={category} serviceType={kind} width={contentWidth * 0.34} height={130} fallbackIcon="shimmer" />
+        <View style={styles.referenceRow}>
+          <View style={styles.itemCopy}>
+            <Text style={styles.referenceLabel}>Enquiry ID</Text>
+            <Text style={styles.reference} selectable>{data.enquiryNo}</Text>
+          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={copied ? 'Reference copied' : 'Copy reference'}
+            onPress={() => copyReference(data.enquiryNo)}
+            style={styles.copyButton}
+          >
+            <MaterialCommunityIcons name={copied ? 'check' : 'content-copy'} size={16} color={CARE.text} />
+            <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   };
@@ -107,7 +124,7 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
       : enquiryStages(data.status, data.statusLabel).map(stage => ({ ...stage, key: stage.title }));
     return (
       <View style={styles.card}>
-        <Text accessibilityRole="header" style={styles.cardTitle}>Enquiry progress</Text>
+        {sectionHeading('timeline-clock-outline', 'Enquiry progress')}
         {stages.map((stage, index) => (
           <View key={stage.key} style={styles.stage} accessibilityLabel={`${stage.title}, ${stage.state === 'done' ? 'done' : stage.state === 'current' ? 'in progress' : 'not yet'}`}>
             <View style={styles.stageRail}>
@@ -116,12 +133,12 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
                 stage.state === 'done' && (stage.tone === 'error' ? styles.stageDotError : styles.stageDotDone),
                 stage.state === 'current' && styles.stageDotCurrent,
               ]}>
-                {stage.state === 'done' && <MaterialCommunityIcons name={stage.tone === 'error' ? 'close' : 'check-bold'} size={13} color={stage.tone === 'error' ? '#FFFFFF' : lightPalette.ink} />}
+                {stage.state === 'done' && <MaterialCommunityIcons name={stage.tone === 'error' ? 'close' : 'check-bold'} size={13} color="#FFFFFF" />}
                 {stage.state === 'current' && <View style={styles.stageCurrentInner} />}
               </View>
               {index < stages.length - 1 && <View style={[styles.stageLine, stage.state === 'done' && styles.stageLineDone]} />}
             </View>
-            <View style={styles.stageCopy}>
+            <View style={[styles.stageCopy, index === stages.length - 1 && styles.lastStage]}>
               <Text style={[styles.stageTitle, stage.state === 'upcoming' && styles.stageTitleUpcoming, stage.state === 'current' && styles.stageTitleCurrent]}>{stage.title}</Text>
               {!!stage.description && <Text style={common.muted}>{stage.description}</Text>}
               {!!stage.date && <Text style={styles.stageDate}>{formatEnquiryDate(stage.date)}</Text>}
@@ -137,7 +154,7 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
     const multiple = data.items.length > 1;
     return (
       <View style={styles.card}>
-        <Text accessibilityRole="header" style={styles.cardTitle}>Service details</Text>
+        {sectionHeading('clipboard-text-outline', 'Service details')}
         {!!data.serviceTypeName && detailRow(kind === 'restoration' ? 'hammer-wrench' : 'spray-bottle', data.serviceTypeName)}
         {data.items.map((item, index) => (
           <View key={item.id || `${item.itemName}-${index}`} style={[multiple && styles.itemBlock, multiple && index === 0 && styles.itemBlockFirst]}>
@@ -181,7 +198,7 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
     const headline = summary ? estimateHeadline(summary, data.items.map(item => item.pricingSnapshot ?? {})) : undefined;
     return (
       <View style={styles.card}>
-        <Text accessibilityRole="header" style={styles.cardTitle}>Price estimate</Text>
+        {sectionHeading('tag-outline', 'Price estimate')}
         {summary ? (
           <>
             {!!headline?.amount && (
@@ -263,7 +280,7 @@ export default function CleaningRestorationEnquiryDetailScreen({ navigation, rou
             {renderService(query.data)}
             {(query.data.pricingSummary !== undefined || !!query.data.pricingDisplayText) && renderPricing(query.data)}
             <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>Contact & pickup</Text>
+              {sectionHeading('truck-outline', 'Contact & pickup')}
               {detailRow('account-outline', query.data.customerName)}
               {detailRow('phone-outline', query.data.customerMobile)}
               {detailRow('map-marker-outline', `${query.data.cityArea} ${query.data.pincode}`)}
@@ -286,17 +303,21 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   retryText: { color: CARE.text, fontWeight: '700' },
 
-  summary: { flexDirection: 'row', alignItems: 'center', borderRadius: 22, paddingLeft: 20, paddingRight: 10, paddingVertical: 18, marginBottom: 12, overflow: 'hidden' },
-  summaryCopy: { flex: 1, paddingRight: 8 },
-  summaryTitle: { color: lightPalette.ink, fontSize: 17, lineHeight: 28, fontWeight: '700', letterSpacing: -0.4 },
-  referenceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
-  reference: { color: lightPalette.ink, fontSize: 16, fontWeight: '600', flexShrink: 1 },
-  copyButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  summaryDate: { color: '#4B4F58', fontSize: 14, marginTop: 2 },
-  statusRow: { marginTop: 12 },
+  summary: { borderRadius: 22, marginBottom: 16, overflow: 'hidden', borderColor: CARE.border, borderWidth: 1 },
+  hero: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 8 },
+  summaryCopy: { flex: 1, alignItems: 'flex-start', gap: 6 },
+  summaryTitle: { color: lightPalette.ink, fontSize: 21, lineHeight: 26, fontWeight: '800', letterSpacing: -0.4 },
+  summaryDate: { color: '#454545', fontSize: 13, lineHeight: 18 },
+  referenceRow: { backgroundColor: CARE.card, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  referenceLabel: { color: CARE.muted, fontSize: 12, marginBottom: 3 },
+  reference: { color: CARE.text, fontSize: 14, fontWeight: '600' },
+  copyButton: { minHeight: 44, paddingHorizontal: 12, gap: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: CARE.surfaceSoft, borderRadius: 22 },
+  copyText: { color: CARE.text, fontSize: 13, fontWeight: '600' },
 
-  card: { padding: 16, marginBottom: 12, borderRadius: 14, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card },
-  cardTitle: { color: CARE.text, fontSize: 16, lineHeight: 24, fontWeight: '700', marginBottom: 10 },
+  card: { padding: 16, marginBottom: 16, borderRadius: 20, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card },
+  headingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 12, marginBottom: 10, borderBottomColor: CARE.border, borderBottomWidth: StyleSheet.hairlineWidth },
+  headingIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: CARE.text, alignItems: 'center', justifyContent: 'center' },
+  cardTitle: { flex: 1, color: CARE.text, fontSize: 17, lineHeight: 23, fontWeight: '700' },
   payCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 12, borderRadius: 18 },
   dueCard: { backgroundColor: '#FFF3CF' },
   paidCard: { backgroundColor: '#DDF3EE' },
@@ -313,24 +334,25 @@ const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
   stage: { flexDirection: 'row', gap: 12 },
   stageRail: { width: 24, alignItems: 'center' },
   stageDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: '#B9BDC6', backgroundColor: CARE.card, alignItems: 'center', justifyContent: 'center' },
-  stageDotDone: { borderColor: CARE.accent, backgroundColor: CARE.accent },
+  stageDotDone: { borderColor: '#10765F', backgroundColor: '#10765F' },
   stageDotError: { borderColor: '#D32F2F', backgroundColor: '#D32F2F' },
-  stageDotCurrent: { borderColor: CARE.accent, borderWidth: 2 },
-  stageCurrentInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: CARE.accent },
+  stageDotCurrent: { borderColor: CARE.text, borderWidth: 2 },
+  stageCurrentInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: CARE.text },
   stageLine: { width: 2, flex: 1, minHeight: 16, backgroundColor: CARE.border, marginVertical: 2 },
-  stageLineDone: { backgroundColor: CARE.accent },
+  stageLineDone: { backgroundColor: '#10765F' },
+  lastStage: { paddingBottom: 0 },
   stageCopy: { flex: 1, paddingBottom: 14, paddingTop: 1, gap: 2 },
-  stageTitle: { color: CARE.text, fontSize: 15.5, lineHeight: 21 },
-  stageTitleCurrent: { fontWeight: '700' },
+  stageTitle: { color: CARE.text, fontSize: 14, fontWeight: '600', lineHeight: 21 },
+  stageTitleCurrent: { fontSize: 16, fontWeight: '700' },
   stageTitleUpcoming: { color: CARE.muted },
   stageDate: { color: CARE.muted, fontSize: 12 },
 
-  estimateHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 6 },
-  estimateTitle: { flex: 1, color: CARE.muted, fontSize: 13.5 },
-  estimateAmount: { color: CARE.text, fontSize: 17, fontWeight: '700' },
-  detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingVertical: 3 },
-  detailIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: CARE.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  detailText: { flex: 1, color: CARE.text, fontSize: 15, lineHeight: 20 },
+  estimateHead: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, padding: 12, borderRadius: 14, backgroundColor: CARE.surfaceSoft, marginBottom: 10 },
+  estimateTitle: { flexGrow: 1, color: CARE.muted, fontSize: 13.5 },
+  estimateAmount: { flexShrink: 1, color: CARE.text, fontSize: 19, fontWeight: '700' },
+  detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 5 },
+  detailIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: CARE.surfaceSoft, alignItems: 'center', justifyContent: 'center' },
+  detailText: { flex: 1, color: CARE.text, fontSize: 14, lineHeight: 20 },
   itemBlock: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: CARE.border, paddingTop: 12, marginTop: 8 },
   itemBlockFirst: { borderTopWidth: 0, marginTop: 0 },
   itemHeading: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },

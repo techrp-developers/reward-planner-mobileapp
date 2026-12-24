@@ -42,8 +42,7 @@ import { useModuleIcons } from "./hooks/useModuleIcons";
 import type { ApiModuleIcon } from "./api/ModuleIconsApi";
 import { useNavbarLayout } from "./NavbarScrollContext";
 
-import WalletSvg from "../assets/homepage/navwallet.svg";
-import Reward from "../assets/product/rewards.svg";
+import ModuleHeaderRow from "./ModuleHeaderRow";
 import { useAppTheme } from "../theme/ThemeContext";
 import { hitSlop, rs } from "../utils/responsive";
 
@@ -618,22 +617,12 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
     },
     [activeTab, banners, selectedModule?.active_color],
   );
-  const walletBadgeColor = activeThemeColor;
-  const walletBadgeTextColor = React.useMemo(
-    () => getReadableTextColor(walletBadgeColor),
-    [walletBadgeColor]
-  );
-
-  // Search bar + wallet button float over the campaign banner, so they read
-  // as translucent glass cards rather than solid boxes on top of it.
-  const frostedSurface = isDark ? "rgba(20,20,20,0.55)" : "rgba(255,255,255,0.88)";
   const navbarBorder = isDark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)";
   const activeBanner = banners[activeTab];
   const navbarIconColor = isDark ? "#FFFFFF" : activeBanner?.textColor ||
     (activeBanner?.imageUrl ? "#FFFFFF" : activeBanner?.bgColor
       ? getReadableTextColor(activeBanner.bgColor)
       : "#111827");
-  const navbarMutedColor = isDark ? "#D4D4D8" : navbarIconColor;
   const searchSurface = isDark ? "#27272A" : "rgba(255,255,255,0.94)";
   const searchContentColor = isDark ? "#F4F4F5" : "#111827";
   const searchBorderColor = isDark ? "rgba(255,255,255,0.18)" : navbarBorder;
@@ -899,44 +888,16 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
         style={{ opacity: headerOpacity }}
       >
         <View style={styles.searchActionsRow}>
-          <View style={styles.topRow}>
-            <TouchableOpacity style={styles.deliveryContainer} onPress={handleAddressPress} accessibilityRole="button">
-              <MaterialCommunityIcons name="map-marker" size={19} color={navbarIconColor} style={styles.deliveryPin} />
-              <View style={styles.deliveryTextBlock}>
-                <View style={styles.deliveryTitleRow}>
-                  <Text style={[styles.deliveryPrefix, { color: navbarIconColor }]}>{translateUi("deliverTo")}</Text>
-                  <Text style={[styles.deliveryTitle, { color: navbarIconColor }]} numberOfLines={1}>{customerName}</Text>
-                </View>
-                <Text style={[styles.deliveryAddress, { color: navbarMutedColor }]} numberOfLines={1}>{customerLocation}</Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-down" size={16} color={navbarIconColor} style={styles.deliveryChevron} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => navigateToScreen("HelpForm")}
-              hitSlop={hitSlop(8)}
-              style={styles.iconBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Help"
-            >
-              <MaterialCommunityIcons name="face-agent" size={26} color={navbarIconColor} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.walletBox, { backgroundColor: frostedSurface }]}
-              onPress={() => navigateToScreen("WalletHistory")}
-              accessibilityRole="button"
-              accessibilityLabel={`Wallet, ${rewardPointsLabel} points`}
-            >
-              <WalletSvg width={rs(18)} height={rs(18)} />
-              <View style={[styles.walletTag, { backgroundColor: walletBadgeColor }]}>
-                <View style={styles.walletTagInner}>
-                  <Reward width={rs(12)} height={rs(12)} />
-                  <Text style={[styles.walletTagText, { color: walletBadgeTextColor }]}>{rewardPointsLabel}</Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          </View>
+          <ModuleHeaderRow
+            color={navbarIconColor}
+            unread={hasUnreadNotifications}
+            onAddress={handleAddressPress}
+            addressLabel={`Reward Planners, ${translateUi("deliverTo")} ${customerName}, ${customerLocation}`}
+            onHelp={() => navigateToScreen("HelpForm")}
+            onWallet={() => navigateToScreen("WalletHistory")}
+            walletLabel={`Wallet, ${rewardPointsLabel} points`}
+            onNotifications={() => navigateToScreen("Notification")}
+          />
 
           <View style={styles.searchRow}>
             <AnimatedTouchableOpacity
@@ -951,15 +912,6 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
               <MaterialCommunityIcons name="magnify" size={20} color={searchContentColor} />
               <RotatingSearchPlaceholder moduleKey={selectedModuleKey} color={searchContentColor} />
             </AnimatedTouchableOpacity>
-            <TouchableOpacity
-              style={[styles.bellBtn, { backgroundColor: searchSurface, width: searchHeight, height: searchHeight }]}
-              onPress={() => navigateToScreen("Notification")}
-              accessibilityRole="button"
-              accessibilityLabel="Notifications"
-            >
-              <MaterialCommunityIcons name="bell-outline" size={23} color={searchContentColor} />
-              {hasUnreadNotifications ? <View style={styles.bellDot} /> : null}
-            </TouchableOpacity>
           </View>
         </View>
       </Animated.View>
@@ -1015,64 +967,11 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
 
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: rs(10),
-    minHeight: rs(44),
-    minWidth: 0,
-  },
-
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: rs(10),
     minWidth: 0,
-  },
-
-  bellBtn: {
-    position: "relative",
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 999,
-    width: rs(34),
-    height: rs(34),
-    borderWidth: 0,
-  },
-
-  bellDot: {
-    position: "absolute",
-    top: rs(8),
-    right: rs(9),
-    width: rs(8),
-    height: rs(8),
-    borderRadius: rs(4),
-    backgroundColor: "#EF4444",
-    borderWidth: 1.5,
-    borderColor: "#fff",
-  },
-
-  menuBtn: {
-    width: rs(30),
-    height: rs(34),
-    justifyContent: "center",
-    alignItems: "flex-start",
-  },
-  iconBtn: {
-    position: "relative",
-    width: rs(38),
-    height: rs(38),
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  deliveryContainer: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: rs(32),
-    paddingRight: rs(2),
   },
 
   searchBar: {
@@ -1092,98 +991,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: "600",
     includeFontPadding: false,
-  },
-
-  deliveryPin: {
-    marginRight: rs(5),
-    flexShrink: 0,
-  },
-
-  deliveryTextBlock: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: "center",
-  },
-
-  deliveryTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    minWidth: 0,
-  },
-
-  deliveryPrefix: {
-    flexShrink: 0,
-    fontSize: 12,
-    lineHeight: 15,
-    fontWeight: "500",
-    includeFontPadding: false,
-    marginRight: rs(3),
-  },
-
-  deliveryTitle: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 14,
-    lineHeight: 17,
-    fontWeight: "900",
-    includeFontPadding: false,
-  },
-
-  deliveryChevron: {
-    marginLeft: rs(4),
-    flexShrink: 0,
-  },
-
-  deliveryAddress: {
-    marginTop: rs(1),
-    fontSize: 11,
-    lineHeight: 13,
-    fontWeight: "600",
-    includeFontPadding: false,
-  },
-
-  walletBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 999,
-    minWidth: rs(82),
-    height: rs(34),
-    borderWidth: 0,
-    paddingLeft: rs(7),
-    paddingRight: rs(5),
-    gap: rs(4),
-  },
-
-  walletTag: {
-    height: rs(22),
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.72)",
-    paddingHorizontal: rs(6),
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#111827",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-
-  walletTagInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: rs(4),
-  },
-
-  walletTagText: {
-    fontWeight: "900",
-    fontSize: 10.5,
-    lineHeight: 12,
-    includeFontPadding: false,
-    textAlignVertical: "center",
-    textAlign: "center",
   },
 
   // --- Module tabs: no box, icon-forward, bottom of navbar ---

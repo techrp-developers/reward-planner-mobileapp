@@ -1,3 +1,4 @@
+import { fs, rs } from '../../../../utils/responsive';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -8,7 +9,7 @@ import {
   type ServiceKind,
 } from '../assets/cleaningRestorationAssets';
 import type { CatalogueItem, CategoryPricing } from '../api/cleaningRestorationAPI';
-import { createCareStyles, lightPalette, radii } from '../theme/cleaningRestorationTokens';
+import { createCareStyles } from '../theme/cleaningRestorationTokens';
 import { iconNameFor } from './CleaningRestorationArtwork';
 import ServiceArtwork from './ServiceArtwork';
 import { compactPriceText, formatRupees, isPriceOnEnquiry } from '../utils/cleaningRestorationPricing';
@@ -26,24 +27,22 @@ function ServiceCategoryCard({
   item,
   serviceKind,
   width,
-  columnWidth,
-  height,
+  mediaHeight,
   unavailable,
   onPress,
 }: {
   item: CatalogueItem;
   serviceKind?: ServiceKind;
   width: number;
-  columnWidth: number;
-  height: number;
+  mediaHeight: number;
   unavailable: boolean;
   onPress: (item: CatalogueItem) => void;
 }) {
   const key = categoryArtworkKey(item, serviceKind);
   const art = key ? CATEGORY_ART[key] : undefined;
-  const { styles } = useStyles();
-  const artHeight = Math.min(104, Math.round(columnWidth * 0.56));
-  const artWidth = Math.round(columnWidth * 0.78);
+  const { styles, CARE } = useStyles();
+  const artHeight = Math.round(mediaHeight * 0.82);
+  const artWidth = Math.round(width * 0.8);
   // The server's text is already formatted; a narrow card shows its first part.
   const fullPrice = item.pricing?.displayText?.trim();
   const price = compactPriceText(fullPrice);
@@ -77,48 +76,45 @@ function ServiceCategoryCard({
       onPress={() => onPress(item)}
       style={({ pressed }) => [
         styles.card,
-        { width, minHeight: height },
+        { width },
         unavailable && styles.unavailable,
         pressed && styles.pressed,
       ]}
     >
-      <View style={[styles.media, { backgroundColor: art?.background ?? NEUTRAL_ART_BACKGROUND }]}>
+      <View style={[styles.media, { height: mediaHeight, backgroundColor: art?.background ?? NEUTRAL_ART_BACKGROUND }]}>
         {artwork}
-      </View>
-      <View style={styles.details}>
-        <View style={styles.copy}>
-          <Text style={styles.title}>{item.name}</Text>
-          {unavailable ? (
-            <Text style={styles.muted}>Unavailable</Text>
-          ) : priced ? (
-            <View style={styles.priceRow}>
-              <Text style={onEnquiry ? styles.muted : styles.price}>{price}</Text>
-              {!!standard && <Text style={styles.standard}>{standard}</Text>}
-            </View>
-          ) : null}
-        </View>
         {!unavailable && (
           <View style={styles.arrow}>
-            <MaterialCommunityIcons name="chevron-right" size={18} color={lightPalette.ink} />
+            <MaterialCommunityIcons name="arrow-top-right" size={16} color={CARE.text} />
           </View>
         )}
+      </View>
+      <View style={styles.details}>
+        <Text style={styles.title}>{item.name}</Text>
+        {unavailable ? (
+          <Text style={styles.muted}>Unavailable</Text>
+        ) : priced ? (
+          <View style={styles.priceRow}>
+            <Text style={onEnquiry ? styles.muted : styles.price}>{price}</Text>
+            {!!standard && <Text style={styles.standard}>{standard}</Text>}
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
 }
 
 const useStyles = createCareStyles(({ CARE }) => StyleSheet.create({
-  card: { flex: 1, borderRadius: radii.category, borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, overflow: 'hidden' },
-  media: { alignItems: 'center', justifyContent: 'center', paddingVertical: 7 },
+  card: { flexGrow: 1, borderRadius: rs(16), borderWidth: 1, borderColor: CARE.border, backgroundColor: CARE.card, overflow: 'hidden' },
+  media: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   art: { alignSelf: 'center' },
-  details: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 10, gap: 4 },
-  copy: { flex: 1, gap: 4 },
-  title: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: CARE.text },
+  details: { flexGrow: 1, padding: rs(12), gap: rs(5), justifyContent: 'space-between' },
+  title: { fontSize: fs(14), lineHeight: fs(19), fontWeight: '600', color: CARE.text },
   priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 5 },
-  price: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: CARE.text },
-  standard: { fontSize: 12, color: CARE.muted, textDecorationLine: 'line-through' },
-  muted: { fontSize: 13, lineHeight: 18, color: CARE.muted },
-  arrow: { width: 24, height: 24, borderRadius: 12, backgroundColor: CARE.accent, alignItems: 'center', justifyContent: 'center' },
+  price: { fontSize: fs(15), lineHeight: fs(20), fontWeight: '700', color: CARE.text },
+  standard: { fontSize: fs(12), color: CARE.muted, textDecorationLine: 'line-through' },
+  muted: { fontSize: fs(12), lineHeight: fs(17), color: CARE.muted },
+  arrow: { position: 'absolute', right: 8, top: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: CARE.card, alignItems: 'center', justifyContent: 'center' },
   unavailable: { opacity: 0.55 },
   pressed: { opacity: 0.82 },
 }));
