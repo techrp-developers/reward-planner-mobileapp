@@ -31,7 +31,7 @@ import {
   requestNotificationPermission,
   type NotificationPermissionState,
 } from "../../common/notifications/pushPermission";
-import { pushRegistrar } from "../../common/notifications/pushRegistration";
+import { isIosSimulator, pushRegistrar } from "../../common/notifications/pushRegistration";
 import { getChannelStates, type ChannelState } from "../../common/notifications/pushDisplay";
 import { GENERAL_CHANNEL_ID, KNOWN_CHANNEL_IDS, UPDATES_CHANNEL_ID } from "../../common/notifications/pushConfig";
 import { showDebugTestNotification } from "../../common/notifications/pushDebug";
@@ -275,7 +275,9 @@ function NotificationSettings() {
           <View style={styles.statusRow}>
             <Text style={[styles.rowDescription, themed.mutedText]}>{translateUi('notifications:registration')}</Text>
             <Text style={[styles.rowDescription, themed.text]}>
-              {REGISTRATION_LABELS[registrationState] || "Not connected"}
+              {isIosSimulator
+                ? "Not available on Simulator"
+                : REGISTRATION_LABELS[registrationState] || "Not connected"}
             </Text>
           </View>
         </View>

@@ -87,3 +87,6 @@ android/app/src/main/assets/index.android.bundle.map
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# Local build logs
+ios/*.log

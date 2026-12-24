@@ -39,6 +39,9 @@ type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
 export type ProfileContext = 'dashboard' | 'ecommerce' | 'services' | 'bbps' | 'bus';
 
+// App Store listing: https://apps.apple.com/in/app/reward-planners/id6763531257
+const IOS_APP_STORE_ID = '6763531257';
+
 const findRootNavigation = (navigation: any): NativeStackNavigationProp<RootStackParamList> => {
   let current = navigation;
   let parent = current?.getParent?.();
@@ -326,12 +329,19 @@ const ProfileScreen: React.FC = () => {
 
   // ── Rate us ───────────────────────────────────────────────────────────────
   const handleRateUs = useCallback(async () => {
+    const [storeUrl, webUrl] = Platform.OS === 'ios'
+      ? [
+          `itms-apps://apps.apple.com/app/id${IOS_APP_STORE_ID}?action=write-review`,
+          `https://apps.apple.com/in/app/reward-planners/id${IOS_APP_STORE_ID}?action=write-review`,
+        ]
+      : [
+          'market://details?id=com.rewardsplanners',
+          'https://play.google.com/store/apps/details?id=com.rewardsplanners',
+        ];
     try {
-      await Linking.openURL('market://details?id=com.rewardsplanners');
+      await Linking.openURL(storeUrl);
     } catch {
-      await Linking.openURL(
-        'https://play.google.com/store/apps/details?id=com.rewardsplanners'
-      );
+      await Linking.openURL(webUrl).catch(() => {});
     }
   }, []);
 
@@ -455,10 +465,16 @@ const ProfileScreen: React.FC = () => {
           </TouchableOpacity>
           <View style={styles.flex1}>
             <Text style={[styles.greeting, { color: theme.text }]}>{translateUi('profile:hello')}, <Text style={styles.nameBold}>{displayName}</Text></Text>
-            <View style={styles.addressLine}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={translateUi('profile:myAddress')}
+              activeOpacity={0.7}
+              style={styles.addressLine}
+              onPress={() => navigation.navigate('AddressSelect', { manageOnly: true } as any)}
+            >
               <MaterialCommunityIcons name="map-marker-outline" size={18} color={theme.text} />
               <Text numberOfLines={2} style={[styles.addressCopy, { color: theme.text }]}>{addressText || translateUi('profile:addAddress')}</Text>
-            </View>
+            </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" onPress={() => openDetails(true)} style={styles.editAction}>
               <Text style={[styles.menuText, { color: theme.text }]}>{translateUi('common:edit')}</Text>
               <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.text} />

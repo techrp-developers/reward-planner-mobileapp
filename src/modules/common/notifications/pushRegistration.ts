@@ -1,5 +1,12 @@
 import { Platform } from "react-native";
-import { getMessaging, getToken } from "@react-native-firebase/messaging";
+import DeviceInfo from "react-native-device-info";
+import {
+  getAPNSToken,
+  getMessaging,
+  getToken,
+  isDeviceRegisteredForRemoteMessages,
+  registerDeviceForRemoteMessages,
+} from "@react-native-firebase/messaging";
 import api from "../auth/api/axios";
 import {
   getRuntimeFirebaseProjectId,
@@ -47,6 +54,42 @@ const errorStatus = (error: any) => Number(error?.response?.status || 0);
 // Offline, timeouts, rate limiting and server errors are worth retrying;
 // 400/401/403 will not succeed by repeating the same request.
 const isRetryable = (status: number) => status === 0 || status === 429 || status >= 500;
+
+const APNS_WAIT_STEP_MS = 500;
+const APNS_WAIT_STEPS = 20;
+
+// iOS: Firebase can only mint an FCM token after iOS hands the app its APNs
+// token, which arrives shortly after launch. Asking earlier fails with
+// "No APNS token specified before fetching FCM Token", so wait for it first.
+// @react-native-firebase skips APNs registration on the iOS Simulator (Apple
+// silicon), so no FCM token can exist there: test push on a real iPhone.
+export const isIosSimulator = Platform.OS === "ios" && DeviceInfo.isEmulatorSync();
+
+export const waitForAPNSToken = async (): Promise<boolean> => {
+  if (Platform.OS !== "ios") return true;
+  if (isIosSimulator) return false;
+  const messaging = getMessaging();
+  if (!isDeviceRegisteredForRemoteMessages(messaging)) {
+    await registerDeviceForRemoteMessages(messaging);
+  }
+  let apnsToken = await getAPNSToken(messaging);
+  for (let step = 0; step < APNS_WAIT_STEPS && !apnsToken; step++) {
+    await new Promise<void>(resolve => setTimeout(resolve, APNS_WAIT_STEP_MS));
+    apnsToken = await getAPNSToken(messaging);
+  }
+  return Boolean(apnsToken);
+};
+
+export const getFcmToken = async (): Promise<string> => {
+  if (!(await waitForAPNSToken())) {
+    throw new Error(
+      isIosSimulator
+        ? "iOS Simulator has no APNs token; test push notifications on a real iPhone"
+        : "APNs token unavailable: check the Push Notifications capability and aps-environment entitlement",
+    );
+  }
+  return getToken(getMessaging());
+};
 
 export class PushRegistrar {
   private generation = 0;
@@ -162,8 +205,10 @@ export class PushRegistrar {
       if (!token) throw new Error("Firebase returned an empty registration token");
     } catch (error: any) {
       if (generation !== this.generation) return;
-      this.lastFailureStatus = 0;
-      this.fail(generation, "token_unavailable", 0, error);
+      // The iOS Simulator never gets an APNs token, so retrying cannot help.
+      const tokenStatus = isIosSimulator ? -1 : 0;
+      this.lastFailureStatus = tokenStatus;
+      this.fail(generation, "token_unavailable", tokenStatus, error);
       return;
     }
 
@@ -228,7 +273,7 @@ export class PushRegistrar {
 }
 
 export const pushRegistrar = new PushRegistrar({
-  getToken: () => getToken(getMessaging()),
+  getToken: getFcmToken,
   getProjectId: getRuntimeFirebaseProjectId,
   postToken: async body => (await api.post("/v1/auth/update-fcm-token", body)).data,
   platform: Platform.OS === "ios" ? "ios" : "android",
@@ -242,7 +287,7 @@ export const getPushTokenForLogout = async (timeoutMs = 3000): Promise<string | 
 
   try {
     return await Promise.race([
-      getToken(getMessaging()),
+      getFcmToken(),
       new Promise<null>(resolve => setTimeout(() => resolve(null), timeoutMs)),
     ]);
   } catch {

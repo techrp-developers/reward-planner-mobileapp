@@ -4,7 +4,6 @@ import NetInfo from "@react-native-community/netinfo";
 import {
   getInitialNotification,
   getMessaging,
-  getToken,
   onMessage,
   onNotificationOpenedApp,
   onTokenRefresh,
@@ -26,7 +25,7 @@ import {
   subscribePendingOpen,
   takePendingOpen,
 } from "./pushNavigation";
-import { pushRegistrar } from "./pushRegistration";
+import { getFcmToken, pushRegistrar } from "./pushRegistration";
 import { notifyNotificationsChanged } from "./notificationEvents";
 
 const warn = (label: string) => (error: unknown) =>
@@ -51,7 +50,7 @@ export default function PushNotificationManager() {
       }
       // QA aid: proves token retrieval works before login. Masked; never the full token.
       if (projectId) {
-        getToken(getMessaging())
+        getFcmToken()
           .then(token => console.log(`[Push] FCM token available: ${maskToken(token)}`))
           .catch(error => console.warn("[Push] FCM token unavailable", error?.message || error));
       }

@@ -362,8 +362,8 @@ const ProductCardComponent = ({
     discount,
   } = useMemo(() => {
     return {
-      brandText: item?.brand || item?.brand_name || "",
-      productNameText: item?.product_name || item?.title || "",
+      brandText: String(item?.brand || item?.brand_name || "").trim(),
+      productNameText: String(item?.product_name || item?.title || "").trim(),
       priceText: String(normalizedProduct.price ?? ""),
       originalPriceText: String(normalizedProduct.originalPrice ?? ""),
       rpPriceText: getRpPriceText(normalizedProduct.rp_price),
@@ -438,15 +438,14 @@ const ProductCardComponent = ({
 
       <View style={styles.details}>
         <TouchableOpacity activeOpacity={0.75} onPress={goToDetails}>
-        {!!brandText && (
-          <Text
-            style={[styles.brandName, { fontSize: calculations.fontSizeLabel, color: txt }]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {brandText}
-          </Text>
-        )}
+        {/* Fixed slots (brand, 2-line title, 1-line price, RP line) keep every card the same height. */}
+        <Text
+          style={[styles.brandName, { fontSize: calculations.fontSizeLabel, color: txt }]}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+        >
+          {brandText || " "}
+        </Text>
 
         <Text
           style={[styles.productTitle, { fontSize: calculations.fontSizeLabel, color: txt }]}
@@ -467,18 +466,16 @@ const ProductCardComponent = ({
           {!!originalPriceText && (
             <Text
               numberOfLines={1}
-              style={[styles.original, { fontSize: calculations.fontSizeOriginal, color: sec }]}
+              style={[styles.original, styles.originalShrink, { fontSize: calculations.fontSizeOriginal, color: sec }]}
             >
               {originalPriceText}
             </Text>
           )}
         </View>
 
-        {!!rpPriceText && (
-          <Text numberOfLines={1} style={[styles.rpPrice, { fontSize: calculations.fontSizeOriginal }]}>
-            {rpPriceText}
-          </Text>
-        )}
+        <Text numberOfLines={1} style={[styles.rpPrice, { fontSize: calculations.fontSizeOriginal }]}>
+          {rpPriceText || " "}
+        </Text>
 
         <TouchableOpacity
           activeOpacity={0.8}
@@ -729,11 +726,14 @@ const styles = StyleSheet.create({
   priceRow: {
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
+    flexWrap: "nowrap",
     width: "100%",
     marginTop: 6,
     columnGap: 6,
     rowGap: 3,
+  },
+  originalShrink: {
+    flexShrink: 1,
   },
   original: {
     fontFamily: "Manrope",

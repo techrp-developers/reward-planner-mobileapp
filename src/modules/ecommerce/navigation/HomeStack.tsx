@@ -114,7 +114,9 @@ export default function HomeStack() {
         initialParams={{ context: "ecommerce" }}
         options={{
           animation: "fade",
-          presentation: "transparentModal",
+          // "card", not "transparentModal": on iOS, screens pushed from a
+          // transparent modal (My Address, My Orders, Terms...) open behind it.
+          presentation: "card",
           contentStyle: { backgroundColor: theme.background },
         }}
       />
