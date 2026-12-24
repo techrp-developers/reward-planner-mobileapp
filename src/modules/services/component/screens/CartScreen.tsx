@@ -459,7 +459,6 @@ function CartScreen() {
         <EmptyCart
           variant="services"
           onBrowse={() => navigation.goBack()}
-          message={translateUi('services:emptyCart')}
         />
       </View>
     );
