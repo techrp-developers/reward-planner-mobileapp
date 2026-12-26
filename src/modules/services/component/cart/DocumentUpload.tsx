@@ -50,6 +50,7 @@ type RouteT = RouteProp<HomeStackParamList, 'DocumentUpload'>;
 
 // ─── Local Types ──────────────────────────────────────────────────────────────
 type LocalDoc = ServiceDocument & {
+  document_status?: 'new_document_requested' | 'resubmission_required' | 'pending' | 'submitted' | 'verified';
   localUri?: string;
   localName?: string;
   localType?: string;
@@ -112,7 +113,7 @@ type DocCardProps = {
 const VERIFICATION = {
   pending: { label: 'Pending review', color: '#B45309', bg: '#FFFBEB' },
   verified: { label: 'Verified', color: '#15803D', bg: '#F0FDF4' },
-  rejected: { label: 'Rejected', color: '#B91C1C', bg: '#FEF2F2' },
+  rejected: { label: 'Resubmission required', color: '#B91C1C', bg: '#FEF2F2' },
 } as const;
 
 const DocCard = ({ doc, index, onPick, onRemove, onMetaChange, disabled }: DocCardProps) => {
@@ -767,7 +768,7 @@ const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps =
     <View style={[styles.container, { backgroundColor: servicesTheme.colors.background }]}>
       {!embedded ? (
         <ScreenHeader
-          title="Upload Documents"
+          title={docs.some(isRejected) ? 'Resubmit Documents' : docs.some(d => d.document_status === 'new_document_requested') ? 'New Documents Requested' : 'Upload Documents'}
           onBackPress={() => navigation.goBack()}
           rightAction={<ReturnHomeButton />}
         />
@@ -910,12 +911,12 @@ const DocumentUpload = ({ embedded = false, routeParams }: DocumentUploadProps =
                   <Text style={styles.submitBtnText}>
                     {pendingMandatory > 0
                       ? `${pendingMandatory} Document${pendingMandatory > 1 ? 's' : ''} Pending`
-                      : 'Submit Documents'}
+                      : 'Final Submission'}
                   </Text>
                 </>
               )}
             </TouchableOpacity>
-            {totalDocs > 0 || pickedCount > 0 ? (
+            {pendingMandatory > 0 && pickedCount > 0 ? (
               <TouchableOpacity
                 style={styles.laterBtn}
                 onPress={handleSaveLater}
