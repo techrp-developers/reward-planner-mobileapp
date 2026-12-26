@@ -47,6 +47,7 @@ export type AppStackParamList = {
   AddressDetails: undefined | { mode?: 'add' | 'edit'; addressId?: number; manageOnly?: boolean; initialData?: any };
   Profile: { context?: 'dashboard' } | undefined;
   AppLanguage: undefined;
+  FAQ: undefined;
   InssuranceStack: undefined;
   ServiceStack: undefined;
   HealthStack: undefined;
@@ -126,6 +127,10 @@ function AppNavigator() {
         getComponent={() => require("../modules/games/screens/SudokuScreen").default}
       />
       <AppStack.Screen name="AppLanguage" component={AppLanguageScreen} />
+      <AppStack.Screen
+        name="FAQ"
+        getComponent={() => require("../modules/ecommerce/profile/FAQScreen").default}
+      />
       <AppStack.Screen
         name="Quiz"
         getComponent={() => require("../modules/games/screens/QuizScreen").default}

@@ -39,7 +39,7 @@ export default function BookingConfirmedScreen({ navigation, route }: Props) {
 
   const handleAddToCalendar = useCallback(() => {
     if (!booking) return;
-    markCalendarAdded(booking.id);
+    void markCalendarAdded(booking.id);
     setCalendarModalVisible(true);
   }, [booking, markCalendarAdded]);
 
@@ -200,7 +200,9 @@ export default function BookingConfirmedScreen({ navigation, route }: Props) {
               Paid
             </Text>
             <Text style={[styles.detailValue, { color: w.text }]}>
-              {formatRupees(booking.amountPaid)}
+              {booking.amountPaid === 0
+                ? 'Free (15-min demo)'
+                : formatRupees(booking.amountPaid)}
             </Text>
           </View>
         </View>

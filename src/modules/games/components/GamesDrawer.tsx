@@ -38,9 +38,9 @@ const DEFAULT_GAMES: DrawerGame[] = [
   { id: 'sudoku', title: 'Sudoku', description: 'A little focus. A fresh challenge. Fill the grid and sharpen your mind.', category: 'Puzzle', icon: 'grid', color: '#B9A0FF', gradient: ['#D8B4FE', '#8B5CF6', '#4C1D95'] },
 ];
 
-type Props = { games?: DrawerGame[] };
+type Props = { games?: DrawerGame[]; handleRef?: React.Ref<View> };
 
-export default function GamesDrawer({ games: customGames }: Props) {
+export default function GamesDrawer({ games: customGames, handleRef }: Props) {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const games = customGames ?? [
@@ -65,6 +65,8 @@ export default function GamesDrawer({ games: customGames }: Props) {
   return (
     <>
       <Pressable
+        ref={handleRef}
+        collapsable={false}
         accessibilityRole="button"
         accessibilityLabel={translateUi('games:open')}
         accessibilityHint={translateUi('games:openHint')}

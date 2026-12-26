@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useMemo, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
   StatusBar,
@@ -11,7 +11,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useWellnessTheme } from '../../constants/wellnessTheme';
-import { TIME_SLOTS } from '../../constants/wellnessData';
+import { TIME_SLOTS, getServicePriceForMode } from '../../constants/wellnessData';
 import { useWellness } from '../../context/WellnessContext';
 import type { SessionMode, WellnessStackParamList } from '../../navigation/types';
 import { CounsellorAvatar } from '../CounsellorAvatar';
@@ -30,16 +30,25 @@ export default function BookSessionScreen({ navigation }: Props) {
     updateDraft,
     upcomingDates,
     counsellors,
+    slotsByCounsellor,
+    loadSlotsForCounsellor,
     getServiceById,
     getCounsellorById,
     confirmBooking,
   } = useWellness();
 
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [submittingReschedule, setSubmittingReschedule] = useState(false);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
 
   const service = getServiceById(draft.serviceId);
   const counsellor = getCounsellorById(draft.counsellorId);
   const isRescheduling = Boolean(draft.rescheduleBookingId);
+  const activePrice = getServicePriceForMode(service, draft.mode);
+
+  useEffect(() => {
+    void loadSlotsForCounsellor(counsellor.id);
+  }, [counsellor.id, loadSlotsForCounsellor]);
 
   const availableCounsellors = useMemo(() => {
     const matched = counsellors.filter(c => service.counsellorIds.includes(c.id));
@@ -49,14 +58,36 @@ export default function BookSessionScreen({ navigation }: Props) {
   const supportsInPerson =
     service.modes.includes('in_person') && counsellor.modes.includes('in_person');
 
+  const liveDates = slotsByCounsellor[counsellor.id];
+
   const dateOptions = useMemo(() => {
-    if (upcomingDates.some(item => item.id === draft.dateOption.id)) {
-      return upcomingDates;
+    const baseDates = liveDates && liveDates.length > 0 ? liveDates : upcomingDates;
+    if (baseDates.some(item => item.id === draft.dateOption.id)) {
+      return baseDates;
     }
-    return [...upcomingDates.slice(0, 4), draft.dateOption].sort((a, b) =>
+    return [...baseDates.slice(0, 4), draft.dateOption].sort((a, b) =>
       a.isoDate.localeCompare(b.isoDate),
     );
-  }, [draft.dateOption, upcomingDates]);
+  }, [draft.dateOption, liveDates, upcomingDates]);
+
+  const availableTimeSlots = useMemo(() => {
+    const matchedDay = liveDates?.find(d => d.isoDate === draft.dateOption.isoDate);
+    if (matchedDay && Array.isArray(matchedDay.slots) && matchedDay.slots.length > 0) {
+      return matchedDay.slots;
+    }
+    return counsellor.timeSlots && counsellor.timeSlots.length > 0
+      ? counsellor.timeSlots
+      : TIME_SLOTS;
+  }, [counsellor.timeSlots, draft.dateOption.isoDate, liveDates]);
+
+  useEffect(() => {
+    if (
+      availableTimeSlots.length > 0 &&
+      !availableTimeSlots.includes(draft.timeSlot)
+    ) {
+      updateDraft({ timeSlot: availableTimeSlots[0] });
+    }
+  }, [availableTimeSlots, draft.timeSlot, updateDraft]);
 
   const handleSelectMode = useCallback(
     (mode: SessionMode) => {
@@ -66,17 +97,28 @@ export default function BookSessionScreen({ navigation }: Props) {
     [supportsInPerson, updateDraft],
   );
 
-  const handleContinue = useCallback(() => {
+  const handleContinue = useCallback(async () => {
     if (isRescheduling) {
-      const result = confirmBooking({ usePoints: draft.usePoints });
-      navigation.replace('BookingConfirmed', {
-        bookingId: result.booking.id,
-        rescheduled: true,
-      });
+      if (submittingReschedule) return;
+      setSubmittingReschedule(true);
+      setRescheduleError(null);
+      try {
+        const result = await confirmBooking();
+        navigation.replace('BookingConfirmed', {
+          bookingId: result.booking.id,
+          rescheduled: true,
+        });
+      } catch (error: any) {
+        setRescheduleError(
+          error?.message || 'Unable to reschedule session right now.',
+        );
+      } finally {
+        setSubmittingReschedule(false);
+      }
       return;
     }
     navigation.navigate('ReviewAndPay');
-  }, [confirmBooking, draft.usePoints, isRescheduling, navigation]);
+  }, [confirmBooking, isRescheduling, navigation, submittingReschedule]);
 
   return (
     <View style={[styles.flex, { backgroundColor: w.surface }]}>
@@ -311,7 +353,7 @@ export default function BookSessionScreen({ navigation }: Props) {
           </Text>
 
           <View style={styles.slotGrid}>
-            {TIME_SLOTS.map(slot => {
+            {availableTimeSlots.map(slot => {
               const selected = draft.timeSlot === slot;
               return (
                 <TouchableOpacity
@@ -341,6 +383,12 @@ export default function BookSessionScreen({ navigation }: Props) {
             })}
           </View>
 
+          {rescheduleError ? (
+            <Text style={[styles.calendarCaption, { color: w.danger, marginTop: rs(8) }]}>
+              {rescheduleError}
+            </Text>
+          ) : null}
+
           <Text style={[styles.calendarCaption, { color: w.textSecondary }]}>
             Slots shown are live from Pratyaya's counsellor calendar.
           </Text>
@@ -366,19 +414,32 @@ export default function BookSessionScreen({ navigation }: Props) {
               : `${service.durationMinutes} min`}
           </Text>
           <Text style={[styles.footerPrice, { color: w.text }]}>
-            {isRescheduling ? 'No extra fee' : formatRupees(service.price)}
+            {isRescheduling
+              ? 'No extra fee'
+              : activePrice === 0
+              ? 'Free'
+              : formatRupees(activePrice)}
           </Text>
         </View>
 
         <TouchableOpacity
           activeOpacity={0.88}
+          disabled={submittingReschedule}
           accessibilityRole="button"
           accessibilityLabel={isRescheduling ? 'Confirm reschedule' : 'Continue'}
           onPress={handleContinue}
-          style={[styles.continueBtn, { backgroundColor: w.primary }]}
+          style={[
+            styles.continueBtn,
+            submittingReschedule && { opacity: 0.7 },
+            { backgroundColor: w.primary },
+          ]}
         >
           <Text style={[styles.continueBtnText, { color: w.primaryText }]}>
-            {isRescheduling ? 'Confirm reschedule' : 'Continue'}
+            {submittingReschedule
+              ? 'Updating...'
+              : isRescheduling
+              ? 'Confirm reschedule'
+              : 'Continue'}
           </Text>
         </TouchableOpacity>
       </View>

@@ -48,5 +48,7 @@
   "appVersion": "App version {{version}} ({{build}})",
   "validPhone": "Enter a valid phone number.",
   "saveError": "Could not save your profile. Please try again.",
-  "managedDetails": "Name and email cannot be changed here. You can update your phone number."
+  "managedDetails": "Name and email cannot be changed here. You can update your phone number.",
+  "appGuide": "App Guide",
+  "faqs": "FAQs"
 }

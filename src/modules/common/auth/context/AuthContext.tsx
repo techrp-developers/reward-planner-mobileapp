@@ -22,6 +22,7 @@ import { resetPushSession } from "../../notifications/pushSession";
 import { clearBookingSession } from "../../../services/utils/bookingSession";
 import { SERVICE_PRIVATE_QUERY_ROOTS } from "../../../services/constant/queryKeys";
 import { queryClient } from "../../../../query/queryClient";
+import { setActiveAuthUserId } from "../utils/activeUserId";
 
 const REFRESH_TOKEN_KEY = "@rewardsplanners_refresh_token";
 const DEVICE_ID_KEY = "@rewardsplanners_device_id";
@@ -128,6 +129,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   // Presence follows the signed-in app session, including screens outside chat.
   useEffect(() => {
+    setActiveAuthUserId(user?.user_id ?? null);
     if (user && accessToken) chatSocket.connect(accessToken);
     else chatSocket.disconnect();
   }, [user, accessToken]);
