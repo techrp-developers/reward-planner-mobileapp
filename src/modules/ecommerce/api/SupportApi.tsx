@@ -8,6 +8,33 @@ export type SupportCategory = {
   name: string;
 };
 
+/**
+ * What the customer was looking at when they asked for help (e.g. a service on
+ * Service Details). Shown at the top of the ticket form and written into the
+ * ticket text so the support team sees it; values come from the page as loaded.
+ */
+export type SupportSubject = {
+  kind: 'service';
+  id: number;
+  name: string;
+  option?: string | null;
+  category?: string | null;
+  /** Formatted price as shown on the page, e.g. "₹300". */
+  price?: string | null;
+  enquiryOnly?: boolean;
+  image?: string | null;
+};
+
+/** Context lines appended to the ticket text, after the customer's own words. */
+export const supportSubjectNote = (subject: SupportSubject) =>
+  [
+    '---',
+    `Service: ${subject.name} (ID ${subject.id})`,
+    subject.option ? `Option: ${subject.option}` : null,
+    subject.category ? `Category: ${subject.category}` : null,
+    subject.enquiryOnly ? 'Price: on enquiry' : subject.price ? `Price shown: ${subject.price}` : null,
+  ].filter(Boolean).join('\n');
+
 export type SupportTicket = {
   ticket_id: number;
   subject: string;

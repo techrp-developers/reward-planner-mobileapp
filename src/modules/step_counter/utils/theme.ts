@@ -3,14 +3,11 @@ import { Dimensions, Platform } from "react-native";
 const { width, height } = Dimensions.get("screen");
 
 const guidelineBaseWidth = 390;
-const guidelineBaseHeight = 844;
 
 const scale = (size: number) => (width / guidelineBaseWidth) * size;
 
 const moderateScale = (size: number, factor = 0.25) =>
   size + (scale(size) - size) * factor;
-
-const verticalScale = (size: number) => (height / guidelineBaseHeight) * size;
 
 export const isTablet = width >= 768;
 
@@ -80,7 +77,8 @@ export const BORDER_RADIUS = {
 };
 
 export const RESPONSIVE = {
-  horizontalPadding: Math.max(16, Math.min(28, width * 0.05)),
+  // ~24pt on a 390pt iPhone, matching the RP Move designs (was ~19pt).
+  horizontalPadding: Math.round(Math.max(20, Math.min(28, width * 0.062))),
   cardWidth: "100%" as const,
   cardMaxWidth: 430,
   buttonHeight: Platform.select({

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,7 +14,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 
 import OrderItemCard from '../../../../modules/common/order/OrderItemCard';
@@ -24,15 +24,32 @@ import {
 } from '../../api/OrderAPI';
 import type { HomeStackParamList } from '../../navigation/type';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
+import OrderHeading from '../../../../modules/ecommerce/constants/heading/OrderHeading';
+import { ORDER_PAYMENT_FLOW_ROUTES } from '../../../../modules/common/order/returnToModuleHome';
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteT = RouteProp<HomeStackParamList, 'ServiceCancellationRequest'>;
 
-const PURPLE = '#7C3AED';
+const NAVY = '#111111';
+
+/** A friendly icon per reason, picked from the wording (falls back to a neutral one). */
+const reasonIcon = (text: string): string => {
+  const t = text.toLowerCase();
+  if (/(price|cost|expens|cheap|afford|amount|fee)/.test(t)) return 'cash-multiple';
+  if (/(time|delay|late|wait|slow|long)/.test(t)) return 'clock-outline';
+  if (/(mistake|wrong|accident|by error|duplicate)/.test(t)) return 'alert-circle-outline';
+  if (/(need|require|no longer|not required|change.*mind)/.test(t)) return 'close-circle-outline';
+  if (/(another|alternative|other|competitor|better)/.test(t)) return 'swap-horizontal';
+  if (/(document|detail|information|form)/.test(t)) return 'file-document-outline';
+  return 'help-circle-outline';
+};
 
 export default function ServiceCancellationRequest() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const servicesTheme = useServicesTheme();
+  const bottomTabsInset = useBottomTabsInset();
   const route = useRoute<RouteT>();
   const {
     service_order_id,
@@ -95,10 +112,10 @@ export default function ServiceCancellationRequest() {
         return;
       }
 
-      Alert.alert('Request failed', res?.message || 'Unable to submit cancellation request.');
+      Alert.alert(translateUi('common:requestFailed'), res?.message || 'Unable to submit cancellation request.');
     } catch (err: any) {
       Alert.alert(
-        'Request failed',
+        translateUi('common:requestFailed'),
         err?.message || 'Unable to submit cancellation request.'
       );
     } finally {
@@ -109,7 +126,7 @@ export default function ServiceCancellationRequest() {
   if (submitted) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
-        <ScrollView contentContainerStyle={[styles.confirmScroll, { backgroundColor: servicesTheme.colors.background }]}>
+        <ScrollView contentContainerStyle={[styles.confirmScroll, { paddingBottom: bottomTabsInset + 32, backgroundColor: servicesTheme.colors.background }]}>
           <TouchableOpacity
             style={styles.closeButton}
             onPress={() => navigation.navigate('ServiceOrderDetail', { parent_order_id })}
@@ -119,38 +136,22 @@ export default function ServiceCancellationRequest() {
           </TouchableOpacity>
 
           <View style={styles.confirmCard}>
-            <View style={styles.confirmCopy}>
-              <Text style={[styles.confirmTitle, { color: servicesTheme.colors.textStrong }]}>Order Cancellation Requested</Text>
-              <Text style={[styles.confirmSubtitle, { color: servicesTheme.colors.muted }]}>
-                We've received your request and our team will review it shortly.
-              </Text>
-              <TouchableOpacity
-                style={styles.confirmLink}
-                activeOpacity={0.75}
-                onPress={() => navigation.navigate('ServiceOrderDetail', { parent_order_id })}
-              >
-                <Text style={[styles.confirmLinkText, { color: servicesTheme.colors.primary }]}>View Cancellation Details</Text>
-                <MaterialCommunityIcons name="chevron-right" size={22} color={servicesTheme.colors.subtle} />
-              </TouchableOpacity>
-            </View>
-
             <View style={styles.successBadge}>
               <View style={styles.successCircle}>
-                <MaterialCommunityIcons name="check" size={34} color="#FFFFFF" />
+                <MaterialCommunityIcons name="check" size={38} color="#FFFFFF" />
               </View>
-              <MaterialCommunityIcons
-                name="star-four-points"
-                size={18}
-                color="#18A957"
-                style={styles.sparkleOne}
-              />
-              <MaterialCommunityIcons
-                name="star-four-points"
-                size={14}
-                color="#18A957"
-                style={styles.sparkleTwo}
-              />
             </View>
+            <Text style={[styles.confirmTitle, { color: servicesTheme.colors.textStrong }]}>Cancellation requested</Text>
+            <Text style={[styles.confirmSubtitle, { color: servicesTheme.colors.muted }]}>
+              We've received your request and our team will review it shortly. We'll keep you posted on the refund.
+            </Text>
+            <TouchableOpacity
+              style={[styles.confirmPrimary, { backgroundColor: servicesTheme.colors.button }]}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('ServiceOrderDetail', { parent_order_id })}
+            >
+              <Text style={styles.confirmPrimaryText}>View order details</Text>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.confirmContent}>
@@ -159,7 +160,7 @@ export default function ServiceCancellationRequest() {
                 image_url ? (
                   <Image source={{ uri: image_url }} style={styles.productImage} />
                 ) : (
-                  <MaterialCommunityIcons name="file-document-outline" size={34} color={PURPLE} />
+                  <MaterialCommunityIcons name="file-document-outline" size={34} color={servicesTheme.colors.primary} />
                 )
               }
               title={service_name || 'Service'}
@@ -196,18 +197,25 @@ export default function ServiceCancellationRequest() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
-      <Header title="Request Cancellation" onBack={() => navigation.goBack()} />
+      <OrderHeading
+        title="Request Cancellation"
+        isDark={servicesTheme.isDark}
+        interceptSystemBack
+        fallbackRouteNames={['ServiceOrderDetail', 'MyOrder', 'Home']}
+        blockedPreviousRouteNames={ORDER_PAYMENT_FLOW_ROUTES}
+        onHelpPress={() => navigation.navigate('HelpForm', { context: 'services' })}
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]}
       >
         <OrderItemCard
           image={
             image_url ? (
               <Image source={{ uri: image_url }} style={styles.productImage} />
             ) : (
-              <MaterialCommunityIcons name="file-document-outline" size={34} color={PURPLE} />
+              <MaterialCommunityIcons name="file-document-outline" size={34} color={servicesTheme.colors.primary} />
             )
           }
           title={service_name || 'Service'}
@@ -215,9 +223,33 @@ export default function ServiceCancellationRequest() {
           orderId={order_ref}
         />
 
-        <View style={[styles.reasonCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
+        <View style={[styles.introCard, { backgroundColor: servicesTheme.colors.surfaceAlt }]}>
+          <View style={[styles.introIcon, { backgroundColor: servicesTheme.colors.surface }]}>
+            <MaterialCommunityIcons name="heart-broken-outline" size={22} color={servicesTheme.colors.text} />
+          </View>
+          <View style={styles.introCopy}>
+            <Text style={[styles.introTitle, { color: servicesTheme.colors.textStrong }]}>We're sorry to see you go</Text>
+            <Text style={[styles.introText, { color: servicesTheme.colors.muted }]}>
+              Tell us why so we can improve. Our team reviews every request.
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.steps}>
+          <View style={[styles.stepDot, { backgroundColor: servicesTheme.colors.button }]}>
+            <Text style={styles.stepDotText}>1</Text>
+          </View>
+          <Text style={[styles.stepLabel, { color: servicesTheme.colors.textStrong }]}>Choose a reason</Text>
+          <View style={[styles.stepLine, { backgroundColor: selectedReason ? servicesTheme.colors.button : servicesTheme.colors.divider }]} />
+          <View style={[styles.stepDot, { backgroundColor: selectedReason ? servicesTheme.colors.button : servicesTheme.colors.divider }]}>
+            <Text style={[styles.stepDotText, !selectedReason && { color: servicesTheme.colors.muted }]}>2</Text>
+          </View>
+          <Text style={[styles.stepLabel, { color: selectedReason ? servicesTheme.colors.textStrong : servicesTheme.colors.muted }]}>Add a note</Text>
+        </View>
+
+        <View style={[styles.reasonCard, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.isDark ? servicesTheme.colors.border : 'transparent' }]}>
           <View style={styles.reasonHeader}>
-            <Text style={[styles.reasonTitle, { color: servicesTheme.colors.textStrong }]}>Reason For Cancellation</Text>
+            <Text style={[styles.reasonTitle, { color: servicesTheme.colors.textStrong }]}>Why are you cancelling?</Text>
           </View>
 
           {loadingReasons ? (
@@ -227,17 +259,32 @@ export default function ServiceCancellationRequest() {
             </View>
           ) : null}
 
-          {!loadingReasons && !selectedReason && reasons.map(reason => (
-            <TouchableOpacity
-              key={reason.reason_id}
-              style={styles.reasonRow}
-              activeOpacity={0.75}
-              onPress={() => setSelectedReason(reason)}
-            >
-              <View style={[styles.radioOuter, { borderColor: servicesTheme.colors.border }]} />
-              <Text style={[styles.reasonText, { color: servicesTheme.colors.text }]}>{reason.reason_text}</Text>
-            </TouchableOpacity>
-          ))}
+          {!loadingReasons && reasons.map(reason => {
+            const active = selectedReason?.reason_id === reason.reason_id;
+            return (
+              <TouchableOpacity
+                key={reason.reason_id}
+                style={[
+                  styles.reasonRow,
+                  { backgroundColor: active ? servicesTheme.colors.surfaceAlt : 'transparent', borderColor: active ? servicesTheme.colors.text : servicesTheme.colors.border },
+                ]}
+                activeOpacity={0.8}
+                onPress={() => setSelectedReason(active ? null : reason)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+              >
+                <View style={[styles.reasonIcon, { backgroundColor: active ? servicesTheme.colors.button : servicesTheme.colors.surfaceAlt }]}>
+                  <MaterialCommunityIcons name={reasonIcon(reason.reason_text)} size={19} color={active ? '#FFFFFF' : servicesTheme.colors.text} />
+                </View>
+                <Text style={[styles.reasonText, { color: servicesTheme.colors.text, fontWeight: active ? '700' : '500' }]}>{reason.reason_text}</Text>
+                <MaterialCommunityIcons
+                  name={active ? 'check-circle' : 'circle-outline'}
+                  size={22}
+                  color={active ? servicesTheme.colors.text : servicesTheme.colors.border}
+                />
+              </TouchableOpacity>
+            );
+          })}
 
           {!loadingReasons && !selectedReason && reasons.length === 0 ? (
             <View style={[styles.emptyReasonBox, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.border }]}>
@@ -245,63 +292,48 @@ export default function ServiceCancellationRequest() {
                 No cancellation reasons are available right now.
               </Text>
               <TouchableOpacity onPress={loadReasons} style={styles.retryReasonsButton}>
-                <Text style={[styles.retryReasonsText, { color: servicesTheme.colors.primary }]}>Retry</Text>
+                <Text style={[styles.retryReasonsText, { color: servicesTheme.colors.primary }]}>{translateUi('common:retry')}</Text>
               </TouchableOpacity>
             </View>
           ) : null}
 
-          {selectedReason ? (
-            <>
-              <TouchableOpacity
-                style={[styles.reasonRow, styles.reasonRowSelected]}
-                activeOpacity={0.75}
-                onPress={() => setSelectedReason(null)}
-              >
-                <View style={[styles.radioOuter, { borderColor: servicesTheme.colors.border }, styles.radioOuterActive]}>
-                  <View style={styles.radioInner} />
-                </View>
-                <Text style={[styles.reasonText, { color: servicesTheme.colors.text }]}>{selectedReason.reason_text}</Text>
-              </TouchableOpacity>
-            </>
-          ) : null}
         </View>
 
         {selectedReason ? (
-          <View style={[styles.commentBox, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.border }]}>
+          <View style={[styles.commentBox, { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.isDark ? servicesTheme.colors.border : 'transparent' }]}>
             <Text style={[styles.commentLabel, { color: servicesTheme.colors.text }]}>
-              Comments{isReasonOther ? '*' : ''}
+              Add a note{isReasonOther ? ' *' : ' (optional)'}
             </Text>
             <TextInput
-              placeholder="Enter any specific questions or requirements you'd like to share"
+              placeholder="Anything else you'd like us to know?"
               placeholderTextColor={servicesTheme.colors.subtle}
               value={comment}
               onChangeText={setComment}
               multiline
               textAlignVertical="top"
-              style={[styles.commentInput, { color: servicesTheme.colors.text }]}
+              maxLength={300}
+              style={[styles.commentInput, { color: servicesTheme.colors.text, backgroundColor: servicesTheme.colors.surfaceAlt }]}
             />
+            <Text style={[styles.counter, { color: servicesTheme.colors.subtle }]}>{comment.length}/300</Text>
           </View>
         ) : null}
 
+      </ScrollView>
+
+      <View style={[styles.footer, { backgroundColor: servicesTheme.colors.surface, borderTopColor: servicesTheme.colors.divider, paddingBottom: bottomTabsInset + 12 }]}>
         <TouchableOpacity
           activeOpacity={0.9}
           disabled={isSubmitDisabled}
           onPress={submitCancellation}
+          style={[styles.submitButton, styles.submitInFooter, { backgroundColor: servicesTheme.colors.button }, isSubmitDisabled && styles.submitButtonDisabled]}
         >
-          <LinearGradient
-            colors={servicesTheme.gradients.primary}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={[styles.submitButton, isSubmitDisabled && styles.submitButtonDisabled]}
-          >
-            {submitting ? (
-              <ActivityIndicator color="#FFF" />
-            ) : (
-              <Text style={styles.submitText}>Submit Request</Text>
-            )}
-          </LinearGradient>
+          {submitting ? (
+            <ActivityIndicator color="#FFF" />
+          ) : (
+            <Text style={styles.submitText}>Submit Request</Text>
+          )}
         </TouchableOpacity>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -359,19 +391,35 @@ const styles = StyleSheet.create({
     height: 48,
     resizeMode: 'contain',
   },
+  introCard: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14 },
+  introIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  introCopy: { flex: 1 },
+  introTitle: { fontSize: 15, fontFamily: 'Manrope', fontWeight: '700' },
+  introText: { fontSize: 12.5, lineHeight: 18, marginTop: 2 },
+  steps: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16, paddingHorizontal: 4 },
+  stepDot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  stepDotText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  stepLabel: { fontSize: 12.5, fontWeight: '700' },
+  stepLine: { flex: 1, height: 2, borderRadius: 1 },
+  reasonIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  counter: { alignSelf: 'flex-end', fontSize: 11, marginTop: 6 },
+  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  submitInFooter: { marginTop: 0 },
   reasonCard: {
     marginTop: 16,
     backgroundColor: '#FFF',
-    borderRadius: 12,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     padding: 16,
+    shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
   },
   reasonHeader: {
     marginBottom: 12,
   },
   reasonTitle: {
-    fontSize: 14,
+    fontSize: 15.5,
+    fontFamily: 'Manrope',
     fontWeight: '700',
     color: '#111827',
   },
@@ -389,7 +437,11 @@ const styles = StyleSheet.create({
   reasonRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 13,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderRadius: 14,
+    marginBottom: 8,
   },
   reasonRowSelected: {
     backgroundColor: '#FFFFFF',
@@ -418,15 +470,14 @@ const styles = StyleSheet.create({
   },
   reasonText: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 19,
     color: '#374151',
-    fontWeight: '400',
   },
   changeReasonText: {
     fontSize: 12,
-    color: PURPLE,
-    fontWeight: '900',
+    color: NAVY,
+    fontWeight: '700',
   },
   emptyReasonBox: {
     borderWidth: 1,
@@ -446,15 +497,16 @@ const styles = StyleSheet.create({
   },
   retryReasonsText: {
     fontSize: 13,
-    color: PURPLE,
-    fontWeight: '800',
+    color: NAVY,
+    fontWeight: '700',
   },
   commentBox: {
-    marginTop: 16,
+    marginTop: 14,
     borderWidth: 1,
     borderColor: '#E5E7EB',
-    borderRadius: 8,
-    padding: 12,
+    borderRadius: 20,
+    padding: 16,
+    shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
     backgroundColor: '#FFFFFF',
   },
   commentLabel: {
@@ -464,15 +516,16 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   commentInput: {
-    minHeight: 80,
-    fontSize: 13,
+    minHeight: 96,
+    fontSize: 14,
+    borderRadius: 14,
+    padding: 12,
     color: '#111827',
-    padding: 0,
   },
   submitButton: {
-    height: 52,
-    marginTop: 24,
-    borderRadius: 12,
+    height: 54,
+    marginTop: 22,
+    borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -499,11 +552,10 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   confirmCard: {
-    marginTop: 28,
-    marginBottom: 18,
-    flexDirection: 'row',
+    marginTop: 18,
+    marginBottom: 22,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    paddingHorizontal: 8,
   },
   confirmCopy: {
     flex: 1,
@@ -511,16 +563,19 @@ const styles = StyleSheet.create({
     paddingRight: 14,
   },
   confirmTitle: {
-    fontSize: 18,
-    lineHeight: 25,
-    fontWeight: '700',
+    marginTop: 18,
+    fontSize: 22,
+    lineHeight: 28,
+    fontFamily: 'Manrope',
+    fontWeight: '800',
     color: '#111111',
-    textAlign: 'left',
+    textAlign: 'center',
   },
   confirmSubtitle: {
-    marginTop: 6,
-    fontSize: 12,
-    lineHeight: 17,
+    marginTop: 8,
+    fontSize: 13.5,
+    lineHeight: 20,
+    textAlign: 'center',
     color: '#6B7280',
     fontWeight: '500',
   },
@@ -530,22 +585,24 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   confirmLinkText: {
-    color: '#8665FF',
+    color: '#6026B5',
     fontSize: 14,
     fontWeight: '700',
   },
+  confirmPrimary: { marginTop: 20, minHeight: 50, borderRadius: 25, paddingHorizontal: 28, alignItems: 'center', justifyContent: 'center' },
+  confirmPrimaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   successBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#E8F8ED',
   },
   successCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: '#18A957',
     alignItems: 'center',
     justifyContent: 'center',

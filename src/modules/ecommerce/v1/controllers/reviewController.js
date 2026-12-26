@@ -9,9 +9,6 @@ function positiveInt(value, fallback, max = 100) {
   return Math.min(parsed, max);
 }
 
-// Temporary QA override: user 24 can test reviews against any order status.
-const REVIEW_STATUS_BYPASS_USER_ID = 24;
-
 class ReviewController {
   // checking if user can review product, then submit review
   async getReviewableOrder(req, res) {
@@ -24,16 +21,15 @@ class ReviewController {
       SELECT o.order_id
       FROM eorders o
       JOIN eorder_items oi ON oi.order_id = o.order_id
+      JOIN order_shipments os ON os.vendor_order_id = oi.vendor_order_id
       LEFT JOIN product_reviews pr
         ON pr.order_id = o.order_id
         AND pr.variant_id = oi.variant_id
         AND pr.user_id = ?
       WHERE oi.variant_id = ?
       AND o.user_id = ?
-      AND (
-        o.status = 'delivered'
-        OR o.user_id = ${REVIEW_STATUS_BYPASS_USER_ID}
-      )
+      AND os.shipping_status = 'delivered'
+      AND oi.fulfillment_status <> 'cancelled'
       AND pr.review_id IS NULL
       LIMIT 1
       `,
@@ -98,12 +94,11 @@ class ReviewController {
       SELECT 1
       FROM eorders o
       JOIN eorder_items oi ON oi.order_id = o.order_id
+      JOIN order_shipments os ON os.vendor_order_id = oi.vendor_order_id
       WHERE o.order_id = ?
       AND o.user_id = ?
-      AND (
-        o.status = 'delivered'
-        OR o.user_id = ${REVIEW_STATUS_BYPASS_USER_ID}
-      )
+      AND os.shipping_status = 'delivered'
+      AND oi.fulfillment_status <> 'cancelled'
       AND oi.product_id = ?
       AND oi.variant_id = ?
       LIMIT 1
@@ -274,17 +269,35 @@ class ReviewController {
 
       const totalRatings = summary[0].rating_count || 0;
 
-      // 2 Rating breakdown
-      const [distribution] = await db.execute(
-        `
-      SELECT rating, COUNT(*) AS count
-      FROM product_reviews
-      WHERE product_id = ?
-      AND status = 'approved'
-      GROUP BY rating
-      `,
-        [product_id],
-      );
+      // These reads are independent once the product has been found.
+      const [[distribution], [mediaGallery], reviews] = await Promise.all([
+        db.execute(
+          `SELECT rating, COUNT(*) AS count
+           FROM product_reviews
+           WHERE product_id = ?
+             AND status = 'approved'
+           GROUP BY rating`,
+          [product_id],
+        ),
+        db.execute(
+          `SELECT prm.media_url, prm.media_type
+           FROM product_review_media prm
+           JOIN product_reviews pr ON pr.review_id = prm.review_id
+           WHERE pr.product_id = ?
+             AND pr.status = 'approved'
+           ORDER BY prm.created_at DESC
+           LIMIT 20`,
+          [product_id],
+        ),
+        ReviewModel.getProductReviews(
+          product_id,
+          userId,
+          sort,
+          rating,
+          limit,
+          offset,
+        ),
+      ]);
 
       const ratingBreakdown = {
         5: { count: 0, percent: 0 },
@@ -303,31 +316,6 @@ class ReviewController {
           percent: percent,
         };
       });
-
-      // 2.5 Media
-      const [mediaGallery] = await db.execute(
-        `
-          SELECT prm.media_url, prm.media_type
-          FROM product_review_media prm
-          JOIN product_reviews pr 
-          ON pr.review_id = prm.review_id
-          WHERE pr.product_id = ?
-          AND pr.status = 'approved'
-          ORDER BY prm.created_at DESC
-          LIMIT 20
-          `,
-        [product_id],
-      );
-
-      // 3 Reviews
-      const reviews = await ReviewModel.getProductReviews(
-        product_id,
-        userId,
-        sort,
-        rating,
-        limit,
-        offset,
-      );
 
       //  4 Get review media
       const reviewIds = reviews.map((r) => r.review_id);

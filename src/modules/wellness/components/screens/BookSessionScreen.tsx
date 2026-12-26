@@ -481,14 +481,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
   },
   headerTitle: {
-    fontSize: fs(20),
+    fontSize: fs(17),
     fontWeight: '700',
     letterSpacing: -0.3,
   },
@@ -500,11 +495,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: rs(16),
     marginBottom: rs(22),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 3,
   },
   counsellorBody: {
     flex: 1,
@@ -550,12 +540,12 @@ const styles = StyleSheet.create({
     marginBottom: rs(12),
   },
   sectionTitle: {
-    fontSize: fs(15.5),
+    fontSize: fs(16),
     fontWeight: '700',
     marginBottom: rs(12),
   },
   monthLabel: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '600',
     marginBottom: rs(12),
   },
@@ -608,7 +598,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   dateNum: {
-    fontSize: fs(15.5),
+    fontSize: fs(16),
     fontWeight: '700',
   },
   slotGrid: {
@@ -651,7 +641,7 @@ const styles = StyleSheet.create({
     marginBottom: rs(2),
   },
   footerPrice: {
-    fontSize: fs(20),
+    fontSize: fs(17),
     fontWeight: '700',
   },
   continueBtn: {
@@ -660,11 +650,6 @@ const styles = StyleSheet.create({
     paddingVertical: rs(14),
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#3D5B47',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.24,
-    shadowRadius: 8,
-    elevation: 3,
   },
   continueBtnText: {
     fontSize: fs(15),

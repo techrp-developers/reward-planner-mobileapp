@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import {
   View,
@@ -13,8 +14,10 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useNavigation } from '@react-navigation/native';
 import { useAppTheme } from '../../../../theme/ThemeContext';
 import { rs, fs } from '../../../../utils/responsive';
+import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
 
 const CashlessReviewScreen: React.FC = () => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
   const { isDark } = useAppTheme();
 
@@ -32,34 +35,24 @@ const CashlessReviewScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#09090B' : '#F8FAFC' }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#000000' : '#F9FAFB' }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Header bar */}
-      <View style={styles.topHeader}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={[styles.backBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="arrow-left" size={20} color={isDark ? '#FFFFFF' : '#0F172A'} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Cashless Claim</Text>
-        </View>
-
-        <TouchableOpacity style={[styles.backBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]} activeOpacity={0.7}>
-          <MaterialCommunityIcons name="bell-outline" size={20} color={isDark ? '#FFFFFF' : '#0F172A'} />
-        </TouchableOpacity>
-      </View>
+      <OrderHeading
+        title={translateUi('common:cashlessClaim')}
+        isDark={isDark}
+        fallbackRouteNames={['HealthDashboard', 'Home', 'Dashboard']}
+        onHelpPress={() => (navigation as any).navigate('HelpForm', { context: 'dashboard' })}
+      />
 
       {/* Step Stepper Indicator */}
-      <View style={[styles.stepperContainer, { borderBottomColor: isDark ? '#27272A' : '#E2E8F0' }]}>
+      <View style={[styles.stepperContainer, { borderBottomColor: isDark ? '#27272A' : '#E5E7EB' }]}>
         <View style={styles.stepItem}>
           <View style={[styles.stepCircleDone, { backgroundColor: '#10B981' }]}>
             <MaterialCommunityIcons name="check" size={10} color="#FFFFFF" />
           </View>
-          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Member</Text>
+          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{translateUi('common:member')}</Text>
         </View>
 
         <View style={[styles.stepLine, { backgroundColor: '#10B981' }]} />
@@ -68,7 +61,7 @@ const CashlessReviewScreen: React.FC = () => {
           <View style={[styles.stepCircleDone, { backgroundColor: '#10B981' }]}>
             <MaterialCommunityIcons name="check" size={10} color="#FFFFFF" />
           </View>
-          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Hospital</Text>
+          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{translateUi('common:hospital')}</Text>
         </View>
 
         <View style={[styles.stepLine, { backgroundColor: '#10B981' }]} />
@@ -77,50 +70,50 @@ const CashlessReviewScreen: React.FC = () => {
           <View style={[styles.stepCircleDone, { backgroundColor: '#10B981' }]}>
             <MaterialCommunityIcons name="check" size={10} color="#FFFFFF" />
           </View>
-          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Documents</Text>
+          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{translateUi('common:documents')}</Text>
         </View>
 
         <View style={[styles.stepLine, { backgroundColor: '#10B981' }]} />
 
         <View style={styles.stepItem}>
-          <View style={[styles.stepCircleActive, { borderColor: '#005b7f', backgroundColor: '#005b7f' }]}>
+          <View style={[styles.stepCircleActive, { borderColor: '#111111', backgroundColor: '#111111' }]}>
             <Text style={styles.stepCircleActiveText}>4</Text>
           </View>
-          <Text style={[styles.stepLabel, { color: '#005b7f', fontWeight: '700' }]}>Review</Text>
+          <Text style={[styles.stepLabel, { color: '#111111', fontFamily: 'Manrope', fontWeight: '700' }]}>{translateUi('common:review')}</Text>
         </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContainer}>
         
         {/* Care Card Brief details */}
-        <View style={[styles.briefCard, { backgroundColor: isDark ? '#0f172a' : '#005b7f' }]}>
+        <View style={[styles.briefCard, { backgroundColor: isDark ? '#111111' : '#111111' }]}>
           <View style={styles.briefHeader}>
             <Text style={styles.briefLogoText}>care</Text>
             <View style={styles.briefStatusBadge}>
-              <Text style={styles.briefStatusText}>Active</Text>
+              <Text style={styles.briefStatusText}>{translateUi('common:active')}</Text>
             </View>
           </View>
           <View style={styles.briefInfoGrid}>
             <View style={styles.briefInfoCol}>
-              <Text style={styles.briefLabel}>Policy Number</Text>
+              <Text style={styles.briefLabel}>{translateUi('common:policyNumber')}</Text>
               <Text style={styles.briefVal}>B7812841</Text>
             </View>
             <View style={styles.briefInfoCol}>
-              <Text style={styles.briefLabel}>Employee ID</Text>
+              <Text style={styles.briefLabel}>{translateUi('common:employeeId')}</Text>
               <Text style={styles.briefVal}>EMP124567</Text>
             </View>
             <View style={styles.briefInfoCol}>
-              <Text style={styles.briefLabel}>Covered Members</Text>
-              <Text style={styles.briefVal}>4 Members</Text>
+              <Text style={styles.briefLabel}>{translateUi('common:coveredMembers')}</Text>
+              <Text style={styles.briefVal}>{translateUi('common:fourMembers')}</Text>
             </View>
           </View>
           <View style={[styles.briefInfoGrid, { marginTop: rs(6) }]}>
             <View style={styles.briefInfoCol}>
-              <Text style={styles.briefLabel}>Valid Till</Text>
+              <Text style={styles.briefLabel}>{translateUi('common:validTill')}</Text>
               <Text style={styles.briefVal}>28 Jun 2027</Text>
             </View>
             <View style={styles.briefInfoCol}>
-              <Text style={styles.briefLabel}>Member ID</Text>
+              <Text style={styles.briefLabel}>{translateUi('common:memberId')}</Text>
               <Text style={styles.briefVal}>00SWITRN10</Text>
             </View>
             <View style={styles.briefInfoCol} />
@@ -128,53 +121,53 @@ const CashlessReviewScreen: React.FC = () => {
         </View>
 
         {/* Treatment Details section */}
-        <View style={[styles.cardSection, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
+        <View style={[styles.cardSection, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
           <View style={styles.sectionHeaderCompact}>
-            <MaterialCommunityIcons name="clipboard-text-outline" size={16} color="#005b7f" />
-            <Text style={[styles.sectionTitleCompact, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Treatment Details</Text>
+            <MaterialCommunityIcons name="clipboard-text-outline" size={16} color="#111111" />
+            <Text style={[styles.sectionTitleCompact, { color: isDark ? '#FFFFFF' : '#111111' }]}>Treatment Details</Text>
           </View>
 
           <View style={styles.detailsGrid}>
             <View style={styles.detailsRow}>
               <View style={styles.detailsCol}>
-                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Selected Member</Text>
-                <Text style={[styles.detailsVal, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>Ravi Sharma - Self</Text>
+                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Selected Member</Text>
+                <Text style={[styles.detailsVal, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>Ravi Sharma - Self</Text>
               </View>
               <View style={styles.detailsCol}>
-                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Selected Hospital</Text>
-                <Text style={[styles.detailsVal, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>Manipal Hospital</Text>
-              </View>
-            </View>
-
-            <View style={[styles.detailsRow, { marginTop: rs(8) }]}>
-              <View style={styles.detailsCol}>
-                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Admission Type</Text>
-                <Text style={[styles.detailsVal, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>Planned</Text>
-              </View>
-              <View style={styles.detailsCol}>
-                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Admission Date</Text>
-                <Text style={[styles.detailsVal, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>22 Aug 2026</Text>
+                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Selected Hospital</Text>
+                <Text style={[styles.detailsVal, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>Manipal Hospital</Text>
               </View>
             </View>
 
             <View style={[styles.detailsRow, { marginTop: rs(8) }]}>
               <View style={styles.detailsCol}>
-                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Diagnosis</Text>
-                <Text style={[styles.detailsVal, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>General Surgery</Text>
+                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Admission Type</Text>
+                <Text style={[styles.detailsVal, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>Planned</Text>
               </View>
               <View style={styles.detailsCol}>
-                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Estimated Amount</Text>
-                <Text style={[styles.detailsVal, { color: '#10B981', fontWeight: '700' }]}>₹75,000</Text>
+                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{translateUi('common:admissionDate')}</Text>
+                <Text style={[styles.detailsVal, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>22 Aug 2026</Text>
+              </View>
+            </View>
+
+            <View style={[styles.detailsRow, { marginTop: rs(8) }]}>
+              <View style={styles.detailsCol}>
+                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Diagnosis</Text>
+                <Text style={[styles.detailsVal, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>General Surgery</Text>
+              </View>
+              <View style={styles.detailsCol}>
+                <Text style={[styles.detailsLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Estimated Amount</Text>
+                <Text style={[styles.detailsVal, { color: '#10B981', fontFamily: 'Manrope', fontWeight: '700' }]}>₹75,000</Text>
               </View>
             </View>
           </View>
         </View>
 
         {/* Documents Checklist section */}
-        <View style={[styles.cardSection, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF', marginTop: rs(14) }]}>
+        <View style={[styles.cardSection, { backgroundColor: isDark ? '#151517' : '#FFFFFF', marginTop: rs(14) }]}>
           <View style={styles.sectionHeaderCompact}>
-            <MaterialCommunityIcons name="folder-outline" size={16} color="#005b7f" />
-            <Text style={[styles.sectionTitleCompact, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Documents Checklist</Text>
+            <MaterialCommunityIcons name="folder-outline" size={16} color="#111111" />
+            <Text style={[styles.sectionTitleCompact, { color: isDark ? '#FFFFFF' : '#111111' }]}>Documents Checklist</Text>
           </View>
 
           <View style={styles.docsRow}>
@@ -183,8 +176,8 @@ const CashlessReviewScreen: React.FC = () => {
                 <MaterialCommunityIcons name="check-circle" size={12} color="#10B981" style={styles.checkBadgeMini} />
                 <MaterialCommunityIcons name="card-bulleted-outline" size={20} color="#10B981" />
               </View>
-              <Text style={[styles.docCheckLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Health E-Card</Text>
-              <Text style={[styles.docCheckSub, { color: '#10B981' }]}>Uploaded</Text>
+              <Text style={[styles.docCheckLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>{translateUi('common:healthECard')}</Text>
+              <Text style={[styles.docCheckSub, { color: '#10B981' }]}>{translateUi('common:uploaded')}</Text>
             </View>
 
             <View style={styles.docCheckItem}>
@@ -192,8 +185,8 @@ const CashlessReviewScreen: React.FC = () => {
                 <MaterialCommunityIcons name="check-circle" size={12} color="#10B981" style={styles.checkBadgeMini} />
                 <MaterialCommunityIcons name="badge-account-outline" size={20} color="#10B981" />
               </View>
-              <Text style={[styles.docCheckLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>ID Proof</Text>
-              <Text style={[styles.docCheckSub, { color: '#10B981' }]}>Uploaded</Text>
+              <Text style={[styles.docCheckLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>{translateUi('common:idProof')}</Text>
+              <Text style={[styles.docCheckSub, { color: '#10B981' }]}>{translateUi('common:uploaded')}</Text>
             </View>
 
             <View style={styles.docCheckItem}>
@@ -201,8 +194,8 @@ const CashlessReviewScreen: React.FC = () => {
                 <MaterialCommunityIcons name="check-circle" size={12} color="#10B981" style={styles.checkBadgeMini} />
                 <MaterialCommunityIcons name="file-document-outline" size={20} color="#10B981" />
               </View>
-              <Text style={[styles.docCheckLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Prescription</Text>
-              <Text style={[styles.docCheckSub, { color: '#10B981' }]}>Uploaded</Text>
+              <Text style={[styles.docCheckLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>{translateUi('common:prescription')}</Text>
+              <Text style={[styles.docCheckSub, { color: '#10B981' }]}>{translateUi('common:uploaded')}</Text>
             </View>
 
             <View style={styles.docCheckItem}>
@@ -210,8 +203,8 @@ const CashlessReviewScreen: React.FC = () => {
                 <MaterialCommunityIcons name="check-circle" size={12} color="#10B981" style={styles.checkBadgeMini} />
                 <MaterialCommunityIcons name="hospital-marker" size={20} color="#10B981" />
               </View>
-              <Text style={[styles.docCheckLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Admission Advice</Text>
-              <Text style={[styles.docCheckSub, { color: '#10B981' }]}>Uploaded</Text>
+              <Text style={[styles.docCheckLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>{translateUi('common:admissionAdvice')}</Text>
+              <Text style={[styles.docCheckSub, { color: '#10B981' }]}>{translateUi('common:uploaded')}</Text>
             </View>
 
             <View style={styles.docCheckItem}>
@@ -219,38 +212,38 @@ const CashlessReviewScreen: React.FC = () => {
                 <MaterialCommunityIcons name="check-circle" size={12} color="#10B981" style={styles.checkBadgeMini} />
                 <MaterialCommunityIcons name="file-chart-outline" size={20} color="#10B981" />
               </View>
-              <Text style={[styles.docCheckLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Estimated Bill</Text>
-              <Text style={[styles.docCheckSub, { color: '#10B981' }]}>Uploaded</Text>
+              <Text style={[styles.docCheckLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>Estimated Bill</Text>
+              <Text style={[styles.docCheckSub, { color: '#10B981' }]}>{translateUi('common:uploaded')}</Text>
             </View>
           </View>
         </View>
 
         {/* Review Request summary card */}
-        <View style={[styles.cardSection, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF', marginTop: rs(14) }]}>
+        <View style={[styles.cardSection, { backgroundColor: isDark ? '#151517' : '#FFFFFF', marginTop: rs(14) }]}>
           <View style={styles.sectionHeaderCompact}>
-            <MaterialCommunityIcons name="check-decagram-outline" size={16} color="#005b7f" />
-            <Text style={[styles.sectionTitleCompact, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Review Cashless Request</Text>
+            <MaterialCommunityIcons name="check-decagram-outline" size={16} color="#111111" />
+            <Text style={[styles.sectionTitleCompact, { color: isDark ? '#FFFFFF' : '#111111' }]}>Review Cashless Request</Text>
           </View>
 
           <View style={styles.summaryGrid}>
             <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Claim Type</Text>
-              <Text style={[styles.summaryVal, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>Cashless</Text>
+              <Text style={[styles.summaryLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Claim Type</Text>
+              <Text style={[styles.summaryVal, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>Cashless</Text>
             </View>
             <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Patient</Text>
-              <Text style={[styles.summaryVal, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>Ravi Sharma</Text>
+              <Text style={[styles.summaryLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Patient</Text>
+              <Text style={[styles.summaryVal, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>Ravi Sharma</Text>
             </View>
             <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Hospital</Text>
-              <Text style={[styles.summaryVal, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>Manipal Hospital</Text>
+              <Text style={[styles.summaryLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{translateUi('common:hospital')}</Text>
+              <Text style={[styles.summaryVal, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>Manipal Hospital</Text>
             </View>
             <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Documents Uploaded</Text>
-              <Text style={[styles.summaryVal, { color: '#10B981', fontWeight: '700' }]}>5 / 5</Text>
+              <Text style={[styles.summaryLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Documents Uploaded</Text>
+              <Text style={[styles.summaryVal, { color: '#10B981', fontFamily: 'Manrope', fontWeight: '700' }]}>5 / 5</Text>
             </View>
             <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Pre-auth Status</Text>
+              <Text style={[styles.summaryLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Pre-auth Status</Text>
               <View style={styles.readyBadge}>
                 <Text style={styles.readyBadgeText}>Ready to submit</Text>
                 <MaterialCommunityIcons name="check-circle" size={12} color="#10B981" style={{ marginLeft: 3 }} />
@@ -260,9 +253,9 @@ const CashlessReviewScreen: React.FC = () => {
         </View>
 
         {/* Notice Info banner */}
-        <View style={[styles.noticeBanner, { backgroundColor: isDark ? '#1E293B' : '#e5f6fd' }]}>
-          <MaterialCommunityIcons name="information" size={16} color="#005b7f" />
-          <Text style={[styles.noticeText, { color: isDark ? '#D4D4D8' : '#003950' }]}>
+        <View style={[styles.noticeBanner, { backgroundColor: isDark ? '#1F1F1F' : '#F3F4F6' }]}>
+          <MaterialCommunityIcons name="information" size={16} color="#111111" />
+          <Text style={[styles.noticeText, { color: isDark ? '#D4D4D8' : '#111111' }]}>
             Pre-authorization is usually reviewed within 2–4 hours.
           </Text>
         </View>
@@ -273,24 +266,24 @@ const CashlessReviewScreen: React.FC = () => {
         </TouchableOpacity>
 
         <TouchableOpacity style={[styles.draftBtn, { borderColor: isDark ? '#52525B' : '#D1D5DB' }]} activeOpacity={0.8}>
-          <Text style={[styles.draftBtnText, { color: isDark ? '#FFFFFF' : '#475569' }]}>Save Draft</Text>
+          <Text style={[styles.draftBtnText, { color: isDark ? '#FFFFFF' : '#4B5563' }]}>Save Draft</Text>
         </TouchableOpacity>
 
         {/* Helpdesk Call Row */}
-        <View style={[styles.helpdeskRow, { borderTopColor: isDark ? '#27272A' : '#E2E8F0' }]}>
+        <View style={[styles.helpdeskRow, { borderTopColor: isDark ? '#27272A' : '#E5E7EB' }]}>
           <View style={styles.helpdeskLeft}>
-            <View style={[styles.helpIconCircle, { backgroundColor: isDark ? '#27272A' : '#F1F5F9' }]}>
-              <MaterialCommunityIcons name="headphones" size={16} color="#005b7f" />
+            <View style={[styles.helpIconCircle, { backgroundColor: isDark ? '#27272A' : '#F3F4F6' }]}>
+              <MaterialCommunityIcons name="headphones" size={16} color="#111111" />
             </View>
             <View style={{ marginLeft: 8 }}>
-              <Text style={[styles.helpLabel, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>Call Helpdesk 24x7</Text>
-              <Text style={[styles.helpSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>We're here to help you anytime.</Text>
+              <Text style={[styles.helpLabel, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>Call Helpdesk 24x7</Text>
+              <Text style={[styles.helpSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>We're here to help you anytime.</Text>
             </View>
           </View>
           <TouchableOpacity style={styles.callLink} activeOpacity={0.7}>
-            <MaterialCommunityIcons name="phone" size={14} color="#005b7f" style={{ marginRight: 4 }} />
+            <MaterialCommunityIcons name="phone" size={14} color="#111111" style={{ marginRight: 4 }} />
             <Text style={styles.callLinkText}>8860402452</Text>
-            <MaterialCommunityIcons name="chevron-right" size={14} color="#005b7f" />
+            <MaterialCommunityIcons name="chevron-right" size={14} color="#111111" />
           </TouchableOpacity>
         </View>
 
@@ -323,15 +316,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 4,
     elevation: 1,
   },
   headerTitle: {
-    fontSize: fs(17),
-    fontWeight: '700',
+    fontSize: fs(18),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   stepperContainer: {
     flexDirection: 'row',
@@ -361,8 +354,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   stepCircleActiveText: {
-    fontSize: fs(11),
-    fontWeight: '700',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
   },
   stepCirclePending: {
@@ -374,11 +367,11 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   stepCirclePendingText: {
-    fontSize: fs(11),
-    fontWeight: '600',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   stepLabel: {
-    fontSize: fs(10),
+    fontSize: fs(12),
   },
   stepLine: {
     height: 1.5,
@@ -390,9 +383,14 @@ const styles = StyleSheet.create({
     paddingBottom: rs(32),
   },
   briefCard: {
-    borderRadius: rs(14),
+    borderRadius: rs(20),
     padding: rs(12),
     marginTop: rs(12),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
   briefHeader: {
     flexDirection: 'row',
@@ -401,8 +399,8 @@ const styles = StyleSheet.create({
     marginBottom: rs(8),
   },
   briefLogoText: {
-    fontSize: fs(14),
-    fontWeight: '700',
+    fontSize: fs(15.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FBBF24',
   },
   briefStatusBadge: {
@@ -412,9 +410,9 @@ const styles = StyleSheet.create({
     borderRadius: rs(4),
   },
   briefStatusText: {
-    fontSize: fs(10),
+    fontSize: fs(12),
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   briefInfoGrid: {
     flexDirection: 'row',
@@ -424,22 +422,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   briefLabel: {
-    fontSize: fs(8),
+    fontSize: fs(11),
     color: 'rgba(255, 255, 255, 0.65)',
-    fontWeight: '600',
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   briefVal: {
-    fontSize: fs(9.5),
+    fontSize: fs(12),
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     marginTop: rs(1),
   },
   cardSection: {
-    borderRadius: rs(14),
+    borderRadius: rs(20),
     padding: rs(14),
     marginTop: rs(14),
-    borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.02,
     shadowRadius: 4,
@@ -450,13 +448,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: rs(6),
     borderBottomWidth: 0.5,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E5E7EB',
     paddingBottom: rs(6),
     marginBottom: rs(10),
   },
   sectionTitleCompact: {
-    fontSize: fs(13),
-    fontWeight: '700',
+    fontSize: fs(14.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   detailsGrid: {
     gap: rs(8),
@@ -469,12 +467,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   detailsLabel: {
-    fontSize: fs(11),
-    fontWeight: '600',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   detailsVal: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginTop: rs(2),
   },
   docsRow: {
@@ -503,15 +501,15 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   docCheckLabel: {
-    fontSize: fs(10),
+    fontSize: fs(12),
     textAlign: 'center',
     marginTop: rs(6),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     lineHeight: fs(10.5),
   },
   docCheckSub: {
-    fontSize: fs(10),
-    fontWeight: '700',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginTop: rs(2),
   },
   summaryGrid: {
@@ -523,12 +521,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   summaryLabel: {
-    fontSize: fs(12),
-    fontWeight: '600',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   summaryVal: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   readyBadge: {
     flexDirection: 'row',
@@ -539,9 +537,9 @@ const styles = StyleSheet.create({
     borderRadius: rs(4),
   },
   readyBadgeText: {
-    fontSize: fs(10),
+    fontSize: fs(12),
     color: '#10B981',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   noticeBanner: {
     flexDirection: 'row',
@@ -552,12 +550,12 @@ const styles = StyleSheet.create({
     gap: rs(6),
   },
   noticeText: {
-    fontSize: fs(10),
-    fontWeight: '700',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '700',
     flex: 1,
   },
   submitBtn: {
-    backgroundColor: '#005b7f',
+    backgroundColor: '#111111',
     paddingVertical: rs(12),
     borderRadius: rs(10),
     alignItems: 'center',
@@ -565,8 +563,8 @@ const styles = StyleSheet.create({
   },
   submitBtnText: {
     color: '#FFFFFF',
-    fontSize: fs(13),
-    fontWeight: '700',
+    fontSize: fs(14.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   draftBtn: {
     borderWidth: 1,
@@ -577,8 +575,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   draftBtnText: {
-    fontSize: fs(13),
-    fontWeight: '700',
+    fontSize: fs(14.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   helpdeskRow: {
     flexDirection: 'row',
@@ -600,12 +598,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   helpLabel: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   helpSub: {
-    fontSize: fs(10),
-    fontWeight: '500',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '500',
     marginTop: rs(1),
   },
   callLink: {
@@ -613,9 +611,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   callLinkText: {
-    fontSize: fs(12),
-    fontWeight: '700',
-    color: '#005b7f',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
+    color: '#111111',
   },
 });
 

@@ -1,4 +1,9 @@
 const db = require("../../../config/database");
+const crypto = require("node:crypto");
+const { effectivePreferences } = require("../utils/notificationPolicy");
+const { checkPromotionalEligibility } = require("../utils/notificationTemplate");
+const { minutesInZone, zonedParts } = require("../utils/campaignSchedule");
+const Bulk = require("../utils/campaignBulk");
 const CampaignModel = require("../models/notificationCampaignModel");
 const AudienceModel = require("../models/notificationAudienceModel");
 const NotificationTemplateModel = require("../models/notificationTemplateModel");
@@ -34,9 +39,12 @@ const {
   listPlaceholders,
   resolveModule,
 } = require("../utils/notificationTemplate");
-const { DEFAULT_TIMEZONE, EMPLOYEE_TIMEZONE, dayRangeUtc, sessionToUtcSql, toSqlUtc, utcOffsetString } = require("../utils/campaignSchedule");
+const { DEFAULT_TIMEZONE, EMPLOYEE_TIMEZONE, dayRangeUtc, sessionToUtcSql, startOfDayUtc, toSqlUtc, utcOffsetString } = require("../utils/campaignSchedule");
 const { buildCampaignPayload, buildDeliveryContext, getWorkerHeartbeat, runCampaignWorkerExclusive } = require("../../../services/Notifications/campaignWorker");
 const MediaModel = require("../models/notificationMediaModel");
+const { INVALID_TOKEN_CODES } = require("../utils/pushDelivery");
+
+// FCM errors that prove a device registration is dead (analytics only).
 const { ANNOUNCEMENT_TYPES, CONTENT_TYPES, canSendNotifications, canManagePushNotifications, canManageRmCompanyAssignments, mediaIdForLanguage, mediaLanguageWarnings, notificationPermissionsFor } = require("../utils/campaignRules");
 const { DESTINATIONS, getDestination } = require("../utils/notificationDestinations");
 const {
@@ -74,6 +82,7 @@ const campaignWorkerState = () => describeWorkerState({
   runtime: campaignWorkerRuntime(),
   heartbeat: getWorkerHeartbeat(),
   configured: campaignWorkerEnabled(process.env),
+  firebase: firebaseStatus,
 });
 // Firebase projects this server can deliver to right now.
 const sendableProjectIds = () => [
@@ -743,7 +752,7 @@ class RmNotificationController {
         CampaignModel.recipientSummary(campaign.campaign_id),
         permission.allowed
           ? AudienceModel.deliveryReadiness(campaign.audience_type, campaign.audience_filter || {}, scope, campaign.category, sendableProjectIds())
-          : { candidates: 0, withDevice: 0, consented: 0, noPreferenceRecord: 0, optedOut: 0, reachable: 0, unknownProjectDevices: 0 },
+          : { candidates: 0, withDevice: 0, consented: 0, noPreferenceRecord: 0, optedOut: 0, reachable: 0, unknownProjectDevices: 0, unreachable: 0, expectedDeviceAttempts: 0, otherProjectOnly: 0, missingPreferences: null },
         db.query(`SELECT ${sessionToUtcSql("MAX(updated_at)")} AS at FROM notification_campaign_recipients WHERE campaign_id = ?`, [campaign.campaign_id]),
       ]);
       const worker = campaignWorkerState();
@@ -1128,6 +1137,23 @@ class RmNotificationController {
     }
   }
 
+  async cancelCampaigns(req, res) {
+    const ids = req.body?.ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+      return res.status(400).json({ success: false, message: "Choose 1 to 100 valid campaign IDs." });
+    }
+    try {
+      const cancelled = [];
+      for (const id of new Set(ids)) {
+        const result = await this.callInternal("cancelCampaign", req, { params: { id: String(id) } });
+        if (result.body?.success) cancelled.push(id);
+      }
+      return res.json({ success: true, data: { cancelled } });
+    } catch (error) {
+      return handleError(res, error, "cancel campaigns");
+    }
+  }
+
   async cancelCampaign(req, res) {
     try {
       const campaign = await this.loadManaged(req, res, "cancel");
@@ -1179,13 +1205,23 @@ class RmNotificationController {
       const eligible = value.category === "marketing" ? preview.marketingConsented
         : value.category === "engagement" ? preview.engagementConsented
           : preview.total;
-      const readiness = await AudienceModel.deliveryReadiness(value.audience_type, value.audience_filter, scope, value.category, sendableProjectIds());
+      const dailyCap = value.category === "announcement"
+        ? Number(process.env.NOTIFICATION_ANNOUNCEMENT_DAILY_CAP || 2)
+        : Number(process.env.NOTIFICATION_PROMO_DAILY_CAP || 2);
+      const readiness = await AudienceModel.deliveryReadiness(value.audience_type, value.audience_filter, scope, value.category, sendableProjectIds(), {
+        dailyCap, sinceUtc: toSqlUtc(startOfDayUtc(new Date(), EMPLOYEE_TIMEZONE)),
+      });
       return res.json({
         success: true,
         data: {
           allowed: true, ...preview, eligible, category: value.category,
           // Why employees drop out, and who is reachable on the current app build.
           optedOut: readiness.optedOut, reachable: readiness.reachable, unknownProjectDevices: readiness.unknownProjectDevices,
+          // Recomputed on every preview call (and again by the send guard).
+          unreachable: readiness.unreachable, expectedDeviceAttempts: readiness.expectedDeviceAttempts,
+          otherProjectOnly: readiness.otherProjectOnly, missingPreferences: readiness.missingPreferences,
+          // Send now today reaches only reachableAfterCap: the rest already had their daily limit.
+          dailyCap, cappedToday: readiness.cappedToday, reachableAfterCap: readiness.reachableAfterCap,
         },
       });
     } catch (error) {
@@ -1289,10 +1325,14 @@ class RmNotificationController {
                   COUNT(DISTINCT nc.campaign_id) AS campaigns, COUNT(r.recipient_id) AS recipients,
                   SUM(r.devices_accepted > 0) AS firebase_accepted, SUM(r.status = 'failed') AS failed,
                   SUM(r.attempts > 1) AS retried, SUM(r.image_fallback = 1) AS image_fallbacks,
-                  SUM(oe.outcome = 'opened_target') AS opened_target, SUM(oe.outcome = 'fallback') AS opened_fallback
+                  SUM(oe.opened_target) AS opened_target, SUM(oe.opened_fallback) AS opened_fallback
            FROM notification_campaign_recipients r
            JOIN notification_campaigns nc ON nc.campaign_id = r.campaign_id
-           LEFT JOIN notification_open_events oe ON oe.notification_id = r.notification_id
+           LEFT JOIN (
+             SELECT notification_id, user_id, MAX(outcome = 'opened_target') AS opened_target,
+                    MAX(outcome = 'fallback') AS opened_fallback
+             FROM notification_open_events GROUP BY notification_id, user_id
+           ) oe ON oe.notification_id = r.notification_id AND oe.user_id = r.user_id
            WHERE ${where.join(" AND ")}
            GROUP BY nc.content_type, COALESCE(nc.destination_type, 'module_default')
            ORDER BY recipients DESC`,
@@ -1303,10 +1343,75 @@ class RmNotificationController {
         if (!["ER_NO_SUCH_TABLE", "ER_BAD_FIELD_ERROR"].includes(error.code)) throw error;
       }
 
+      // Headline totals and per-category figures, campaigns only (automatic
+      // operational notifications are never mixed in). Device-level counts
+      // come from the push attempt log; opens only from app-reported taps.
+      const [[totals]] = await db.query(
+        `SELECT COUNT(DISTINCT nc.campaign_id) AS campaigns, COUNT(r.recipient_id) AS recipients,
+                COUNT(n.notification_id) AS in_inbox, SUM(r.status = 'skipped') AS excluded,
+                SUM(r.notification_id IS NOT NULL OR r.attempts > 0) AS eligible,
+                SUM(r.status = 'skipped' AND r.skip_reason IN ('daily_cap_reached','quiet_hours','opted_out','no_consent_record')) AS policy_skipped,
+                SUM(r.status = 'inbox_only' AND r.skip_reason = 'no_active_device') AS no_active_device,
+                SUM(r.status = 'inbox_only' AND r.skip_reason = 'no_compatible_device') AS no_compatible_device,
+                SUM(r.status IN ('pending', 'processing')) AS queued,
+                SUM(r.devices_accepted > 0) AS firebase_accepted, SUM(r.status = 'failed') AS failed
+         FROM notification_campaign_recipients r JOIN notification_campaigns nc ON nc.campaign_id = r.campaign_id
+         LEFT JOIN notifications n ON n.notification_id = r.notification_id AND n.user_id = r.user_id
+         WHERE ${where.join(" AND ")}`,
+        params,
+      );
+      const [byCategory] = await db.query(
+        `SELECT nc.category, COUNT(DISTINCT nc.campaign_id) AS campaigns, COUNT(r.recipient_id) AS recipients,
+                SUM(r.devices_accepted > 0) AS firebase_accepted, SUM(r.status = 'failed') AS failed,
+                SUM(r.status = 'skipped') AS excluded
+         FROM notification_campaign_recipients r JOIN notification_campaigns nc ON nc.campaign_id = r.campaign_id
+         WHERE ${where.join(" AND ")} GROUP BY nc.category ORDER BY recipients DESC`,
+        params,
+      );
+      const push = await CampaignModel.pushAttemptSummary(where.join(" AND "), params);
+      let opened = null;
+      let openedWithAcceptedPush = null;
+      if (opensAvailable) {
+        const [[row]] = await db.query(
+          `SELECT COUNT(DISTINCT oe.notification_id) AS opened,
+                  COUNT(DISTINCT CASE WHEN r.devices_accepted > 0 THEN oe.notification_id END) AS opened_with_accepted_push
+           FROM notification_campaign_recipients r JOIN notification_campaigns nc ON nc.campaign_id = r.campaign_id
+           JOIN notification_open_events oe ON oe.notification_id = r.notification_id AND oe.user_id = r.user_id
+           WHERE ${where.join(" AND ")}`,
+          params,
+        );
+        opened = Number(row.opened || 0);
+        openedWithAcceptedPush = Number(row.opened_with_accepted_push || 0);
+      }
+      const accepted = Number(totals.firebase_accepted || 0);
+      const summary = {
+        campaigns: Number(totals.campaigns || 0),
+        recipients: Number(totals.recipients || 0),
+        eligible: Number(totals.eligible || 0),
+        policySkipped: Number(totals.policy_skipped || 0),
+        noActiveDevice: Number(totals.no_active_device || 0),
+        noCompatibleDevice: Number(totals.no_compatible_device || 0),
+        inInbox: Number(totals.in_inbox || 0),
+        excluded: Number(totals.excluded || 0),
+        queued: Number(totals.queued || 0),
+        firebaseAccepted: accepted,
+        failed: Number(totals.failed || 0),
+        deviceAttempts: push?.attempts ?? null,
+        deviceAccepted: push?.accepted ?? null,
+        deviceRejected: push?.rejected ?? null,
+        invalidRegistrations: push?.invalidRegistrations ?? null,
+        // Taps reported by the app; null when open tracking is unavailable.
+        opened,
+        // Opens per employee whose push Firebase accepted. A lower bound:
+        // taps on old app builds are not reported. Device delivery is not
+        // measurable (FCM acceptance is not proof of display).
+        openRate: openedWithAcceptedPush === null || !accepted ? null : Math.round((openedWithAcceptedPush / accepted) * 1000) / 10,
+      };
+
       const n = (rows) => rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "string" && /^\d+$/.test(value) && key !== "day" ? Number(value) : value])));
       return res.json({
         success: true,
-        data: { byModule: n(byModule), byLanguage: n(byLanguage), skipReasons: n(skipReasons), byDay: n(byDay), byContent: n(byContent), opensAvailable },
+        data: { summary, firebaseErrors: push?.errors ?? null, byCategory: n(byCategory), byModule: n(byModule), byLanguage: n(byLanguage), skipReasons: n(skipReasons), byDay: n(byDay), byContent: n(byContent), opensAvailable },
       });
     } catch (error) {
       return handleError(res, error, "analytics");
@@ -1446,6 +1551,221 @@ class RmNotificationController {
       return res.json({ success: true, data: { perLanguage, warnings: mediaLanguageWarnings(campaign, byId) } });
     } catch (error) {
       return handleError(res, error, "preview media");
+    }
+  }
+
+  /* ================= BULK CAMPAIGNS (Excel / CSV import & export) ================= */
+
+  /** Calls another handler of this controller in-process, so bulk rows get exactly the same checks. */
+  async callInternal(name, req, { body = {}, params = {} } = {}) {
+    const out = { status: 200, body: null };
+    const res = { status(code) { out.status = code; return res; }, json(payload) { out.body = payload; return res; } };
+    await this[name]({ user: req.user, ip: req.ip, headers: req.headers, params, body, query: {} }, res);
+    return out;
+  }
+
+  async bulkOptions(scope) {
+    const [catalog, audienceOptions] = await Promise.all([MediaModel.bulkCatalog(), AudienceModel.audienceOptions(scope)]);
+    return { catalog, audienceOptions, scopeGlobal: scope.global };
+  }
+
+  sendSheet(res, format, rows, { catalog, audienceOptions, exportMode = false, scopeGlobal = true, fileName }) {
+    if (format === "csv") {
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="${fileName}.csv"`);
+      return res.send(Bulk.toCsv(rows, exportMode));
+    }
+    return Bulk.buildWorkbook({ catalog, audienceOptions, rows, exportMode, scopeGlobal }).then((buffer) => {
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="${fileName}.xlsx"`);
+      return res.send(buffer);
+    });
+  }
+
+  async bulkTemplate(req, res) {
+    try {
+      const scope = await AudienceModel.getScope(req.user);
+      const options = await this.bulkOptions(scope);
+      const rows = Bulk.examples(Bulk.exampleDate(), options.catalog);
+      return await this.sendSheet(res, req.query.format === "csv" ? "csv" : "xlsx", rows, { ...options, fileName: "notification-campaigns-template" });
+    } catch (error) {
+      return handleError(res, error, "bulk template");
+    }
+  }
+
+  /** The caller's campaigns in the import columns (plus status and ID), to edit and re-upload. */
+  async bulkExport(req, res) {
+    try {
+      const scope = await AudienceModel.getScope(req.user);
+      const statuses = String(req.query.status || "").split(",").map((status) => status.trim()).filter((status) => /^[a-z_]{1,20}$/.test(status));
+      const rows = [];
+      for (let page = 1; page <= 20; page++) {
+        const result = await CampaignModel.list(req.user, { statuses, page, limit: 100 });
+        rows.push(...result.rows);
+        if (rows.length >= Number(result.total) || !result.rows.length) break;
+      }
+      const options = await this.bulkOptions(scope);
+      const companies = new Map(options.audienceOptions.map((o) => [o.company_id, o.company_name]));
+      const names = {};
+      for (const entity of Object.keys(Bulk.ENTITY_LISTS)) {
+        const ids = rows.filter((row) => getDestination(row.destination_type)?.entity === entity).map((row) => row.destination_id);
+        names[entity] = await MediaModel.catalogNames(entity, ids);
+        const active = new Set(options.catalog[entity].map((item) => item.id));
+        for (const [id, entry] of names[entity]) entry.active = active.has(id);
+      }
+      const exported = rows.map((row) => Bulk.campaignToRow(row, { companies, names }));
+      return await this.sendSheet(res, req.query.format === "csv" ? "csv" : "xlsx", exported, { exportMode: true, ...options, fileName: "notification-campaigns-export" });
+    } catch (error) {
+      return handleError(res, error, "bulk export");
+    }
+  }
+
+  /**
+   * Upload a sheet: every row is checked (commit=0). With commit=1 the valid rows are created
+   * through createCampaign and, unless schedule=0, scheduled through sendCampaign.
+   */
+  async bulkUpload(req, res) {
+    try {
+      if (!req.file) return res.status(422).json({ success: false, message: "Choose an .xlsx or .csv file to upload." });
+      const commit = ["1", "true"].includes(String(req.body?.commit));
+      const schedule = String(req.body?.schedule ?? "1") !== "0";
+      const confirmLarge = ["1", "true"].includes(String(req.body?.confirm_large));
+      const sheetRows = Bulk.readRows(req.file.buffer, req.file.originalname);
+      if (!sheetRows.length) return res.status(422).json({ success: false, message: "No campaigns found. Add one row per campaign under the header row." });
+      if (sheetRows.length > Bulk.MAX_ROWS) return res.status(422).json({ success: false, message: `Upload at most ${Bulk.MAX_ROWS} campaigns at a time.` });
+
+      const scope = await AudienceModel.getScope(req.user);
+      if (req.body.edits) {
+        let edits;
+        try { edits = JSON.parse(req.body.edits); } catch { return res.status(422).json({ success: false, message: "Invalid edits." }); }
+        for (const row of sheetRows) {
+          const patch = edits?.[row.row_number];
+          for (const [key] of Bulk.COLUMNS) if (typeof patch?.[key] === "string") row[key] = patch[key].trim();
+        }
+      }
+      const options = await this.bulkOptions(scope);
+      const audienceTotals = new Map();
+      const seen = new Set();
+      const now = new Date();
+      const rows = [];
+      for (const sheetRow of sheetRows) {
+        const { body, value, errors, labels } = Bulk.rowToBody(sheetRow, { ...options, now });
+        const warnings = [];
+        if (!errors.length) {
+          const permission = checkAudiencePermission(value.audience_type, value.audience_filter, scope);
+          if (!permission.allowed) errors.push(permission.reason);
+        }
+        if (!errors.length) errors.push(...(await validateRichContent(value)).errors);
+        const key = `${body.name.toLowerCase()}|${value.scheduled_at?.getTime()}`;
+        if (!errors.length && seen.has(key)) errors.push("The same campaign name, date and time appear twice in the file.");
+        if (!errors.length) seen.add(key);
+        let recipients = null;
+        if (!errors.length) {
+          const audienceKey = JSON.stringify([value.audience_type, value.audience_filter]);
+          if (!audienceTotals.has(audienceKey)) {
+            audienceTotals.set(audienceKey, await AudienceModel.bulkPreferences(value.audience_type, value.audience_filter, scope));
+          }
+          recipients = 0;
+          let quiet = 0, excluded = 0;
+          const nowMinutes = minutesInZone(value.scheduled_at, EMPLOYEE_TIMEZONE);
+          for (const group of audienceTotals.get(audienceKey)) {
+            const size = Number(group.employees);
+            recipients += size;
+            const effective = effectivePreferences(value.category, group);
+            const reason = effective.reason || checkPromotionalEligibility({
+              category: value.category, preferences: effective.preferences, nowMinutes,
+            }).reason;
+            if (reason === "quiet_hours") quiet += size;
+            else if (reason) excluded += size;
+          }
+          if (excluded) warnings.push(excluded + " employees currently lack consent for this category.");
+          if (quiet) warnings.push(quiet + " employees currently have quiet hours at the scheduled time.");
+          if (!recipients) errors.push("This audience has no active employees.");
+          else if (recipients > LARGE_SEND_THRESHOLD) warnings.push(`Reaches ${recipients} employees.`);
+        }
+        const employee = value.scheduled_at && zonedParts(value.scheduled_at, EMPLOYEE_TIMEZONE);
+        const employeeTime = employee && [employee.year, employee.month, employee.day, employee.hour, employee.minute].map(n => String(n).padStart(2, "0"));
+        rows.push({
+          employeeTime: employeeTime && employeeTime.slice(0, 3).join("-") + " " + employeeTime.slice(3).join(":"),
+          input: Bulk.rowInput(sheetRow), ...labels,
+          expiry_date: body.expiry_date || "", expiry_time: body.expiry_date ? body.expiry_time || "23:59" : "",
+          row_number: sheetRow.row_number, name: body.name, module: labels.module, category: labels.category, category_value: body.category,
+          destination: labels.destination || "Module default screen", audience: labels.audience, title_en: body.title_en, body_en: body.body_en,
+          send_date: body.send_date, send_time: body.send_time, timezone: body.timezone, recipients,
+          status: errors.length ? "invalid" : "ready", errors, warnings, body,
+        });
+      }
+      // Daily caps: each employee gets at most N promotional (Marketing + Engagement) and N announcement pushes a day.
+      const caps = { promotional: Number(process.env.NOTIFICATION_PROMO_DAILY_CAP || 2), announcement: Number(process.env.NOTIFICATION_ANNOUNCEMENT_DAILY_CAP || 2) };
+      const perDay = new Map();
+      for (const row of rows.filter((item) => item.status === "ready")) {
+        const group = row.category_value === "announcement" ? "announcement" : "promotional";
+        const dayKey = `${row.employeeTime.slice(0, 10)}|${group}`;
+        perDay.set(dayKey, (perDay.get(dayKey) || 0) + 1);
+      }
+      for (const row of rows.filter((item) => item.status === "ready")) {
+        const group = row.category_value === "announcement" ? "announcement" : "promotional";
+        const count = perDay.get(`${row.employeeTime.slice(0, 10)}|${group}`);
+        if (count > caps[group]) {
+          row.warnings.push(`${count} ${group === "announcement" ? "announcements" : "Marketing/Engagement campaigns"} on ${row.employeeTime.slice(0, 10)} (${EMPLOYEE_TIMEZONE}). Each employee receives at most ${caps[group]} a day; the later ones are skipped for employees who already reached the limit.`);
+        }
+      }
+      const ready = rows.filter((row) => row.status === "ready");
+      const large = ready.filter((row) => row.recipients > LARGE_SEND_THRESHOLD).length;
+      const summary = () => ({
+        total: rows.length, ready: ready.length, invalid: rows.length - ready.length, large, large_threshold: LARGE_SEND_THRESHOLD,
+        with_warnings: rows.filter((row) => row.warnings.length).length,
+        first_send: ready.map((row) => row.employeeTime).sort()[0] || null,
+        last_send: ready.map((row) => row.employeeTime).sort().at(-1) || null,
+        scheduled: rows.filter((row) => row.result === "scheduled").length,
+        drafts: rows.filter((row) => row.result === "draft").length,
+        failed: rows.filter((row) => row.result === "failed").length,
+      });
+      const publicRows = () => rows.map(({ body, category_value, employeeTime, ...row }) => row);
+      const review = crypto.createHash("sha256").update(JSON.stringify(ready.map((r) => [r.body, r.recipients]))).digest("hex");
+      if (!commit) {
+        const lists = Bulk.lists();
+        lists.audiences = lists.audiences.filter(({ value }) => value === "company" || value === (scope.global ? "all_companies" : "assigned_companies"));
+        return res.json({ success: true, data: { committed: false, schedule, summary: summary(), rows: publicRows(), options: { ...options, lists }, review } });
+      }
+      if (req.body.review !== review) {
+        return res.status(409).json({ success: false, message: "Ready rows or recipient counts changed. Check the file again before confirming." });
+      }
+
+      if (schedule && !canSendNotifications(req.user)) {
+        return deny(req, res, { action: "bulk_schedule", reason: "Your account is not allowed to send notifications. Upload them as drafts instead." });
+      }
+      if (schedule && large && !confirmLarge) {
+        return res.status(409).json({ success: false, code: "CONFIRMATION_REQUIRED", message: `${large} campaign(s) reach more than ${LARGE_SEND_THRESHOLD} employees. Confirm the recipient counts to continue.` });
+      }
+      for (const row of ready) {
+        // The same row uploaded again finds the campaign it already created (no duplicates).
+        const clientRequestId = `bulk-${crypto.createHash("sha1").update(JSON.stringify([req.user.user_id, row.body])).digest("hex").slice(0, 40)}`;
+        const created = await this.callInternal("createCampaign", req, { body: { ...row.body, client_request_id: clientRequestId } });
+        if (!created.body?.success) { row.result = "failed"; row.errors.push(created.body?.message || "The campaign could not be created."); continue; }
+        const campaign = created.body.data;
+        row.campaign_id = campaign.campaign_id;
+        if (created.body.duplicate) row.warnings.push("Already uploaded earlier: the existing campaign was reused, not created again.");
+        if (!schedule) { row.result = campaign.status === "scheduled" ? "scheduled" : "draft"; continue; }
+        if (campaign.status === "scheduled") { row.result = "scheduled"; continue; }
+        if (campaign.status !== "draft") { row.result = "failed"; row.errors.push(`The existing campaign is ${campaign.status}; it was not scheduled again.`); continue; }
+        const sent = await this.callInternal("sendCampaign", req, {
+          params: { id: String(campaign.campaign_id) },
+          body: { mode: "schedule", ...(confirmLarge && row.recipients ? { confirm_recipients: row.recipients } : {}) },
+        });
+        if (sent.body?.success) {
+          row.result = "scheduled";
+          if (sent.body.warning) row.warnings.push(sent.body.warning);
+        } else {
+          row.result = "draft";
+          row.errors.push(`Saved as a draft, not scheduled: ${sent.body?.message || "scheduling failed."}`);
+        }
+      }
+      await CampaignModel.audit({ campaignId: null, actor: req.user, action: "bulk_upload", details: { file: req.file.originalname, ...summary() }, ip: req.ip });
+      return res.status(201).json({ success: true, data: { committed: true, schedule, summary: summary(), rows: publicRows() } });
+    } catch (error) {
+      if (error.status === 422) return res.status(422).json({ success: false, message: error.message });
+      return handleError(res, error, "bulk upload");
     }
   }
 }

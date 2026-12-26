@@ -31,9 +31,9 @@ type CardConfig = {
 };
 
 function MetricCard({ item }: { item: CardConfig }) {
-  const titleColor = item.lightText ? 'rgba(255,255,255,0.95)' : '#1F2937';
-  const valueColor = item.lightText ? '#FFFFFF' : '#0F172A';
-  const suffixColor = item.lightText ? 'rgba(255,255,255,0.88)' : '#334155';
+  const titleColor = item.lightText ? '#FFFFFF' : '#262626';
+  const valueColor = item.lightText ? '#FFFFFF' : '#171717';
+  const suffixColor = item.lightText ? '#FFFFFF' : '#404040';
 
   return (
     <TouchableOpacity
@@ -62,7 +62,7 @@ function MetricCard({ item }: { item: CardConfig }) {
           <Text style={[styles.valueText, { color: valueColor }]} numberOfLines={1}>
             {item.value}
           </Text>
-          <Text style={[styles.unitText, { color: suffixColor }]} numberOfLines={1}>
+          <Text adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.unitText, { color: suffixColor }]} numberOfLines={1}>
             {item.unitSuffix}
           </Text>
         </View>
@@ -106,7 +106,7 @@ function FitnessMetricGrid({
       icon: 'fire',
       iconColor: '#EA580C',
       backgroundColor: '#FDC495',
-      lightText: isDark,
+      lightText: false,
       onPress: onCaloriesPress,
     },
     {
@@ -117,7 +117,7 @@ function FitnessMetricGrid({
       icon: 'clock-outline',
       iconColor: '#6D28D9',
       backgroundColor: '#E8C0FD',
-      lightText: isDark,
+      lightText: false,
       onPress: onActiveTimePress,
     },
     {
@@ -129,7 +129,7 @@ function FitnessMetricGrid({
       unitSuffix: ' BPM',
       icon: 'heart-pulse',
       iconColor: '#6D28D9',
-      backgroundColor: '#9674FC',
+      backgroundColor: '#7652D6',
       lightText: true,
       onPress: onHeartBeatPress,
     },
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     flex: 1,
     fontSize: fs(13),
-    fontWeight: '500',
+    fontWeight: '600',
   },
   iconBadge: {
     width: rs(32),
@@ -197,12 +197,12 @@ const styles = StyleSheet.create({
     gap: rs(3),
   },
   valueText: {
-    fontSize: fs(20),
+    fontSize: fs(17),
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   unitText: {
-    fontSize: fs(12),
+    fontSize: fs(13),
     fontWeight: '500',
     flexShrink: 1,
   },

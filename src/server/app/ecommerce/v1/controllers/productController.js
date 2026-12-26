@@ -1,3 +1,5 @@
+const { discoverySeed } = require("../utils/productDiscovery");
+const { addSectionFilter } = require("../../../../utils/storeSections");
 const ProductModel = require("../models/productModel");
 const RewardModel = require("../../../../models/rewardModel");
 const db = require("../../../../config/database");
@@ -32,20 +34,6 @@ function nonNegativeInt(value, fallback = 0, max = 10000) {
 
 function getProductId(product) {
   return Number(product.product_id || product.id);
-}
-
-function shuffleProducts(products) {
-  const shuffled = [...products];
-
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const randomIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[randomIndex]] = [
-      shuffled[randomIndex],
-      shuffled[index],
-    ];
-  }
-
-  return shuffled;
 }
 
 async function addWishlistStatus(products, userId) {
@@ -162,6 +150,7 @@ class ProductController {
         req.query.sortOrder?.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
       const { products, totalItems } = await ProductModel.getAllProducts({
+        section: req.query.section,
         brandName,
         search,
         sortBy,
@@ -316,6 +305,7 @@ class ProductController {
 
       const { products, category_name, totalItems } =
         await ProductModel.getProductsByCategory({
+        section: req.query.section,
           search,
           sortBy,
           sortOrder,
@@ -468,6 +458,7 @@ class ProductController {
 
       const { products, subcategory_name, totalItems } =
         await ProductModel.getProductsBySubcategory({
+        section: req.query.section,
           search,
           sortBy,
           sortOrder,
@@ -626,8 +617,20 @@ class ProductController {
         );
       }
 
+      const isReplaceable = Number(product.is_replaceable) === 1;
+
       const processedProduct = {
         ...product,
+        // Mobile app: explicit return/replacement policy. A damaged-product
+        // video is mandatory whenever the product is replaceable.
+        return_policy: {
+          is_returnable: Number(product.is_returnable) === 1,
+          is_replaceable: isReplaceable,
+          open_box_delivery: Number(product.open_box_delivery) === 1,
+          return_window_days: Number(product.return_window_days || 0),
+          damaged_video_required: isReplaceable,
+          damaged_video_label: isReplaceable ? "Required" : "Not applicable",
+        },
         variants: await Promise.all(
           product.variants.map(async (variant) => {
             const isOfferPrice = variant.is_offer_price;
@@ -730,7 +733,7 @@ class ProductController {
   async getCategories(req, res) {
     try {
       const [rows] = await db.execute(
-        `SELECT * FROM categories
+        `SELECT category_id, category_name, cover_image, updated_at FROM categories
         WHERE status = 1 AND is_visible_in_ui = 1
         ORDER BY category_name ASC`,
       );
@@ -1098,6 +1101,7 @@ class ProductController {
       // const userId = 1;
       const limit = positiveInt(req.query.limit, 10, 50);
       const offset = nonNegativeInt(req.query.offset);
+      const seed = discoverySeed(req.query.seed);
       const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
       if (!userId) {
@@ -1112,6 +1116,7 @@ class ProductController {
         limit,
         offset,
         search,
+        seed,
       );
 
       await addWishlistStatus(products, userId);
@@ -1120,7 +1125,8 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
-        products: shuffleProducts(products),
+        seed,
+        products,
       });
     } catch (error) {
       console.error("Recommendation error:", error);
@@ -1136,9 +1142,10 @@ class ProductController {
     try {
       const limit = positiveInt(req.query.limit, 10, 50);
       const offset = nonNegativeInt(req.query.offset);
+      const seed = discoverySeed(req.query.seed);
       const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
-      const products = await ProductModel.getNewArrivals(limit, offset, search);
+      const products = await ProductModel.getNewArrivals(limit, offset, search, seed, req.query.section);
 
       await addWishlistStatus(products, req.user?.user_id);
 
@@ -1146,7 +1153,8 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
-        products: shuffleProducts(products),
+        seed,
+        products,
       });
     } catch (error) {
       console.error("New arrivals error:", error);
@@ -1183,7 +1191,7 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
-        products: shuffleProducts(products),
+        products,
       });
     } catch (error) {
       console.error("Customers also bought error:", error);
@@ -1214,7 +1222,7 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
-        products: shuffleProducts(products),
+        products,
       });
     } catch (error) {
       console.error("Trending products error:", error);
@@ -1242,7 +1250,7 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
-        products: shuffleProducts(products),
+        products,
       });
     } catch (error) {
       console.error("Best sellers error:", error);
@@ -1275,7 +1283,7 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
-        products: shuffleProducts(products),
+        products,
       });
     } catch (error) {
       console.error("Most viewed products error:", error);
@@ -1302,7 +1310,7 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
-        products: shuffleProducts(products),
+        products,
       });
     } catch (error) {
       console.error("Top rated products error:", error);
@@ -1327,7 +1335,8 @@ class ProductController {
       }
 
       const [data] = await db.execute(
-        `SELECT * FROM sub_categories WHERE category_id = ? AND status = 1`,
+        `SELECT subcategory_id, subcategory_name, cover_image, updated_at
+         FROM sub_categories WHERE category_id = ? AND status = 1`,
         [categoryId],
       );
 
@@ -1352,6 +1361,19 @@ class ProductController {
   // category with subcategories
   async getCategoriesWithSubcategories(req, res) {
     try {
+      const conditions = [];
+      const params = [];
+      addSectionFilter(conditions, params, req.query.section);
+      const departmentProducts = conditions.length ? `
+        AND EXISTS (SELECT 1 FROM eproducts p
+          WHERE p.category_id = c.category_id
+            AND p.status = 'approved' AND p.is_visible = 1
+            AND p.is_searchable = 1 AND p.is_deleted = 0
+            AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
+            AND ${conditions.join(' AND ')})` : '';
+      const departmentSubcategories = departmentProducts.replace(
+        'p.category_id = c.category_id', 'p.subcategory_id = sc.subcategory_id',
+      );
       const [rows] = await db.execute(`
       SELECT 
         c.category_id,
@@ -1366,10 +1388,12 @@ class ProductController {
       LEFT JOIN sub_categories sc 
         ON sc.category_id = c.category_id 
         AND sc.status = 1
+        ${departmentSubcategories}
       WHERE c.status = 1 
         AND c.is_visible_in_ui = 1
+        ${departmentProducts}
       ORDER BY c.category_name ASC, sc.subcategory_name ASC
-    `);
+    `, [...params, ...params]);
 
       const categoryMap = {};
 
@@ -1417,6 +1441,7 @@ class ProductController {
       const productId = Number(req.params.productId);
       const limit = positiveInt(req.query.limit, 10, 50);
       const offset = nonNegativeInt(req.query.offset);
+      const seed = discoverySeed(req.query.seed);
 
       if (!productId) {
         return res.status(400).json({
@@ -1427,6 +1452,7 @@ class ProductController {
 
       const products = await ProductModel.getSimilarProducts({
         productId,
+        seed,
         limit,
         offset,
       });
@@ -1437,7 +1463,8 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
-        products: shuffleProducts(products),
+        seed,
+        products,
       });
     } catch (error) {
       console.error("Get similar products error:", error);
@@ -1481,6 +1508,7 @@ class ProductController {
       const offset = (page - 1) * limit;
 
       const { products, totalItems } = await ProductModel.loadProducts({
+        section: req.query.section,
         search: q,
         limit,
         offset,

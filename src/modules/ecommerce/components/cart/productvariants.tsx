@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from "react";
 import {
   View,
@@ -9,7 +10,7 @@ import {
 } from "react-native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { getProductImageUrl } from "../../api/ProductApi";
-import { useAppTheme } from "../../../../theme/ThemeContext";
+import { useOrderDetailColors } from "../../../common/order/useOrderDetailColors";
 
 type Props = {
   attributes: Record<string, string[]>;
@@ -39,7 +40,8 @@ export default function ProductVariants({
   variants,
   onChange,
 }: Props) {
-  const { isDark, theme } = useAppTheme();
+  const { t: translateUi } = useTranslation('common');
+  const theme = useOrderDetailColors();
   const variantList = Array.isArray(variants) ? variants : [];
   const attrEntries = Object.entries(attributes || {}).sort(([a], [b]) => {
     const aIsSize = a.toLowerCase().includes("size") ? -1 : 0;
@@ -76,7 +78,7 @@ export default function ProductVariants({
         const values = Array.isArray(rawValues) ? rawValues : [];
         const selectedValue = selectedAttrs[attrKey];
         const sectionTitle = labelize(attrKey);
-        const isColorAttr = attrKey.toLowerCase().includes("color");
+        const isColorAttr = /colou?r/i.test(attrKey);
 
         return (
           <View key={attrKey} style={styles.section}>
@@ -106,6 +108,7 @@ export default function ProductVariants({
                 const isUnavailable = variantsForValue.length === 0;
                 const isOutOfStock = !isUnavailable && !availableVariant;
                 const disabled = isUnavailable || isOutOfStock;
+                const active = isSelected && !disabled;
                 const displayVariant =
                   (variant && isAvailable(variant) ? variant : null) ||
                   availableVariant ||
@@ -119,22 +122,16 @@ export default function ProductVariants({
                   <TouchableOpacity
                     key={value}
                     onPress={() => !disabled && onChange(attrKey, value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isSelected, disabled }}
                     style={[
                       isColorAttr ? styles.colorCard : styles.optionChip,
                       {
-                        backgroundColor: theme.card,
-                        borderColor: theme.border,
+                        backgroundColor: disabled ? theme.muted : active && !isColorAttr ? theme.text : theme.card,
+                        borderColor: active ? theme.text : theme.border,
                       },
-                      isSelected && (isColorAttr ? styles.colorCardActive : styles.optionChipActive),
-                      isSelected && {
-                        backgroundColor: isDark ? "#2E1065" : "#F5F3FF",
-                        borderColor: "#7C3AED",
-                      },
-                      disabled && (isColorAttr ? styles.colorCardDisabled : styles.optionChipDisabled),
-                      disabled && {
-                        backgroundColor: isDark ? "#18181B" : "#F3F4F6",
-                        borderColor: theme.border,
-                      },
+                      active && isColorAttr && styles.selectedCard,
+                      disabled && styles.disabled,
                     ]}
                     activeOpacity={disabled ? 1 : 0.85}
                     disabled={disabled}
@@ -142,9 +139,9 @@ export default function ProductVariants({
                     {isColorAttr && colorImageUrl ? (
                       <View style={styles.imageWrap}>
                         <Image source={{ uri: colorImageUrl }} style={styles.colorImage} />
-                        {isSelected ? (
-                          <View style={styles.imageCheck}>
-                            <MaterialCommunityIcons name="check" size={11} color="#FFFFFF" />
+                        {active ? (
+                          <View style={[styles.imageCheck, { backgroundColor: theme.text, borderColor: theme.card }]}>
+                            <MaterialCommunityIcons name="check" size={13} color={theme.card} />
                           </View>
                         ) : null}
                       </View>
@@ -159,9 +156,9 @@ export default function ProductVariants({
                             },
                           ]}
                         />
-                        {isSelected ? (
-                          <View style={styles.imageCheck}>
-                            <MaterialCommunityIcons name="check" size={11} color="#FFFFFF" />
+                        {active ? (
+                          <View style={[styles.imageCheck, { backgroundColor: theme.text, borderColor: theme.card }]}>
+                            <MaterialCommunityIcons name="check" size={13} color={theme.card} />
                           </View>
                         ) : null}
                       </View>
@@ -183,27 +180,19 @@ export default function ProductVariants({
                     <Text
                       style={[
                         styles.optionText,
-                        { color: theme.text },
-                        isSelected && styles.optionTextActive,
-                        isSelected && { color: isDark ? "#DDD6FE" : "#6D28D9" },
-                        disabled && styles.optionTextDisabled,
-                        disabled && { color: isDark ? "#71717A" : "#9CA3AF" },
+                        { color: disabled ? theme.secondaryText : active && !isColorAttr ? theme.card : theme.text },
                       ]}
                       numberOfLines={1}
                     >
                       {value}
                     </Text>
 
-                    {!isColorAttr && isSelected ? (
-                      <MaterialCommunityIcons name="check-circle" size={16} color="#7C3AED" style={styles.optionCheck} />
-                    ) : null}
-
                     {isOutOfStock ? (
-                      <Text style={styles.metaText}>Out of stock</Text>
+                      <Text style={[styles.metaText, { color: theme.secondaryText }]}>{translateUi('common:outOfStock')}</Text>
                     ) : isUnavailable ? (
-                      <Text style={styles.metaText}>Unavailable</Text>
+                      <Text style={[styles.metaText, { color: theme.secondaryText }]}>Unavailable</Text>
                     ) : !variant && !isSelected ? (
-                      <Text style={styles.availableMetaText}>Available</Text>
+                      <Text style={[styles.metaText, { color: theme.secondaryText }]}>{translateUi('common:available')}</Text>
                     ) : null}
                   </TouchableOpacity>
                 );
@@ -229,64 +218,39 @@ const styles = StyleSheet.create({
     gap: 10,
   },
 
-  label: { fontSize: 13, fontWeight: "800", color: "#111827" },
-  value: { fontSize: 12, fontWeight: "700" },
+  label: { fontSize: 14, fontWeight: "700" },
+  value: { flexShrink: 1, fontSize: 13, fontWeight: "700" },
 
   variantRow: {
     flexDirection: "row",
     gap: 10,
-    marginTop: 13,
+    paddingTop: 10,
     paddingRight: 4,
     paddingBottom: 2,
   },
 
   optionChip: {
-    minWidth: 76,
+    minWidth: 62,
     minHeight: 44,
-    borderRadius: 12,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: "#D1D5DB",
     paddingHorizontal: 12,
     paddingVertical: 11,
-    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
   },
 
-  optionChipActive: {
-    borderColor: "#7C3AED",
-    borderWidth: 2,
-    backgroundColor: "#F5F3FF",
-  },
-
-  optionChipDisabled: {
-    borderStyle: "dashed",
-    borderColor: "#D1D5DB",
-    backgroundColor: "#F3F4F6",
-  },
+  selectedCard: { borderWidth: 2, padding: 5 },
+  disabled: { borderStyle: "dashed" },
 
   colorCard: {
-    width: 74,
+    width: 92,
     minHeight: 104,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#D1D5DB",
-    paddingHorizontal: 6,
-    paddingVertical: 6,
+    padding: 6,
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-  },
-
-  colorCardActive: {
-    borderColor: "#7C3AED",
-    borderWidth: 2,
-  },
-
-  colorCardDisabled: {
-    borderStyle: "dashed",
-    borderColor: "#D1D5DB",
-    backgroundColor: "#F3F4F6",
   },
 
   imageWrap: { position: "relative", marginBottom: 5 },
@@ -309,23 +273,18 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: "#7C3AED",
     borderWidth: 2,
-    borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
 
   optionText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700",
-    color: "#111827",
   },
 
-  optionTextActive: {
-    color: "#6D28D9",
-  },
   variantPriceRow: {
+    flexWrap: "wrap",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -333,30 +292,17 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   variantPrice: {
-    fontSize: 11,
-    fontWeight: "900",
+    fontSize: 12,
+    fontWeight: "700",
   },
   variantMrp: {
     fontSize: 9,
     fontWeight: "500",
     textDecorationLine: "line-through",
   },
-  optionCheck: { position: "absolute", right: 4, top: 4 },
-
-  optionTextDisabled: {
-    color: "#9CA3AF",
-  },
-
   metaText: {
     marginTop: 4,
     fontSize: 10,
     fontWeight: "600",
-    color: "#EF4444",
-  },
-  availableMetaText: {
-    marginTop: 4,
-    fontSize: 10,
-    fontWeight: "600",
-    color: "#16A34A",
   },
 });

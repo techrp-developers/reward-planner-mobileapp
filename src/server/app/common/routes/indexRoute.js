@@ -14,6 +14,7 @@ const statusRoutes = require("./statusRoute");
 const pollRoutes = require("./pollRoute");
 const otaRoutes = require("./otaRoute");
 const rmNotificationRoutes = require("./rmNotificationRoute");
+const essential = require("../../Essential");
 
 router.use("/auth", authRoutes);
 router.use("/global", globalRoutes);
@@ -29,5 +30,8 @@ router.use("/polls", pollRoutes);
 router.use("/ota", otaRoutes);
 router.use("/rm/notifications", rmNotificationRoutes);
 router.use("/rm/assignments", require("./rmAssignmentRoute"));
+router.use("/essential", essential.customerRouter);
+// Preserve existing mobile clients until they migrate.
+router.use("/external-services", essential.cleanAndRestoration.customerRouter);
 
 module.exports = router;

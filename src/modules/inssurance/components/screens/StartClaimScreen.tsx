@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import {
   View,
@@ -12,49 +13,40 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useNavigation } from '@react-navigation/native';
 import { useAppTheme } from '../../../../theme/ThemeContext';
 import { rs, fs } from '../../../../utils/responsive';
+import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
 
 const StartClaimScreen: React.FC = () => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
   const { isDark } = useAppTheme();
 
   const [selectedMember, setSelectedMember] = useState('self');
 
   const members = [
-    { id: 'self', relation: 'Self', name: 'Ravi Kumar', info: 'Primary Insured', icon: 'account', color: '#007ca5' },
-    { id: 'spouse', relation: 'Spouse', name: 'Pooja Kumar', info: 'DOB: 12-Jun-1986', icon: 'account-outline', color: '#EC4899' },
+    { id: 'self', relation: 'Self', name: 'Ravi Kumar', info: 'Primary Insured', icon: 'account', color: '#1F1F1F' },
+    { id: 'spouse', relation: 'Spouse', name: 'Pooja Kumar', info: 'DOB: 12-Jun-1986', icon: 'account-outline', color: '#111111' },
     { id: 'child1', relation: 'Child 1', name: 'Aarav Kumar', info: 'DOB: 04-Apr-2015', icon: 'account-outline', color: '#10B981' },
     { id: 'child2', relation: 'Child 2', name: 'Anaya Kumar', info: 'DOB: 21-Sep-2018', icon: 'account-outline', color: '#10B981' },
   ];
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#09090B' : '#F8FAFC' }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#000000' : '#F9FAFB' }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Header bar */}
-      <View style={styles.topHeader}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={[styles.backBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="arrow-left" size={20} color={isDark ? '#FFFFFF' : '#0F172A'} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Start a Claim</Text>
-        </View>
-
-        <TouchableOpacity style={styles.helpBtn} activeOpacity={0.7}>
-          <MaterialCommunityIcons name="help-circle-outline" size={14} color="#005b7f" style={{ marginRight: 3 }} />
-          <Text style={styles.helpText}>Help</Text>
-        </TouchableOpacity>
-      </View>
+      <OrderHeading
+        title="Start a Claim"
+        isDark={isDark}
+        fallbackRouteNames={['HealthDashboard', 'Home', 'Dashboard']}
+        onHelpPress={() => (navigation as any).navigate('HelpForm', { context: 'dashboard' })}
+      />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContainer}>
         
         {/* Select Member section */}
         <View style={styles.sectionBlock}>
-          <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Select Member</Text>
-          <Text style={[styles.sectionSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>
+          <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>{translateUi('insurance:selectMember')}</Text>
+          <Text style={[styles.sectionSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
             Choose the member for whom you want to raise a claim
           </Text>
 
@@ -67,8 +59,8 @@ const StartClaimScreen: React.FC = () => {
                   style={[
                     styles.memberCard,
                     { 
-                      backgroundColor: isDark ? '#1E1E24' : '#FFFFFF',
-                      borderColor: isSelected ? '#005b7f' : isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.08)',
+                      backgroundColor: isDark ? '#151517' : '#FFFFFF',
+                      borderColor: isSelected ? '#111111' : isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)',
                     }
                   ]}
                   onPress={() => setSelectedMember(member.id)}
@@ -79,16 +71,16 @@ const StartClaimScreen: React.FC = () => {
                       <MaterialCommunityIcons name="check" size={8} color="#FFFFFF" />
                     </View>
                   )}
-                  <View style={[styles.memberIconBox, { backgroundColor: isSelected ? '#e5f6fd' : isDark ? '#27272A' : '#F1F5F9' }]}>
-                    <MaterialCommunityIcons name={member.icon} size={26} color={isSelected ? '#005b7f' : member.color} />
+                  <View style={[styles.memberIconBox, { backgroundColor: isSelected ? '#F3F4F6' : isDark ? '#27272A' : '#F3F4F6' }]}>
+                    <MaterialCommunityIcons name={member.icon} size={26} color={isSelected ? '#111111' : member.color} />
                   </View>
-                  <Text style={[styles.memberRelation, { color: isSelected ? '#005b7f' : isDark ? '#E4E4E7' : '#1E293B' }]}>
+                  <Text style={[styles.memberRelation, { color: isSelected ? '#111111' : isDark ? '#E4E4E7' : '#1F1F1F' }]}>
                     {member.relation}
                   </Text>
-                  <Text style={[styles.memberName, { color: isDark ? '#D4D4D8' : '#475569' }]} numberOfLines={1}>
+                  <Text style={[styles.memberName, { color: isDark ? '#D4D4D8' : '#4B5563' }]} numberOfLines={1}>
                     {member.name}
                   </Text>
-                  <Text style={[styles.memberInfo, { color: isDark ? '#71717A' : '#94A3B8' }]} numberOfLines={1}>
+                  <Text style={[styles.memberInfo, { color: isDark ? '#71717A' : '#9CA3AF' }]} numberOfLines={1}>
                     {member.info}
                   </Text>
                 </TouchableOpacity>
@@ -99,34 +91,34 @@ const StartClaimScreen: React.FC = () => {
 
         {/* Choose Claim Type section */}
         <View style={[styles.sectionBlock, { marginTop: rs(20) }]}>
-          <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Choose Claim Type</Text>
-          <Text style={[styles.sectionSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>
+          <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>Choose Claim Type</Text>
+          <Text style={[styles.sectionSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
             Select how you want to settle your medical expenses
           </Text>
 
           <View style={styles.claimTypesRow}>
             {/* Cashless Claim Card */}
-            <View style={[styles.typeCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
+            <View style={[styles.typeCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
               <View style={[styles.typeIconBox, { backgroundColor: '#ECFDF5' }]}>
                 <MaterialCommunityIcons name="plus" size={20} color="#10B981" />
               </View>
-              <Text style={[styles.typeTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Cashless Claim</Text>
-              <Text style={[styles.typeDesc, { color: isDark ? '#A1A1AA' : '#64748B' }]}>
+              <Text style={[styles.typeTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>{translateUi('common:cashlessClaim')}</Text>
+              <Text style={[styles.typeDesc, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
                 Get treated at a network hospital without paying eligible amount from your pocket.
               </Text>
               
               <View style={styles.bulletsList}>
                 <View style={styles.bulletRow}>
                   <MaterialCommunityIcons name="check-circle" size={15} color="#10B981" style={{ marginRight: 4 }} />
-                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#334155' }]}>Treatment at network hospitals</Text>
+                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#374151' }]}>Treatment at network hospitals</Text>
                 </View>
                 <View style={styles.bulletRow}>
                   <MaterialCommunityIcons name="check-circle" size={15} color="#10B981" style={{ marginRight: 4 }} />
-                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#334155' }]}>No upfront payment for eligible bills</Text>
+                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#374151' }]}>No upfront payment for eligible bills</Text>
                 </View>
                 <View style={styles.bulletRow}>
                   <MaterialCommunityIcons name="check-circle" size={15} color="#10B981" style={{ marginRight: 4 }} />
-                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#334155' }]}>Ideal for planned or emergency hosp.</Text>
+                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#374151' }]}>Ideal for planned or emergency hosp.</Text>
                 </View>
               </View>
 
@@ -140,82 +132,82 @@ const StartClaimScreen: React.FC = () => {
             </View>
 
             {/* Reimbursement Claim Card */}
-            <View style={[styles.typeCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
-              <View style={[styles.typeIconBox, { backgroundColor: '#F5F3FF' }]}>
-                <MaterialCommunityIcons name="currency-inr" size={20} color="#7C3AED" />
+            <View style={[styles.typeCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
+              <View style={[styles.typeIconBox, { backgroundColor: '#F3F4F6' }]}>
+                <MaterialCommunityIcons name="currency-inr" size={20} color="#111111" />
               </View>
-              <Text style={[styles.typeTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Reimbursement Claim</Text>
-              <Text style={[styles.typeDesc, { color: isDark ? '#A1A1AA' : '#64748B' }]}>
+              <Text style={[styles.typeTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>{translateUi('common:reimbursementClaim')}</Text>
+              <Text style={[styles.typeDesc, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
                 Pay first from your pocket and upload bills & documents to get reimbursed as per policy.
               </Text>
 
               <View style={styles.bulletsList}>
                 <View style={styles.bulletRow}>
-                  <MaterialCommunityIcons name="check-circle" size={15} color="#7C3AED" style={{ marginRight: 4 }} />
-                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#334155' }]}>Any hospital is eligible</Text>
+                  <MaterialCommunityIcons name="check-circle" size={15} color="#111111" style={{ marginRight: 4 }} />
+                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#374151' }]}>Any hospital is eligible</Text>
                 </View>
                 <View style={styles.bulletRow}>
-                  <MaterialCommunityIcons name="check-circle" size={15} color="#7C3AED" style={{ marginRight: 4 }} />
-                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#334155' }]}>Upload bills & documents</Text>
+                  <MaterialCommunityIcons name="check-circle" size={15} color="#111111" style={{ marginRight: 4 }} />
+                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#374151' }]}>Upload bills & documents</Text>
                 </View>
                 <View style={styles.bulletRow}>
-                  <MaterialCommunityIcons name="check-circle" size={15} color="#7C3AED" style={{ marginRight: 4 }} />
-                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#334155' }]}>Amount credited to your bank account</Text>
+                  <MaterialCommunityIcons name="check-circle" size={15} color="#111111" style={{ marginRight: 4 }} />
+                  <Text style={[styles.bulletText, { color: isDark ? '#D4D4D8' : '#374151' }]}>Amount credited to your bank account</Text>
                 </View>
               </View>
 
               <TouchableOpacity 
-                style={[styles.actionBtnBorder, { borderColor: '#7C3AED' }]} 
+                style={[styles.actionBtnBorder, { borderColor: '#111111' }]} 
                 activeOpacity={0.8}
                 onPress={() => navigation.navigate('ReimbursementDetailsScreen')}
               >
-                <Text style={[styles.actionBtnTextBorder, { color: '#7C3AED' }]}>Start Reimbursement Claim</Text>
+                <Text style={[styles.actionBtnTextBorder, { color: '#111111' }]}>Start Reimbursement Claim</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
 
         {/* Claim Types Comparison Row info */}
-        <View style={[styles.comparisonBox, { backgroundColor: isDark ? '#1E1E24' : '#F1F5F9' }]}>
-          <MaterialCommunityIcons name="information" size={20} color="#007ca5" />
+        <View style={[styles.comparisonBox, { backgroundColor: isDark ? '#151517' : '#F3F4F6' }]}>
+          <MaterialCommunityIcons name="information" size={20} color="#1F1F1F" />
           <View style={styles.comparisonCol}>
-            <Text style={[styles.comparisonLabel, { color: '#007ca5' }]}>Cashless Claim</Text>
-            <Text style={[styles.comparisonText, { color: isDark ? '#A1A1AA' : '#475569' }]}>
+            <Text style={[styles.comparisonLabel, { color: '#1F1F1F' }]}>{translateUi('common:cashlessClaim')}</Text>
+            <Text style={[styles.comparisonText, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>
               Treatment at network hospital without paying eligible amount from your pocket.
             </Text>
           </View>
           <View style={styles.comparisonCol}>
-            <Text style={[styles.comparisonLabel, { color: '#7C3AED' }]}>Reimbursement Claim</Text>
-            <Text style={[styles.comparisonText, { color: isDark ? '#A1A1AA' : '#475569' }]}>
+            <Text style={[styles.comparisonLabel, { color: '#111111' }]}>{translateUi('common:reimbursementClaim')}</Text>
+            <Text style={[styles.comparisonText, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>
               You pay first and later upload bills & documents for reimbursement.
             </Text>
           </View>
-          <MaterialCommunityIcons name="clipboard-check-outline" size={28} color={isDark ? '#A1A1AA' : '#64748B'} />
+          <MaterialCommunityIcons name="clipboard-check-outline" size={28} color={isDark ? '#A1A1AA' : '#6B7280'} />
         </View>
 
         {/* What you'll need section */}
         <View style={[styles.sectionBlock, { marginTop: rs(20) }]}>
-          <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>What you'll need</Text>
+          <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>What you'll need</Text>
           <View style={styles.requirementsGrid}>
-            <View style={[styles.reqCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
-              <MaterialCommunityIcons name="card-bulleted-outline" size={26} color="#005b7f" />
-              <Text style={[styles.reqTitle, { color: isDark ? '#E4E4E7' : '#1E293B' }]}>E-Card</Text>
-              <Text style={[styles.reqSub, { color: isDark ? '#71717A' : '#94A3B8' }]}>Policy details</Text>
+            <View style={[styles.reqCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
+              <MaterialCommunityIcons name="card-bulleted-outline" size={26} color="#111111" />
+              <Text style={[styles.reqTitle, { color: isDark ? '#E4E4E7' : '#1F1F1F' }]}>E-Card</Text>
+              <Text style={[styles.reqSub, { color: isDark ? '#71717A' : '#9CA3AF' }]}>Policy details</Text>
             </View>
-            <View style={[styles.reqCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
+            <View style={[styles.reqCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
               <MaterialCommunityIcons name="badge-account-outline" size={26} color="#10B981" />
-              <Text style={[styles.reqTitle, { color: isDark ? '#E4E4E7' : '#1E293B' }]}>ID Proof</Text>
-              <Text style={[styles.reqSub, { color: isDark ? '#71717A' : '#94A3B8' }]}>PAN / Aadhaar</Text>
+              <Text style={[styles.reqTitle, { color: isDark ? '#E4E4E7' : '#1F1F1F' }]}>{translateUi('common:idProof')}</Text>
+              <Text style={[styles.reqSub, { color: isDark ? '#71717A' : '#9CA3AF' }]}>PAN / Aadhaar</Text>
             </View>
-            <View style={[styles.reqCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
+            <View style={[styles.reqCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
               <MaterialCommunityIcons name="file-document-outline" size={26} color="#F59E0B" />
-              <Text style={[styles.reqTitle, { color: isDark ? '#E4E4E7' : '#1E293B' }]}>Medical Documents</Text>
-              <Text style={[styles.reqSub, { color: isDark ? '#71717A' : '#94A3B8' }]}>Reports, Bills</Text>
+              <Text style={[styles.reqTitle, { color: isDark ? '#E4E4E7' : '#1F1F1F' }]}>Medical Documents</Text>
+              <Text style={[styles.reqSub, { color: isDark ? '#71717A' : '#9CA3AF' }]}>Reports, Bills</Text>
             </View>
-            <View style={[styles.reqCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
-              <MaterialCommunityIcons name="bank-outline" size={26} color="#7C3AED" />
-              <Text style={[styles.reqTitle, { color: isDark ? '#E4E4E7' : '#1E293B' }]}>Bank Details</Text>
-              <Text style={[styles.reqSub, { color: isDark ? '#71717A' : '#94A3B8' }]}>For settlement</Text>
+            <View style={[styles.reqCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
+              <MaterialCommunityIcons name="bank-outline" size={26} color="#111111" />
+              <Text style={[styles.reqTitle, { color: isDark ? '#E4E4E7' : '#1F1F1F' }]}>Bank Details</Text>
+              <Text style={[styles.reqSub, { color: isDark ? '#71717A' : '#9CA3AF' }]}>For settlement</Text>
             </View>
           </View>
         </View>
@@ -249,29 +241,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 4,
     elevation: 1,
   },
   headerTitle: {
-    fontSize: fs(17),
-    fontWeight: '700',
+    fontSize: fs(18),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   helpBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#D1D5DB',
     paddingHorizontal: rs(10),
     paddingVertical: rs(5),
-    borderRadius: rs(16),
+    borderRadius: rs(20),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
   helpText: {
-    fontSize: fs(11),
-    fontWeight: '700',
-    color: '#005b7f',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '700',
+    color: '#111111',
   },
   scrollContainer: {
     paddingHorizontal: rs(16),
@@ -281,12 +278,12 @@ const styles = StyleSheet.create({
     marginTop: rs(10),
   },
   sectionTitle: {
-    fontSize: fs(14),
-    fontWeight: '700',
+    fontSize: fs(15.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   sectionSub: {
-    fontSize: fs(11),
-    fontWeight: '600',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
     marginTop: rs(2),
   },
   membersGrid: {
@@ -310,7 +307,7 @@ const styles = StyleSheet.create({
     width: rs(12),
     height: rs(12),
     borderRadius: rs(6),
-    backgroundColor: '#005b7f',
+    backgroundColor: '#111111',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -323,17 +320,17 @@ const styles = StyleSheet.create({
     marginBottom: rs(6),
   },
   memberRelation: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   memberName: {
-    fontSize: fs(11),
-    fontWeight: '600',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
     marginTop: rs(2),
   },
   memberInfo: {
-    fontSize: fs(9.5),
-    fontWeight: '500',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '500',
     marginTop: rs(1),
   },
   claimTypesRow: {
@@ -343,10 +340,10 @@ const styles = StyleSheet.create({
   },
   typeCard: {
     flex: 1,
-    borderRadius: rs(16),
+    borderRadius: rs(20),
     padding: rs(14),
-    borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.03,
     shadowRadius: 6,
@@ -362,14 +359,14 @@ const styles = StyleSheet.create({
     marginBottom: rs(8),
   },
   typeTitle: {
-    fontSize: fs(13),
-    fontWeight: '700',
+    fontSize: fs(14.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginBottom: rs(4),
   },
   typeDesc: {
-    fontSize: fs(10),
+    fontSize: fs(12),
     lineHeight: fs(13),
-    fontWeight: '500',
+    fontFamily: 'Manrope', fontWeight: '500',
     marginBottom: rs(8),
   },
   bulletsList: {
@@ -381,20 +378,20 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   bulletText: {
-    fontSize: fs(9),
-    fontWeight: '600',
+    fontSize: fs(11.5),
+    fontFamily: 'Manrope', fontWeight: '600',
     flex: 1,
   },
   actionBtnSolid: {
-    backgroundColor: '#005b7f',
+    backgroundColor: '#111111',
     paddingVertical: rs(10),
     borderRadius: rs(8),
     alignItems: 'center',
   },
   actionBtnTextSolid: {
     color: '#FFFFFF',
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   actionBtnBorder: {
     borderWidth: 1,
@@ -404,28 +401,33 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   actionBtnTextBorder: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   comparisonBox: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: rs(12),
-    borderRadius: rs(12),
+    borderRadius: rs(20),
     marginTop: rs(18),
     gap: rs(8),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
   comparisonCol: {
     flex: 1,
   },
   comparisonLabel: {
-    fontSize: fs(11),
-    fontWeight: '700',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   comparisonText: {
-    fontSize: fs(9),
+    fontSize: fs(11.5),
     lineHeight: fs(11.5),
-    fontWeight: '600',
+    fontFamily: 'Manrope', fontWeight: '600',
     marginTop: rs(2),
   },
   requirementsGrid: {
@@ -439,17 +441,17 @@ const styles = StyleSheet.create({
     padding: rs(10),
     alignItems: 'center',
     borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(0,0,0,0.06)',
   },
   reqTitle: {
-    fontSize: fs(10),
-    fontWeight: '700',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginTop: rs(4),
     textAlign: 'center',
   },
   reqSub: {
-    fontSize: fs(10),
-    fontWeight: '500',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '500',
     marginTop: rs(1),
     textAlign: 'center',
   },

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import {
   Animated,
@@ -7,12 +8,14 @@ import {
   TouchableOpacity,
   LayoutAnimation,
   ScrollView,
+  TextInput,
 } from "react-native";
+import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HomeStackParamList } from "../navigation/types";
 import AllIcons from "../../../assets/menu/AllCategories.svg";
-import ProductHeadColor from "../constants/heading/Poduct_Head_Color";
+import ProductHead from "../constants/heading/ProductDetailHeader";
 import {
   fetchCategoriesScreenAll,
   getProductImageUrl,
@@ -45,6 +48,7 @@ interface CategoryWithSubcategories extends Category {
 }
 
 const CategoriesScreen = () => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NavigationProp>();
   const { isDark, theme } = useAppTheme();
   const [loading, setLoading] = useState(true);
@@ -53,6 +57,8 @@ const CategoriesScreen = () => {
   const [allData, setAllData] = useState<CategoryWithSubcategories[]>([]);
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
   const [showTabBar, setShowTabBar] = useState(true);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState("");
   const lastScrollYRef = useRef(0);
   const pulse = useRef(new Animated.Value(0)).current;
 
@@ -154,28 +160,36 @@ const CategoriesScreen = () => {
 
   // ─── Derived data ────────────────────────────────────────────────────────────
 
-  const categoriesToRender = useMemo(
-    () =>
-      isAllMode
-        ? allData
-        : allData.filter((cat) => String(cat.id) === String(selectedCatId)),
-    [isAllMode, allData, selectedCatId]
-  );
+  const categoriesToRender = useMemo(() => {
+    const base = isAllMode
+      ? allData
+      : allData.filter((cat) => String(cat.id) === String(selectedCatId));
+    const needle = searchText.trim().toLowerCase();
+    if (!needle) return base;
+    return base
+      .map((cat) => {
+        if (String(cat.name || "").toLowerCase().includes(needle)) return cat;
+        const subs = (cat.subcategories || []).filter((sub) =>
+          String(sub.name || "").toLowerCase().includes(needle)
+        );
+        return subs.length > 0 ? { ...cat, subcategories: subs } : null;
+      })
+      .filter(Boolean) as CategoryWithSubcategories[];
+  }, [isAllMode, allData, selectedCatId, searchText]);
 
   // ─── Loading skeleton ────────────────────────────────────────────────────────
 
   if (loading) {
     return (
       <View style={[styles.screen, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title="All Categories" onBackPress={() => navigation.goBack()} isDark={isDark} />
+        <ProductHead title={translateUi('common:allCategories')} />
         <View style={styles.mainContainer}>
-          <View style={[styles.sidebar, { backgroundColor: theme.card, borderRightColor: theme.border }]}>
-            {Array.from({ length: 5 }).map((_, index) => (
-              <View key={`sidebar-skeleton-${index}`} style={styles.sidebarSkeletonItem}>
-                <SkeletonBox pulse={pulse} width={58} height={58} borderRadius={16} />
-                <SkeletonBox pulse={pulse} width={58} height={10} borderRadius={999} style={styles.sidebarSkeletonText} />
-              </View>
-            ))}
+          <View style={styles.chipsContent}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled={false} contentContainerStyle={styles.chipsContent}>
+              {Array.from({ length: 5 }).map((_, index) => (
+                <SkeletonBox key={`chip-skeleton-${index}`} pulse={pulse} width={84} height={38} borderRadius={999} />
+              ))}
+            </ScrollView>
           </View>
           <View style={[styles.contentArea, { backgroundColor: theme.background }]}>
             <SkeletonBox pulse={pulse} width="46%" height={18} borderRadius={999} />
@@ -195,58 +209,60 @@ const CategoriesScreen = () => {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      <ProductHeadColor
-        title="All Categories"
-        onBackPress={() => navigation.goBack()}
-        isDark={isDark}
-      />
+      <ProductHead title={translateUi('common:allCategories')} onSearchPress={() => setSearchOpen((v) => !v)} />
+      {searchOpen && (
+        <View style={[styles.searchBar, { backgroundColor: isDark ? "#2A2A30" : "#EEEEEE" }]}>
+          <MaterialIcons name="search" size={20} color={theme.secondaryText} />
+          <TextInput
+            autoFocus
+            value={searchText}
+            onChangeText={setSearchText}
+            placeholder="Search categories"
+            placeholderTextColor={theme.secondaryText}
+            style={[styles.searchInput, { color: theme.text }]}
+          />
+          {searchText.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchText("")} hitSlop={10}>
+              <MaterialIcons name="close" size={18} color={theme.secondaryText} />
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       <View style={[styles.mainContainer, { backgroundColor: theme.background }]}>
-        <View style={[styles.sidebar, { backgroundColor: theme.card, borderRightColor: theme.border }]}>
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.sidebarScrollContent}
-          >
+        <View style={styles.chipsWrap}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsContent}>
             <TouchableOpacity
-              style={[
-                styles.sidebarItem,
-                isAllMode && styles.sidebarItemActive,
-                isAllMode && { backgroundColor: isDark ? "#2A1A0C" : "#FFF3B0" },
-              ]}
+              activeOpacity={0.85}
               onPress={loadAllCategories}
+              style={[
+                styles.chip,
+                { backgroundColor: isAllMode ? theme.text : theme.card, borderColor: isAllMode ? theme.text : theme.border },
+              ]}
             >
-              <View style={[styles.iconContainer, { backgroundColor: isDark ? "#111827" : "#F3F4F6" }]}>
-                <AllIcons width={34} height={34} />
-              </View>
-              <Text style={[styles.sidebarText, { color: theme.text }]}>All</Text>
+              <Text style={[styles.chipText, { color: isAllMode ? theme.background : theme.text }]}>
+                {translateUi('common:all')}
+              </Text>
             </TouchableOpacity>
 
-            {allData.map((category) => (
-              <TouchableOpacity
-                key={String(category.id)}
-                style={[
-                  styles.sidebarItem,
-                  !isAllMode && selectedCatId === category.id && styles.sidebarItemActive,
-                  !isAllMode && selectedCatId === category.id && { backgroundColor: isDark ? "#2A1A0C" : "#FFF3B0" },
-                ]}
-                onPress={() => handleCategoryPress(category.id)}
-              >
-                <View style={[styles.iconContainer, { backgroundColor: isDark ? "#111827" : "#F3F4F6" }]}>
-                  {category.image ? (
-                    <CachedImage
-                      uri={resolveImageUri(category.image)}
-                      style={styles.categoryIcon}
-                      resizeMode="contain"
-                    />
-                  ) : (
-                    <View style={styles.placeholderIcon} />
-                  )}
-                </View>
-                <Text style={[styles.sidebarText, { color: theme.text }]} numberOfLines={2}>
-                  {category.name?.trim()}
-                </Text>
-              </TouchableOpacity>
-            ))}
+            {allData.map((category) => {
+              const active = !isAllMode && selectedCatId === category.id;
+              return (
+                <TouchableOpacity
+                  key={String(category.id)}
+                  activeOpacity={0.85}
+                  onPress={() => handleCategoryPress(category.id)}
+                  style={[
+                    styles.chip,
+                    { backgroundColor: active ? theme.text : theme.card, borderColor: active ? theme.text : theme.border },
+                  ]}
+                >
+                  <Text style={[styles.chipText, { color: active ? theme.background : theme.text }]} numberOfLines={1}>
+                    {category.name?.trim()}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         </View>
 
@@ -337,7 +353,7 @@ const AllCategoriesView = ({ data, expanded, onToggle, resolveImageUri, showView
                 style={styles.viewMoreButton}
                 activeOpacity={0.85}
               >
-                <Text style={[styles.viewMore, { color: isDark ? "#FACC15" : "#111827" }]}>
+                <Text style={[styles.viewMore, { color: theme.text }]}>
                   {isExpanded ? "View Less" : "View More"}
                 </Text>
               </TouchableOpacity>
@@ -379,7 +395,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   mainContainer: {
-    flexDirection: "row",
+    flexDirection: "column",
     flex: 1,
     backgroundColor: "#F9FAFB",
   },
@@ -399,10 +415,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   sidebarItemActive: {
-    backgroundColor: "#FFF3B0",
-    borderLeftWidth: 3,
-    borderLeftColor: "#FACC15",
+    borderLeftWidth: 4,
   },
+  chipsWrap: { paddingVertical: 8 },
+  chipsContent: { paddingHorizontal: 14, gap: 10 },
+  chip: {
+    height: 38,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chipText: { fontSize: 13.5, fontWeight: "700" },
+  searchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 14,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    height: 42,
+    borderRadius: 999,
+  },
+  searchInput: { flex: 1, fontSize: 14, fontWeight: "600", paddingVertical: 0 },
   iconContainer: {
     width: 60,
     height: 60,
@@ -455,8 +491,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   allCategoryTitle: {
-    fontSize: 16,
-    fontWeight: "700",
+    fontSize: 17,
+    fontWeight: "800",
     marginBottom: 12,
     color: "#111827",
   },
@@ -466,19 +502,15 @@ const styles = StyleSheet.create({
   allGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 12,
+    gap: 10,
+    rowGap: 14,
   },
   allItem: {
-    width: "30%",
+    width: "31%",
     borderWidth: 1,
     borderRadius: 14,
     padding: 7,
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
   },
   allImageWrap: {
     width: "100%",
@@ -496,8 +528,8 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
   },
   allLabel: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 12.5,
+    lineHeight: 17,
     textAlign: "center",
     fontWeight: "600",
   },

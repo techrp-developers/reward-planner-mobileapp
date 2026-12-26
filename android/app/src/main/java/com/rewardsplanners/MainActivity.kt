@@ -1,20 +1,24 @@
 package com.rewardsplanners
 
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import android.view.ViewGroup
-import android.view.ViewTreeObserver
+import android.util.Log
+import androidx.activity.result.ActivityResultLauncher
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
-import dev.matinzd.healthconnect.permissions.HealthConnectPermissionDelegate
+import com.facebook.react.bridge.Promise
+import com.swmansion.rnscreens.fragment.restoration.RNScreensFragmentFactory
 
 class MainActivity : ReactActivity() {
+  private lateinit var stepsPermissionLauncher: ActivityResultLauncher<Set<String>>
+  private var stepsPermissionResult: Promise? = null
 
-  private var splashCleared = false
-  private var splashLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
+  private fun logFitness(event: String) {
+    if (BuildConfig.DEBUG) Log.d("RP_MOVE_ANDROID_FLOW", event)
+  }
 
   /**
    * Returns the name of the main component registered from JavaScript. This is used to schedule
@@ -23,64 +27,47 @@ class MainActivity : ReactActivity() {
   override fun getMainComponentName(): String = "RewardsPlanners"
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    supportFragmentManager.fragmentFactory = RNScreensFragmentFactory()
     super.onCreate(savedInstanceState)
-    HealthConnectPermissionDelegate.setPermissionDelegate(
+    logFitness(if (savedInstanceState != null) "ACTIVITY_RECREATED" else "ACTIVITY_CREATED")
+    stepsPermissionLauncher = activityResultRegistry.register(
+      "rp-move-steps-read",
       this,
-      "com.google.android.healthconnect.controller" 
-    )
-    installSplashClearListener()
+      PermissionController.createRequestPermissionResultContract()
+    ) {
+      val result = stepsPermissionResult
+      stepsPermissionResult = null
+      logFitness(if (result == null) "ORPHAN_PERMISSION_RESULT_IGNORED" else "NATIVE_PERMISSION_RESULT")
+      // JS verifies the current grant independently, including after recreation.
+      result?.resolve(null)
+    }
+  }
+
+  fun requestStepsPermission(promise: Promise) {
+    if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !::stepsPermissionLauncher.isInitialized) {
+      promise.reject("ACTIVITY_UNAVAILABLE", "Return to Reward Planners to request Steps access")
+      return
+    }
+    if (stepsPermissionResult != null) {
+      logFitness("DUPLICATE_PERMISSION_REQUEST_IGNORED")
+      promise.reject("REQUEST_IN_PROGRESS", "The Steps permission dialog is already open")
+      return
+    }
+    stepsPermissionResult = promise
+    try {
+      logFitness("OPEN_NATIVE_PERMISSION_UI")
+      stepsPermissionLauncher.launch(setOf("android.permission.health.READ_STEPS"))
+    } catch (error: Exception) {
+      stepsPermissionResult = null
+      promise.reject("PERMISSION_LAUNCH_FAILED", error)
+    }
   }
 
   override fun onDestroy() {
-    removeSplashClearListener()
+    stepsPermissionResult?.reject("ACTIVITY_RECREATED", "Steps access will be verified when the app returns")
+    stepsPermissionResult = null
     super.onDestroy()
   }
-
-  private fun installSplashClearListener() {
-    val content = findViewById<ViewGroup>(android.R.id.content) ?: return
-    if (hasReactRenderedContent(content)) {
-      clearLaunchBackground()
-      return
-    }
-    val listener = ViewTreeObserver.OnGlobalLayoutListener {
-      if (!splashCleared && hasReactRenderedContent(content)) {
-        clearLaunchBackground()
-        removeSplashClearListener()
-      }
-    }
-    splashLayoutListener = listener
-    content.viewTreeObserver.addOnGlobalLayoutListener(listener)
-  }
-
-  private fun removeSplashClearListener() {
-    val listener = splashLayoutListener ?: return
-    val content = findViewById<ViewGroup>(android.R.id.content)
-    if (content?.viewTreeObserver?.isAlive == true) {
-      content.viewTreeObserver.removeOnGlobalLayoutListener(listener)
-    }
-    splashLayoutListener = null
-  }
-
-  private fun hasReactRenderedContent(content: ViewGroup): Boolean {
-    for (i in 0 until content.childCount) {
-      val rootView = content.getChildAt(i) as? ViewGroup ?: continue
-      if (rootView.childCount > 0) return true
-    }
-    return false
-  }
-
-  private fun clearLaunchBackground() {
-    if (splashCleared) return
-    splashCleared = true
-    val attrs = obtainStyledAttributes(R.style.AppTheme, intArrayOf(android.R.attr.colorBackground))
-    val backgroundColor = try {
-      attrs.getColor(0, Color.WHITE)
-    } finally {
-      attrs.recycle()
-    }
-    window.setBackgroundDrawable(ColorDrawable(backgroundColor))
-  }
-
 
   /**
    * Returns the instance of the [ReactActivityDelegate]. We use [DefaultReactActivityDelegate]

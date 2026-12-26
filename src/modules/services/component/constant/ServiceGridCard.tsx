@@ -4,15 +4,17 @@ import {
   ImageSourcePropType,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 import type { ServiceItem } from '../../navigation/type';
 import { useServicesTheme } from '../../utils/useServicesTheme';
+import { listingPriceFromCustomerPricing } from '../../utils/servicePriceDisplay';
+import { RpPriceTag } from '../common/ServicePriceDisplay';
+import ServiceCardPressable from '../common/ServiceCardPressable';
+import { SERVICE_RADIUS, useCategoryTheme } from '../../theme/serviceTheme';
 
-const RP_PRICE_COLOR = '#F2811D';
 const fallbackImage = require('../../assete/gov_documet/aadhar card.png');
 
 type Props = {
@@ -20,20 +22,32 @@ type Props = {
   image?: ImageSourcePropType | null;
   cardWidth: number;
   onPress: (item: ServiceItem) => void;
+  /**
+   * Preformatted backend prices (dynamic home). When set, the card shows these
+   * strings instead of formatting item.price / item.mrp itself.
+   */
+  priceOverride?: {
+    price: string | null;
+    oldPrice: string | null;
+    discount: string | null;
+    emptyLabel: string;
+    /** RP Price ("₹250"), only while the backend allows redemption for this service. */
+    rpPrice?: string | null;
+  };
 };
 
-function ServiceGridCard({ item, image, cardWidth, onPress }: Props) {
+function ServiceGridCard({ item, image, cardWidth, onPress, priceOverride }: Props) {
   const servicesTheme = useServicesTheme();
 
+  const theme = useCategoryTheme();
   const calculations = useMemo(() => ({
-    imageDynamicSize: Math.round(Math.min(Math.max(cardWidth * 0.88, 56), 104)),
-    borderRadius: Math.round(cardWidth * 0.06),
-    imageWrapHeight: Math.round(Math.min(Math.max(cardWidth * 1.02, 104), 132)),
-    cardMinHeight: Math.round(Math.min(Math.max(cardWidth * 1.78, 196), 238)),
+    imageDynamicSize: Math.round(Math.min(cardWidth * 0.5, 64)),
+    borderRadius: 12,
+    imageWrapHeight: Math.round(Math.min(Math.max(cardWidth * 0.6, 50), 84)),
+    cardMinHeight: Math.round(Math.min(Math.max(cardWidth * 1.18, 118), 160)),
     fontSizeLabel: Math.max(11, Math.round(cardWidth * 0.07)),
     fontSizeReview: Math.max(9, Math.round(cardWidth * 0.066)),
     fontSizePrice: Math.max(12, Math.round(cardWidth * 0.096)),
-    fontSizeOriginal: Math.max(9, Math.round(cardWidth * 0.065)),
     fontSizeDiscount: Math.max(9, Math.round(cardWidth * 0.07)),
   }), [cardWidth]);
 
@@ -41,23 +55,35 @@ function ServiceGridCard({ item, image, cardWidth, onPress }: Props) {
   const reviews = Number(item.review_count ?? 0);
   const price = Number(item.price ?? 0);
   const mrp = Number(item.mrp ?? 0);
-  const discount =
+  const legacyDiscount =
     item.discount_percent && item.discount_percent > 0
       ? `${item.discount_percent}%`
       : null;
+  const listing = listingPriceFromCustomerPricing(item.customer_pricing);
+  const pricing = priceOverride ?? (listing?.kind === 'price'
+    ? { ...listing, emptyLabel: 'Get Quote' }
+    : listing?.kind === 'enquiry'
+      ? { price: null, oldPrice: null, discount: null, rpPrice: null, emptyLabel: 'Enquire Now' }
+      : null);
+  const discount = pricing ? pricing.discount : legacyDiscount;
+  const priceText = pricing ? pricing.price : price > 0 ? `₹${price}` : null;
+  const oldPriceText = pricing ? pricing.oldPrice : mrp > price && price > 0 ? `₹${mrp}` : null;
+  const emptyPriceLabel = pricing?.emptyLabel ?? 'Get Quote';
+  const rpPrice = pricing?.rpPrice;
+  const showRating = Number.isFinite(rating) && rating > 0;
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.88}
+    <ServiceCardPressable
       onPress={() => onPress(item)}
       style={[
         styles.card,
         {
           width: cardWidth,
           minHeight: calculations.cardMinHeight,
-          borderRadius: calculations.borderRadius,
-          backgroundColor: servicesTheme.isDark ? servicesTheme.appTheme.card : '#FFFFFF',
-          borderColor: servicesTheme.isDark ? servicesTheme.appTheme.border : '#EEF0F4',
+          borderRadius: SERVICE_RADIUS.card,
+          backgroundColor: servicesTheme.colors.surface,
+          borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent',
+          shadowColor: '#000000',
         },
       ]}
     >
@@ -67,7 +93,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress }: Props) {
           {
             height: calculations.imageWrapHeight,
             borderRadius: calculations.borderRadius,
-            backgroundColor: servicesTheme.isDark ? '#303038' : '#F9FAFB',
+            backgroundColor: theme.iconBg,
           },
         ]}
       >
@@ -106,7 +132,7 @@ function ServiceGridCard({ item, image, cardWidth, onPress }: Props) {
             styles.title,
             {
               fontSize: calculations.fontSizeLabel,
-              color: servicesTheme.appTheme.text,
+              color: servicesTheme.colors.text,
             },
           ]}
           numberOfLines={2}
@@ -115,21 +141,21 @@ function ServiceGridCard({ item, image, cardWidth, onPress }: Props) {
           {item.title || item.name}
         </Text>
 
-        <View style={styles.ratingRow}>
+        {showRating ? <View style={styles.ratingRow}>
           <MaterialIcons name="star" size={11} color="#FFC514" />
           <Text
             style={[
               styles.ratingText,
               {
                 fontSize: calculations.fontSizeReview,
-                color: servicesTheme.appTheme.secondaryText,
+                color: servicesTheme.colors.muted,
               },
             ]}
             numberOfLines={1}
           >
-            {`${Number.isFinite(rating) ? rating.toFixed(1) : '0.0'}(${reviews})`}
+            {rating.toFixed(1)}{reviews > 0 ? ` (${reviews})` : ''}
           </Text>
-        </View>
+        </View> : null}
 
         <View style={styles.priceRow}>
           <Text
@@ -137,54 +163,46 @@ function ServiceGridCard({ item, image, cardWidth, onPress }: Props) {
               styles.price,
               {
                 fontSize: calculations.fontSizePrice,
-                color: price > 0 ? RP_PRICE_COLOR : servicesTheme.appTheme.text,
+                color: servicesTheme.colors.text,
               },
             ]}
             numberOfLines={1}
           >
-            {price > 0 ? (
-              <>
-                <Text style={[styles.rpPrefix, { fontSize: calculations.fontSizeOriginal }]}>
-                  RP{' '}
-                </Text>
-                {`\u20B9${price}`}
-              </>
-            ) : (
-              'Get Quote'
-            )}
+            {priceText ?? emptyPriceLabel}
           </Text>
-          {mrp > price ? (
+          {oldPriceText ? (
             <Text
               style={[
                 styles.oldPrice,
                 {
                   fontSize: calculations.fontSizePrice,
-                  color: servicesTheme.appTheme.secondaryText,
+                  color: servicesTheme.colors.muted,
                 },
               ]}
               numberOfLines={1}
             >
-              {`\u20B9${mrp}`}
+              {oldPriceText}
             </Text>
           ) : null}
         </View>
+        {rpPrice ? <RpPriceTag rp={{ amount: rpPrice, coins: listing?.kind === 'price' && !priceOverride ? listing.rpCoins : undefined }} /> : null}
       </View>
-    </TouchableOpacity>
+    </ServiceCardPressable>
   );
 }
 
 export default memo(ServiceGridCard);
 
 const styles = StyleSheet.create({
+  // Ecommerce-style flat white card with a soft purple-tinted shadow.
   card: {
-    padding: 7,
+    padding: 8,
     borderWidth: 1,
     justifyContent: 'space-between',
-    elevation: 5,
-    shadowColor: '#111827',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.12,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
     shadowRadius: 8,
+    elevation: 2,
   },
   imageWrap: {
     width: '100%',
@@ -192,8 +210,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#F1F2F5',
   },
   image: {
     alignSelf: 'center',
@@ -223,12 +239,13 @@ const styles = StyleSheet.create({
   },
   details: {
     flex: 1,
-    marginTop: 9,
+    marginTop: 5,
   },
   title: {
     flexShrink: 1,
-    minHeight: 34,
-    fontWeight: '800',
+    minHeight: 32,
+    fontFamily: 'Manrope',
+    fontWeight: '600',
     lineHeight: 17,
   },
   ratingRow: {
@@ -251,9 +268,7 @@ const styles = StyleSheet.create({
     rowGap: 3,
   },
   price: {
-    fontWeight: '800',
-  },
-  rpPrefix: {
+    fontFamily: 'Manrope',
     fontWeight: '800',
   },
   oldPrice: {

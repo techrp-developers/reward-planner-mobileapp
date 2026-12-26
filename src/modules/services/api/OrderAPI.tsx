@@ -333,7 +333,7 @@ export const getMyServiceOrders = async (
       await clearAuthToken();
     }
 
-    console.error("❌ Get My Orders Error:", error?.response || error);
+    console.error("❌ Get My Orders Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -365,7 +365,6 @@ export const getServiceOrderDetails = async (
     console.error("❌ Get Order Details Error:", {
       status: error?.response?.status,
       message: error?.response?.data?.message,
-      data: error?.response?.data,
     });
 
     throw error?.response?.data || error;
@@ -398,7 +397,7 @@ export const createServiceOrderPayment = async (parent_order_id: string) => {
       await clearAuthToken();
     }
 
-    console.error("❌ Payment Order Error:", error?.response || error);
+    console.error("❌ Payment Order Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -426,8 +425,6 @@ export const verifyServicePayment = async (payload: {
       payload,
       { headers }
     );
-
-    __DEV__ && console.log("✅ Payment verified:", res.data);
     return res.data;
 
   } catch (error: any) {
@@ -438,7 +435,6 @@ export const verifyServicePayment = async (payload: {
     console.error("❌ Verify Service Payment Error:", {
       status: error?.response?.status,
       message: error?.response?.data?.message,
-      data: error?.response?.data,
     });
     throw error?.response?.data || error;
   }
@@ -458,8 +454,6 @@ export const checkServicePaymentStatus = async (parent_order_id: string) => {
       `${BASE_API_URL}/service-orders/payment-status/${parent_order_id}`,
       { headers }
     );
-
-    __DEV__ && console.log("📊 Payment status:", res.data);
     return res.data;
 
   } catch (error: any) {
@@ -499,7 +493,7 @@ export const getServiceCancellationReasons = async (): Promise<{
       await clearAuthToken();
     }
 
-    console.error("Get Service Cancellation Reasons Error:", error?.response || error);
+    console.error("Get Service Cancellation Reasons Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -531,7 +525,7 @@ export const requestServiceOrderCancellation = async (payload: {
       await clearAuthToken();
     }
 
-    console.error("Request Service Cancellation Error:", error?.response || error);
+    console.error("Request Service Cancellation Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -560,7 +554,7 @@ export const getServiceCancellationDetails = async (
       await clearAuthToken();
     }
 
-    console.error("Get Service Cancellation Details Error:", error?.response || error);
+    console.error("Get Service Cancellation Details Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -610,7 +604,7 @@ export const getServiceInvoiceDetails = async (
       await clearAuthToken();
     }
 
-    console.error("Get Service Invoice Details Error:", error?.response || error);
+    console.error("Get Service Invoice Details Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     const status = Number(error?.response?.status || 0);
     const message =
       status === 400
@@ -653,7 +647,7 @@ export const submitServiceFeedback = async (
       await clearAuthToken();
     }
 
-    console.error("Submit Service Feedback Error:", error?.response || error);
+    console.error("Submit Service Feedback Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };

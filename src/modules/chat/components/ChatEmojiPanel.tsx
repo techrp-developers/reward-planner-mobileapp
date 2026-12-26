@@ -1,7 +1,8 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useAppTheme } from '../../../theme/ThemeContext';
+import { useChatColors } from '../theme/useChatColors';
 
 type Props = {
   onSelect: (emoji: string) => void;
@@ -44,7 +45,8 @@ const categories = [
 const COLUMNS = 8;
 
 export default function ChatEmojiPanel({ onSelect, onBackspace }: Props) {
-  const { theme } = useAppTheme();
+  const { t: translateUi } = useTranslation('common');
+  const theme = useChatColors();
   const [active, setActive] = useState(categories[0].key);
   const emojis = categories.find(category => category.key === active)!.emojis;
 
@@ -74,18 +76,18 @@ export default function ChatEmojiPanel({ onSelect, onBackspace }: Props) {
             accessibilityRole="tab"
             accessibilityState={{ selected: active === category.key }}
             onPress={() => setActive(category.key)}
-            style={[styles.tab, active === category.key && { backgroundColor: `${theme.primary}1A` }]}
+            style={[styles.tab, active === category.key && { backgroundColor: theme.avatar }]}
           >
             <MaterialCommunityIcons
               name={category.icon}
               size={21}
-              color={active === category.key ? theme.primary : theme.secondaryText}
+              color={active === category.key ? theme.avatarText : theme.secondaryText}
             />
           </TouchableOpacity>
         ))}
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="Delete"
+          accessibilityLabel={translateUi('common:delete')}
           onPress={onBackspace}
           style={styles.tab}
         >

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useState, useCallback } from "react";
 import {
   View,
@@ -5,12 +6,10 @@ import {
   StyleSheet,
   ScrollView,
   StatusBar,
-  Platform,
   Image,
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import LinearGradient from "react-native-linear-gradient";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { fetchOrderReceipt } from "../../ecommerce/api/OrderApi";
@@ -22,9 +21,11 @@ import type { AppliedOffer } from './appliedOffer';
 interface OrderReceiptProps {
   orderId: number;
   receiptData?: any;
+  embedded?: boolean;
 }
 
-export default function OrderReceipt({ orderId, receiptData }: OrderReceiptProps) {
+export default function OrderReceipt({ orderId, receiptData, embedded = false }: OrderReceiptProps) {
+  const { t: translateUi } = useTranslation('common');
   const [receipt, setReceipt] = useState<any>(receiptData ?? null);
   const [loading, setLoading] = useState(!receiptData);
   const { isDark, theme } = useAppTheme();
@@ -54,9 +55,9 @@ export default function OrderReceipt({ orderId, receiptData }: OrderReceiptProps
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+      <SafeAreaView edges={embedded ? [] : ["top", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
         <View style={styles.loaderWrap}>
-          <ActivityIndicator size="large" color={theme.primary} />
+          <ActivityIndicator size="large" color={theme.text} />
         </View>
       </SafeAreaView>
     );
@@ -64,7 +65,7 @@ export default function OrderReceipt({ orderId, receiptData }: OrderReceiptProps
 
   if (!receipt) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+      <SafeAreaView edges={embedded ? [] : ["top", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
         <View style={styles.loaderWrap}>
           <Text style={[styles.errorText, { color: theme.secondaryText }]}>Receipt not found</Text>
         </View>
@@ -91,20 +92,15 @@ export default function OrderReceipt({ orderId, receiptData }: OrderReceiptProps
     receipt?.deliveryDate ||
     "";
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
+    <SafeAreaView edges={embedded ? [] : ["top", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} translucent backgroundColor="transparent" />
 
-      <LinearGradient
-        colors={isDark ? ["rgba(17,24,39,0.95)", "rgba(17,24,39,0.95)"] : ["rgba(62,182,85,0.7)", "rgba(255,255,255,0.7)"]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={styles.container}
-      >
+      <View style={styles.container}>
         <View style={[styles.sheet, { backgroundColor: theme.background }]}>
-          <View style={[styles.dragHandle, { backgroundColor: theme.border }]} />
+
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-            <Text style={styles.deliveryDate}>Arriving {deliveryDate}</Text>
+            <Text style={[styles.deliveryDate, { color: theme.text }]}>{deliveryDate ? `Arriving ${deliveryDate}` : "Delivery date will be updated soon"}</Text>
 
             {/* Products */}
             {items?.map((item: any, idx: number) => (
@@ -123,7 +119,7 @@ export default function OrderReceipt({ orderId, receiptData }: OrderReceiptProps
             {/* Address */}
             <View style={styles.addressSection}>
               <MaterialIcons name="location-on" size={22} color={theme.secondaryText} style={styles.locIcon} />
-              <View>
+              <View style={styles.addressContent}>
                 <Text style={[styles.addressName, { color: theme.text }]}>Delivering to {username}</Text>
                 <Text style={[styles.addressText, { color: theme.secondaryText }]}>
                   {[
@@ -141,30 +137,27 @@ export default function OrderReceipt({ orderId, receiptData }: OrderReceiptProps
 
             {/* Bill */}
             <View style={[styles.billBox, { borderColor: theme.border }]}>
-              <View style={[styles.rewardBanner, { backgroundColor: isDark ? "#2D2148" : "#EEF2FF" }]}>
-                <MaterialCommunityIcons name="star-four-points" size={18} color={theme.primary} />
-                <Text style={[styles.rewardBannerText, { color: theme.primary }]}>You earned {rewardsEarned} RP Points</Text>
-                <MaterialCommunityIcons name="star-four-points" size={18} color={theme.primary} />
+              <View style={[styles.rewardBanner, { backgroundColor: theme.card }]}>
+                <MaterialCommunityIcons name="star-four-points" size={18} color={theme.text} />
+                <Text style={[styles.rewardBannerText, { color: theme.text }]}>You earned {rewardsEarned} RP Points</Text>
+                <MaterialCommunityIcons name="star-four-points" size={18} color={theme.text} />
               </View>
 
               <View style={styles.billContent}>
-                <Text style={[styles.billTitle, { color: theme.text }]}>Bill Details</Text>
+                <Text style={[styles.billTitle, { color: theme.text }]}>{translateUi('common:billDetails')}</Text>
 
-                <Row label="Item Total" value={`₹${Number(bill.item_total || 0)}`} />
-                <Row label="Delivery Fee" value={`₹${Number(bill.delivery_fee || 0)}`} />
-                {Number(bill.bag_discount || 0) > 0 && (
-                  <Row label="Bag Discount" value={`-₹${Number(bill.bag_discount)}`} color="#22C55E" />
-                )}
-                {Number(bill.offer_savings) > 0 && <Row label="Offer savings (included)" value={`₹${Number(bill.offer_savings)}`} color="#22C55E" />}
-                <Row label="Reward Discount" value={`-₹${Number(bill.reward_discount || 0)}`} color="#22C55E" />
+                <Row label={translateUi('common:itemTotal')} value={`₹${Number(bill.item_total || 0)}`} />
+                <Row label={translateUi('common:deliveryFee')} value={`₹${Number(bill.delivery_fee || 0)}`} />
+                {Number(bill.offer_savings) > 0 && <Row label={translateUi('common:includedSavings')} value={`₹${Number(bill.offer_savings)}`} color={theme.text} />}
+                <Row label={translateUi('common:rewardDiscount')} value={`-₹${Number(bill.reward_discount || 0)}`} color={theme.text} />
                 {rewardsUsed > 0 && (
-                  <Row label="Rewards Used" value={`${rewardsUsed} coins`} color="#7A63FF" />
+                  <Row label="Rewards Used" value={`${rewardsUsed} coins`} color={theme.text} />
                 )}
 
                 <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
                 <View style={styles.totalRow}>
-                  <Text style={[styles.totalLabel, { color: theme.text }]}>Order Total</Text>
+                  <Text style={[styles.totalLabel, { color: theme.text }]}>{translateUi('common:orderTotal')}</Text>
                   <Text style={[styles.totalValue, { color: theme.text }]}>₹{Number(bill.order_total || 0)}</Text>
                 </View>
               </View>
@@ -176,7 +169,7 @@ export default function OrderReceipt({ orderId, receiptData }: OrderReceiptProps
             </Text>
           </ScrollView>
         </View>
-      </LinearGradient>
+      </View>
     </SafeAreaView>
   );
 }
@@ -204,10 +197,12 @@ const ProductRow = ({
 
   return (
     <View style={[styles.productCard, { borderColor: theme.border }]}>
-      <Image
+      {image ? <Image
         source={{ uri: getProductImageUrl(image) }}
         style={styles.productImage}
-      />
+      /> : <View style={[styles.productImage, styles.imagePlaceholder, { backgroundColor: theme.card }]}>
+        <MaterialCommunityIcons name="shopping-outline" size={28} color={theme.secondaryText} />
+      </View>}
 
       <View style={styles.productInfo}>
         <Text style={[styles.productName, { color: theme.text }]} numberOfLines={2}>
@@ -226,7 +221,7 @@ const ProductRow = ({
 
         <OfferDetails item={{ offer }} />
         {rewardDiscount && Number(rewardDiscount) > 0 ? (
-          <Text style={styles.rewardSave}>
+          <Text style={[styles.rewardSave, { color: theme.secondaryText }]}>
             Saved ₹{Number(rewardDiscount)} using rewards
           </Text>
         ) : null}
@@ -266,11 +261,10 @@ const styles = StyleSheet.create({
   },
   sheet: {
     flex: 1,
-    marginTop: Platform.OS === "ios" ? 70 : 60,
+    paddingTop: 8,
     backgroundColor: "#FFF",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
+
+    paddingHorizontal: 16,
   },
   dragHandle: {
     width: 40,
@@ -296,6 +290,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     marginBottom: 12,
   },
+  imagePlaceholder: { alignItems: "center", justifyContent: "center" },
   productImage: {
     width: 70,
     height: 70,
@@ -303,13 +298,14 @@ const styles = StyleSheet.create({
   },
   productInfo: { flex: 1, marginLeft: 12 },
   productName: { fontSize: 13, fontWeight: "600", color: "#111", marginBottom: 6 },
-  priceRow: { flexDirection: "row", alignItems: "center" },
+  priceRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 },
   newPrice: { fontSize: 13, fontWeight: "700", color: "#111", marginRight: 6 },
   qty: {
     marginLeft: 6,
     fontSize: 12,
     color: "#6B7280",
   },
+  addressContent: { flex: 1 },
   addressSection: {
     flexDirection: "row",
     marginVertical: 18,
@@ -336,11 +332,13 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontSize: 13,
     marginHorizontal: 10,
+    flexShrink: 1,
+    textAlign: "center",
   },
   billContent: { padding: 15 },
   billTitle: { fontSize: 15, fontWeight: "700", marginBottom: 15 },
   row: { flexDirection: "row", justifyContent: "space-between", marginBottom: 10 },
-  rowLabel: { fontSize: 13, color: "#6B7280" },
+  rowLabel: { fontSize: 13, color: "#6B7280", flex: 1, paddingRight: 12 },
   rowValue: { fontSize: 13, fontWeight: "600" },
   divider: { height: 1, backgroundColor: "#F1F1F1", marginVertical: 10 },
   totalRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 5 },

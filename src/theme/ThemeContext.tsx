@@ -17,13 +17,15 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | null>(null);
 
 export const AppThemeProvider = ({ children }: { children: React.ReactNode }) => {
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark]     = useState(false);
+  const [hydrated, setHydrated] = useState(false);
 
-  // Load persisted preference once on mount without blocking first paint.
+  // Load persisted preference once on mount — prevents theme flash
   useEffect(() => {
     AsyncStorage.getItem(THEME_KEY)
       .then(val => { if (val === 'dark') setIsDark(true); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setHydrated(true));
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -46,8 +48,9 @@ export const AppThemeProvider = ({ children }: { children: React.ReactNode }) =>
     [isDark, toggleTheme],
   );
 
-  // Render immediately with default light theme while persisted preference loads
-  // so root startup never blanks the tree waiting on AsyncStorage.
+  // Wait for AsyncStorage before rendering children — avoids a light→dark flash
+  if (!hydrated) return null;
+
   return (
     <ThemeContext.Provider value={contextValue}>
       {children}

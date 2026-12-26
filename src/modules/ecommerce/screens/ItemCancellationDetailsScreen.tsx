@@ -1,14 +1,15 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
-import OrderHeading from "../constants/heading/OrderHeading";
+import AddressHeader from "../components/ItemCardAddress/AddressHeader";
 import CancellationAndRefundCard from "../../common/order/CancellationTimeline";
 import { fetchItemCancellationDetails, ItemCancellationDetails } from "../api/OrderApi";
 import { HomeStackParamList } from "../navigation/types";
-import { useAppTheme } from "../../../theme/ThemeContext";
+import { useOrderDetailColors } from "../../common/order/useOrderDetailColors";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 type RouteProps = RouteProp<HomeStackParamList, "ItemCancellationDetails">;
@@ -46,9 +47,10 @@ const formatDisplayDate = (value?: string) => {
 };
 
 export default function ItemCancellationDetailsScreen() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProps>();
-  const { isDark, theme } = useAppTheme();
+  const theme = useOrderDetailColors();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,10 +84,10 @@ export default function ItemCancellationDetailsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
-        <OrderHeading title="Cancellation Status" onBackPress={() => navigation.goBack()} isDark={isDark} />
+      <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
+        <AddressHeader title={translateUi('common:cancellationStatus')} onBack={() => navigation.goBack()} />
         <View style={styles.centeredState}>
-          <ActivityIndicator size="large" color={theme.primary} />
+          <ActivityIndicator size="large" color={theme.text} />
           <Text style={[styles.stateText, { color: theme.secondaryText }]}>Loading cancellation details...</Text>
         </View>
       </SafeAreaView>
@@ -94,10 +96,10 @@ export default function ItemCancellationDetailsScreen() {
 
   if (error || !data) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
-        <OrderHeading title="Cancellation Status" onBackPress={() => navigation.goBack()} isDark={isDark} />
+      <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
+        <AddressHeader title={translateUi('common:cancellationStatus')} onBack={() => navigation.goBack()} />
         <View style={styles.centeredState}>
-          <Text style={styles.errorText}>{error || "Unable to load cancellation details."}</Text>
+          <Text style={[styles.errorText, { color: theme.text }]}>{error || "Unable to load cancellation details."}</Text>
         </View>
       </SafeAreaView>
     );
@@ -115,8 +117,8 @@ export default function ItemCancellationDetailsScreen() {
   }));
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
-      <OrderHeading title="Cancellation Status" onBackPress={() => navigation.goBack()} isDark={isDark} />
+    <SafeAreaView edges={["left", "right", "bottom"]} style={[styles.safe, { backgroundColor: theme.background }]}>
+      <AddressHeader title={translateUi('common:cancellationStatus')} onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {data.item?.product_name ? (
@@ -152,17 +154,16 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   productCard: {
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
-    padding: 14,
-    marginBottom: 4,
+    padding: 16,
   },
   productTitle: {
     fontSize: 14,
     fontWeight: "700",
   },
   productMeta: {
-    fontSize: 12,
+    fontSize: 13,
     marginTop: 4,
   },
   centeredState: {
@@ -177,7 +178,6 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 14,
-    color: "#DC2626",
     textAlign: "center",
   },
 });

@@ -1,24 +1,11 @@
-import React, { useMemo, useRef, useState, useEffect, useCallback } from "react";
-import {
-  SafeAreaView,
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Modal,
-  Animated,
-  Easing,
-  Pressable,
-  Platform,
-} from "react-native";
-import LinearGradient from "react-native-linear-gradient";
+import { useTranslation } from 'react-i18next';
+import React, { useRef, useState, useCallback } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import AddressHeader from './AddressHeader';
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { HomeStackParamList } from "../../navigation/types";
-import ProductHeadColor from "../../constants/heading/Poduct_Head_Color";
 import { deleteAddress, fetchAddressByID, fetchAllAddress, updateAddress } from "../../api/AddressApi";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute } from '@react-navigation/native';
@@ -38,6 +25,8 @@ type AddressItem = {
   title: string;
   isDefault?: boolean;
   address: string;
+  name: string;
+  phone: string;
 };
 type ApiAddress = {
   address_id: number;
@@ -55,21 +44,23 @@ type ApiAddress = {
 };
 
 export default function AddressSelectScreen() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
   const insets = useSafeAreaInsets();
   const alert = useAlert();
-  const { isDark, theme } = useAppTheme();
+  const { isDark } = useAppTheme();
   const queryClient = useQueryClient();
   const manageOnly = route.params?.manageOnly === true;
-  // Anchor the CTA above the bottom tab bar, and don't let the search keyboard
-  // lift it into the middle of the address list.
+  // Checkout keeps its selection action above the system safe area.
   const stickyCTA = useStickyBottomCTA({
     keyboardAware: false,
+    tabBarAware: false,
     extraSpacing: 0,
   });
-  const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string>("1");
+  const busyRef = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [selectedId, setSelectedId] = useState<string>("");
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
@@ -88,9 +79,11 @@ export default function AddressSelectScreen() {
 
       const mapped: AddressItem[] = list.map((a: ApiAddress) => ({
         id: String(a.address_id),
-        title: a.address_type.toUpperCase(),
-        isDefault: a.is_default === 1,
-        address: `${a.address1}${a.address2 ? ", " + a.address2 : ""}, ${a.city} - ${a.zipcode}`,
+        title: String(a.address_type || "other").toLowerCase(),
+        name: a.contact_name || "",
+        phone: a.contact_phone || "",
+        isDefault: Number(a.is_default) === 1,
+        address: [a.address1, a.address2, a.landmark, a.city, a.state, a.zipcode].filter(Boolean).join(", "),
       }));
 
       setAddresses(mapped);
@@ -102,12 +95,12 @@ export default function AddressSelectScreen() {
         ""
       );
     } catch {
-      alert.error("Error", "Failed to load addresses");
+      alert.error(translateUi('failed'), translateUi('addressUi.loadFailed'));
     } finally {
       setLoading(false);
       setIsInitialLoad(false);
     }
-  }, [alert]);
+  }, [alert, translateUi]);
 
   // `useFocusEffect` already fires once when the screen is first focused
   // (i.e. as soon as it's opened) and again every time it regains focus —
@@ -122,30 +115,32 @@ export default function AddressSelectScreen() {
   );
 
 
-  const onDeleteAddress = async () => {
-    if (!sheetItem) return;
-
-    const deletedId = sheetItem.id;
+  const deleteSelectedAddress = async (deletedId: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     const previousAddresses = addresses;
     const previousSelectedId = selectedId;
-
-    // Close immediately and update the list optimistically so the UI doesn't
-    // sit there waiting on two sequential network calls (delete + full reload).
-    closeSheet();
     setAddresses(prev => prev.filter(a => a.id !== deletedId));
-    setSelectedId(prev => (prev === deletedId ? "" : prev));
-
+    setSelectedId(prev => prev === deletedId ? '' : prev);
     try {
       await deleteAddress(Number(deletedId));
       rawAddressesRef.current.delete(deletedId);
-      queryClient.invalidateQueries({ queryKey: addressesQueryKey }).catch(() => {});
-      alert.success("Deleted", "Address deleted successfully");
+      await queryClient.invalidateQueries({ queryKey: addressesQueryKey });
+      await loadAddresses();
     } catch {
       setAddresses(previousAddresses);
       setSelectedId(previousSelectedId);
-      alert.error("Error", "Could not delete address");
+      alert.error(translateUi('failed'), translateUi('addressUi.deleteFailed'));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   };
+  const confirmDelete = (id: string) => Alert.alert(translateUi('addressUi.delete'), translateUi('addressUi.confirmDelete'), [
+    { text: translateUi('cancel'), style: 'cancel' },
+    { text: translateUi('addressUi.delete'), style: 'destructive', onPress: () => { deleteSelectedAddress(id); } },
+  ]);
 
   const applyDefaultToQueryCache = (targetId: string) => {
     queryClient.setQueryData(addressesQueryKey, (old: any) => {
@@ -191,23 +186,9 @@ export default function AddressSelectScreen() {
     }
   };
 
-  const onSetDefaultAddress = async () => {
-    if (!sheetItem || sheetItem.isDefault) return;
+  const canSubmit = addresses.some(item => item.id === selectedId);
 
-    const targetId = sheetItem.id;
-    closeSheet();
-
-    const success = await setAddressAsDefault(targetId);
-    if (success) {
-      alert.success("Default address updated", "This address is now your default");
-    } else {
-      alert.error("Error", "Could not set this address as default");
-    }
-  };
-
-  const canSubmit = !!selectedId;
-
-  const handleSubmit = async () => {
+  const submitSelected = async () => {
     if (!selectedId) return;
 
     const selected = addresses.find(a => a.id === selectedId);
@@ -220,7 +201,7 @@ export default function AddressSelectScreen() {
     if (selected && !selected.isDefault) {
       const success = await setAddressAsDefault(selectedId);
       if (!success) {
-        alert.error("Error", "Could not save your selected address. Please try again.");
+        alert.error(translateUi('failed'), translateUi('addressUi.selectionFailed'));
         return;
       }
     }
@@ -241,62 +222,7 @@ export default function AddressSelectScreen() {
   };
 
 
-  const filtered = useMemo(() => {
-    if (!query.trim()) return addresses;
-    const q = query.trim().toLowerCase();
-    return addresses.filter(
-      (x) =>
-        x.title.toLowerCase().includes(q) ||
-        x.address.toLowerCase().includes(q)
-    );
-  }, [addresses, query]);
-
-  // -------------------- Bottom Sheet (Select Option) --------------------
-  const [sheetVisible, setSheetVisible] = useState(false);
-  const [sheetForId, setSheetForId] = useState<string | null>(null);
-
-  const translateY = useRef(new Animated.Value(260)).current;
-
-  const openSheet = (id: string) => {
-    setSheetForId(id);
-    setSheetVisible(true);
-  };
-
-  const closeSheet = () => {
-    Animated.timing(translateY, {
-      toValue: 260,
-      duration: 160,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start(() => {
-      setSheetVisible(false);
-      setSheetForId(null);
-    });
-  };
-
-  useEffect(() => {
-    if (sheetVisible) {
-      translateY.setValue(260);
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 190,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }).start();
-    }
-  }, [sheetVisible, translateY]);
-
-  const sheetItem = useMemo(
-    () => addresses.find((a) => a.id === sheetForId) || null,
-    [addresses, sheetForId]
-  );
-
-
-  const onEditAddress = async () => {
-    if (!sheetItem) return;
-
-    const sheetItemId = sheetItem.id;
-    closeSheet();
+  const onEditAddress = async (sheetItemId: string) => {
 
     try {
       // Use the already-fetched address data instead of hitting the network again,
@@ -314,7 +240,7 @@ export default function AddressSelectScreen() {
 
       navigation.navigate("AddressDetails", {
         mode: "edit",
-        addressId: Number(sheetItem.id),
+        addressId: Number(sheetItemId),
         manageOnly,
         initialData: {
           saveAs,
@@ -331,7 +257,7 @@ export default function AddressSelectScreen() {
         },
       });
     } catch {
-      alert.error("Error", "Could not load address details for editing");
+      alert.error(translateUi('failed'), translateUi('addressUi.editFailed'));
     }
   };
 
@@ -340,524 +266,73 @@ export default function AddressSelectScreen() {
   const handleAddNewAddress = () => {
     navigation.navigate("AddressDetails", { manageOnly });
   };
+  const handleSubmit = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try { await submitSelected(); }
+    catch { alert.error(translateUi('failed'), translateUi('addressUi.saveFailed')); }
+    finally { busyRef.current = false; setBusy(false); }
+  };
+  const colors = { background: isDark ? '#141414' : '#F5F5F5', card: isDark ? '#242424' : '#FFFFFF', text: isDark ? '#FFFFFF' : '#292929', muted: isDark ? '#B0B0B0' : '#858585' };
+  const groups = [
+    { key: 'defaultAddress', items: addresses.filter(item => item.isDefault) },
+    { key: 'otherAddresses', items: addresses.filter(item => !item.isDefault) },
+  ];
   return (
-    <SafeAreaView style={[styles.safe, isDark && darkStyles.safe]}>
-      <ProductHeadColor
-        title="Select Address"
-        onBackPress={() => navigation.goBack()}
-        showSearch={false}
-        isDark={isDark}
-      />
-
-
-      <View style={[styles.screen, isDark && darkStyles.safe]}>
-        {/* Search */}
-        <View style={[styles.searchWrap, isDark && darkStyles.surface]}>
-          <MaterialCommunityIcons name="magnify" size={18} color={isDark ? "#A1A1AA" : "#777"} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search for area, street name..."
-            placeholderTextColor={isDark ? "#71717A" : "#9A9AA5"}
-            selectionColor={theme.primary}
-            style={[styles.searchInput, isDark && darkStyles.primaryText]}
-          />
-        </View>
-
-        {/* Top options card */}
-        <View style={[styles.topCard, isDark && darkStyles.surface]}>
-          {/* Add New Address */}
-          <TouchableOpacity
-            style={styles.topRow}
-            activeOpacity={0.85}
-            onPress={handleAddNewAddress}
-          >
-            <View style={styles.rowLeft}>
-              <View style={[styles.iconCircleSoft, isDark && darkStyles.iconCircle]}>
-                <MaterialCommunityIcons
-                  name="plus"
-                  size={18}
-                  color={theme.primary}
-                />
+    <View style={[styles.safe, { backgroundColor: colors.background }]}>
+      <AddressHeader title={translateUi(manageOnly ? 'addressUi.myAddresses' : 'selectAddress')} onBack={() => navigation.goBack()} />
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: !manageOnly && canSubmit ? stickyCTA.scrollContentPaddingBottom : insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
+        <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={handleAddNewAddress} style={[styles.addButton, { backgroundColor: colors.text }]}>
+          <MaterialCommunityIcons name="plus" size={22} color={colors.background} />
+          <Text style={[styles.buttonText, { color: colors.background }]}>{translateUi('addNewAddress')}</Text>
+        </TouchableOpacity>
+        {isInitialLoad && loading ? <ActivityIndicator color={colors.text} style={styles.loading} /> : !addresses.length ? <Text style={[styles.emptyText, { color: colors.muted }]}>{translateUi('addressUi.empty')}</Text> : null}
+        {groups.map(group => group.items.length ? <View key={group.key}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{translateUi('addressUi.' + group.key)}</Text>
+          {group.items.map(item => <View key={item.id} style={[styles.addressCard, { backgroundColor: colors.card }]}>
+            <TouchableOpacity accessibilityRole={manageOnly ? undefined : 'radio'} accessibilityState={manageOnly ? undefined : { checked: selectedId === item.id }} disabled={manageOnly || busy} onPress={() => setSelectedId(item.id)}>
+              <View style={styles.titleRow}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{translateUi('addressUi.' + (['home', 'work', 'other'].includes(item.title) ? item.title : 'other'))}{item.name ? ': ' + item.name : ''}</Text>
+                {!manageOnly && <MaterialCommunityIcons name={selectedId === item.id ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={colors.text} />}
               </View>
-              <Text style={[styles.rowTitlePurple, isDark && darkStyles.accentText]}>Add New Address</Text>
-            </View>
-
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={22}
-              color="#B2B2BD"
-            />
-          </TouchableOpacity>
-        </View>
-
-        <Text style={[styles.sectionTitle, isDark && darkStyles.secondaryText]}>Saved Addresses</Text>
-        {isInitialLoad && loading && (
-          <Text style={[styles.loadingText, isDark && darkStyles.secondaryText]}>
-            Loading addresses...
-          </Text>
-        )}
-
-        {/* List */}
-        <ScrollView
-          contentContainerStyle={{
-            paddingBottom: manageOnly || !canSubmit
-              ? 16 + Math.max(insets.bottom, stickyCTA.tabBarHeight)
-              : stickyCTA.scrollContentPaddingBottom,
-          }}
-          showsVerticalScrollIndicator={false}
-        >
-          {filtered.map((item) => {
-            const selected = item.id === selectedId;
-
-            return (
-              <TouchableOpacity
-                key={item.id}
-                activeOpacity={0.9}
-                onPress={() => setSelectedId(item.id)}
-                style={[styles.addrCard, isDark && darkStyles.surface]}
-              >
-                <View style={styles.addrTop}>
-                  <View style={styles.addrLeft}>
-                    <View style={[styles.pinCircle, isDark && darkStyles.iconCircle]}>
-                      <MaterialCommunityIcons
-                        name="map-marker-outline"
-                        size={18}
-                        color={isDark ? "#D4D4D8" : "#7B7B86"}
-                      />
-                    </View>
-
-                    <View style={styles.flexOne}>
-                      <View style={styles.titleRow}>
-                        <Text style={[styles.addrTitle, isDark && darkStyles.primaryText]}>{item.title}</Text>
-                        {item.isDefault ? (
-                          <View style={[styles.defaultPill, isDark && darkStyles.defaultPill]}>
-                            <Text style={[styles.defaultPillText, isDark && darkStyles.secondaryText]}>Default</Text>
-                          </View>
-                        ) : null}
-                      </View>
-
-                      <Text style={[styles.addrText, isDark && darkStyles.secondaryText]}>{item.address}</Text>
-
-                      {/* ✅ only 3 dots like screenshot */}
-                      <TouchableOpacity
-                        style={[styles.moreBtn, isDark && darkStyles.iconButton]}
-                        onPress={() => openSheet(item.id)}
-                        activeOpacity={0.9}
-                      >
-                        <MaterialCommunityIcons
-                          name="dots-horizontal"
-                          size={18}
-                          color={isDark ? "#D4D4D8" : "#6B6B76"}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
-                  {/* Radio */}
-                  <View style={[styles.radioOuter, isDark && darkStyles.radioOuter]}>
-                    {selected ? <View style={[styles.radioInner, isDark && darkStyles.radioInner]} /> : null}
-                  </View>
-                </View>
+              <Text style={[styles.addressText, { color: colors.muted }]}>{item.address}</Text>
+              {!!item.phone && <Text style={[styles.phoneText, { color: colors.muted }]}>{translateUi('addressUi.phoneNumber')}: {item.phone}</Text>}
+            </TouchableOpacity>
+            <View style={styles.actions}>
+              <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => onEditAddress(item.id)} style={styles.action}>
+                <MaterialCommunityIcons name="pencil-outline" size={21} color={colors.text} /><Text style={[styles.buttonText, { color: colors.text }]}>{translateUi('edit')}</Text>
               </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-      </View>
-
-      {/* Bottom CTA - hidden when managing addresses (no checkout context) or when there's no address yet */}
-      {!manageOnly && canSubmit && (
-        <StickyBottomCTA bottomOffset={stickyCTA.bottomOffset} onLayout={stickyCTA.onCtaLayout}>
-          <View style={[styles.bottomBar, isDark && darkStyles.bottomBar]}>
-            <TouchableOpacity
-              onPress={handleSubmit}
-              activeOpacity={0.9}
-              style={styles.ctaWrapper}
-            >
-              <LinearGradient
-                colors={["#8665FF", "#5B47A3"]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.cta}
-              >
-                <Text style={styles.ctaText}>Select address</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-        </StickyBottomCTA>
-      )}
-
-      {/* -------------------- Bottom Sheet Modal -------------------- */}
-      <Modal
-        visible={sheetVisible}
-        transparent
-        animationType="none"
-        onRequestClose={closeSheet}
-      >
-        <Pressable style={styles.sheetOverlay} onPress={closeSheet} />
-
-        <Animated.View
-          style={[
-            styles.sheet,
-            isDark && darkStyles.sheet,
-            {
-              transform: [{ translateY }],
-            },
-          ]}
-        >
-          <View style={[styles.sheetHandle, isDark && darkStyles.sheetHandle]} />
-
-          <View style={styles.sheetHeader}>
-            <Text style={[styles.sheetTitle, isDark && darkStyles.primaryText]}>Select Option</Text>
-            <TouchableOpacity onPress={closeSheet} style={styles.sheetCloseBtn}>
-              <MaterialCommunityIcons name="close" size={20} color={isDark ? "#FFFFFF" : "#1C1C22"} />
-            </TouchableOpacity>
-          </View>
-
-          {!sheetItem?.isDefault && (
-            <TouchableOpacity
-              style={[styles.sheetRow, isDark && darkStyles.sheetRow]}
-              activeOpacity={0.9}
-              onPress={onSetDefaultAddress}
-            >
-              <Text style={[styles.sheetRowText, isDark && darkStyles.primaryText]}>Set as Default</Text>
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={22}
-                color="#B2B2BD"
-              />
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            style={[styles.sheetRow, isDark && darkStyles.sheetRow]}
-            activeOpacity={0.9}
-            onPress={onEditAddress}
-          >
-            <Text style={[styles.sheetRowText, isDark && darkStyles.primaryText]}>Edit Address</Text>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={22}
-              color="#B2B2BD"
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.sheetRow, isDark && darkStyles.sheetRow]}
-            activeOpacity={0.9}
-            onPress={onDeleteAddress}
-          >
-            <Text style={[styles.sheetRowText, isDark && darkStyles.primaryText]}>Delete Address</Text>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={22}
-              color="#B2B2BD"
-            />
-          </TouchableOpacity>
-
-          <View style={styles.sheetBottomSpacer} />
-        </Animated.View>
-      </Modal>
-    </SafeAreaView>
+              <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => confirmDelete(item.id)} style={styles.action}>
+                <MaterialCommunityIcons name="trash-can-outline" size={21} color={colors.text} /><Text style={[styles.buttonText, { color: colors.text }]}>{translateUi('addressUi.delete')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>)}
+        </View> : null)}
+      </ScrollView>
+      {!manageOnly && canSubmit && <StickyBottomCTA bottomOffset={stickyCTA.bottomOffset} onLayout={stickyCTA.onCtaLayout} style={[styles.footer, { backgroundColor: colors.background }]}>
+        <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={handleSubmit} style={[styles.addButton, styles.selectButton, { backgroundColor: colors.text }]}>
+          {busy ? <ActivityIndicator color={colors.background} /> : <Text style={[styles.buttonText, { color: colors.background }]}>{translateUi('selectAddress')}</Text>}
+        </TouchableOpacity>
+      </StickyBottomCTA>}
+    </View>
   );
 }
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#FFFFFF" },
-
-  // Header like screenshot
-  header: {
-    height: 52,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#E9E9EA",
-  },
-  headerIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: {
-    flex: 1,
-    marginLeft: 4,
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1C1C22",
-  },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 6 },
-  badge: {
-    position: "absolute",
-    right: 10,
-    top: 9,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#EF4444",
-  },
-
-  screen: { flex: 1, paddingHorizontal: 16, paddingTop: 10 },
-  loadingText: {
-    textAlign: "center",
-    marginTop: 20,
-    color: "#6C6C76",
-  },
-  flexOne: { flex: 1 },
-
-  searchWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 42,
-    borderWidth: 1,
-    borderColor: "#E8E8F0",
-  },
-  searchInput: {
-    flex: 1,
-    marginLeft: 8,
-    fontSize: 13,
-    color: "#1C1C22",
-  },
-
-  topCard: {
-    marginTop: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#E8E8F0",
-    overflow: "hidden",
-  },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
-  rowLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
-  iconCircleSoft: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#F3F0FF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rowTitlePurple: {
-    color: "#6D28D9",
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  sectionTitle: {
-    marginTop: 14,
-    marginBottom: 8,
-    color: "#2B2B33",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
-  addrCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#E8E8F0",
-    padding: 12,
-    marginBottom: 10,
-  },
-  addrTop: { flexDirection: "row", alignItems: "flex-start" },
-  addrLeft: { flexDirection: "row", flex: 1 },
-  pinCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#FAFAFC",
-    borderWidth: 1,
-    borderColor: "#ECECF4",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 10,
-  },
-
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  addrTitle: {
-    color: "#1B1B22",
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  defaultPill: {
-    backgroundColor: "#F3F4F6",
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  defaultPillText: {
-    fontSize: 10,
-    color: "#4B5563",
-    fontWeight: "600",
-  },
-
-  addrText: {
-    marginTop: 6,
-    color: "#6C6C76",
-    fontSize: 11.5,
-    lineHeight: 16,
-  },
-
-  // ✅ 3-dots button (single) like screenshot
-  moreBtn: {
-    marginTop: 10,
-    alignSelf: "flex-start",
-    width: 32,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#ECECF4",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
-  },
-
-  radioOuter: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    borderColor: "#1C1C22",
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 10,
-    marginTop: 4,
-  },
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#1C1C22",
-  },
-
-  bottomBar: {
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
-    backgroundColor: "#FFFFFF",
-  },
-
-  buttonText: { color: '#FFF', fontSize: 16, fontWeight: '600', },
-
-  ctaWrapper: { alignSelf: "center",
- },
-  cta: {
-    width: 338,
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ctaDisabled: { opacity: 0.5 },
-  ctaText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: "600",
-  },
-
-  // -------------------- Bottom Sheet styles --------------------
-  sheetOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.28)",
-  },
-  sheet: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    paddingHorizontal: 14,
-    paddingTop: 8,
-    paddingBottom: 10,
-  },
-  sheetHandle: {
-    alignSelf: "center",
-    width: 58,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: "#E5E7EB",
-    marginBottom: 10,
-  },
-  sheetHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-    paddingHorizontal: 2,
-  },
-  sheetTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1C1C22",
-  },
-  sheetCloseBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sheetRow: {
-    height: 46,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#ECECF4",
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-    backgroundColor: "#FFFFFF",
-  },
-  sheetRowText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#1C1C22",
-  },
-  sheetBottomSpacer: {
-    height: Platform.OS === "ios" ? 18 : 10,
-  },
-});
-
-const darkStyles = StyleSheet.create({
-  safe: { backgroundColor: "#09090B" },
-  surface: {
-    backgroundColor: "#18181B",
-    borderColor: "rgba(255,255,255,0.20)",
-  },
-  primaryText: { color: "#F4F4F5" },
-  secondaryText: { color: "#A1A1AA" },
-  accentText: { color: "#C4B5FD" },
-  iconCircle: {
-    backgroundColor: "#27233A",
-    borderColor: "rgba(255,255,255,0.16)",
-  },
-  defaultPill: { backgroundColor: "#27272A" },
-  iconButton: {
-    backgroundColor: "#27272A",
-    borderColor: "rgba(255,255,255,0.16)",
-  },
-  radioOuter: { borderColor: "#C4B5FD" },
-  radioInner: { backgroundColor: "#A78BFA" },
-  bottomBar: { backgroundColor: "#09090B" },
-  sheet: { backgroundColor: "#18181B" },
-  sheetHandle: { backgroundColor: "#52525B" },
-  sheetRow: {
-    backgroundColor: "#27272A",
-    borderColor: "rgba(255,255,255,0.16)",
-  },
+  safe: { flex: 1 },
+  content: { padding: 16 },
+  addButton: { minHeight: 50, borderRadius: 999, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
+  buttonText: { fontSize: 15, fontWeight: '700' },
+  sectionTitle: { fontSize: 16, fontWeight: '700', marginBottom: 16 },
+  addressCard: { borderRadius: 16, padding: 18, marginBottom: 20 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cardTitle: { flex: 1, fontSize: 15, fontWeight: '700' },
+  addressText: { fontSize: 14, fontWeight: '600', lineHeight: 22, marginTop: 14 },
+  phoneText: { fontSize: 13, lineHeight: 20, marginTop: 10 },
+  actions: { flexDirection: 'row', gap: 16, marginTop: 12 },
+  action: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  loading: { marginTop: 24 },
+  emptyText: { fontSize: 14, textAlign: 'center', padding: 24 },
+  footer: { paddingHorizontal: 16, paddingVertical: 10 },
+  selectButton: { marginBottom: 0 },
 });

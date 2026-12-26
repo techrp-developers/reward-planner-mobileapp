@@ -1,24 +1,33 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../common/auth/context/AuthContext';
-import { useAppTheme } from '../../../theme/ThemeContext';
 import { fetchConversations } from '../api/chatApi';
 import ChatAvatar from '../components/ChatAvatar';
 import { chatError, chatTime, conversationTitle, otherMember } from '../utils';
 import type { ChatConversation, ChatStackParamList } from '../types';
 import { chatSocket } from '../services/chatSocket';
-import BottomTabs, { TAB_BAR_HEIGHT, type TabKey } from '../../../bottombar/BottomTabs';
+import { useChatColors } from '../theme/useChatColors';
+import { useAppTheme } from '../../../theme/ThemeContext';
 
 type Navigation = NativeStackNavigationProp<ChatStackParamList>;
 
 export default function ChatInboxScreen() {
+  const { t: translateUi, i18n } = useTranslation(['common', 'chat']);
+  const language = i18n.language;
   const navigation = useNavigation<Navigation>();
   const { user, accessToken } = useAuth();
-  const { theme } = useAppTheme();
+  const colors = useChatColors();
+  const { isDark } = useAppTheme();
+  // Same layout in both modes: page background on top, a slightly tinted rounded sheet for the list.
+  const theme = useMemo(() => (isDark ? colors : { ...colors, background: '#FFFFFF' }), [isDark, colors]);
+  const sheet = useMemo(() => ({ ...colors, card: isDark ? '#1F1F1F' : '#F3F4F6', border: isDark ? colors.border : '#E5E7EB' }), [isDark, colors]);
+  const accent = isDark ? theme.primary : '#111111';
+  const [searching, setSearching] = useState(false);
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<ChatConversation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,10 +37,6 @@ export default function ChatInboxScreen() {
   // Bumped on presence changes so rows re-read chatSocket.isUserOnline().
   const [presenceVersion, setPresenceVersion] = useState(0);
   const appNavigation = navigation.getParent<any>();
-  const handleFooterPress = (tab: TabKey) => {
-    if (tab === 'Notes') appNavigation?.navigate('TodoList');
-  };
-
   const load = useCallback(async (refresh = false) => {
     refresh ? setRefreshing(true) : setLoading(true);
     try { setItems(await fetchConversations()); setError(''); }
@@ -68,92 +73,154 @@ export default function ChatInboxScreen() {
 
   const filteredItems = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return items;
     return items.filter(conversation => {
-      const title = conversationTitle(conversation, user?.user_id);
+      if (!normalized) return true;
+      const title = conversationTitle(conversation, user?.user_id, language);
       const memberNames = conversation.members.map(member => member.name).join(' ');
       return `${title} ${memberNames} ${conversation.description || ''}`.toLowerCase().includes(normalized);
     });
-  }, [items, query, user?.user_id]);
+  }, [items, query, user?.user_id, language]);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background, paddingTop: insets.top }]}>
       <View style={styles.header}>
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => (appNavigation?.canGoBack() ? appNavigation.goBack() : appNavigation?.navigate('Dashboard'))}
-          style={[styles.backButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+          accessibilityLabel={translateUi('common:dashboard')}
+          onPress={() => appNavigation?.navigate('Dashboard')}
+          style={[styles.action, { backgroundColor: sheet.card }]}
         >
-          <MaterialCommunityIcons name="arrow-left" size={22} color={theme.text} />
+          <MaterialCommunityIcons name="home-outline" size={23} color={theme.text} />
         </TouchableOpacity>
-        <View style={styles.headerText}><Text style={[styles.title, { color: theme.text }]}>Chats</Text><Text style={[styles.subtitle, { color: theme.secondaryText }]}>Your company conversations</Text></View>
+        <Text style={[styles.title, { color: theme.text }]} numberOfLines={1} adjustsFontSizeToFit>
+          {translateUi('chat:chats')}
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={translateUi(searching ? 'common:clearSearch' : 'common:searchConversations')}
+          accessibilityState={{ expanded: searching }}
+          onPress={() => { setSearching(!searching); setQuery(''); }}
+          style={styles.action}
+        >
+          <MaterialCommunityIcons name={searching ? 'close' : 'magnify'} size={25} color={theme.text} />
+        </TouchableOpacity>
       </View>
-      <View style={[styles.search, { backgroundColor: theme.card, borderColor: theme.border }]}>
-        <MaterialCommunityIcons name="magnify" size={22} color={theme.secondaryText} />
+      {searching && (
+      <View style={[styles.search, { backgroundColor: sheet.card, borderColor: sheet.border }]}>
+        <MaterialCommunityIcons name="magnify" size={22} color={sheet.secondaryText} />
         <TextInput
+          autoFocus
           value={query}
           onChangeText={setQuery}
-          placeholder="Search people or groups"
-          placeholderTextColor={theme.secondaryText}
-          style={[styles.searchInput, { color: theme.text }]}
+          placeholder={translateUi('chat:searchPeople')}
+          placeholderTextColor={sheet.secondaryText}
+          style={[styles.searchInput, { color: sheet.text }]}
           returnKeyType="search"
           autoCorrect={false}
         />
-        {query ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} style={styles.clearSearch}><MaterialCommunityIcons name="close-circle" size={20} color={theme.secondaryText} /></TouchableOpacity> : null}
+        {query ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('common:clearSearch')} onPress={() => setQuery('')} style={styles.clearSearch}><MaterialCommunityIcons name="close-circle" size={20} color={theme.secondaryText} /></TouchableOpacity> : null}
       </View>
-      {loading && !items.length ? <View style={styles.center}><ActivityIndicator color={theme.primary} size="large" /></View> : null}
-      {!loading && error && !items.length ? <View style={styles.center}><MaterialCommunityIcons name="message-alert-outline" size={42} color={theme.secondaryText} /><Text style={[styles.emptyTitle, { color: theme.text }]}>Couldn’t load chats</Text><Text style={[styles.emptyText, { color: theme.secondaryText }]}>{error}</Text><TouchableOpacity onPress={() => load()} style={styles.retry}><Text style={styles.retryText}>Try again</Text></TouchableOpacity></View> : null}
-      {!loading && !error && !items.length ? <View style={styles.center}><MaterialCommunityIcons name="message-text-outline" size={48} color={theme.primary} /><Text style={[styles.emptyTitle, { color: theme.text }]}>Start a conversation</Text><Text style={[styles.emptyText, { color: theme.secondaryText }]}>Chat privately with a coworker or create a group.</Text></View> : null}
+      )}
+      {loading && !items.length ? <View style={styles.center}><ActivityIndicator color={theme.avatarText} size="large" /></View> : null}
+      {!loading && error && !items.length ? <View style={styles.center}><MaterialCommunityIcons name="message-alert-outline" size={42} color={theme.secondaryText} /><Text style={[styles.emptyTitle, { color: theme.text }]}>{translateUi('chat:loadFailed')}</Text><Text style={[styles.emptyText, { color: theme.secondaryText }]}>{error}</Text><TouchableOpacity onPress={() => load()} style={[styles.retry, { backgroundColor: accent }]}><Text style={styles.retryText}>{translateUi('common:tryAgainSentence')}</Text></TouchableOpacity></View> : null}
+      {!loading && !error && !items.length ? (
+        <View style={styles.center}>
+          <MaterialCommunityIcons name="message-text-outline" size={42} color={theme.secondaryText} />
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>{translateUi('chat:startConversation')}</Text>
+          <Text style={[styles.emptyText, { color: theme.secondaryText }]}>{translateUi('chat:chatPrivately')}</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('NewChat')}
+            style={[styles.retry, { backgroundColor: accent }]}>
+            <Text style={styles.retryText}>{translateUi('chat:startChat')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+      {items.length > 0 && (
+      <View style={styles.scroll}>
       <FlatList
+        style={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={!searching ? (
+          <View style={styles.recent}>
+            <Text style={[styles.recentTitle, { color: theme.secondaryText }]}>{translateUi('common:recent')}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentStrip}>
+              {items.slice(0, 10).map(item => {
+                const name = conversationTitle(item, user?.user_id, language);
+                const member = otherMember(item, user?.user_id);
+                return (
+                  <TouchableOpacity key={item.conversation_id} style={styles.shortcut}
+                    accessibilityRole="button" accessibilityLabel={name}
+                    onPress={() => navigation.navigate('ChatConversation', { conversation: item })}>
+                    <ChatAvatar name={name} size={54}
+                      uri={item.type === 'direct' ? member?.user_image : item.image_url}
+                      online={item.type === 'direct' && chatSocket.isUserOnline(member?.user_id)} />
+                    <Text numberOfLines={1} style={[styles.shortcutName, { color: theme.text }]}>
+                      {item.type === 'direct' ? name.trim().split(/\s+/)[0] : name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
         data={filteredItems}
         scrollEnabled
-        showsVerticalScrollIndicator
+        showsVerticalScrollIndicator={false}
         initialNumToRender={15}
         maxToRenderPerBatch={15}
         windowSize={9}
         removeClippedSubviews
         keyExtractor={item => String(item.conversation_id)}
-        extraData={presenceVersion}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={theme.primary} />}
-        contentContainerStyle={[styles.list, { paddingBottom: TAB_BAR_HEIGHT + 12 }]}
-        renderItem={({ item }) => {
-          const title = conversationTitle(item, user?.user_id);
+        extraData={`${presenceVersion}:${language}`}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={theme.avatarText} />}
+        contentContainerStyle={styles.list}
+        renderItem={({ item, index }) => {
+          const title = conversationTitle(item, user?.user_id, language);
           const member = otherMember(item, user?.user_id);
-          const preview = item.last_message_type === 'image' ? '📷 Photo' : item.last_message_type === 'file' ? '📎 File' : item.last_message || 'No messages yet';
-          return <TouchableOpacity style={[styles.row, { borderBottomColor: theme.border }]} onPress={() => navigation.navigate('ChatConversation', { conversation: item })}>
+          const preview = item.last_message_type === 'image' ? translateUi('chat:photoPreview') : item.last_message_type === 'file' ? translateUi('chat:filePreview') : item.last_message || translateUi('common:noMessages');
+          return <TouchableOpacity accessibilityRole="button" style={[styles.row, { backgroundColor: sheet.card }, index === 0 && styles.firstRow]} onPress={() => navigation.navigate('ChatConversation', { conversation: item })}>
             <ChatAvatar name={title} uri={item.type === 'direct' ? member?.user_image : item.image_url} online={item.type === 'direct' && chatSocket.isUserOnline(member?.user_id)} />
-            <View style={styles.rowBody}><View style={styles.rowTop}><Text numberOfLines={1} style={[styles.name, { color: theme.text }]}>{title}</Text><Text style={[styles.time, { color: item.unread_count ? theme.primary : theme.secondaryText }]}>{chatTime(item.last_message_at || item.updated_at)}</Text></View><View style={styles.rowBottom}><Text numberOfLines={1} style={[styles.preview, { color: theme.secondaryText }, item.unread_count > 0 && { color: theme.text, fontWeight: '700' }]}>{preview}</Text>{item.unread_count > 0 ? <View style={[styles.badge, { backgroundColor: theme.primary }]}><Text style={styles.badgeText}>{item.unread_count > 99 ? '99+' : item.unread_count}</Text></View> : null}</View></View>
+            <View style={styles.rowBody}><View style={styles.rowTop}><Text numberOfLines={1} style={[styles.name, { color: sheet.text }]}>{title}</Text><Text style={[styles.time, { color: item.unread_count ? sheet.text : sheet.secondaryText }]}>{chatTime(item.last_message_at || item.updated_at)}</Text></View><View style={styles.rowBottom}><Text numberOfLines={1} style={[styles.preview, { color: sheet.secondaryText }, item.unread_count > 0 && { color: sheet.text, fontWeight: '700' }]}>{preview}</Text>{item.unread_count > 0 ? <View style={[styles.badge, { backgroundColor: accent }]}><Text style={styles.badgeText}>{item.unread_count > 99 ? '99+' : item.unread_count}</Text></View> : null}</View></View>
           </TouchableOpacity>;
         }}
-        ListEmptyComponent={!loading && !error && items.length > 0 && query.trim() ? <View style={styles.searchEmpty}><MaterialCommunityIcons name="account-search-outline" size={38} color={theme.secondaryText} /><Text style={[styles.searchEmptyTitle, { color: theme.text }]}>No chats found</Text><Text style={[styles.searchEmptyText, { color: theme.secondaryText }]}>Try searching with another name.</Text></View> : null}
+        ListEmptyComponent={!loading && !error && items.length > 0 ? <View style={styles.searchEmpty}><MaterialCommunityIcons name="account-search-outline" size={38} color={sheet.secondaryText} /><Text style={[styles.searchEmptyTitle, { color: sheet.text }]}>{translateUi('chat:noChats')}</Text><Text style={[styles.searchEmptyText, { color: sheet.secondaryText }]}>{query.trim() ? translateUi('chat:searchAnother') : ''}</Text></View> : null}
+        ListFooterComponent={filteredItems.length ? (
+          <View style={{ backgroundColor: sheet.card, height: insets.bottom + 96 }} />
+        ) : null}
+        ListFooterComponentStyle={filteredItems.length ? [styles.tail, { backgroundColor: sheet.card }] : undefined}
       />
+      </View>
+      )}
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel="Start a new chat"
+        accessibilityLabel={translateUi('chat:startChat')}
         onPress={() => navigation.navigate('NewChat')}
-        style={[styles.newButton, { bottom: TAB_BAR_HEIGHT + 14 }]}
+        activeOpacity={0.85}
+        style={[styles.fab, { bottom: insets.bottom + 20, backgroundColor: isDark ? '#000000' : '#FFFFFF', borderWidth: 1.5, borderColor: isDark ? '#FFFFFF' : '#000000' }]}
       >
-        <MaterialCommunityIcons name="message-plus-outline" size={27} color="#FFFFFF" />
+        <MaterialCommunityIcons name="message-plus-outline" size={22} color={isDark ? '#FFFFFF' : '#000000'} />
       </TouchableOpacity>
-      <BottomTabs
-        isDashboard
-        activeTabKey="Chat"
-        onTabPress={handleFooterPress}
-        onCenterPress={() => appNavigation?.navigate('Dashboard')}
-      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 }, header: { paddingHorizontal: 20, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  backButton: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }, headerText: { flex: 1 },
-  title: { fontSize: 30, fontWeight: '800' }, subtitle: { marginTop: 3, fontSize: 13 }, newButton: { position: 'absolute', right: 22, width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: '#7C3AED', elevation: 10, shadowColor: '#4C1D95', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3, shadowRadius: 10, zIndex: 10 },
+  screen: { flex: 1 },
+  header: { paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  action: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, fontSize: 26, fontWeight: '700', marginLeft: 4, letterSpacing: 0.3 },
+  scroll: { flex: 1 },
+  fab: { position: 'absolute', right: 20, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+  tail: { flexGrow: 1 },
+  recent: { paddingTop: 8, paddingBottom: 20 },
+  recentTitle: { marginHorizontal: 20, marginBottom: 14, fontSize: 11, letterSpacing: 2, fontWeight: '700', textTransform: 'uppercase' },
+  recentStrip: { paddingHorizontal: 12, gap: 8 },
+  shortcut: { width: 68, alignItems: 'center', gap: 7 },
+  shortcutName: { fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1 },
+  firstRow: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 22 },
   search: { marginHorizontal: 18, marginBottom: 8, height: 48, borderWidth: 1, borderRadius: 16, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 8 },
   searchInput: { flex: 1, height: 46, paddingVertical: 0, fontSize: 15 },
   clearSearch: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
   searchEmpty: { alignItems: 'center', paddingTop: 70 }, searchEmptyTitle: { marginTop: 12, fontSize: 17, fontWeight: '800' }, searchEmptyText: { marginTop: 5, fontSize: 13 },
-  list: { paddingHorizontal: 18, paddingBottom: 24 }, row: { flexDirection: 'row', gap: 13, alignItems: 'center', paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth }, rowBody: { flex: 1 }, rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 }, rowBottom: { flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 8 }, name: { flex: 1, fontSize: 16, fontWeight: '700' }, time: { fontSize: 11 }, preview: { flex: 1, fontSize: 13 }, badge: { minWidth: 21, height: 21, borderRadius: 11, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' }, badgeText: { color: '#FFF', fontSize: 10, fontWeight: '800' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 38 }, emptyTitle: { marginTop: 14, fontSize: 19, fontWeight: '800' }, emptyText: { marginTop: 7, textAlign: 'center', lineHeight: 20 }, retry: { marginTop: 18, backgroundColor: '#7C3AED', borderRadius: 20, paddingHorizontal: 20, paddingVertical: 10 }, retryText: { color: '#FFF', fontWeight: '700' },
+  list: { flexGrow: 1 }, row: { flexDirection: 'row', gap: 13, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 18 }, rowBody: { flex: 1 }, rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 }, rowBottom: { flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 8 }, name: { flex: 1, fontSize: 16, fontWeight: '600', letterSpacing: 0.1 }, time: { fontSize: 11.5, fontWeight: '500' }, preview: { flex: 1, fontSize: 13.5 }, badge: { minWidth: 21, height: 21, borderRadius: 11, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' }, badgeText: { color: '#FFF', fontSize: 10, fontWeight: '800' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 38 }, emptyTitle: { marginTop: 14, fontSize: 19, fontWeight: '800' }, emptyText: { marginTop: 7, textAlign: 'center', lineHeight: 20 }, retry: { marginTop: 18, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 10 }, retryText: { color: '#FFF', fontWeight: '700' },
 });

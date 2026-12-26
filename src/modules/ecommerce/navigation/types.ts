@@ -12,6 +12,7 @@ export type ProductCollectionSource =
 
 export type HomeStackParamList = {
   Home: undefined;
+  Department: { section: 'men' | 'women' | 'kids'; title: string };
   BrandProducts: { brandName: string };
   Category: {
     categoryId: number | string;
@@ -33,8 +34,9 @@ export type HomeStackParamList = {
   CategoriesScreen: undefined;
   OrderReceipt:  undefined;
   Explore : undefined;
-  ProductScreen: { source: ProductCollectionSource; title?: string } | undefined;
-  CampaignProducts: { campaignId?: number | string; contentId?: number | string; title: string };
+  ProductScreen: { source: ProductCollectionSource; title?: string; search?: string } | undefined;
+  CampaignProducts: { campaignId?: number | string; contentId?: number | string; imageId?: number; title: string };
+  FeaturedCampaignProducts: { campaignId: number | string; title: string };
   ReviewScreen: {
     product_id: number;
     variant_id: number;
@@ -113,7 +115,7 @@ OrderConfirmedScreen: {
   Settings: undefined;
   Privacy: undefined;
   Support: undefined;
-  HelpForm: { context?: 'dashboard' | 'ecommerce' | 'services' | 'bbps' | 'step_counter' } | undefined;
+  HelpForm: { context?: 'dashboard' | 'ecommerce' | 'services' | 'bbps' | 'step_counter'; subject?: import('../api/SupportApi').SupportSubject } | undefined;
   MyTickets: undefined;
 };
 

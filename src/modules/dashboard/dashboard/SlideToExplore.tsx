@@ -252,17 +252,17 @@ function SlideToExplore({
         knobBg: '#09090B',
         knobBorder: 'rgba(255,255,255,0.28)',
         knobIcon: '#FFFFFF',
-        label: '#111827',
+        label: '#171717',
         shadow: '#000000',
       }
     : {
         trackBg: '#FFFFFF',
-        trackBorder: '#E5E7EB',
+        trackBorder: '#E5E5E5',
         knobBg: '#09090B',
         knobBorder: 'transparent',
         knobIcon: '#FFFFFF',
-        label: '#111827',
-        shadow: '#0F172A',
+        label: '#171717',
+        shadow: '#000000',
       };
 
   return (
@@ -301,7 +301,7 @@ function SlideToExplore({
           <LinearGradient
             colors={[
               'rgba(255,255,255,0)',
-              'rgba(109,40,217,0.16)',
+              'rgba(0,0,0,0.06)',
               'rgba(255,255,255,0)',
             ]}
             start={{ x: 0, y: 0.5 }}
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingLeft: KNOB_SIZE * 0.78,
     paddingRight: rs(12),
-    fontSize: fs(13.5),
+    fontSize: fs(14),
     fontWeight: '600',
     letterSpacing: 0.1,
   },

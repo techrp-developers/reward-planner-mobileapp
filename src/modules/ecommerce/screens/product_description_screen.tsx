@@ -1,3 +1,5 @@
+import appI18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Animated, ScrollView, StyleSheet, View, Text, TouchableOpacity, Alert, InteractionManager, unstable_batchedUpdates } from "react-native";
 import { useRoute, useNavigation } from "@react-navigation/native";
@@ -7,17 +9,18 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from "@tanstack/react-query";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import ProductHero from "../components/cart/product_hero";
-// import OffersSection from "../components/cart/offersection";
 import DeliverySection from "../components/cart/deliverysections";
 import BenefitsRow from "../components/cart/benefitsrow";
 import ProductInfoAccordions from "../components/cart/productInioaccordions";
 import BuySection from "../components/cart/buysections";
-import ProductHead from "../constants/heading/Product_Head_Img";
+import ProductHead from "../constants/heading/ProductDetailHeader";
+import ProductBottomBar from "../components/cart/ProductBottomBar";
+import RelatedProductsRow from "../components/cart/RelatedProductsRow";
+import { useStickyBottomCTA } from "../../../bottombar/hooks/useStickyBottomCTA";
 import { checkStock, fetchProductDetailsByID, getProductImageUrl } from "../api/ProductApi";
 import ProductVariants from "../components/cart/productvariants";
 import AddToCartSheet from "../components/cart/AddToCartSheet";
 import CustomerReviewsView from "../components/product/product_section/CustomerReviewsView";
-import ProductGrid from "../components/home/productgrid";
 import { checkWishlist, isWishlistPresent, setWishlistState } from "../api/WishlistApi";
 import { useAuth } from "../../common/auth/context/AuthContext";
 import { useAlert } from "../components/alerts";
@@ -57,6 +60,7 @@ const isVariantAvailable = (variant: any) =>
 
 export default function
   ProductDescriptionScreen() {
+    const { t: translateUi } = useTranslation('common');
   const route = useRoute<RouteT>();
   const {
     productId,
@@ -66,7 +70,8 @@ export default function
   } = route.params;
   const { isAuthenticated } = useAuth();
   const alert = useAlert();
-  const { addItem, updateQuantity, totalQuantity, items: cartItems } = useCart();
+  const { addItem, updateQuantity, items: cartItems } = useCart();
+  const stickyCTA = useStickyBottomCTA();
   const { theme } = useAppTheme();
   const queryClient = useQueryClient();
 
@@ -114,7 +119,7 @@ export default function
 
   const handleBuyNow = useCallback(() => {
     if (!isAuthenticated) {
-      Alert.alert("Login Required", "Please login to buy products.");
+      Alert.alert(appI18n.t('common:loginRequired'), "Please login to buy products.");
       const parent = (navigation as any)?.getParent?.();
       if (parent && typeof parent.navigate === "function") {
         parent.navigate("AuthStack");
@@ -400,7 +405,7 @@ export default function
     if (adding) return;
 
     if (!isAuthenticated) {
-      Alert.alert("Login Required", "Please login to add products to cart.");
+      Alert.alert(appI18n.t('common:loginRequired'), "Please login to add products to cart.");
       return;
     }
 
@@ -419,22 +424,13 @@ export default function
 
       if (selectedCartItem?.id && Number(selectedCartItem.quantity) !== Number(qty)) {
         await updateQuantity(selectedCartItem.id, qty);
-        alert.success("Cart Updated", "Cart quantity updated successfully.", 2500);
+        setSheetVisible(true);
         return;
       }
 
       await addItem(product.product_id, selectedVariant.variant_id, qty, campaignId, contentId);
 
-      // Open sheet first so it isn't blocked by alert overlays.
       setSheetVisible(true);
-
-      InteractionManager.runAfterInteractions(() => {
-        alert.success(
-          "Added to Cart",
-          `${product.product_name} added to cart successfully!`,
-          2500
-        );
-      });
     } catch (err: any) {
       console.error("Add to cart failed", err?.response?.data || err.message);
       const message =
@@ -461,7 +457,6 @@ export default function
     updateQuantity,
     addItem,
     alert,
-    product?.product_name,
   ]);
 
   const handleWishlist = useCallback(async () => {
@@ -473,12 +468,12 @@ export default function
     );
 
     if (!parsedProductId || Number.isNaN(parsedProductId)) {
-      Alert.alert("Wishlist", "Invalid product");
+      Alert.alert(appI18n.t('common:wishlist'), appI18n.t('common:invalidProduct'));
       return;
     }
 
     if (!parsedVariantId || Number.isNaN(parsedVariantId)) {
-      Alert.alert("Wishlist", "Product variant is missing");
+      Alert.alert(appI18n.t('common:wishlist'), appI18n.t('common:missingVariant'));
       return;
     }
 
@@ -492,7 +487,7 @@ export default function
         error?.response?.data?.error ||
         error?.message ||
         "Failed to update wishlist";
-      Alert.alert("Wishlist", String(message));
+      Alert.alert(appI18n.t('common:wishlist'), String(message));
     } finally {
       setWishLoading(false);
     }
@@ -501,7 +496,7 @@ export default function
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHead cartCount={totalQuantity} />
+        <ProductHead />
         <ScrollView contentContainerStyle={[styles.skeletonContent, { backgroundColor: theme.background }]}>
           <SkeletonBox pulse={pulse} width="100%" height={320} borderRadius={18} />
           <SkeletonBox pulse={pulse} width="58%" height={20} borderRadius={10} style={styles.skeletonGap} />
@@ -547,9 +542,11 @@ export default function
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ProductHead cartCount={totalQuantity} />
+      <ProductHead />
 
-      <ScrollView contentContainerStyle={[styles.content, { backgroundColor: theme.background }]}>
+
+
+      <ScrollView contentContainerStyle={[styles.content, { backgroundColor: theme.background, paddingBottom: stickyCTA.scrollContentPaddingBottom }]}>
 
         <View>
           <MemoProductHero
@@ -567,7 +564,7 @@ export default function
             <MaterialCommunityIcons
               name={wishlisted ? "heart" : "heart-outline"}
               size={18}
-              color={wishlisted ? "#E53935" : theme.secondaryText}
+              color={wishlisted ? theme.text : theme.secondaryText}
             />
           </TouchableOpacity>
         </View>
@@ -591,7 +588,7 @@ export default function
             </Text>
           </View>
 
-          <Text style={[styles.productSubdescription, { color: theme.secondaryText }]}>
+          <Text style={[styles.productSubdescription, { color: theme.text }]}>
             {product?.short_description || productDescription || "No description available"}
           </Text>
         </View>
@@ -621,18 +618,12 @@ export default function
           isInCart={selectedVariantInCart}
         />
 
-        {/* <OffersSection /> */}
         <DeliverySection
           delivery_sla_min_days={product?.delivery_sla_min_days}
           delivery_sla_max_days={product?.delivery_sla_max_days}
           shipping_class={product?.shipping_class}
         />
-        <BenefitsRow
-          is_returnable={product?.is_returnable}
-          is_replaceable={product?.is_replaceable}
-          return_window_days={product?.return_window_days}
-          open_box_delivery={product?.open_box_delivery}
-        />
+        <BenefitsRow key={productId} product={product} />
         <ProductInfoAccordions
           productDescription={productDescription}
           brandDescription={brandDescription}
@@ -646,17 +637,18 @@ export default function
           />
         </View>
 
-        <View style={styles.relatedSection}>
-          <Text style={[styles.relatedTitle, { color: theme.text }]}>Related Products</Text>
-          <ProductGrid
-            key={`related-${relatedProductId}`}
-            useFlatList={false}
-            relatedProductId={relatedProductId}
-            take={8}
-          />
-        </View>
+        <RelatedProductsRow productId={relatedProductId} title={translateUi('common:relatedProducts')} />
 
       </ScrollView>
+      <ProductBottomBar
+        onAddToCart={handleAddToCart}
+        onBuyNow={handleBuyNow}
+        isAdding={adding}
+        isInCart={selectedVariantInCart}
+        inStock={inStock}
+        bottomOffset={stickyCTA.bottomOffset}
+        onLayout={stickyCTA.onCtaLayout}
+      />
       <AddToCartSheet
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}

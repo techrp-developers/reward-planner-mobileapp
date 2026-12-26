@@ -1,15 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from 'react-i18next';
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   FlatList,
-  SafeAreaView,
+  ScrollView,
   StatusBar,
   ActivityIndicator,
 } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import Reward from "../../../../assets/product/rewards.svg";
 
@@ -18,26 +20,37 @@ import {
   fetchWalletTransactions,
   type WalletBalanceResponse,
 } from "../../api/WalleteAPI";
-import ProductHeadColor from "../../constants/heading/Poduct_Head_Color";
+import AddressHeader from '../ItemCardAddress/AddressHeader';
 import { useAppTheme } from "../../../../theme/ThemeContext";
 
 type Transaction = {
   id: string;
-  orderNo: string;
   txnId?: string;
   title: string;
   subtitle?: string;
   date: string;
   expiryLabel?: string;
   coins: number;
-  icon: string;
-  iconBg: string;
 };
 
-const FILTERS = ["All Transactions", "Additions", "Deductions", "Expired"];
+const FILTERS = ["All Transactions", "Additions", "Expired", "Deductions"];
 
 export default function WalletHistoryScreen({ navigation }: any) {
-  const { isDark, theme } = useAppTheme();
+  const { t: translateUi } = useTranslation('common');
+  const { isDark } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const tabBarInset = useBottomTabsInset();
+  const [showHelp, setShowHelp] = useState(false);
+  const [showFaq, setShowFaq] = useState(false);
+  const colors = {
+    background: isDark ? '#09090B' : '#F5F5F5',
+    card: isDark ? '#18181B' : '#FFFFFF',
+    text: isDark ? '#F5F5F5' : '#292929',
+    muted: isDark ? '#A3A3A3' : '#737373',
+    border: isDark ? '#404040' : '#DDDDDD',
+    active: isDark ? '#F5F5F5' : '#292929',
+    onActive: isDark ? '#18181B' : '#FFFFFF',
+  };
   const [activeFilter, setActiveFilter] = useState("All Transactions");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [balance, setBalance] = useState(0);
@@ -48,28 +61,6 @@ export default function WalletHistoryScreen({ navigation }: any) {
   const [txnLoading, setTxnLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const hasEarnedTotalFromBalance = useRef(false);
-  const themed = useMemo(
-    () =>
-      StyleSheet.create({
-        screen: { backgroundColor: isDark ? "#09090B" : "#F9FAFB" },
-        surface: {
-          backgroundColor: isDark ? "#18181B" : "#FFFFFF",
-          borderColor: isDark ? "#27272A" : "#E5E7EB",
-        },
-        text: { color: theme.text },
-        mutedText: { color: theme.secondaryText },
-        expiryStrip: {
-          backgroundColor: isDark ? "#211A14" : "#FFF8F0",
-          borderTopColor: isDark ? "#3F2D1D" : "#FDE9D0",
-        },
-        expiryText: { color: isDark ? "#FDBA74" : "#7C4A12" },
-        expiryDate: { color: isDark ? "#D6A66F" : "#9A6B33" },
-        creditIcon: { backgroundColor: isDark ? "rgba(16,185,129,0.14)" : "#ECFDF5" },
-        debitIcon: { backgroundColor: isDark ? "rgba(244,63,94,0.14)" : "#FEF2F2" },
-      }),
-    [isDark, theme.secondaryText, theme.text],
-  );
-
   const getType = (filter: string) => {
     if (filter === "Additions") return "credit";
     if (filter === "Deductions") return "debit";
@@ -94,7 +85,6 @@ export default function WalletHistoryScreen({ navigation }: any) {
   const mapTransactions = useCallback((rows: any[]) =>
     rows.map((txn: any) => ({
       id: String(txn.transaction_id),
-      orderNo: txn.transaction_id,
       txnId: txn.transaction_id,
       title: txn.title,
       subtitle: txn.description,
@@ -105,11 +95,6 @@ export default function WalletHistoryScreen({ navigation }: any) {
       }),
       expiryLabel: formatExpiryLabel(txn),
       coins: txn.transaction_type === "credit" ? txn.coins : -txn.coins,
-      icon:
-        txn.transaction_type === "credit"
-          ? "file-document-outline"
-          : "package-variant-closed",
-      iconBg: txn.transaction_type === "credit" ? "#4F75FF" : "#A67B5B",
     })), [formatExpiryLabel]);
 
   const getTotalEarnedFromBalance = (data: any) => {
@@ -193,484 +178,133 @@ export default function WalletHistoryScreen({ navigation }: any) {
     }
   };
 
+
+  const renderInfo = (title: string, expanded: boolean, toggle: () => void, children: React.ReactNode) => (
+    <View style={[styles.infoCard, { backgroundColor: colors.card }]}>
+      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded }} onPress={toggle} style={styles.infoHeader}>
+        <MaterialCommunityIcons name="comment-question-outline" size={22} color={colors.text} />
+        <Text style={[styles.infoTitle, { color: colors.text, flex: 1 }]}>{title}</Text>
+        <MaterialCommunityIcons name={expanded ? 'chevron-up' : 'chevron-down'} size={24} color={colors.text} />
+      </TouchableOpacity>
+      {expanded && <View style={styles.infoBody}>{children}</View>}
+    </View>
+  );
+  const faqs = [
+    ['earnQuestion', 'earnAnswer'],
+    ['historyQuestion', 'historyAnswer'],
+    ['expiryQuestion', 'expiryAnswer'],
+  ];
   const renderHeader = () => (
-    <View style={styles.headerContainer}>
-      {/* WALLET CARD */}
-      <View style={styles.cardWrapper}>
-        <LinearGradient
-          colors={["#2A1B5E", "#5B3FD9", "#8B6BF0"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.walletTop}
-        >
-          <View style={styles.cardGlowTop} />
-          <View style={styles.cardGlowBottom} />
-
-          <View style={styles.walletTopRow}>
-            <Text style={styles.cardKicker}>REWARD WALLET</Text>
-            <View style={styles.topRightMeta}>
-              {/* <View style={styles.chipBadge}>
-                <MaterialCommunityIcons
-                  name="shield-check"
-                  size={12}
-                  color="#FFE9A8"
-                />
-                <Text style={styles.chipBadgeText}>Premium</Text>
-              </View> */}
-
-              <View style={styles.rateBox}>
-                <Reward width={13} height={13} />
-                <Text style={styles.rateText}> 1 Coin = ₹1</Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.walletStatsRow}>
-            <View style={styles.leftSection}>
-              <View style={styles.coinIconWrap}>
-                <Reward width={30} height={30} />
-              </View>
-              <View style={styles.balanceBlock}>
-                <Text style={styles.label}>My Balance</Text>
-                <Text style={styles.balance}>{balance.toLocaleString("en-IN")}</Text>
-              </View>
-            </View>
-
-          </View>
-
-          <View style={styles.cardBottomRow}>
-            <View style={styles.earnedSummary}>
-              <View style={styles.earnedLine}>
-                <Text style={styles.earnedLineText}>Total earned -</Text>
-                <Reward width={13} height={13} />
-                <Text style={styles.earnedLineText}>
-                  {totalEarnedPoints.toLocaleString("en-IN")} RP Points
-                </Text>
-              </View>
-            </View>
-          </View>
-        </LinearGradient>
-
-        {/* EXPIRY STRIP */}
-        <View style={[styles.expiryStrip, themed.expiryStrip]}>
-          <View style={styles.expiryLeft}>
-            <View style={styles.expiryIconWrap}>
-              <MaterialCommunityIcons
-                name="clock-alert-outline"
-                size={15}
-                color="#F97316"
-              />
-            </View>
-            <Text style={[styles.expiryText, themed.expiryText]}>
-              {expiringCoins} Coins Expiring
-            </Text>
-          </View>
-
-          <Text style={[styles.expiryDate, themed.expiryDate]}>
-            {expiryDate
-              ? new Date(expiryDate).toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })
-              : "N/A"}
+    <View>
+      <View style={[styles.balanceCard, { backgroundColor: colors.card }]}>
+        <Text style={[styles.infoTitle, { color: colors.text }]}>{translateUi('walletUi.availableBalance')}</Text>
+        <View style={styles.balanceRow}>
+          <Reward width={32} height={32} />
+          <Text style={[styles.balance, { color: colors.text }]}>{balance.toLocaleString('en-IN')}</Text>
+          <Text style={[styles.bodyText, { color: colors.muted }]}>RP Points</Text>
+        </View>
+        <Text style={[styles.bodyText, { color: colors.muted }]}>{translateUi('walletUi.totalEarned', { count: totalEarnedPoints })}</Text>
+        <View style={[styles.expiryRow, { borderTopColor: colors.border }]}>
+          <MaterialCommunityIcons name="clock-outline" size={18} color={colors.muted} />
+          <Text style={[styles.meta, { color: colors.muted, flex: 1 }]}>
+            {translateUi('walletUi.expiring', { count: expiringCoins })}
+            {expiryDate ? ' ? ' + new Date(expiryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
           </Text>
         </View>
       </View>
+      {renderInfo(translateUi('walletUi.howToUse'), showHelp, () => setShowHelp(value => !value),
+        <Text style={[styles.bodyText, { color: colors.muted }]}>{translateUi('walletUi.useHelp')}</Text>
+      )}
+      {renderInfo(translateUi('walletUi.faq'), showFaq, () => setShowFaq(value => !value),
+        faqs.map(([question, answer], index) => (
+          <View key={question} style={[styles.faqItem, index > 0 && { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 16 }]}>
+            <Text style={[styles.infoTitle, { color: colors.text }]}>{translateUi('walletUi.' + question)}</Text>
+            <Text style={[styles.bodyText, { color: colors.muted, marginTop: 8 }]}>{translateUi('walletUi.' + answer)}</Text>
+          </View>
+        ))
+      )}
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>{translateUi('common:transactionHistory')}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+        {FILTERS.map((filter, index) => {
+          const active = filter === activeFilter;
+          return (
+            <TouchableOpacity key={filter} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => onFilterChange(filter)}
+              style={[styles.filter, { backgroundColor: active ? colors.active : colors.card, borderColor: active ? colors.active : colors.border }]}>
+              <Text style={[styles.filterText, { color: active ? colors.onActive : colors.text }]}>
+                {translateUi('walletUi.' + ['viewAll', 'credited', 'expired', 'debited'][index])}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+      {txnLoading && <ActivityIndicator style={styles.loader} color={colors.text} />}
+    </View>
+  );
 
-      {/* TITLE */}
-      <Text style={[styles.sectionHeading, themed.text]}>Transaction History</Text>
-
-      {/* FILTERS */}
-      <FlatList
-        data={FILTERS}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyExtractor={(item) => item}
-        contentContainerStyle={styles.filterList}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            onPress={() => onFilterChange(item)}
-            style={[
-              styles.filterChip,
-              themed.surface,
-              activeFilter === item && styles.filterChipActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                themed.mutedText,
-                activeFilter === item && styles.filterTextActive,
-              ]}
-            >
-              {item}
-            </Text>
-          </TouchableOpacity>
-        )}
-      />
-
-      {txnLoading && (
-        <View style={styles.inlineLoadingRow}>
-          <ActivityIndicator size="small" color="#5B3FD9" />
-        </View>
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#202020' : '#F1F1F1'} />
+      <AddressHeader title={translateUi('common:wallet')} onBack={() => navigation.goBack()} />
+      {loading ? <ActivityIndicator style={styles.loader} color={colors.text} /> : (
+        <FlatList
+          data={transactions}
+          ListHeaderComponent={renderHeader()}
+          keyExtractor={item => item.id}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.list, { paddingBottom: 24 + Math.max(insets.bottom, tabBarInset) }]}
+          ListEmptyComponent={!txnLoading ? <View style={[styles.empty, { backgroundColor: colors.card }]}>
+            <MaterialCommunityIcons name="receipt-text-outline" size={30} color={colors.muted} />
+            <Text style={[styles.bodyText, { color: colors.muted }]}>{translateUi('walletUi.empty')}</Text>
+          </View> : null}
+          renderItem={({ item, index }) => (
+            <View style={[styles.transaction, { backgroundColor: colors.card },
+              index === 0 && styles.firstTransaction,
+              index === transactions.length - 1 && styles.lastTransaction]}>
+              <View style={styles.transactionTop}>
+                <Text style={[styles.transactionTitle, { color: colors.text }]}>{item.title}</Text>
+                <Text style={[styles.amount, { color: item.coins > 0 ? (isDark ? '#4ADE80' : '#15803D') : (isDark ? '#93C5FD' : '#2563EB') }]}>
+                  {item.coins > 0 ? '+' : ''}{item.coins.toLocaleString('en-IN')}
+                </Text>
+              </View>
+              <Text style={[styles.meta, { color: colors.muted }]}>{item.txnId ? '#' + item.txnId + ' ? ' : ''}{item.date}</Text>
+              {!!item.subtitle && <Text style={[styles.meta, { color: colors.muted }]}>{item.subtitle}</Text>}
+              {!!item.expiryLabel && <Text style={[styles.meta, { color: colors.muted }]}>{item.expiryLabel}</Text>}
+              {index < transactions.length - 1 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
+            </View>
+          )}
+        />
       )}
     </View>
   );
-
-  return (
-    <SafeAreaView style={[styles.safe, themed.screen]}>
-      <StatusBar
-        barStyle={isDark ? "light-content" : "dark-content"}
-        backgroundColor={isDark ? "#111113" : "#FFFFFF"}
-      />
-
-      {/* ✅ HEADER */}
-      <ProductHeadColor
-        title="Wallet"
-        onBackPress={() => navigation.goBack()}
-        showSearch={false}
-        isDark={isDark}
-      />
-
-      <View style={[styles.screen, themed.screen]}>
-        {loading ? (
-          <Text style={[styles.loading, themed.mutedText]}>Loading...</Text>
-        ) : (
-          <FlatList
-            data={transactions}
-            ListHeaderComponent={renderHeader}
-            keyExtractor={(item) => item.id}
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            contentContainerStyle={styles.listContent}
-            renderItem={({ item }) => (
-              <TransactionCard item={item} themed={themed} />
-            )}
-          />
-        )}
-      </View>
-    </SafeAreaView>
-  );
 }
 
-/* TRANSACTION CARD */
-function TransactionCard({
-  item,
-  themed,
-}: {
-  item: Transaction;
-  themed: any;
-}) {
-  const isPositive = item.coins > 0;
-
-  return (
-    <View style={[styles.card, themed.surface]}>
-      <View style={styles.cardLeft}>
-        <View
-          style={[
-            styles.iconBox,
-            isPositive ? themed.creditIcon : themed.debitIcon,
-          ]}
-        >
-          <MaterialCommunityIcons
-            name={item.icon}
-            size={20}
-            color={isPositive ? "#10B981" : "#F43F5E"}
-          />
-        </View>
-
-        <View style={styles.textBlock}>
-          <Text style={[styles.orderText, themed.text]}>Order No. {item.orderNo}</Text>
-          {item.txnId && (
-            <Text style={[styles.subText, themed.mutedText]}>Txn Id: {item.txnId}</Text>
-          )}
-          <Text style={[styles.categoryText, themed.mutedText]}>{item.title}</Text>
-          {item.expiryLabel && (
-            <Text style={[styles.transactionExpiryText, themed.expiryDate]}>
-              {item.expiryLabel}
-            </Text>
-          )}
-        </View>
-      </View>
-
-      <View style={styles.cardRight}>
-        <View style={styles.coinRow}>
-          <Reward width={14} height={14} />
-          <Text
-            style={[
-              styles.coinAmount,
-              isPositive ? styles.credit : styles.debit,
-            ]}
-          >
-            {isPositive ? `+${item.coins}` : item.coins}
-          </Text>
-        </View>
-        <Text style={[styles.dateText, themed.mutedText]}>{item.date}</Text>
-      </View>
-    </View>
-  );
-}
-
-/* STYLES */
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F9FAFB" },
-  screen: { flex: 1, paddingHorizontal: 16, backgroundColor: "#F9FAFB" },
-
-  loading: { textAlign: "center", marginTop: 40, color: "#9CA3AF" },
-
-  headerContainer: { paddingTop: 10 },
-
-  cardWrapper: {
-    borderRadius: 20,
-    overflow: "hidden",
-    marginTop: 12,
-    marginBottom: 22,
-    elevation: 8,
-    shadowColor: "#4D34A6",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-  },
-
-  walletTop: {
-    padding: 20,
-    overflow: "hidden",
-  },
-
-  cardGlowTop: {
-    position: "absolute",
-    top: -40,
-    right: -30,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: "rgba(255,255,255,0.08)",
-  },
-
-  cardGlowBottom: {
-    position: "absolute",
-    bottom: -50,
-    left: -20,
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: "rgba(255,255,255,0.06)",
-  },
-
-  walletTopRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-
-  cardKicker: {
-    color: "rgba(255,255,255,0.65)",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.2,
-  },
-
-  chipBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.15)",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 20,
-  },
-
-  chipBadgeText: {
-    color: "#FFE9A8",
-    fontSize: 10,
-    fontWeight: "700",
-    marginLeft: 3,
-    letterSpacing: 0.3,
-  },
-
-  topRightMeta: {
-    alignItems: "flex-end",
-    gap: 7,
-  },
-
-  walletStatsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-
-  leftSection: { flexDirection: "row", alignItems: "center", flex: 1 },
-
-  coinIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  balanceBlock: { marginLeft: 12 },
-
-  label: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: "500" },
-  balance: { color: "#fff", fontSize: 28, fontWeight: "800", letterSpacing: 0.3 },
-
-  earnedSummary: { alignItems: "flex-start" },
-
-  earnedLine: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-
-  earnedLineText: {
-    color: "rgba(255,255,255,0.72)",
-    fontSize: 12,
-    fontWeight: "700",
-    lineHeight: 16,
-  },
-
-  cardBottomRow: {
-    flexDirection: "row",
-    marginTop: 18,
-  },
-
-  rateBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.18)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  rateText: { color: "#fff", fontSize: 12, fontWeight: "600" },
-
-  expiryStrip: {
-    backgroundColor: "#FFF8F0",
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderTopWidth: 1,
-    borderTopColor: "#FDE9D0",
-  },
-
-  expiryLeft: { flexDirection: "row", alignItems: "center" },
-
-  expiryIconWrap: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: "#FFE9D2",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  expiryText: {
-    fontSize: 13,
-    color: "#7C4A12",
-    marginLeft: 8,
-    fontWeight: "600",
-  },
-
-  expiryDate: {
-    fontSize: 12,
-    color: "#9A6B33",
-    fontWeight: "500",
-  },
-
-  sectionHeading: {
-    fontSize: 17,
-    fontWeight: "700",
-    marginBottom: 14,
-    color: "#1F2937",
-  },
-
-  filterList: { marginBottom: 20 },
-
-  inlineLoadingRow: {
-    alignItems: "center",
-    marginTop: -8,
-    marginBottom: 12,
-  },
-
-  filterChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 25,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    backgroundColor: "#FAFAFA",
-    marginRight: 10,
-  },
-
-  filterChipActive: {
-    backgroundColor: "#5B3FD9",
-    borderColor: "#5B3FD9",
-  },
-
-  filterText: { fontSize: 13, color: "#6B7280", fontWeight: "500" },
-
-  filterTextActive: {
-    color: "#fff",
-    fontWeight: "700",
-  },
-
-  listContent: { paddingBottom: 40 },
-
-  card: {
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 16,
-    padding: 16,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 12,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-  },
-
-  cardLeft: { flexDirection: "row", flex: 1 },
-
-  iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  textBlock: { marginLeft: 12, flex: 1 },
-
-  orderText: { fontSize: 14, fontWeight: "600", color: "#1F2937" },
-
-  subText: { fontSize: 12, color: "#9CA3AF", marginTop: 2 },
-
-  categoryText: { fontSize: 12, color: "#6B7280", marginTop: 4 },
-
-  transactionExpiryText: {
-    fontSize: 11,
-    color: "#9A6B33",
-    marginTop: 4,
-    fontWeight: "600",
-  },
-
-  cardRight: { alignItems: "flex-end" },
-
-  coinRow: { flexDirection: "row", alignItems: "center" },
-
-  coinAmount: { fontSize: 15, fontWeight: "700", marginLeft: 4 },
-
-  credit: { color: "#10B981" },
-
-  debit: { color: "#F43F5E" },
-
-  dateText: { fontSize: 11, color: "#9CA3AF", marginTop: 4 },
+  screen: { flex: 1 },
+  list: { paddingHorizontal: 16, paddingTop: 16 },
+  balanceCard: { borderRadius: 24, padding: 18, marginBottom: 16 },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginVertical: 12 },
+  balance: { fontSize: 26, fontWeight: '800', flexShrink: 1 },
+  expiryRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, marginTop: 14, paddingTop: 12 },
+  infoCard: { borderRadius: 22, marginBottom: 14, overflow: 'hidden' },
+  infoHeader: { flexDirection: 'row', alignItems: 'center', padding: 18, gap: 10 },
+  infoTitle: { flexShrink: 1, fontSize: 15, fontWeight: '700', lineHeight: 22 },
+  infoBody: { paddingHorizontal: 18, paddingBottom: 18 },
+  bodyText: { fontSize: 13, fontWeight: '500', lineHeight: 21 },
+  faqItem: { marginTop: 12 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', marginTop: 16, marginBottom: 16 },
+  filters: { gap: 8, paddingBottom: 18 },
+  filter: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' },
+  filterText: { fontSize: 13, fontWeight: '700' },
+  loader: { marginVertical: 20 },
+  empty: { borderRadius: 22, padding: 24, alignItems: 'center', gap: 10 },
+  transaction: { paddingHorizontal: 18, paddingTop: 18 },
+  firstTransaction: { borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  lastTransaction: { borderBottomLeftRadius: 24, borderBottomRightRadius: 24, paddingBottom: 18 },
+  transactionTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 6 },
+  transactionTitle: { flex: 1, fontSize: 14, fontWeight: '700', lineHeight: 21 },
+  amount: { fontSize: 15, fontWeight: '700', maxWidth: '40%' },
+  meta: { fontSize: 13, lineHeight: 20, marginTop: 3 },
+  divider: { height: StyleSheet.hairlineWidth, marginTop: 18 },
 });

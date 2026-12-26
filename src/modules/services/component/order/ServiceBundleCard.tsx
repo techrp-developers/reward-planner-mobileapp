@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   totalLabel: { fontSize: 13, color: '#6B7280', flex: 1 },
-  totalAmount: { fontSize: 15, fontWeight: '800', color: '#111827' },
+  totalAmount: { fontSize: 15, fontWeight: '700', color: '#111827' },
 
   items: { padding: 10 },
 });

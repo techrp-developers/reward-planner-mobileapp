@@ -95,6 +95,20 @@ jest.mock('../src/navbar/hooks/useModuleIcons', () => ({
         sort_order: 1,
         is_active: 1,
       },
+      {
+        module_key: 'wellness',
+        label: 'Wellness',
+        route_key: 'WellnessStack',
+        icon_url: null,
+        active_icon_url: null,
+        dashboard_icon_url: null,
+        normal_color: null,
+        active_color: null,
+        gradient_start_color: null,
+        gradient_end_color: null,
+        sort_order: 2,
+        is_active: 1,
+      },
     ],
   }),
 }));
@@ -117,6 +131,7 @@ jest.mock('../src/modules/ecommerce/api/ProductApi', () => ({
   fetchSearchSuggestions: jest.fn(() => Promise.resolve({ suggestions: [] })),
 }));
 jest.mock('react-native-linear-gradient', () => require('react-native').View);
+jest.mock('../src/modules/wellness/assets/audio/box_breathing_4444.wav', () => 1);
 jest.mock('react-native-video', () => 'Video');
 
 jest.mock('@react-navigation/native', () => ({
@@ -480,10 +495,10 @@ describe('Wellness complete frontend flow', () => {
     });
     expect(tree.root.findByType('Video' as any).props.paused).toBe(true);
 
-    const dashboardFab = tree.root.findByProps({
+    const dashboardShortcut = tree.root.findByProps({
       accessibilityLabel: 'Dashboard',
     });
-    expect(dashboardFab).toBeTruthy();
+    expect(dashboardShortcut).toBeTruthy();
 
     const nextQuoteBtn = tree.root.findByProps({
       accessibilityLabel: 'Next wellness thought',

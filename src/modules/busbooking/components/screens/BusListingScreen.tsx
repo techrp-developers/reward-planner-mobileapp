@@ -1,9 +1,11 @@
+import { useBottomTabsInset } from "../../../../bottombar/BottomTabsInsetContext";
+import { createBusStyles } from "../busTheme";
+import { useTranslation } from 'react-i18next';
 import React from "react";
 import { getVerifiedAvailableSeats, formatAvailableSeats as toSeatLabel } from "../../utils/busSeatAvailability";
 
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -344,7 +346,12 @@ const SORT_LABELS: Record<BusSortId, string> = {
   rating: "Rating",
 };
 
+const BUSES_PER_PAGE = 10;
+
 export default function BusListingScreen() {
+  const { styles, palette } = useStyles();
+  const tabsInset = useBottomTabsInset();
+  const { t: translateUi } = useTranslation('common');
   const navigation =
     useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
   const { popup, showPopup, hidePopup } = useBusBookingPopup();
@@ -441,6 +448,20 @@ console.log(
 
     return sortBusListing(filtered, sortId);
   }, [allBuses, selectedFilter, selectedFiltersList, sortId]);
+
+  const resultsRef = React.useRef<ScrollView>(null);
+  const [page, setPage] = React.useState(1);
+  const pageCount = Math.ceil(listingBuses.length / BUSES_PER_PAGE);
+  const start = (page - 1) * BUSES_PER_PAGE;
+  const visibleBuses = listingBuses.slice(start, start + BUSES_PER_PAGE);
+
+  React.useLayoutEffect(() => {
+    setPage(1);
+  }, [listingBuses]);
+
+  React.useLayoutEffect(() => {
+    resultsRef.current?.scrollTo({ y: 0, animated: false });
+  }, [page, listingBuses]);
 
   const routeTitle = `${sourceCity} -> ${destinationCity}`;
 
@@ -671,7 +692,9 @@ const handleOpenSeatSelection =
     },
 
     [
+      isWomenBooking,
       navigation,
+      showPopup,
       traceId,
     ]
   );
@@ -691,7 +714,7 @@ const handleOpenSeatSelection =
           onPress={() => navigation.goBack()}
           style={styles.headerIconButton}
         >
-          <MaterialCommunityIcons name="chevron-left" size={34} color="#6F6F75" />
+          <MaterialCommunityIcons name="chevron-left" size={34} color={palette.secondary} />
         </TouchableOpacity>
 
         <View style={styles.headerTitleWrap}>
@@ -703,8 +726,9 @@ const handleOpenSeatSelection =
       </View>
 
       <ScrollView
+        ref={resultsRef}
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: tabsInset + 16 }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.resultsRow}>
@@ -751,7 +775,7 @@ const handleOpenSeatSelection =
                 <MaterialCommunityIcons
                   name="bus-alert"
                   size={28}
-                  color="#D61A33"
+                  color={palette.action}
                 />
               </View>
               <Text style={styles.emptyStateTitle}>No buses found</Text>
@@ -764,7 +788,7 @@ const handleOpenSeatSelection =
             </View>
           ) : null}
 
-          {listingBuses.map((item) => {
+          {visibleBuses.map((item) => {
             const isHighlighted = selectedBusId === item.id;
 
             return (
@@ -798,7 +822,7 @@ const handleOpenSeatSelection =
                         <MaterialCommunityIcons
                           name="star"
                           size={14}
-                          color={isHighlighted ? "#FFC94A" : "#FFFFFF"}
+                          color={isHighlighted ? "#FFC94A" : palette.onAction}
                         />
                         <Text
                           style={[
@@ -884,8 +908,8 @@ item.id ? (
       size="small"
       color={
         isHighlighted
-          ? "#FFFFFF"
-          : "#D61A33"
+          ? palette.onAction
+          : palette.action
       }
     />
 
@@ -899,7 +923,7 @@ item.id ? (
           : null,
       ]}
     >
-      Loading...
+      {translateUi('common:loading')}
     </Text>
 
   </View>
@@ -941,6 +965,29 @@ item.id ? (
             );
           })}
         </View>
+        {pageCount > 1 && (
+          <View style={styles.pagination}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={page === 1}
+              onPress={() => setPage(page - 1)}
+              style={[styles.pageButton, page === 1 && styles.pageDisabled]}
+            >
+              <Text style={styles.pageLabel}>{translateUi('common:previous')}</Text>
+            </TouchableOpacity>
+            <Text style={styles.pageCount} accessibilityLiveRegion="polite">
+              {page} / {pageCount}
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={page === pageCount}
+              onPress={() => setPage(page + 1)}
+              style={[styles.pageButton, page === pageCount && styles.pageDisabled]}
+            >
+              <Text style={styles.pageLabel}>{translateUi('common:next')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
       <BusBookingStatusPopup
         visible={popup.visible}
@@ -954,10 +1001,31 @@ item.id ? (
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
+  pagination: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 16,
+    marginVertical: 16,
+    paddingHorizontal: 14,
+  },
+  pageButton: {
+    flex: 1,
+    maxWidth: 124,
+    minHeight: 44,
+    borderRadius: 24,
+    backgroundColor: palette.actionFill,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 8,
+  },
+  pageDisabled: { backgroundColor: palette.disabled },
+  pageLabel: { fontSize: 13, fontWeight: "600", color: palette.onAction },
+  pageCount: { fontSize: 14, fontWeight: "600", color: palette.ink },
   safeArea: {
     flex: 1,
-    backgroundColor: "#FBF8F4",
+    backgroundColor: palette.canvas,
   },
   header: {
     paddingHorizontal: 14,
@@ -978,14 +1046,14 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
   },
   routeTitle: {
-    color: "#3C3C43",
-    fontSize: 21,
+    color: palette.ink,
+    fontSize: 19,
     fontWeight: "700",
   },
   routeMeta: {
     marginTop: 4,
-    color: "#6D6D73",
-    fontSize: 11,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "600",
     letterSpacing: 0.3,
   },
@@ -1005,7 +1073,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: "#6E7F89",
+    backgroundColor: palette.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1022,12 +1090,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   resultsText: {
-    color: "#4B4B52",
+    color: palette.ink,
     fontSize: 13,
     fontWeight: "700",
   },
   sortText: {
-    color: "#446EF2",
+    color: palette.action,
     fontSize: 13,
     fontWeight: "600",
   },
@@ -1042,23 +1110,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     height: 30,
     borderRadius: 15,
-    backgroundColor: "#FFD8D8",
+    backgroundColor: palette.soft,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#F8BABA",
+    borderColor: palette.line,
   },
   filterChipActive: {
-    backgroundColor: "#CF1833",
-    borderColor: "#CF1833",
+    backgroundColor: palette.actionFill,
+    borderColor: palette.action,
   },
   filterChipText: {
-    color: "#8E6D6D",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "600",
   },
   filterChipTextActive: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
   cardsList: {
     paddingHorizontal: 12,
@@ -1067,10 +1135,10 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   emptyStateCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: "#F3D7DC",
+    borderColor: palette.line,
     paddingHorizontal: 20,
     paddingVertical: 28,
     alignItems: "center",
@@ -1078,26 +1146,26 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    elevation: 1,
   },
   emptyStateIconWrap: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: "#FDECEF",
+    backgroundColor: palette.soft,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 14,
   },
   emptyStateTitle: {
-    color: "#2E2E33",
-    fontSize: 20,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 18,
+    fontWeight: "700",
     textAlign: "center",
   },
   emptyStateMessage: {
     marginTop: 10,
-    color: "#5C5C66",
+    color: palette.secondary,
     fontSize: 15,
     fontWeight: "600",
     textAlign: "center",
@@ -1105,26 +1173,26 @@ const styles = StyleSheet.create({
   },
   emptyStateHint: {
     marginTop: 10,
-    color: "#8C8C94",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
     textAlign: "center",
     lineHeight: 20,
   },
   busCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: "#E8E2DA",
+    borderColor: palette.line,
     shadowColor: "#000000",
     shadowOpacity: 0.05,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    elevation: 1,
     overflow: "hidden",
   },
   busCardHighlighted: {
-    borderColor: "#E41C36",
+    borderColor: palette.action,
   },
   busCardBody: {
     paddingTop: 16,
@@ -1146,35 +1214,35 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   operatorText: {
-    color: "#4A4A50",
+    color: palette.ink,
     fontSize: 14,
     fontWeight: "700",
   },
   topRatedBadge: {
     marginLeft: 8,
-    backgroundColor: "#97E4FF",
+    backgroundColor: palette.actionFill,
     borderRadius: 4,
     paddingHorizontal: 5,
     paddingVertical: 2,
   },
   topRatedText: {
-    color: "#0078A6",
-    fontSize: 8,
-    fontWeight: "800",
+    color: palette.action,
+    fontSize: 12,
+    fontWeight: "700",
   },
   subtitleText: {
     marginTop: 4,
-    color: "#8F8F95",
-    fontSize: 11,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "500",
   },
   ratingPill: {
     minWidth: 52,
     height: 34,
     borderRadius: 12,
-    backgroundColor: "#6B6B70",
+    backgroundColor: palette.actionFill,
     borderWidth: 1,
-    borderColor: "#6B6B70",
+    borderColor: palette.secondary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1182,16 +1250,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   ratingPillHighlighted: {
-    backgroundColor: "#6B6B70",
-    borderColor: "#6B6B70",
+    backgroundColor: palette.actionFill,
+    borderColor: palette.secondary,
   },
   ratingText: {
-    color: "#FFFFFF",
-    fontSize: 16,
+    color: palette.onAction,
+    fontSize: 15,
     fontWeight: "700",
   },
   ratingTextHighlighted: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
   timingRow: {
     marginTop: 18,
@@ -1205,14 +1273,14 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   timeText: {
-    color: "#4A4A50",
-    fontSize: 20,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 18,
+    fontWeight: "700",
   },
   placeText: {
     marginTop: 2,
-    color: "#5E5E63",
-    fontSize: 11,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "500",
   },
   durationWrap: {
@@ -1222,8 +1290,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   durationText: {
-    color: "#8D8D92",
-    fontSize: 9,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "500",
   },
   durationLineRow: {
@@ -1236,18 +1304,18 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: "#E0E0E0",
+    backgroundColor: palette.line,
   },
   durationDotHighlighted: {
-    backgroundColor: "#B90F28",
+    backgroundColor: palette.actionFill,
   },
   durationLine: {
     flex: 1,
     height: 2,
-    backgroundColor: "#E5E5E8",
+    backgroundColor: palette.line,
   },
   durationLineHighlighted: {
-    backgroundColor: "#D31A33",
+    backgroundColor: palette.actionFill,
   },
   cardBottomRow: {
     marginTop: 18,
@@ -1257,54 +1325,54 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   priceText: {
-    color: "#424248",
-    fontSize: 17,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: "700",
   },
   seatsText: {
     marginTop: 3,
-    color: "#E0283B",
-    fontSize: 10,
-    fontWeight: "800",
+    color: palette.action,
+    fontSize: 12,
+    fontWeight: "700",
   },
   seatsButton: {
     minWidth: 146,
     height: 48,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: "#FF3550",
+    borderColor: palette.action,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   seatsButtonHighlighted: {
-    backgroundColor: "#D61A33",
-    borderColor: "#D61A33",
+    backgroundColor: palette.actionFill,
+    borderColor: palette.action,
   },
   seatsButtonText: {
-    color: "#E11C35",
-    fontSize: 22 / 1.5,
+    color: palette.action,
+    fontSize: 20 / 1.5,
     fontWeight: "700",
   },
   seatsButtonTextHighlighted: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
   highlightFooter: {
     minHeight: 38,
-    backgroundColor: "#FFF2F3",
+    backgroundColor: palette.soft,
     paddingHorizontal: 16,
     paddingVertical: 10,
     justifyContent: "center",
     borderTopWidth: 1,
-    borderTopColor: "#F2D5D9",
+    borderTopColor: palette.line,
   },
   highlightFooterSelected: {
-    backgroundColor: "#FFF2F3",
-    borderTopColor: "#F2D5D9",
+    backgroundColor: palette.soft,
+    borderTopColor: palette.line,
   },
   aboutBusLink: {
-    color: "#2D6BFF",
+    color: palette.action,
     fontSize: 13,
     fontWeight: "700",
   },
-});
+}));

@@ -6,6 +6,7 @@ const http = require("http");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
+const { redactUrl } = require("./utils/redactUrl");
 const swaggerUi = require("swagger-ui-express");
 const swaggerSpec = require("./config/swagger");
 
@@ -37,6 +38,7 @@ const bbpsRoute = require("./app/bbps/v1/routes/indexRoute");
 const gamesRoute = require("./app/games/v1/routes/indexRoute");
 const busBookingRoute = require("./app/busboooking/routes/indexRoute");
 const chatRoute = require("./app/chat/routes/indexRoute");
+const healthRoute = require("./app/health/routes/indexRoute");
 
 //External Routes
 const mpsRoute = require("./mps-connect/common/routes/indexRoute");
@@ -124,6 +126,8 @@ app.use(
   }),
 );
 
+// Log URLs with secrets removed (the mutual fund payment callback carries its token in the path).
+morgan.token("url", (req) => redactUrl(req.originalUrl || req.url));
 app.use(morgan("dev"));
 
 // Every response produced by this application is dynamic API data. Never let
@@ -147,6 +151,13 @@ app.post(
   webhook.handleWebhook,
 );
 
+// courier webhook (raw body, signature checked in the handler)
+app.post(
+  "/courier/ekart/webhook/:topic",
+  express.raw({ type: "*/*", limit: "100kb" }),
+  require("./utils/ekartWebhook").handleEkartWebhook,
+);
+
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -155,7 +166,7 @@ app.use(express.urlencoded({ extended: true }));
 // remove once whatever's being debugged is found.
 if (process.env.NODE_ENV !== "production") {
   app.use((req, res, next) => {
-    console.log(`\n[REQUEST] ${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
+    console.log(`\n[REQUEST] ${new Date().toISOString()} ${req.method} ${redactUrl(req.originalUrl)}`);
     next();
   });
 }
@@ -197,6 +208,12 @@ app.get("/", (req, res) => {
 
 // Both CRM modules share /api/crm; retain their legacy root aliases.
 require("./routes/mountCrmRoutes")(app, dashboardRoute, fleaMarketRoute);
+// Employee SSO at /api/crm/v1/auth/sso (+ /v1/auth/sso), and the employee auth
+// router (verify-otp, ...) also at /api/crm/v1/auth for the web employee app.
+require("./routes/mountSsoRoutes")(app, {
+  ssoRoutes: require("./app/common/routes/ssoRoute"),
+  employeeAuthRoutes: require("./app/common/routes/authRoute"),
+});
 // The RM/admin Push Notification Manager is a dashboard feature: the CRM client
 // calls it through the /api/crm proxy. (It is also reachable at /v1/rm/... via
 // commonRoute; both paths use the dashboard session auth.)
@@ -205,14 +222,17 @@ app.use("/api/crm/v1/rm/notifications", require("./app/common/routes/rmNotificat
 app.use("/api/crm/v1/rm/assignments", require("./app/common/routes/rmAssignmentRoute"));
 
 // App Routes 
+// Mutual fund investing (NSE Invest). Mounted before the other /v1 routers.
+app.use("/v1/mf", require("./app/mutual-fund/v1/routes/indexRoute"));
 app.use("/v1", ecommerceRoute);
-app.use("/v1", serviceRoute);
+require('./routes/mountServiceRoutes')(app, serviceRoute);
 app.use("/v1", stepCounterRoute);
 app.use("/v1", commonRoute);
 app.use("/v1", bbpsRoute);
 app.use("/v1", gamesRoute);
 app.use("/v1/chat", chatRoute);
 app.use("/v1", require("./app/Insurrence/routes/indexRoute"));
+app.use("/v1", healthRoute);
 app.use("/api/busbooking", busBookingRoute);
 
 // External App Routes

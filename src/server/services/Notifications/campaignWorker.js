@@ -24,7 +24,7 @@ const {
   startOfDayUtc,
   zonedParts,
 } = require("../../app/common/utils/campaignSchedule");
-const { CAPS } = require("../../app/common/utils/notificationPolicy");
+const { CAPS, effectivePreferences } = require("../../app/common/utils/notificationPolicy");
 const { canSendNotifications } = require("../../app/common/utils/campaignRules");
 const { firebaseStatus } = require("../../config/firebase");
 
@@ -263,14 +263,15 @@ async function processRecipient(recipient, campaign, preferences, now = new Date
   // The campaign's own inbox row (created by an earlier attempt) is excluded
   // from the daily count so a retry is not blocked by itself.
   if (["marketing", "engagement", "announcement"].includes(campaign.category)) {
-    const prefs = preferences || { missing: true };
+    const effective = effectivePreferences(campaign.category, preferences || { missing: true });
+    if (effective.reason) return { status: "skipped", skip_reason: effective.reason };
+    const prefs = effective.preferences;
     const counted = campaign.category === "announcement" ? ["announcement"] : ["marketing", "engagement"];
-    const needsCount = campaign.category === "announcement" || !prefs.missing;
     const nowMinutes = minutesInZone(now, EMPLOYEE_TIMEZONE);
     const eligibility = checkPromotionalEligibility({
       category: campaign.category,
       preferences: prefs,
-      sentToday: needsCount ? await countToday(recipient.user_id, counted, recipient.notification_id || null, now) : 0,
+      sentToday: await countToday(recipient.user_id, counted, recipient.notification_id || null, now),
       dailyCap: campaign.category === "announcement" ? CAPS.announcement : CAPS.promotional,
       nowMinutes,
     });
@@ -306,6 +307,10 @@ async function processRecipient(recipient, campaign, preferences, now = new Date
   // No registered device: the inbox row exists but nothing went to Firebase.
   if (result.skipped && result.reason === "missing_fcm_token") {
     return { ...base, status: "inbox_only", attempts: Number(recipient.attempts || 0) + 1, devices_attempted: 0, devices_accepted: 0, skip_reason: "no_active_device" };
+  }
+  // Only devices registered to another Firebase project (older app build).
+  if (result.skipped && result.reason === "no_compatible_device") {
+    return { ...base, status: "inbox_only", attempts: Number(recipient.attempts || 0) + 1, devices_attempted: 0, devices_accepted: 0, skip_reason: "no_compatible_device" };
   }
   if (result.skipped && result.reason === "firebase_disabled") {
     return { ...base, ...retryOrFail(recipient, now, "firebase_disabled") };

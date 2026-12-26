@@ -1,18 +1,18 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, ScrollView } from "react-native";
 import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
-import LinearGradient from "react-native-linear-gradient";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { launchImageLibrary } from "react-native-image-picker";
 
-import OrderHeading from "../../constants/heading/OrderHeading";
+import AddressHeader from "../ItemCardAddress/AddressHeader";
 import OrderItemCard from "../../../common/order/OrderItemCard";
 import Product from "../../../../assets/product/product(1).svg";
 import { HomeStackParamList } from "../../navigation/types";
 import { requestItemReturn, ReturnEvidenceVideo, ReturnRequestType } from "../../api/OrderApi";
-import { useAppTheme } from "../../../../theme/ThemeContext";
+import { useOrderDetailColors } from "../../../common/order/useOrderDetailColors";
 
 type RouteProps = RouteProp<HomeStackParamList, "ItemReturnRequest">;
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
@@ -53,9 +53,10 @@ const formatDisplayDate = (value?: string | null) => {
 };
 
 export default function ItemReturnRequest() {
+  const { t: translateUi } = useTranslation('common');
     const navigation = useNavigation<Nav>();
     const route = useRoute<RouteProps>();
-    const { isDark, theme } = useAppTheme();
+    const theme = useOrderDetailColors();
 
     const { orderItemId, orderId, orderRef, productTitle, productMeta, canReturn, canReplace, windowEndsAt } =
         route.params;
@@ -119,12 +120,12 @@ export default function ItemReturnRequest() {
                 Alert.alert(
                     "Request submitted",
                     `Your ${type} request has been sent to the seller for review.`,
-                    [{ text: "OK", onPress: () => navigation.goBack() }]
+                    [{ text: translateUi('common:ok'), onPress: () => navigation.goBack() }]
                 );
                 return;
             }
 
-            Alert.alert("Request failed", res?.message || "Unable to submit request");
+            Alert.alert(translateUi('common:requestFailed'), res?.message || "Unable to submit request");
         } finally {
             setSubmitting(false);
         }
@@ -140,8 +141,8 @@ export default function ItemReturnRequest() {
                 activeOpacity={0.7}
                 onPress={() => setType(value)}
             >
-                <View style={[styles.radioOuter, { borderColor: theme.border }, selected && styles.radioOuterActive]}>
-                    {selected ? <View style={styles.radioInner} /> : null}
+                <View style={[styles.radioOuter, { borderColor: theme.secondaryText }, selected && { borderColor: theme.text }]}>
+                    {selected ? <View style={[styles.radioInner, { backgroundColor: theme.text }]} /> : null}
                 </View>
                 <View style={styles.flex}>
                     <Text style={[styles.reasonText, { color: theme.text }]}>{label}</Text>
@@ -152,8 +153,8 @@ export default function ItemReturnRequest() {
     };
 
     return (
-        <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
-            <OrderHeading title="Return / Replace Item" onBackPress={() => navigation.goBack()} isDark={isDark} />
+        <SafeAreaView edges={["bottom", "left", "right"]} style={[styles.safe, { backgroundColor: theme.background }]}>
+            <AddressHeader title="Return / Replace Item" onBack={() => navigation.goBack()} />
 
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
@@ -185,7 +186,7 @@ export default function ItemReturnRequest() {
                 </View>
 
                 <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                    <Text style={[styles.cardTitle, { color: theme.text }]}>Reason*</Text>
+                    <Text style={[styles.cardTitle, { color: theme.text }]}>Reason *</Text>
                     <TextInput
                         placeholder={
                             videoRequired
@@ -201,7 +202,7 @@ export default function ItemReturnRequest() {
                             styles.commentInput,
                             {
                                 color: theme.text,
-                                backgroundColor: isDark ? "#111827" : "#FFFFFF",
+                                backgroundColor: theme.card,
                                 borderColor: theme.border,
                             },
                         ]}
@@ -220,7 +221,7 @@ export default function ItemReturnRequest() {
 
                     {video ? (
                         <View style={[styles.videoRow, { borderColor: theme.border }]}>
-                            <MaterialCommunityIcons name="file-video-outline" size={28} color={theme.primary} />
+                            <MaterialCommunityIcons name="file-video-outline" size={28} color={theme.text} />
                             <View style={styles.flex}>
                                 <Text style={[styles.reasonText, { color: theme.text }]} numberOfLines={1}>
                                     {video.fileName || "Selected video"}
@@ -235,31 +236,26 @@ export default function ItemReturnRequest() {
                         </View>
                     ) : (
                         <TouchableOpacity
-                            style={[styles.uploadButton, { borderColor: theme.primary }]}
+                            style={[styles.uploadButton, { borderColor: theme.text }]}
                             activeOpacity={0.8}
                             onPress={pickVideo}
                         >
-                            <MaterialCommunityIcons name="video-plus-outline" size={22} color={theme.primary} />
-                            <Text style={[styles.uploadText, { color: theme.primary }]}>Choose video</Text>
+                            <MaterialCommunityIcons name="video-plus-outline" size={22} color={theme.text} />
+                            <Text style={[styles.uploadText, { color: theme.text }]}>Choose video</Text>
                         </TouchableOpacity>
                     )}
                 </View>
 
                 <TouchableOpacity activeOpacity={0.9} disabled={isSubmitDisabled} onPress={handleSubmit}>
-                    <LinearGradient
-                        colors={["#8665FF", "#5B47A3"]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={[styles.submitButton, isSubmitDisabled && styles.disabledButton]}
-                    >
-                        <Text style={styles.submitText}>
+                    <View style={[styles.submitButton, { backgroundColor: theme.text }, isSubmitDisabled && styles.disabledButton]}>
+                        <Text style={[styles.submitText, { color: theme.card }]}>
                             {submitting
                                 ? video
                                     ? "Uploading..."
                                     : "Submitting..."
                                 : `Request ${type === "return" ? "Return" : "Replacement"}`}
                         </Text>
-                    </LinearGradient>
+                    </View>
                 </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>
@@ -269,7 +265,6 @@ export default function ItemReturnRequest() {
 const styles = StyleSheet.create({
     safe: {
         flex: 1,
-        backgroundColor: "#FFFFFF",
     },
     flex: {
         flex: 1,
@@ -279,13 +274,13 @@ const styles = StyleSheet.create({
         paddingBottom: 32,
     },
     windowText: {
-        fontSize: 12,
+        fontSize: 13,
         marginTop: 10,
         textAlign: "center",
     },
     card: {
         marginTop: 16,
-        borderRadius: 12,
+        borderRadius: 16,
         borderWidth: 1,
         padding: 16,
     },
@@ -308,21 +303,17 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         marginRight: 12,
     },
-    radioOuterActive: {
-        borderColor: "#6D5AE6",
-    },
     radioInner: {
         width: 8,
         height: 8,
         borderRadius: 4,
-        backgroundColor: "#6D5AE6",
     },
     reasonText: {
         fontSize: 13,
         fontWeight: "600",
     },
     hintText: {
-        fontSize: 12,
+        fontSize: 13,
         marginTop: 2,
         lineHeight: 17,
     },
@@ -335,8 +326,8 @@ const styles = StyleSheet.create({
         textAlignVertical: "top",
     },
     uploadButton: {
-        height: 48,
-        borderRadius: 10,
+        minHeight: 46,
+        borderRadius: 24,
         borderWidth: 1.5,
         borderStyle: "dashed",
         flexDirection: "row",
@@ -357,8 +348,9 @@ const styles = StyleSheet.create({
         padding: 10,
     },
     submitButton: {
-        height: 52,
-        borderRadius: 12,
+        minHeight: 48,
+        paddingVertical: 12,
+        borderRadius: 24,
         alignItems: "center",
         justifyContent: "center",
         marginTop: 24,
@@ -366,7 +358,6 @@ const styles = StyleSheet.create({
     submitText: {
         fontSize: 15,
         fontWeight: "700",
-        color: "#FFFFFF",
     },
     disabledButton: {
         opacity: 0.5,

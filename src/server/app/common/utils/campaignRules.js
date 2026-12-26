@@ -13,6 +13,7 @@ const {
 } = require("./notificationTemplate");
 const { DEFAULT_TIMEZONE, isValidTimezone, localToUtc } = require("./campaignSchedule");
 const { validateDestination } = require("./notificationDestinations");
+const { MIN_DELIVERY_WINDOW_MIN } = require("./campaignDiagnostics");
 
 const CONTENT_TYPES = ["standard", "image", "catalog"];
 const MEDIA_SLOTS = ["default", "en", "hi", "mr"];
@@ -71,7 +72,7 @@ const ANNOUNCEMENT_TYPES = {
   system_maintenance: "App maintenance",
   safety_notice: "Safety notice",
 };
-const ANNOUNCEMENT_DESTINATIONS = new Set(["home", "notifications", "announcements", "events", "support"]);
+const ANNOUNCEMENT_DESTINATIONS = new Set(["home", "notifications", "notification_details", "announcements", "events", "support"]);
 // (\b does not match before "₹", so the currency sign is matched on its own.)
 const PROMOTIONAL_WORDING = /(\d+\s*%\s*off|\bdiscount|\boffers?\b|\bsale\b|\bcoupon|\bcashback|\bbuy now\b|\bshop now\b|\bdeals?\b|(?:\brs\.?|\binr|₹)\s*\d)/i;
 
@@ -86,7 +87,7 @@ function validateAnnouncement(value) {
   if (value.module !== "common") errors.push("Announcements use the Common / General or Support module. Module promotions must be sent as Marketing.");
   if (value.content_type === "catalog") errors.push("Product catalogs are promotions: send them as Marketing.");
   if (value.destination_type && !ANNOUNCEMENT_DESTINATIONS.has(value.destination_type)) {
-    errors.push("Announcements may only open Home, Announcements, Events, Support or the inbox.");
+    errors.push("Announcements may only open Home, Announcements, Events, Support, the inbox or the message itself.");
   }
   const text = ["title_en", "body_en", "title_hi", "body_hi", "title_mr", "body_mr"].map((key) => value[key] || "").join(" ");
   if (PROMOTIONAL_WORDING.test(text)) {
@@ -173,6 +174,12 @@ function toIdList(value, max) {
   return [...new Set(value.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))].slice(0, max);
 }
 
+// Department / designation names as stored on the employee record (company_users).
+function toTextList(value, max) {
+  const list = Array.isArray(value) ? value : [];
+  return [...new Set(list.map((item) => String(item ?? "").trim()).filter((item) => item && item.length <= 100))].slice(0, max);
+}
+
 function parseApprovedLanguages(value) {
   const list = Array.isArray(value) ? value : String(value || "").split(",");
   return [...new Set(list.map((item) => String(item).trim()).filter((lang) => lang === "hi" || lang === "mr"))];
@@ -182,7 +189,7 @@ function parseApprovedLanguages(value) {
  * Normalise a create/update body. Returns { value, errors }. Unknown fields are
  * dropped; nothing here touches the database.
  */
-function validateCampaignInput(body = {}) {
+function validateCampaignInput(body = {}, { now = new Date() } = {}) {
   const errors = [];
   const value = {};
 
@@ -274,6 +281,8 @@ function validateCampaignInput(body = {}) {
     user_ids: toIdList(filter.user_ids, MAX_SELECTED_USERS),
     company_ids: toIdList(filter.company_ids, MAX_COMPANIES),
     module: MODULE_BY_VALUE[filter.module]?.module || null,
+    departments: toTextList(filter.departments, 50),
+    designations: toTextList(filter.designations, 50),
   };
   if (["individual"].includes(value.audience_type) && value.audience_filter.user_ids.length !== 1) {
     errors.push("Select exactly one employee.");
@@ -311,6 +320,17 @@ function validateCampaignInput(body = {}) {
   }
   if (value.scheduled_at && value.expires_at && value.expires_at <= value.scheduled_at) {
     errors.push("Expiry must be after the send time.");
+  } else if (value.expires_at && value.expires_at <= now) {
+    // A past expiry saved on a draft makes it expired at once: it could then
+    // no longer be edited, tested or sent (HTTP 409 CAMPAIGN_EXPIRED).
+    errors.push("The expiry time has already passed. Clear the expiry or choose a later time.");
+  } else if (value.expires_at) {
+    // Same margin as the worker (campaignDiagnostics.expiryTooClose): measured
+    // from the send time, or from now for Send immediately / no date yet.
+    const start = value.scheduled_at || now;
+    if (value.expires_at.getTime() - start.getTime() < MIN_DELIVERY_WINDOW_MIN * 60 * 1000) {
+      errors.push(`Expiry must be at least ${MIN_DELIVERY_WINDOW_MIN} minutes after the send time. Clear the expiry or choose a later time.`);
+    }
   }
 
   value.approved_languages = parseApprovedLanguages(body.approved_languages);
@@ -348,16 +368,16 @@ function validateForSubmission(campaign, now = new Date()) {
 
 /**
  * Backend-enforced audience permission. `scope` comes from the database:
- * admins are global; RMs only reach companies in rm_company_assignments.
+ * Only explicitly authorized RMs have global scope. Other RMs use rm_company_assignments.
  */
 function checkAudiencePermission(audienceType, filter, scope) {
   if (audienceType === "test") return { allowed: true };
   if (audienceType === "all_companies") {
-    return scope.global ? { allowed: true } : { allowed: false, reason: "Only an admin can target every company." };
+    return scope.global ? { allowed: true } : { allowed: false, reason: "Your RM account is limited to assigned companies. Choose My assigned companies or Selected companies." };
   }
   if (scope.global) {
     return audienceType === "assigned_companies"
-      ? { allowed: false, reason: "Admins have no assigned companies; choose companies or all companies." }
+      ? { allowed: false, reason: "Your RM account has global access. Choose Selected companies or All companies." }
       : { allowed: true };
   }
   if (!scope.companyIds.length) {

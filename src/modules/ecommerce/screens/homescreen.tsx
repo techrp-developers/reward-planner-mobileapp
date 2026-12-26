@@ -2,18 +2,21 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   FlatList,
   InteractionManager,
+  RefreshControl,
   StyleSheet,
   View,
   ViewToken,
 } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import CategoriesSection from '../components/home/categories_section';
+import ShopByStyle from '../components/home/ShopByStyle';
 import HomeSectionSkeleton from '../components/home/HomeSectionSkeleton';
 import { TAB_BAR_HEIGHT } from '../../../bottombar/BottomTabs';
 import { useAuth } from '../../common/auth/context/AuthContext';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useDashboardLayout } from '../../common/cms/useDashboardLayout';
 import type { EcommerceDashboardSectionKey } from '../../common/cms/dashboardLayout';
-import { useNavbarScroll } from '../../../navbar/NavbarScrollContext';
+import { resolvedContentQueryKey } from '../../common/cms/useModuleContent';
 
 // Keep only the immediately visible categories in the cold-open
 // bundle. Every lower section is evaluated only when FlatList reaches it.
@@ -55,16 +58,20 @@ type HomeSection = {
 };
 
 const ECOMMERCE_SECTION_KEYS: readonly SectionKey[] = [
-  'homeBanner', 'categories', 'bestSeller', 'topRated', 'offerHome', 'newArrivals',
+  'homeBanner', 'categories', 'shopByStyle', 'bestSeller', 'topRated', 'offerHome', 'newArrivals',
   'mostView', 'recommended', 'features', 'recent', 'productCategory',
 ];
 
-const INITIAL_VISIBLE_SECTIONS = ['homeBanner', 'categories'] as const;
+const INITIAL_VISIBLE_SECTIONS = ['homeBanner', 'categories', 'shopByStyle', 'bestSeller'] as const;
 const INITIAL_VISIBLE_SECTION_SET = new Set<SectionKey>(INITIAL_VISIBLE_SECTIONS);
 const SECTION_RENDER_AHEAD = 1;
+// Data is requested further ahead than UI is mounted, so it has usually
+// arrived by the time a section scrolls into view.
+const SECTION_PREFETCH_AHEAD = 3;
 
 const SECTION_HEIGHTS: Record<SectionKey, number> = {
   categories: 260,
+  shopByStyle: 230,
   homeBanner: 180,
   bestSeller: 360,
   topRated: 360,
@@ -134,20 +141,6 @@ const buildRecentPrefetcher = (userId?: number | string) => {
 
 const MemoCategoriesSection = React.memo(CategoriesSection);
 
-const placeHomeBannerAboveCategories = (sections: HomeSection[]): HomeSection[] => {
-  const withoutBanner = sections.filter((section) => section.key !== 'homeBanner');
-  const banner = sections.find((section) => section.key === 'homeBanner') ?? { key: 'homeBanner' as const };
-  const categoriesIndex = withoutBanner.findIndex((section) => section.key === 'categories');
-
-  if (categoriesIndex < 0) {
-    return [banner, ...withoutBanner];
-  }
-
-  const nextSections = [...withoutBanner];
-  nextSections.splice(categoriesIndex, 0, banner);
-  return nextSections;
-};
-
 const SectionSkeleton = React.memo(function SectionSkeleton({
   sectionKey,
 }: {
@@ -178,8 +171,8 @@ const HomeSectionLoader = React.memo(function HomeSectionLoader({
   switch (sectionKey) {
     case 'homeBanner':
       return <LazySection sectionKey={sectionKey}><LazyHomeBanner /></LazySection>;
-    case 'categories':
-      return <MemoCategoriesSection />;
+    case 'shopByStyle':
+      return <ShopByStyle />;
     case 'bestSeller':
       return <LazySection sectionKey={sectionKey}><LazyBestSeller /></LazySection>;
     case 'topRated':
@@ -244,22 +237,35 @@ const ThemedHomeSurface = React.memo(function ThemedHomeSurface({
 
 function HomeScreen() {
   const { isAuthenticated, user } = useAuth();
-  const { onScroll } = useNavbarScroll();
+  const queryClient = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshContent = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await queryClient.invalidateQueries({ queryKey: resolvedContentQueryKey }, { cancelRefetch: false });
+    } finally {
+      setRefreshing(false);
+    }
+  }, [queryClient]);
   const layout = useDashboardLayout('ecommerce', ECOMMERCE_SECTION_KEYS);
-  const homeSections = useMemo<HomeSection[]>(
-    () =>
-      placeHomeBannerAboveCategories(
-        layout.sections.map(({ key }) => ({ key: key as SectionKey })),
-      ),
-    [layout.sections],
-  );
+  const showCategories = layout.sections.some(section => section.key === 'categories');
+  const homeSections = useMemo<HomeSection[]>(() => {
+    const sections: HomeSection[] = [{ key: 'homeBanner' }];
+    for (const key of ['shopByStyle', 'bestSeller'] as const) {
+      if (layout.sections.some(section => section.key === key)) sections.push({ key });
+    }
+    return sections.concat(
+      layout.sections
+        .filter(({ key }) => !['categories', 'homeBanner', 'shopByStyle', 'bestSeller'].includes(key))
+        .map(({ key }) => ({ key: key as SectionKey })),
+    );
+  }, [layout.sections]);
   const homeSectionKeys = useMemo(() => homeSections.map(({ key }) => key), [homeSections]);
   const [readySections, setReadySections] = useState<Set<SectionKey>>(
     () => new Set(INITIAL_VISIBLE_SECTION_SET),
   );
   const pendingReadySections = useRef<Set<SectionKey>>(new Set(INITIAL_VISIBLE_SECTION_SET));
   const prefetchedSections = useRef<Set<SectionKey>>(new Set());
-  const prefetchQueueRef = useRef(Promise.resolve());
 
   const markSectionsReady = useCallback((keys: SectionKey[]) => {
     const keysToAdd = keys.filter((key) => !pendingReadySections.current.has(key));
@@ -292,28 +298,19 @@ function HomeScreen() {
     return next;
   }, [userId]);
 
-  const enqueueSectionPrefetch = useCallback(
+  // Sections are independent of each other, so their requests run side by side;
+  // one slow endpoint must not hold back the sections after it.
+  const prefetchSections = useCallback(
     (keys: SectionKey[]) => {
-      const uniqueKeys = keys.filter((key) => {
-        if (prefetchedSections.current.has(key)) return false;
-        return Boolean(sectionPrefetchers[key]);
+      keys.forEach((key) => {
+        const prefetch = sectionPrefetchers[key];
+        if (!prefetch || prefetchedSections.current.has(key)) return;
+
+        prefetchedSections.current.add(key);
+        Promise.resolve()
+          .then(prefetch)
+          .catch(() => prefetchedSections.current.delete(key));
       });
-
-      if (uniqueKeys.length === 0) return prefetchQueueRef.current;
-
-      uniqueKeys.forEach((key) => prefetchedSections.current.add(key));
-
-      prefetchQueueRef.current = uniqueKeys.reduce(
-        (queue, key) =>
-          queue
-            .catch(() => undefined)
-            .then(() => sectionPrefetchers[key]?.())
-            .then(() => undefined)
-            .catch(() => undefined),
-        prefetchQueueRef.current,
-      );
-
-      return prefetchQueueRef.current;
     },
     [sectionPrefetchers],
   );
@@ -330,31 +327,22 @@ function HomeScreen() {
         const startIndex = homeSectionKeys.indexOf(key);
         homeSectionKeys.slice(startIndex, startIndex + SECTION_RENDER_AHEAD + 1).forEach((sectionKey) => {
           keysToRender.add(sectionKey);
+        });
+        homeSectionKeys.slice(startIndex, startIndex + SECTION_PREFETCH_AHEAD + 1).forEach((sectionKey) => {
           keysToPrefetch.add(sectionKey);
         });
       });
 
       const sectionsToRender = Array.from(keysToRender);
-      enqueueSectionPrefetch(Array.from(keysToPrefetch));
+      prefetchSections(Array.from(keysToPrefetch));
       markSectionsReady(sectionsToRender);
     },
-    [enqueueSectionPrefetch, homeSectionKeys, markSectionsReady],
+    [prefetchSections, homeSectionKeys, markSectionsReady],
   );
 
   useEffect(() => {
-    const interaction = InteractionManager.runAfterInteractions(() => {
-      enqueueSectionPrefetch(['categories'])
-        .catch(() => undefined)
-        .then(() => {
-          const phaseTwo: SectionKey[] = ['bestSeller', 'topRated'];
-          enqueueSectionPrefetch(phaseTwo);
-        });
-    });
-
-    return () => {
-      interaction.cancel();
-    };
-  }, [enqueueSectionPrefetch, isAuthenticated]);
+    prefetchSections(['homeBanner', 'categories', 'bestSeller', 'topRated']);
+  }, [prefetchSections, isAuthenticated]);
 
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 8,
@@ -374,7 +362,9 @@ function HomeScreen() {
 
   return (
     <ThemedHomeSurface>
+      {showCategories && <MemoCategoriesSection />}
       <FlatList
+        style={styles.feed}
         data={homeSections}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
@@ -385,8 +375,7 @@ function HomeScreen() {
         updateCellsBatchingPeriod={48}
         windowSize={5}
         removeClippedSubviews={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshContent} />}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
         ListFooterComponent={ListFooterSpacer}
@@ -402,6 +391,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
+  feed: { flex: 1 },
   listContent: {
     paddingBottom: 0,
   },

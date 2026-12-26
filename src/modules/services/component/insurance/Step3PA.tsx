@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -81,6 +82,7 @@ const getCategoryFromWork = (selectedWork?: string): number | null => {
 };
 
 export default function Step3PA({ data, setData, onBack, onShowResults }: Props) {
+  const { t: translateUi } = useTranslation('common');
   const servicesTheme = useServicesTheme();
   const [dropdownVisibleFor, setDropdownVisibleFor] = useState<string | null>(
     null
@@ -93,9 +95,9 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
       try {
         if (!isAuthenticated()) {
           Alert.alert(
-            "Login Required",
-            "Please log in to get insurance quotes",
-            [{ text: "OK", onPress: () => onBack() }]
+            translateUi('common:loginRequired'),
+            translateUi('common:loginForQuotes'),
+            [{ text: translateUi('common:ok'), onPress: () => onBack() }]
           );
           setChecking(false);
           return;
@@ -178,24 +180,24 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
 
   const handleSubmit = async () => {
     if (!isFormValid) {
-      Alert.alert("Validation", "Please fill all required fields");
+      Alert.alert(translateUi('common:validation'), translateUi('common:requiredFields'));
       return;
     }
 
     const category = getCategoryFromWork(data.details.natureOfWork);
     if (!category) {
-      Alert.alert("Validation", "Please select a valid nature of work");
+      Alert.alert(translateUi('common:validation'), "Please select a valid nature of work");
       return;
     }
 
     if (!isAuthenticated()) {
-      Alert.alert("Authentication Required", "Please log in to continue");
+      Alert.alert(translateUi('common:authRequired'), translateUi('common:loginToContinue'));
       return;
     }
 
     const enquiryId = data.details.enquiryId;
     if (!enquiryId) {
-      Alert.alert("Error", "Session expired. Please go back to Step 1 and restart.");
+      Alert.alert(translateUi('common:error'), translateUi('common:sessionRestart'));
       return;
     }
 
@@ -253,10 +255,10 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
           enquiryId,
         });
       } else {
-        Alert.alert("Error", "No quotes could be fetched. Please try again.");
+        Alert.alert(translateUi('common:error'), translateUi('common:noQuotes'));
       }
     } catch (error: any) {
-      Alert.alert("Error", error?.response?.data?.message || error?.message || "Something went wrong");
+      Alert.alert(translateUi('common:error'), error?.response?.data?.message || error?.message || "Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -266,14 +268,14 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
         <LinearGradient
-          colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F7F3FF", "#EFE7FF", "#EDE9FE"]}
+          colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.backgroundGradient}
         >
         <View style={styles.centerContainer}>
           <MaterialIcons name="lock-outline" size={50} color={servicesTheme.colors.primary} />
-          <Text style={[styles.loadingText, { color: servicesTheme.colors.primary }]}>Verifying authentication...</Text>
+          <Text style={[styles.loadingText, { color: servicesTheme.colors.primary }]}>{translateUi('common:verifyingAuth')}</Text>
         </View>
         </LinearGradient>
       </SafeAreaView>
@@ -283,7 +285,7 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: servicesTheme.colors.background }]}>
       <LinearGradient
-        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F7F3FF", "#EFE7FF", "#EDE9FE"]}
+        colors={servicesTheme.isDark ? ["#09090B", "#111113", "#18181B"] : ["#F3F6FB", "#F2EBFF", "#F2EBFF"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.backgroundGradient}
@@ -382,7 +384,7 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
               </TouchableOpacity>
 
               {!!selectedCategory && (
-                <View style={[styles.categoryPill, { backgroundColor: servicesTheme.isDark ? "#18112A" : "#F8F7FF", borderColor: servicesTheme.colors.border }]}>
+                <View style={[styles.categoryPill, { backgroundColor: servicesTheme.isDark ? "#2B1E40" : "#F8F7FF", borderColor: servicesTheme.colors.border }]}>
                   <MaterialIcons name="verified" size={16} color={servicesTheme.colors.primary} />
                   <Text style={[styles.categoryPillText, { color: servicesTheme.colors.primary }]}>
                     {`Mapped to Category ${selectedCategory}`}
@@ -437,8 +439,8 @@ export default function Step3PA({ data, setData, onBack, onShowResults }: Props)
                 )}
               </View>
               <Text style={[styles.termsLabel, { color: servicesTheme.colors.muted }]}>
-                I agree to the <Text style={styles.boldLink}>Terms & Conditions</Text>{" "}
-                and <Text style={styles.boldLink}>Privacy Policy</Text>
+                I agree to the <Text style={styles.boldLink}>{translateUi('common:terms')}</Text>{" "}
+                and <Text style={styles.boldLink}>{translateUi('common:privacyPolicy')}</Text>
               </Text>
             </TouchableOpacity>
           </View>
@@ -616,9 +618,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  checkboxChecked: { backgroundColor: "#8665FF", borderColor: "#8665FF" },
+  checkboxChecked: { backgroundColor: "#6026B5", borderColor: "#6026B5" },
   termsLabel: { fontSize: 13, color: "#475569", flex: 1, lineHeight: 18 },
-  boldLink: { color: "#8665FF", fontWeight: "800" },
+  boldLink: { color: "#6026B5", fontWeight: "800" },
 
   footer: {
     position: "absolute",
@@ -672,5 +674,5 @@ const styles = StyleSheet.create({
   modalItemMeta: { marginTop: 3, fontSize: 12, color: "#64748B" },
 
   centerContainer: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20 },
-  loadingText: { marginTop: 15, color: "#8665FF", fontWeight: "800", fontSize: 14 },
+  loadingText: { marginTop: 15, color: "#6026B5", fontWeight: "800", fontSize: 14 },
 });

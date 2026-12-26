@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -10,7 +11,6 @@ import {
   useWindowDimensions,
   type TextStyle,
   type ViewStyle,
-  type ImageSourcePropType,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { rs, fs } from '../../../utils/responsive';
@@ -23,66 +23,6 @@ import ProductIcon from '../../../assets/sampleImages/Product.svg';
 import ServiceIcon from '../../../assets/sampleImages/Service.svg';
 import PaymentIcon from '../../../assets/sampleImages/Payment.svg';
 import BusIcon from '../../../assets/sampleImages/Bus_Booking.svg';
-import HealthHomeIconSvg from '../../health/assets/homescreenimages/healthicon.svg';
-import WellnessHomeIconSvg from '../../wellness/assets/wellnessicon.svg';
-
-const HealthIcon = ({ width, height }: { width: number; height: number }) => (
-  <HealthHomeIconSvg
-    width={Math.round(width * 1.18)}
-    height={Math.round(height * 1.18)}
-  />
-);
-
-const WellnessIcon = ({ width, height }: { width: number; height: number }) => (
-  <WellnessHomeIconSvg
-    width={Math.round(width * 1.12)}
-    height={Math.round(height * 1.12)}
-  />
-);
-
-const PERSONAL_LOAN_ICON = require('../../loan/assets/personal-loan-icon-transparent.png');
-const PERSONAL_LOAN_MODULE: CmsModule = {
-  module_key: 'personal_loan',
-  label: 'Personal Loan',
-  route_key: 'LoanStack',
-  icon_url: null,
-  active_icon_url: null,
-  dashboard_icon_url: null,
-  normal_color: null,
-  active_color: null,
-  gradient_start_color: null,
-  gradient_end_color: null,
-  sort_order: 0,
-  is_active: 1,
-};
-const HEALTH_MODULE: CmsModule = {
-  module_key: 'health',
-  label: 'Health',
-  route_key: 'HealthStack',
-  icon_url: null,
-  active_icon_url: null,
-  dashboard_icon_url: null,
-  normal_color: null,
-  active_color: null,
-  gradient_start_color: null,
-  gradient_end_color: null,
-  sort_order: 0,
-  is_active: 1,
-};
-const WELLNESS_MODULE: CmsModule = {
-  module_key: 'wellness',
-  label: 'Wellness',
-  route_key: 'WellnessStack',
-  icon_url: null,
-  active_icon_url: null,
-  dashboard_icon_url: null,
-  normal_color: null,
-  active_color: null,
-  gradient_start_color: null,
-  gradient_end_color: null,
-  sort_order: 0,
-  is_active: 1,
-};
 
 export type ExploreServiceTab = 'Product' | 'Services' | 'Payments' | 'DineOut';
 type TopTab = ExploreServiceTab;
@@ -91,9 +31,7 @@ type ServicesModuleProps = {
   onModulePress?: (tab: ExploreServiceTab) => void;
 };
 
-// Purpose-built transparent icon glyphs — unlike the bundled Categories(N).png
-// tile photos these replaced, these have no baked-in white canvas, so a
-// module without a published dashboard/nav icon yet still renders cleanly.
+// Use transparent fallback icons until a module has a published dashboard icon.
 const FALLBACK_ICON_BY_TAB: Record<TopTab, React.ComponentType<{ width: number; height: number }>> = {
   Product: ProductIcon,
   Services: ServiceIcon,
@@ -123,8 +61,6 @@ type ServiceCardProps = {
   tab: TopTab | null;
   label: string;
   iconUrl: string | null;
-  localIcon?: ImageSourcePropType;
-  SvgIcon?: React.ComponentType<{ width: number; height: number }>;
   cardWidth: number;
   iconContainerSize: number;
   iconRadius: number;
@@ -133,7 +69,7 @@ type ServiceCardProps = {
 };
 
 const ServiceCard = React.memo(
-  ({ tab, label, iconUrl, localIcon, SvgIcon, cardWidth, iconContainerSize, iconRadius, iconSize, onPress }: ServiceCardProps) => {
+  ({ tab, label, iconUrl, cardWidth, iconContainerSize, iconRadius, iconSize, onPress }: ServiceCardProps) => {
     const { isDark } = useAppTheme();
     const [iconFailed, setIconFailed] = useState(false);
     useEffect(() => setIconFailed(false), [iconUrl]);
@@ -160,7 +96,6 @@ const ServiceCard = React.memo(
       <AnimatedTouchableOpacity
         activeOpacity={0.9}
         accessibilityRole="button"
-        accessibilityLabel={label}
         onPress={onPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
@@ -172,11 +107,7 @@ const ServiceCard = React.memo(
             { width: iconContainerSize, height: iconContainerSize, borderRadius: iconRadius },
           ]}
         >
-          {localIcon ? (
-            <Image source={localIcon} style={{ width: iconSize, height: iconSize }} resizeMode="contain" />
-          ) : SvgIcon ? (
-            <SvgIcon width={iconSize} height={iconSize} />
-          ) : iconUrl && !iconFailed ? (
+          {iconUrl && !iconFailed ? (
             <Image onError={() => setIconFailed(true)} source={{ uri: iconUrl }} style={{ width: iconSize, height: iconSize }} resizeMode="contain" />
           ) : FallbackIcon ? (
             <FallbackIcon width={iconSize} height={iconSize} />
@@ -195,26 +126,12 @@ const ServiceCard = React.memo(
 ServiceCard.displayName = 'ServiceCard';
 
 function ServicesModule({ onModulePress }: ServicesModuleProps) {
+  const { t: translateUi } = useTranslation('common');
   const { isDark } = useAppTheme();
   const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
   const { modules } = useModuleIcons();
-  const dashboardModules = useMemo(() => {
-    const items = modules.filter(module =>
-      module.route_key !== 'LoanStack' &&
-      module.module_key !== 'personal_loan' && module.module_key !== 'loan' &&
-      module.route_key !== 'HealthStack' &&
-      module.module_key !== 'health' &&
-      module.route_key !== 'WellnessStack' &&
-      module.module_key !== 'wellness',
-    );
-    const busIndex = items.findIndex(module =>
-      module.module_key === 'dineout' || module.route_key === 'DineOutModule',
-    );
-    const insertIndex = busIndex < 0 ? items.length : busIndex + 1;
-    items.splice(insertIndex, 0, PERSONAL_LOAN_MODULE, HEALTH_MODULE, WELLNESS_MODULE);
-    return items;
-  }, [modules]);
+  const dashboardModules = modules;
   const isNavigatingRef = useRef(false);
   const navigationUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
@@ -246,9 +163,7 @@ function ServicesModule({ onModulePress }: ServicesModuleProps) {
       if (isNavigatingRef.current) return;
       isNavigatingRef.current = true;
 
-      if (module.route_key === 'LoanStack') {
-        navigation.navigate('LoanStack');
-      } else if (tab) {
+      if (tab) {
         const target = TAB_TO_MODULE[tab];
         if (onModulePress) {
           onModulePress(tab);
@@ -260,16 +175,12 @@ function ServicesModule({ onModulePress }: ServicesModuleProps) {
           });
         }
       } else if (module.route_key) {
-        if (module.route_key === 'HealthStack') {
-          navigation.navigate('HealthStack', { screen: 'Home' });
-          navigationUnlockTimerRef.current = setTimeout(() => {
-            isNavigatingRef.current = false;
-            navigationUnlockTimerRef.current = null;
-          }, 1000);
-          return;
-        }
-        if (module.route_key === 'WellnessStack') {
-          navigation.navigate('WellnessStack', { screen: 'WellnessHome' });
+        if (module.route_key === 'HealthStack' || module.route_key === 'WellnessStack') {
+          if (module.route_key === 'WellnessStack') {
+            navigation.navigate('WellnessStack', { screen: 'WellnessHome' });
+          } else {
+            navigation.navigate('HealthStack');
+          }
           navigationUnlockTimerRef.current = setTimeout(() => {
             isNavigatingRef.current = false;
             navigationUnlockTimerRef.current = null;
@@ -311,7 +222,7 @@ function ServicesModule({ onModulePress }: ServicesModuleProps) {
     <View style={[styles.wrapper, t.wrapper]}>
       <View style={styles.header}>
         <Text style={[styles.headerTitle, t.headerTitle]}>
-          Explore Services
+          {translateUi('common:exploreServices')}
         </Text>
         <TouchableOpacity
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -343,14 +254,6 @@ function ServicesModule({ onModulePress }: ServicesModuleProps) {
               iconSize={iconSize}
               label={module.label}
               iconUrl={iconUrl}
-              localIcon={module.route_key === 'LoanStack' ? PERSONAL_LOAN_ICON : undefined}
-              SvgIcon={
-                module.route_key === 'HealthStack'
-                  ? HealthIcon
-                  : module.route_key === 'WellnessStack'
-                  ? WellnessIcon
-                  : undefined
-              }
               onPress={() => navigateToModule(tab, module)}
             />
           );

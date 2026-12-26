@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import {
   View,
@@ -19,6 +20,7 @@ import { useAppTheme } from '../../../../theme/ThemeContext';
 import { rs, fs } from '../../../../utils/responsive';
 import LinearGradient from 'react-native-linear-gradient';
 import { submitClaimEnquiry } from '../../services/inssuranceApi';
+import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -27,6 +29,7 @@ const MONTH_NAMES = [
 const WEEK_DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 const ClaimEnquiryFormScreen: React.FC = () => {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { isDark } = useAppTheme();
@@ -55,12 +58,12 @@ const ClaimEnquiryFormScreen: React.FC = () => {
   const getInputWrapperStyle = (hasError: boolean) => [
     styles.inputWrapper,
     {
-      backgroundColor: isDark ? '#1C272E' : '#FFFFFF',
+      backgroundColor: isDark ? '#1A1A1C' : '#FFFFFF',
       borderColor: hasError 
         ? '#EF4444' 
         : isDark 
           ? 'rgba(255,255,255,0.08)' 
-          : '#E2E8F0',
+          : '#E5E7EB',
     }
   ];
   const [isSuccess, setIsSuccess] = useState(false);
@@ -179,7 +182,7 @@ const ClaimEnquiryFormScreen: React.FC = () => {
       } else {
         alert(result.message || 'Submission failed. Please try again.');
       }
-    } catch (err) {
+    } catch {
       setIsSubmitting(false);
       alert('An unexpected error occurred. Please try again.');
     }
@@ -191,7 +194,7 @@ const ClaimEnquiryFormScreen: React.FC = () => {
 
   if (isSuccess) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#09090B' : '#F8FAFC', justifyContent: 'center' }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#000000' : '#F9FAFB', justifyContent: 'center' }]}>
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
         <View style={styles.successContainer}>
           <LinearGradient
@@ -201,16 +204,16 @@ const ClaimEnquiryFormScreen: React.FC = () => {
             <MaterialCommunityIcons name="check-decagram" size={54} color="#FFFFFF" />
           </LinearGradient>
           
-          <Text style={[styles.successTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+          <Text style={[styles.successTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>
             Enquiry Submitted!
           </Text>
-          <Text style={[styles.successSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>
+          <Text style={[styles.successSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
             Your {isCashless ? 'Cashless' : 'Reimbursement'} enquiry request was raised successfully.
           </Text>
 
-          <View style={[styles.infoSuccessCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
-            <MaterialCommunityIcons name="clock-outline" size={20} color="#005b7f" style={{ marginRight: rs(8) }} />
-            <Text style={[styles.infoSuccessText, { color: isDark ? '#D4D4D8' : '#003950' }]}>
+          <View style={[styles.infoSuccessCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
+            <MaterialCommunityIcons name="clock-outline" size={20} color="#111111" style={{ marginRight: rs(8) }} />
+            <Text style={[styles.infoSuccessText, { color: isDark ? '#D4D4D8' : '#111111' }]}>
               Our medical claims assessor team is verifying details and will contact you as soon as possible.
             </Text>
           </View>
@@ -221,7 +224,7 @@ const ClaimEnquiryFormScreen: React.FC = () => {
             activeOpacity={0.8}
           >
             <LinearGradient
-              colors={['#009ac7', '#005b7f']}
+              colors={['#333333', '#111111']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.btnGradient}
@@ -253,10 +256,10 @@ const ClaimEnquiryFormScreen: React.FC = () => {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#0B151C' : '#F4FAFC' }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#0A0A0B' : '#F9FAFB' }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <LinearGradient
-        colors={isDark ? ['#0B151C', '#060B0E'] : ['#F4FAFC', '#E8F5FA']}
+        colors={isDark ? ['#0A0A0B', '#000000'] : ['#F9FAFB', '#F3F4F6']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ flex: 1 }}
@@ -266,38 +269,24 @@ const ClaimEnquiryFormScreen: React.FC = () => {
           style={{ flex: 1 }}
         >
           {/* Header bar */}
-          <View style={styles.topHeader}>
-            <View style={styles.headerLeft}>
-              <TouchableOpacity
-                style={[styles.backBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}
-                onPress={() => navigation.goBack()}
-                activeOpacity={0.7}
-              >
-                <MaterialCommunityIcons name="arrow-left" size={20} color={isDark ? '#FFFFFF' : '#0F172A'} />
-              </TouchableOpacity>
-              <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                {isCashless ? 'Cashless Claim Form' : 'Reimbursement Form'}
-              </Text>
-            </View>
-
-            <View style={styles.claimTypeBadge}>
-              <Text style={styles.claimTypeText}>
-                {isCashless ? 'CASHLESS' : 'REIMBURSEMENT'}
-              </Text>
-            </View>
-          </View>
+          <OrderHeading
+            title={isCashless ? 'Cashless Claim Form' : 'Reimbursement Form'}
+            isDark={isDark}
+            fallbackRouteNames={['HealthDashboard', 'Home', 'Dashboard']}
+            onHelpPress={() => (navigation as any).navigate('HelpForm', { context: 'dashboard' })}
+          />
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContainer}>
             
             {/* Field: Hospital Name */}
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Hospital Name</Text>
+              <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>Hospital Name</Text>
               <View style={getInputWrapperStyle(!!errors.hospitalName)}>
-                <MaterialCommunityIcons name="hospital-building" size={20} color="#005b7f" style={styles.inputIcon} />
+                <MaterialCommunityIcons name="hospital-building" size={20} color="#111111" style={styles.inputIcon} />
                 <TextInput
-                  style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                  style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#111111' }]}
                   placeholder="e.g. Apollo Hospital"
-                  placeholderTextColor={isDark ? '#52525B' : '#94A3B8'}
+                  placeholderTextColor={isDark ? '#52525B' : '#9CA3AF'}
                   value={hospitalName}
                   onChangeText={(val) => {
                     setHospitalName(val);
@@ -310,13 +299,13 @@ const ClaimEnquiryFormScreen: React.FC = () => {
 
             {/* Field: Diagnosis */}
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Diagnosis / Treatment Name</Text>
+              <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>Diagnosis / Treatment Name</Text>
               <View style={getInputWrapperStyle(!!errors.diagnosis)}>
-                <MaterialCommunityIcons name="medical-bag" size={20} color="#005b7f" style={styles.inputIcon} />
+                <MaterialCommunityIcons name="medical-bag" size={20} color="#111111" style={styles.inputIcon} />
                 <TextInput
-                  style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                  style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#111111' }]}
                   placeholder="e.g. Cataract Surgery, Malaria"
-                  placeholderTextColor={isDark ? '#52525B' : '#94A3B8'}
+                  placeholderTextColor={isDark ? '#52525B' : '#9CA3AF'}
                   value={diagnosis}
                   onChangeText={(val) => {
                     setDiagnosis(val);
@@ -330,48 +319,48 @@ const ClaimEnquiryFormScreen: React.FC = () => {
             {/* Field: Admission Date & Discharge Date */}
             <View style={styles.flexRow}>
               <View style={[styles.inputGroup, { flex: 1, marginRight: rs(8) }]}>
-                <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Admission Date</Text>
+                <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>{translateUi('common:admissionDate')}</Text>
                 <TouchableOpacity
                   activeOpacity={0.7}
                   onPress={() => openCalendar('admission')}
                   style={[getInputWrapperStyle(!!errors.admissionDate), { justifyContent: 'space-between' }]}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                    <MaterialCommunityIcons name="calendar" size={18} color="#005b7f" style={styles.inputIcon} />
+                    <MaterialCommunityIcons name="calendar" size={18} color="#111111" style={styles.inputIcon} />
                     <Text
                       style={[
                         styles.dateText,
-                        { color: admissionDate ? (isDark ? '#FFFFFF' : '#0F172A') : (isDark ? '#52525B' : '#94A3B8') }
+                        { color: admissionDate ? (isDark ? '#FFFFFF' : '#111111') : (isDark ? '#52525B' : '#9CA3AF') }
                       ]}
                     >
                       {admissionDate || 'DD-MM-YYYY'}
                     </Text>
                   </View>
-                  <MaterialCommunityIcons name="calendar-month-outline" size={18} color="#005b7f" />
+                  <MaterialCommunityIcons name="calendar-month-outline" size={18} color="#111111" />
                 </TouchableOpacity>
                 {errors.admissionDate && <Text style={styles.errorText}>{errors.admissionDate}</Text>}
               </View>
 
               {!isCashless && (
                 <View style={[styles.inputGroup, { flex: 1, marginLeft: rs(8) }]}>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Discharge Date</Text>
+                  <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>Discharge Date</Text>
                   <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={() => openCalendar('discharge')}
                     style={[getInputWrapperStyle(!!errors.dischargeDate), { justifyContent: 'space-between' }]}
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                      <MaterialCommunityIcons name="calendar" size={18} color="#005b7f" style={styles.inputIcon} />
+                      <MaterialCommunityIcons name="calendar" size={18} color="#111111" style={styles.inputIcon} />
                       <Text
                         style={[
                           styles.dateText,
-                          { color: dischargeDate ? (isDark ? '#FFFFFF' : '#0F172A') : (isDark ? '#52525B' : '#94A3B8') }
+                          { color: dischargeDate ? (isDark ? '#FFFFFF' : '#111111') : (isDark ? '#52525B' : '#9CA3AF') }
                         ]}
                       >
                         {dischargeDate || 'DD-MM-YYYY'}
                       </Text>
                     </View>
-                    <MaterialCommunityIcons name="calendar-month-outline" size={18} color="#005b7f" />
+                    <MaterialCommunityIcons name="calendar-month-outline" size={18} color="#111111" />
                   </TouchableOpacity>
                   {errors.dischargeDate && <Text style={styles.errorText}>{errors.dischargeDate}</Text>}
                 </View>
@@ -381,13 +370,13 @@ const ClaimEnquiryFormScreen: React.FC = () => {
             {/* Field: Doctor Name (Cashless Only) */}
             {isCashless && (
               <View style={styles.inputGroup}>
-                <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Treating Doctor Name</Text>
+                <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>Treating Doctor Name</Text>
                 <View style={getInputWrapperStyle(!!errors.doctorName)}>
-                  <MaterialCommunityIcons name="doctor" size={20} color="#005b7f" style={styles.inputIcon} />
+                  <MaterialCommunityIcons name="doctor" size={20} color="#111111" style={styles.inputIcon} />
                   <TextInput
-                    style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                    style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#111111' }]}
                     placeholder="e.g. Dr. Ravi Verma"
-                    placeholderTextColor={isDark ? '#52525B' : '#94A3B8'}
+                    placeholderTextColor={isDark ? '#52525B' : '#9CA3AF'}
                     value={doctorName}
                     onChangeText={(val) => {
                       setDoctorName(val);
@@ -401,15 +390,15 @@ const ClaimEnquiryFormScreen: React.FC = () => {
 
             {/* Field: Cost (Estimated vs Actual Bill amount) */}
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>
+              <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>
                 {isCashless ? 'Estimated Treatment Cost (INR)' : 'Actual Claim Bill Amount (INR)'}
               </Text>
               <View style={getInputWrapperStyle(!!(errors.estimatedCost || errors.actualCost))}>
-                <MaterialCommunityIcons name="currency-inr" size={18} color="#005b7f" style={styles.inputIcon} />
+                <MaterialCommunityIcons name="currency-inr" size={18} color="#111111" style={styles.inputIcon} />
                 <TextInput
-                  style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                  style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#111111' }]}
                   placeholder="e.g. 75000"
-                  placeholderTextColor={isDark ? '#52525B' : '#94A3B8'}
+                  placeholderTextColor={isDark ? '#52525B' : '#9CA3AF'}
                   keyboardType="numeric"
                   value={isCashless ? estimatedCost : actualCost}
                   onChangeText={(val) => {
@@ -433,18 +422,18 @@ const ClaimEnquiryFormScreen: React.FC = () => {
             {/* Fields: Banking details for Reimbursement */}
             {!isCashless && (
               <View style={styles.bankingSection}>
-                <Text style={[styles.bankingTitle, { color: isDark ? '#FFFFFF' : '#003950' }]}>
+                <Text style={[styles.bankingTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>
                   Refund Bank Details
                 </Text>
 
                 <View style={styles.inputGroup}>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Bank Account Number</Text>
+                  <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>Bank Account Number</Text>
                   <View style={getInputWrapperStyle(!!errors.accNumber)}>
-                    <MaterialCommunityIcons name="bank" size={18} color="#005b7f" style={styles.inputIcon} />
+                    <MaterialCommunityIcons name="bank" size={18} color="#111111" style={styles.inputIcon} />
                     <TextInput
-                      style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                      style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#111111' }]}
                       placeholder="e.g. 100234567890"
-                      placeholderTextColor={isDark ? '#52525B' : '#94A3B8'}
+                      placeholderTextColor={isDark ? '#52525B' : '#9CA3AF'}
                       keyboardType="numeric"
                       value={accNumber}
                       onChangeText={(val) => {
@@ -457,13 +446,13 @@ const ClaimEnquiryFormScreen: React.FC = () => {
                 </View>
 
                 <View style={styles.inputGroup}>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>IFSC Code</Text>
+                  <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>IFSC Code</Text>
                   <View style={getInputWrapperStyle(!!errors.ifscCode)}>
-                    <MaterialCommunityIcons name="bank-outline" size={18} color="#005b7f" style={styles.inputIcon} />
+                    <MaterialCommunityIcons name="bank-outline" size={18} color="#111111" style={styles.inputIcon} />
                     <TextInput
-                      style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                      style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#111111' }]}
                       placeholder="e.g. SBIN0004561"
-                      placeholderTextColor={isDark ? '#52525B' : '#94A3B8'}
+                      placeholderTextColor={isDark ? '#52525B' : '#9CA3AF'}
                       autoCapitalize="characters"
                       value={ifscCode}
                       onChangeText={(val) => {
@@ -479,13 +468,13 @@ const ClaimEnquiryFormScreen: React.FC = () => {
 
             {/* Field: Contact Number */}
             <View style={[styles.inputGroup, { marginBottom: rs(10) }]}>
-              <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#475569' }]}>Patient Contact Number</Text>
+              <Text style={[styles.inputLabel, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>Patient Contact Number</Text>
               <View style={getInputWrapperStyle(!!errors.contactNo)}>
-                <MaterialCommunityIcons name="phone" size={18} color="#005b7f" style={styles.inputIcon} />
+                <MaterialCommunityIcons name="phone" size={18} color="#111111" style={styles.inputIcon} />
                 <TextInput
-                  style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                  style={[styles.textInput, { color: isDark ? '#FFFFFF' : '#111111' }]}
                   placeholder="e.g. 9876543210"
-                  placeholderTextColor={isDark ? '#52525B' : '#94A3B8'}
+                  placeholderTextColor={isDark ? '#52525B' : '#9CA3AF'}
                   keyboardType="phone-pad"
                   value={contactNo}
                   onChangeText={(val) => {
@@ -505,7 +494,7 @@ const ClaimEnquiryFormScreen: React.FC = () => {
             activeOpacity={0.8}
           >
             <LinearGradient
-              colors={['#009ac7', '#005b7f']}
+              colors={['#333333', '#111111']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.btnGradient}
@@ -535,48 +524,48 @@ const ClaimEnquiryFormScreen: React.FC = () => {
       >
         <TouchableOpacity
           activeOpacity={1}
-          style={[styles.calendarModalContent, { backgroundColor: isDark ? '#1C272E' : '#FFFFFF' }]}
+          style={[styles.calendarModalContent, { backgroundColor: isDark ? '#1A1A1C' : '#FFFFFF' }]}
           onPress={(e) => e.stopPropagation()}
         >
           {/* Modal Header */}
           <View style={styles.calendarModalHeader}>
             <View>
-              <Text style={[styles.calendarModalTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+              <Text style={[styles.calendarModalTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>
                 Select {calendarTarget === 'admission' ? 'Admission' : 'Discharge'} Date
               </Text>
-              <Text style={[styles.calendarModalSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>
+              <Text style={[styles.calendarModalSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
                 {MONTH_NAMES[calendarMonth]} {calendarYear}
               </Text>
             </View>
             <TouchableOpacity
               onPress={() => setCalendarVisible(false)}
-              style={[styles.calendarCloseBtn, { backgroundColor: isDark ? '#2B3942' : '#F1F5F9' }]}
+              style={[styles.calendarCloseBtn, { backgroundColor: isDark ? '#2A2A2E' : '#F3F4F6' }]}
               activeOpacity={0.7}
             >
-              <MaterialCommunityIcons name="close" size={18} color={isDark ? '#FFFFFF' : '#0F172A'} />
+              <MaterialCommunityIcons name="close" size={18} color={isDark ? '#FFFFFF' : '#111111'} />
             </TouchableOpacity>
           </View>
 
           {/* Month Navigation */}
-          <View style={[styles.monthNavRow, { borderBottomColor: isDark ? '#2B3942' : '#F1F5F9' }]}>
+          <View style={[styles.monthNavRow, { borderBottomColor: isDark ? '#2A2A2E' : '#F3F4F6' }]}>
             <TouchableOpacity
               onPress={handlePrevMonth}
-              style={[styles.navArrowBtn, { backgroundColor: isDark ? '#2B3942' : '#F8FAFC' }]}
+              style={[styles.navArrowBtn, { backgroundColor: isDark ? '#2A2A2E' : '#F9FAFB' }]}
               activeOpacity={0.7}
             >
-              <MaterialCommunityIcons name="chevron-left" size={22} color={isDark ? '#FFFFFF' : '#0F172A'} />
+              <MaterialCommunityIcons name="chevron-left" size={22} color={isDark ? '#FFFFFF' : '#111111'} />
             </TouchableOpacity>
 
-            <Text style={[styles.monthNavLabel, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+            <Text style={[styles.monthNavLabel, { color: isDark ? '#FFFFFF' : '#111111' }]}>
               {MONTH_NAMES[calendarMonth]} {calendarYear}
             </Text>
 
             <TouchableOpacity
               onPress={handleNextMonth}
-              style={[styles.navArrowBtn, { backgroundColor: isDark ? '#2B3942' : '#F8FAFC' }]}
+              style={[styles.navArrowBtn, { backgroundColor: isDark ? '#2A2A2E' : '#F9FAFB' }]}
               activeOpacity={0.7}
             >
-              <MaterialCommunityIcons name="chevron-right" size={22} color={isDark ? '#FFFFFF' : '#0F172A'} />
+              <MaterialCommunityIcons name="chevron-right" size={22} color={isDark ? '#FFFFFF' : '#111111'} />
             </TouchableOpacity>
           </View>
 
@@ -584,7 +573,7 @@ const ClaimEnquiryFormScreen: React.FC = () => {
           <View style={styles.weekDaysRow}>
             {WEEK_DAYS.map((w, idx) => (
               <View key={idx} style={styles.weekDayCol}>
-                <Text style={[styles.weekDayText, { color: isDark ? '#94A3B8' : '#64748B' }]}>{w}</Text>
+                <Text style={[styles.weekDayText, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>{w}</Text>
               </View>
             ))}
           </View>
@@ -613,9 +602,9 @@ const ClaimEnquiryFormScreen: React.FC = () => {
                     <Text
                       style={[
                         styles.dayText,
-                        { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' },
+                        { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#111111' },
                         isSelected && styles.dayTextSelected,
-                        isToday && !isSelected && { color: '#005b7f', fontWeight: '700' },
+                        isToday && !isSelected && { color: '#111111', fontFamily: 'Manrope', fontWeight: '700' },
                       ]}
                     >
                       {day}
@@ -627,13 +616,13 @@ const ClaimEnquiryFormScreen: React.FC = () => {
           </View>
 
           {/* Footer Quick Actions */}
-          <View style={[styles.calendarFooter, { borderTopColor: isDark ? '#2B3942' : '#F1F5F9' }]}>
+          <View style={[styles.calendarFooter, { borderTopColor: isDark ? '#2A2A2E' : '#F3F4F6' }]}>
             <TouchableOpacity
-              style={[styles.calendarTodayBtn, { backgroundColor: isDark ? '#2B3942' : '#F1F5F9' }]}
+              style={[styles.calendarTodayBtn, { backgroundColor: isDark ? '#2A2A2E' : '#F3F4F6' }]}
               onPress={handleSelectToday}
               activeOpacity={0.7}
             >
-              <MaterialCommunityIcons name="calendar-today" size={16} color="#005b7f" style={{ marginRight: 6 }} />
+              <MaterialCommunityIcons name="calendar-today" size={16} color="#111111" style={{ marginRight: 6 }} />
               <Text style={styles.calendarTodayText}>Select Today</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -641,7 +630,7 @@ const ClaimEnquiryFormScreen: React.FC = () => {
               onPress={() => setCalendarVisible(false)}
               activeOpacity={0.7}
             >
-              <Text style={[styles.calendarCancelText, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Cancel</Text>
+              <Text style={[styles.calendarCancelText, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{translateUi('common:cancel')}</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -663,7 +652,7 @@ const styles = StyleSheet.create({
     paddingVertical: rs(12),
     marginTop: rs(24),
     borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(148,163,184,0.12)',
+    borderBottomColor: 'rgba(156,163,175,0.12)',
   },
   headerLeft: {
     flexDirection: 'row',
@@ -678,18 +667,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: rs(12),
     borderWidth: 0.5,
-    borderColor: 'rgba(148,163,184,0.15)',
+    borderColor: 'rgba(156,163,175,0.15)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
     shadowRadius: 3,
     elevation: 1,
   },
   headerTitle: {
-    fontSize: fs(15),
-    fontWeight: '700',
+    fontSize: fs(16),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   claimTypeBadge: {
-    backgroundColor: '#e5f6fd',
+    backgroundColor: '#F3F4F6',
     paddingHorizontal: rs(8),
     paddingVertical: rs(4),
     borderRadius: rs(4),
@@ -697,9 +686,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0, 91, 127, 0.2)',
   },
   claimTypeText: {
-    fontSize: fs(8),
-    fontWeight: '700',
-    color: '#005b7f',
+    fontSize: fs(11),
+    fontFamily: 'Manrope', fontWeight: '700',
+    color: '#111111',
     letterSpacing: 0.5,
   },
   scrollContainer: {
@@ -708,9 +697,9 @@ const styles = StyleSheet.create({
     paddingBottom: rs(36),
   },
   formContainer: {
-    borderRadius: rs(16),
+    borderRadius: rs(20),
     padding: rs(16),
-    borderWidth: 0.5,
+    borderWidth: StyleSheet.hairlineWidth,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.015,
     shadowRadius: 8,
@@ -721,8 +710,8 @@ const styles = StyleSheet.create({
     marginBottom: rs(14),
   },
   inputLabel: {
-    fontSize: fs(11),
-    fontWeight: '700',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginBottom: rs(6),
     textTransform: 'uppercase',
     letterSpacing: 0.2,
@@ -740,8 +729,8 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    fontSize: fs(13),
-    fontWeight: '600',
+    fontSize: fs(14.5),
+    fontFamily: 'Manrope', fontWeight: '600',
     height: '100%',
     padding: 0,
   },
@@ -750,8 +739,8 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: '#EF4444',
-    fontSize: fs(9),
-    fontWeight: '600',
+    fontSize: fs(11.5),
+    fontFamily: 'Manrope', fontWeight: '600',
     marginTop: rs(4),
     marginLeft: rs(2),
   },
@@ -760,21 +749,21 @@ const styles = StyleSheet.create({
   },
   bankingSection: {
     borderTopWidth: 0.5,
-    borderTopColor: 'rgba(148,163,184,0.15)',
+    borderTopColor: 'rgba(156,163,175,0.15)',
     paddingTop: rs(14),
     marginTop: rs(4),
     marginBottom: rs(6),
   },
   bankingTitle: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginBottom: rs(12),
   },
   submitBtn: {
     borderRadius: rs(12),
     overflow: 'hidden',
     marginTop: rs(24),
-    shadowColor: '#005b7f',
+    shadowColor: '#111111',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.15,
     shadowRadius: 10,
@@ -787,8 +776,8 @@ const styles = StyleSheet.create({
   },
   btnText: {
     color: '#FFFFFF',
-    fontSize: fs(14),
-    fontWeight: '700',
+    fontSize: fs(15.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   
   // Success page styles
@@ -810,24 +799,24 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   successTitle: {
-    fontSize: fs(22),
-    fontWeight: '700',
+    fontSize: fs(24),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginBottom: rs(8),
   },
   successSub: {
-    fontSize: fs(12),
+    fontSize: fs(13.5),
     textAlign: 'center',
     lineHeight: fs(17),
-    fontWeight: '500',
+    fontFamily: 'Manrope', fontWeight: '500',
     marginBottom: rs(20),
   },
   infoSuccessCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: rs(12),
+    borderRadius: rs(20),
     padding: rs(12),
     marginBottom: rs(36),
-    borderWidth: 0.5,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(0, 91, 127, 0.1)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.01,
@@ -836,9 +825,9 @@ const styles = StyleSheet.create({
   },
   infoSuccessText: {
     flex: 1,
-    fontSize: fs(11),
+    fontSize: fs(13),
     lineHeight: fs(15),
-    fontWeight: '600',
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   backBtnSuccess: {
     borderRadius: rs(12),
@@ -846,9 +835,9 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   dateText: {
-    fontSize: fs(12),
+    fontSize: fs(13.5),
     marginLeft: rs(8),
-    fontWeight: '500',
+    fontFamily: 'Manrope', fontWeight: '500',
   },
   modalOverlay: {
     flex: 1,
@@ -873,12 +862,12 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   calendarModalTitle: {
-    fontSize: fs(14),
-    fontWeight: '700',
+    fontSize: fs(15.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   calendarModalSub: {
-    fontSize: fs(11),
-    fontWeight: '500',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '500',
     marginTop: rs(2),
   },
   calendarCloseBtn: {
@@ -904,8 +893,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   monthNavLabel: {
-    fontSize: fs(14),
-    fontWeight: '700',
+    fontSize: fs(15.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   weekDaysRow: {
     flexDirection: 'row',
@@ -917,8 +906,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   weekDayText: {
-    fontSize: fs(11),
-    fontWeight: '600',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   daysGrid: {
     flexDirection: 'row',
@@ -940,19 +929,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dayCircleSelected: {
-    backgroundColor: '#005b7f',
+    backgroundColor: '#111111',
   },
   dayCircleToday: {
     borderWidth: 1.5,
-    borderColor: '#005b7f',
+    borderColor: '#111111',
   },
   dayText: {
-    fontSize: fs(12),
-    fontWeight: '500',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '500',
   },
   dayTextSelected: {
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   calendarFooter: {
     flexDirection: 'row',
@@ -970,17 +959,17 @@ const styles = StyleSheet.create({
     borderRadius: rs(8),
   },
   calendarTodayText: {
-    fontSize: fs(11.5),
-    fontWeight: '700',
-    color: '#005b7f',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '700',
+    color: '#111111',
   },
   calendarCancelBtn: {
     paddingHorizontal: rs(12),
     paddingVertical: rs(8),
   },
   calendarCancelText: {
-    fontSize: fs(11.5),
-    fontWeight: '600',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
 });
 

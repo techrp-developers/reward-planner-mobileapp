@@ -1,3 +1,5 @@
+import { createBusStyles } from "../busTheme";
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -12,7 +14,6 @@ import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import LinearGradient from 'react-native-linear-gradient';
 import type { BusBookingStackParamList } from '../../navigation/BusBookingStack';
 import { getBoardingDroppingPointsApi } from '../../services/busBookingApi';
 
@@ -39,6 +40,7 @@ type PointRowProps = {
 };
 
 function PointRow({ item, isSelected, onPress }: PointRowProps) {
+  const { styles } = useStyles();
   return (
     <TouchableOpacity
       activeOpacity={0.88}
@@ -104,6 +106,8 @@ const mapPointToUi = (
 };
 
 export default function BoardingDroppingSelectionScreen() {
+  const { styles, palette } = useStyles();
+  const { t: translateUi } = useTranslation('common');
   const navigation =
     useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
 
@@ -118,7 +122,7 @@ export default function BoardingDroppingSelectionScreen() {
   |--------------------------------------------------------------------------
   */
 
-  const { bus, passengers, selectedSeats, totalFare, traceId, resultIndex, isWomenBooking } =
+  const { bus, selectedSeats, totalFare, traceId, resultIndex, isWomenBooking } =
     route.params;
 
   /*
@@ -393,7 +397,7 @@ export default function BoardingDroppingSelectionScreen() {
           onPress={() => navigation.goBack()}
           style={styles.backButton}
         >
-          <MaterialCommunityIcons name="arrow-left" size={30} color="#222222" />
+          <MaterialCommunityIcons name="arrow-left" size={30} color={palette.ink} />
         </TouchableOpacity>
 
         <View style={styles.headerTextWrap}>
@@ -449,7 +453,7 @@ export default function BoardingDroppingSelectionScreen() {
 
       {loadingPoints ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#D93746" />
+          <ActivityIndicator size="large" color={palette.action} />
 
           <Text style={styles.loadingText}>
             Loading boarding and dropping points...
@@ -460,7 +464,7 @@ export default function BoardingDroppingSelectionScreen() {
           <MaterialCommunityIcons
             name="alert-circle-outline"
             size={36}
-            color="#D93746"
+            color={palette.action}
           />
 
           <Text style={styles.errorText}>{pointsError}</Text>
@@ -473,12 +477,7 @@ export default function BoardingDroppingSelectionScreen() {
         >
   {showSelectedPointCard && selectedPoint ? (
   <View style={styles.selectedCard}>
-              <LinearGradient
-                colors={['rgba(164,255,200,0.85)', 'rgba(255,255,255,0)']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0.3, y: 0.2 }}
-                style={styles.selectedGlow}
-              />
+              <View style={styles.selectedGlow} />
               <Text style={styles.sectionHeader}>
                 {activeTab === 'boarding'
                   ? 'Your selected boarding point'
@@ -537,34 +536,29 @@ export default function BoardingDroppingSelectionScreen() {
             opacity: canContinue ? 1 : 0.5,
           }}
         >
-          <LinearGradient
-            colors={['#E53A45', '#D7323E']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.continueButton}
-          >
-            <Text style={styles.continueButtonText}>Continue</Text>
-          </LinearGradient>
+          <View style={styles.continueButton}>
+            <Text style={styles.continueButtonText}>{translateUi('common:continue')}</Text>
+          </View>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F5F5FB',
+    backgroundColor: palette.canvas,
   },
   header: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.surface,
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#E6E6EC',
+    borderBottomColor: palette.line,
   },
   backButton: {
     width: 36,
@@ -577,23 +571,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    color: '#1E1E22',
-    fontSize: 17,
-    fontWeight: '800',
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: '700',
   },
   headerSubtitle: {
     marginTop: 3,
-    color: '#7D7B83',
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: '500',
   },
   tabsWrap: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.surface,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
-    borderBottomColor: '#E9E8EF',
+    borderBottomColor: palette.line,
   },
   tabButton: {
     width: '50%',
@@ -603,23 +597,23 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
   },
   tabTitle: {
-    color: '#26242B',
-    fontSize: 16,
+    color: palette.ink,
+    fontSize: 15,
     fontWeight: '700',
   },
   tabTitleActive: {
-    fontWeight: '800',
+    fontWeight: '700',
   },
   tabSubtitle: {
     marginTop: 4,
-    color: '#717079',
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: '500',
   },
   activeTabIndicator: {
     width: '50%',
     height: 4,
-    backgroundColor: '#D93746',
+    backgroundColor: palette.actionFill,
   },
   activeTabIndicatorRight: {
     marginLeft: '50%',
@@ -634,16 +628,17 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   selectedCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.surface,
     borderRadius: 18,
     overflow: 'hidden',
     shadowColor: '#000000',
     shadowOpacity: 0.08,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    elevation: 1,
   },
   selectedGlow: {
+    backgroundColor: palette.soft,
     position: 'absolute',
     top: 0,
     left: 0,
@@ -654,27 +649,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 18,
     paddingBottom: 16,
-    color: '#202026',
-    fontSize: 16,
+    color: palette.ink,
+    fontSize: 15,
     fontWeight: '500',
   },
   selectedDivider: {
     height: 1,
-    backgroundColor: '#E8E6EB',
+    backgroundColor: palette.line,
   },
   listCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.surface,
     borderRadius: 18,
     overflow: 'hidden',
     shadowColor: '#000000',
     shadowOpacity: 0.06,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
+    elevation: 1,
   },
   listDivider: {
     height: 1,
-    backgroundColor: '#E8E6EB',
+    backgroundColor: palette.line,
   },
   pointRow: {
     flexDirection: 'row',
@@ -684,8 +679,8 @@ const styles = StyleSheet.create({
   },
   pointTime: {
     width: 58,
-    color: '#1E1D23',
-    fontSize: 18,
+    color: palette.ink,
+    fontSize: 16,
     fontWeight: '500',
     marginTop: 2,
   },
@@ -694,53 +689,54 @@ const styles = StyleSheet.create({
     paddingRight: 14,
   },
   pointTitle: {
-    color: '#222127',
-    fontSize: 16,
+    color: palette.ink,
+    fontSize: 15,
     lineHeight: 38 / 1.6,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   radioOuter: {
     width: 22,
     height: 22,
     borderRadius: 11,
     borderWidth: 1.8,
-    borderColor: '#4A4850',
+    borderColor: palette.ink,
     marginTop: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioOuterSelected: {
-    borderColor: '#3A3840',
+    borderColor: palette.ink,
   },
   radioInner: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#D83A46',
+    backgroundColor: palette.actionFill,
   },
   listRowDivider: {
     height: 1,
-    backgroundColor: '#E8E6EB',
+    backgroundColor: palette.line,
     marginLeft: 16,
   },
   bottomBar: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.surface,
     borderTopWidth: 1,
-    borderTopColor: '#ECEAF0',
+    borderTopColor: palette.line,
     paddingHorizontal: 14,
     paddingTop: 10,
     paddingBottom: 14,
   },
   continueButton: {
+    backgroundColor: palette.actionFill,
     minHeight: 48,
-    borderRadius: 24,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
   continueButtonText: {
-    color: '#FFFFFF',
+    color: palette.onAction,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   loadingContainer: {
     flex: 1,
@@ -755,7 +751,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 14,
 
-    color: '#65636B',
+    color: palette.secondary,
 
     fontSize: 14,
 
@@ -767,7 +763,7 @@ const styles = StyleSheet.create({
   errorText: {
     marginTop: 12,
 
-    color: '#D93746',
+    color: palette.action,
 
     fontSize: 14,
 
@@ -777,4 +773,4 @@ const styles = StyleSheet.create({
 
     textAlign: 'center',
   },
-});
+}));

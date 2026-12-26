@@ -9,7 +9,7 @@ const {
 } = require("../utils/returnRequestPolicy");
 
 const customerSelect = `SELECT r.request_id, r.request_type, r.reason, r.status,
-  r.vendor_note, r.created_at, r.updated_at, r.video_key,
+  r.vendor_note, r.created_at, r.updated_at, r.video_key, r.stage, r.refund_amount,
   oi.order_item_id, oi.quantity, o.order_id, o.order_ref, p.product_name
   FROM product_return_requests r
   JOIN eorder_items oi ON oi.order_item_id = r.order_item_id
@@ -30,7 +30,9 @@ class ReturnRequestModel {
 
       const [[item]] = await conn.execute(
         `SELECT oi.order_item_id, oi.fulfillment_status, vo.vendor_id,
-                p.is_returnable, p.is_replaceable, p.return_window_days,
+                COALESCE(oi.is_returnable, p.is_returnable) AS is_returnable,
+                COALESCE(oi.is_replaceable, p.is_replaceable) AS is_replaceable,
+                COALESCE(oi.return_window_days, p.return_window_days) AS return_window_days,
                 (
                   SELECT MAX(s.delivered_at) FROM order_shipments s
                   WHERE s.vendor_order_id = oi.vendor_order_id

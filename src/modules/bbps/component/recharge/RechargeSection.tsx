@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -53,14 +54,13 @@ const rechargePlansCache = new Map<
 const isFresh = (timestamp: number) => Date.now() - timestamp < TEN_MINUTES;
 
 function RechargeSection({ navigation, route }: any) {
+  const { t: translateUi } = useTranslation('common');
   const bbpsTheme = useBbpsTheme();
   const { user } = useAuth();
   const alert = useAlert();
   const alertRef = useRef(alert);
 
-  // route.params is undefined when this screen is navigated to without any
-  // params (e.g. the bare BillsCard "Recharge" entry) — fall back to {} so
-  // every read below is safe.
+  // The recharge route can open without params.
   const params = route?.params ?? {};
   const operatorId = params.operatorId;
   useEffect(() => {
@@ -188,9 +188,7 @@ function RechargeSection({ navigation, route }: any) {
         if (matchedByCircleId) {
           setSelectedLocation(matchedByCircleId);
         } else if (!hasPreselectedCircle) {
-          // No circle was passed in via params (the bare BillsCard entry) —
-          // default to Maharashtra so plans load immediately; the dropdown
-          // still lets the user switch to any other circle.
+          // Load Maharashtra plans first when no circle is preselected.
           const defaultMaharashtra = list.find(
             (item) => String(item.operator_location_id) === '27'
           );
@@ -370,13 +368,13 @@ function RechargeSection({ navigation, route }: any) {
                   onPress={() => navigation.goBack()}
                   activeOpacity={0.8}
                 >
-                  <Text style={[styles.changeCircleText, { color: bbpsTheme.colors.primary }]}>Change</Text>
+                  <Text style={[styles.changeCircleText, { color: bbpsTheme.colors.primary }]}>{translateUi('common:change')}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <>
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>Select Circle</Text>
+                  <Text style={styles.sectionTitle}>{translateUi('common:selectCircle')}</Text>
                 </View>
 
                 <TouchableOpacity
@@ -546,7 +544,7 @@ function RechargeSection({ navigation, route }: any) {
       <View style={styles.modalOverlay}>
         <View style={styles.modalContainer}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Select Circle</Text>
+            <Text style={styles.modalTitle}>{translateUi('common:selectCircle')}</Text>
             <TouchableOpacity onPress={() => setLocationModalVisible(false)}>
               <Icon name="close" size={22} color="#333" />
             </TouchableOpacity>

@@ -1,3 +1,5 @@
+import appI18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -58,6 +60,7 @@ import CreatePollModal from '../components/CreatePollModal';
 import ChatAttachmentSheet from '../components/ChatAttachmentSheet';
 import ChatSettingsSheet from '../components/ChatSettingsSheet';
 import ChatEmojiPanel from '../components/ChatEmojiPanel';
+import { useChatColors } from '../theme/useChatColors';
 import { getChatTheme } from '../theme/chatThemes';
 
 type Route = NativeStackScreenProps<
@@ -73,11 +76,13 @@ const clientId = (id?: number) =>
   `${id || 'user'}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 export default function ChatConversationScreen() {
+  const { t: translateUi } = useTranslation(['common', 'chat']);
   const navigation = useNavigation<Navigation>();
   const { params } = useRoute<Route>();
   const conversation = params.conversation;
   const { user, accessToken } = useAuth();
-  const { theme, isDark } = useAppTheme();
+  const { isDark } = useAppTheme();
+  const theme = useChatColors();
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -91,6 +96,12 @@ export default function ChatConversationScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [groupImage, setGroupImage] = useState(conversation.image_url || null);
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardUp(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const inputRef = useRef<TextInput>(null);
   const selection = useRef({ start: 0, end: 0 });
   const [themeSaving, setThemeSaving] = useState(false);
@@ -125,7 +136,7 @@ export default function ChatConversationScreen() {
       })
       .catch(error =>
         Alert.alert(
-          'Messages unavailable',
+          appI18n.t('chat:messagesUnavailable'),
           chatError(error, 'Unable to load messages.'),
         ),
       )
@@ -317,7 +328,7 @@ export default function ChatConversationScreen() {
       );
     } catch (error) {
       setText(body);
-      Alert.alert('Message not sent', chatError(error, 'Please try again.'));
+      Alert.alert(translateUi('chat:messageNotSent'), chatError(error, 'Please try again.'));
     } finally {
       setSending(false);
     }
@@ -346,7 +357,7 @@ export default function ChatConversationScreen() {
         ),
       );
     } catch (error) {
-      Alert.alert('Image not sent', chatError(error, 'Please try again.'));
+      Alert.alert(translateUi('chat:imageNotSent'), chatError(error, 'Please try again.'));
     } finally {
       setSending(false);
     }
@@ -383,7 +394,7 @@ export default function ChatConversationScreen() {
       );
     } catch (error: any) {
       if (error?.code !== 'OPERATION_CANCELED')
-        Alert.alert('Document not sent', chatError(error, 'Please try again.'));
+        Alert.alert(translateUi('chat:documentNotSent'), chatError(error, 'Please try again.'));
     } finally {
       setSending(false);
     }
@@ -408,17 +419,17 @@ export default function ChatConversationScreen() {
       ),
     );
   const confirmDelete = (message: ChatMessage) =>
-    Alert.alert('Delete message?', 'This message will be deleted for everyone in this chat.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(translateUi('chat:deleteTitle'), translateUi('chat:deleteBody'), [
+      { text: translateUi('common:cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: translateUi('common:delete'),
         style: 'destructive',
         onPress: async () => {
           try {
             const deleted = await deleteChatMessage(conversation.conversation_id, message.message_id);
             markDeleted(message.message_id, deleted.deleted_at);
           } catch (error) {
-            Alert.alert('Message not deleted', chatError(error, 'Please try again.'));
+            Alert.alert(translateUi('chat:deleteFailed'), chatError(error, 'Please try again.'));
           }
         },
       },
@@ -436,9 +447,16 @@ export default function ChatConversationScreen() {
     );
   };
   const peerOnline = conversation.type === 'direct' && online;
-  const directStatus = peerOnline ? 'online' : lastSeenLabel(lastSeenAt);
+  const directStatus = peerOnline ? translateUi('chat:online') : lastSeenLabel(lastSeenAt);
 
   const selectedTheme = getChatTheme(chatThemeKey);
+  const outgoing = isDark && selectedTheme.darkAccent ? selectedTheme.darkAccent : selectedTheme.accent;
+  const canvas = isDark ? selectedTheme.darkBackground : selectedTheme.lightBackground;
+  const incoming = isDark ? selectedTheme.darkOtherBubble : selectedTheme.lightOtherBubble;
+  const onCanvas = theme.text;
+  const onCanvasMuted = theme.secondaryText;
+  const mineText = '#FFF';
+  const mineMeta = 'rgba(255,255,255,.72)';
   const changeTheme = async (nextTheme: ChatThemeKey) => {
     if (nextTheme === chatThemeKey || themeSaving) return;
     const previous = chatThemeKey;
@@ -448,7 +466,7 @@ export default function ChatConversationScreen() {
       await updateConversationTheme(conversation.conversation_id, nextTheme);
     } catch (error) {
       setChatThemeKey(previous);
-      Alert.alert('Theme not changed', chatError(error, 'Please try again.'));
+      Alert.alert(translateUi('chat:themeFailed'), chatError(error, 'Please try again.'));
     } finally {
       setThemeSaving(false);
     }
@@ -456,7 +474,7 @@ export default function ChatConversationScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.screen, { backgroundColor: isDark ? selectedTheme.darkBackground : selectedTheme.lightBackground }]}
+      style={[styles.screen, { backgroundColor: canvas }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={0}
     >
@@ -466,7 +484,7 @@ export default function ChatConversationScreen() {
           {
             paddingTop: insets.top + 7,
             borderBottomColor: theme.border,
-            backgroundColor: theme.card,
+            backgroundColor: canvas,
           },
         ]}
       >
@@ -477,7 +495,7 @@ export default function ChatConversationScreen() {
           <MaterialCommunityIcons
             name="arrow-left"
             size={25}
-            color={theme.text}
+            color={onCanvas}
           />
         </TouchableOpacity>
         <TouchableOpacity
@@ -498,7 +516,7 @@ export default function ChatConversationScreen() {
           />
           <View style={styles.headerText}>
             <Text
-              style={[styles.title, { color: theme.text }]}
+              style={[styles.title, { color: onCanvas }]}
               numberOfLines={1}
             >
               {title}
@@ -510,7 +528,7 @@ export default function ChatConversationScreen() {
               <Text
                 style={[
                   styles.status,
-                  { color: typing || peerOnline ? '#22C55E' : theme.secondaryText },
+                  { color: typing || peerOnline ? '#22C55E' : onCanvasMuted },
                 ]}
                 numberOfLines={1}
               >
@@ -523,17 +541,17 @@ export default function ChatConversationScreen() {
             </View>
           </View>
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Chat settings" onPress={() => setSettingsVisible(true)} style={styles.settingsButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('chat:settings')} onPress={() => setSettingsVisible(true)} style={[styles.settingsButton, { backgroundColor: incoming }]}>
           <MaterialCommunityIcons
-            name="pencil-outline"
+            name="cog-outline"
             size={21}
-            color={theme.primary}
+            color={theme.text}
           />
         </TouchableOpacity>
       </View>
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={theme.primary} />
+          <ActivityIndicator color={onCanvas} />
         </View>
       ) : (
         // Inverted (newest first) so the chat always opens at, and stays on, the latest message.
@@ -555,7 +573,7 @@ export default function ChatConversationScreen() {
               conversation.type === 'group' &&
               !mine &&
               newestFirst[index + 1]?.sender_id !== item.sender_id;
-            const foreground = mine ? '#FFF' : theme.text;
+            const foreground = mine ? mineText : theme.text;
             const showSenderAvatar = conversation.type === 'group' && !mine;
             const lastOfRun = newestFirst[index - 1]?.sender_id !== item.sender_id;
             return (
@@ -579,7 +597,7 @@ export default function ChatConversationScreen() {
                   ]}
                 >
                   {showName ? (
-                    <Text style={[styles.sender, { color: theme.primary }]}>
+                    <Text style={[styles.sender, { color: theme.avatarText }]}>
                       {item.sender_name}
                     </Text>
                   ) : null}
@@ -591,13 +609,13 @@ export default function ChatConversationScreen() {
                       styles.bubble,
                       item.message_type === 'image' && !item.deleted_at && styles.imageBubble,
                       mine
-                        ? [styles.mine, { backgroundColor: selectedTheme.accent }]
-                        : { backgroundColor: isDark ? selectedTheme.darkOtherBubble : selectedTheme.lightOtherBubble },
+                        ? [styles.mine, { backgroundColor: outgoing }]
+                        : { backgroundColor: incoming },
                     ]}
                   >
                     {item.deleted_at ? (
                       <Text style={[styles.messageText, styles.deletedText, { color: foreground }]}>
-                        This message was deleted
+                        {translateUi('chat:messageDeleted')}
                       </Text>
                     ) : item.message_type === 'image' && item.attachment_url ? (
                       <Image
@@ -607,15 +625,14 @@ export default function ChatConversationScreen() {
                       />
                     ) : item.message_type === 'file' && item.attachment_url ? (
                       <TouchableOpacity
+                        accessibilityRole="link"
                         style={styles.fileRow}
                         onPress={() => Linking.openURL(item.attachment_url!)}
                         onLongPress={mine ? () => confirmDelete(item) : undefined}
                       >
-                        <MaterialCommunityIcons
-                          name="file-document-outline"
-                          size={30}
-                          color={foreground}
-                        />
+                        <View style={[styles.fileIcon, { backgroundColor: mine ? 'rgba(255,255,255,0.16)' : canvas }]}>
+                          <MaterialCommunityIcons name="file-document-outline" size={22} color={foreground} />
+                        </View>
                         <View style={styles.fileText}>
                           <Text
                             numberOfLines={2}
@@ -626,7 +643,7 @@ export default function ChatConversationScreen() {
                           <Text
                             style={[styles.fileType, { color: foreground }]}
                           >
-                            {item.attachment_mime_type || 'File'}
+                            {item.attachment_name?.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase() || 'File'}
                           </Text>
                         </View>
                         <MaterialCommunityIcons
@@ -659,7 +676,7 @@ export default function ChatConversationScreen() {
                           styles.messageTime,
                           {
                             color: mine
-                              ? 'rgba(255,255,255,.72)'
+                              ? mineMeta
                               : theme.secondaryText,
                           },
                         ]}
@@ -671,7 +688,7 @@ export default function ChatConversationScreen() {
                           name={item.is_read ? 'check-all' : 'check'}
                           size={15}
                           color={
-                            item.is_read ? '#67E8F9' : 'rgba(255,255,255,.72)'
+                            item.is_read ? '#67E8F9' : mineMeta
                           }
                         />
                       ) : null}
@@ -686,10 +703,10 @@ export default function ChatConversationScreen() {
               <MaterialCommunityIcons
                 name="hand-wave-outline"
                 size={32}
-                color={theme.primary}
+                color={onCanvas}
               />
-              <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
-                Say hello to start the conversation
+              <Text style={[styles.emptyText, { color: onCanvasMuted }]}>
+                {translateUi('chat:sayHello')}
               </Text>
             </View>
           }
@@ -699,26 +716,25 @@ export default function ChatConversationScreen() {
         style={[
           styles.composerWrap,
           {
-            paddingBottom: Math.max(insets.bottom, 9),
-            borderTopColor: theme.border,
-            backgroundColor: theme.card,
+            paddingBottom: keyboardUp ? 8 : Math.max(insets.bottom, 8),
+            backgroundColor: 'transparent',
           },
         ]}
       >
         <View
           style={[
             styles.composer,
-            { backgroundColor: theme.background, borderColor: theme.border },
+            { backgroundColor: incoming, borderColor: incoming, borderWidth: 0 },
           ]}
         >
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Add attachment or poll"
+            accessibilityLabel={translateUi('chat:attachments')}
             onPress={showAttachmentMenu}
             disabled={sending}
-            style={[styles.attach, { backgroundColor: theme.primary }]}
+            style={[styles.attach, { backgroundColor: 'transparent' }]}
           >
-            <MaterialCommunityIcons name="paperclip" size={21} color="#FFF" />
+            <MaterialCommunityIcons name="paperclip" size={22} color={theme.text} />
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
@@ -743,7 +759,7 @@ export default function ChatConversationScreen() {
               setEmojiOpen(false);
               setTimeout(() => scrollToLatest(), 250);
             }}
-            placeholder="Message"
+            placeholder={translateUi('chat:message')}
             placeholderTextColor={theme.secondaryText}
             style={[styles.input, { color: theme.text }]}
             multiline
@@ -754,13 +770,13 @@ export default function ChatConversationScreen() {
             disabled={!text.trim() || sending}
             style={[
               styles.send,
-              { backgroundColor: text.trim() ? theme.primary : theme.border },
+              { backgroundColor: text.trim() ? outgoing : 'transparent' },
             ]}
           >
             {sending ? (
               <ActivityIndicator size="small" color="#FFF" />
             ) : (
-              <MaterialCommunityIcons name="send" size={20} color="#FFF" />
+              <MaterialCommunityIcons name="send-outline" size={21} color={text.trim() ? '#FFF' : theme.secondaryText} />
             )}
           </TouchableOpacity>
         </View>
@@ -807,7 +823,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 0,
   },
   back: {
     width: 40,
@@ -825,7 +841,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 2,
   },
-  title: { fontSize: 16, fontWeight: '800' },
+  title: { fontSize: 17, fontWeight: '700', letterSpacing: 0.2 },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -838,27 +854,27 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#22C55E',
   },
-  status: { flexShrink: 1, fontSize: 11 },
+  status: { flexShrink: 1, fontSize: 12, fontWeight: '500' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   messages: {
     flexGrow: 1,
     // The list is inverted, so flex-start keeps short chats pinned to the bottom.
     justifyContent: 'flex-start',
-    paddingHorizontal: 13,
+    paddingHorizontal: 16,
     paddingVertical: 16,
   },
   messageRow: { width: '100%', flexDirection: 'row', alignItems: 'flex-end' },
   senderAvatar: { width: 28, marginRight: 6, marginBottom: 3 },
   mineRow: { justifyContent: 'flex-end' },
   theirRow: { justifyContent: 'flex-start' },
-  bubbleWrap: { maxWidth: '84%', marginVertical: 3 },
+  bubbleWrap: { maxWidth: '82%', marginVertical: 4 },
   mineWrap: { alignItems: 'flex-end' },
   theirWrap: { alignItems: 'flex-start' },
   sender: { fontSize: 11, fontWeight: '700', marginLeft: 9, marginBottom: 2 },
   bubble: {
-    borderRadius: 18,
-    paddingHorizontal: 13,
-    paddingTop: 9,
+    borderRadius: 20,
+    paddingHorizontal: 15,
+    paddingTop: 10,
     paddingBottom: 6,
   },
   imageBubble: { padding: 4 },
@@ -869,17 +885,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#E5E7EB',
   },
   fileRow: {
-    width: 245,
+    width: 240,
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
     padding: 8,
   },
-  fileText: { flex: 1 },
-  fileName: { fontSize: 13, fontWeight: '800' },
-  fileType: { fontSize: 9, opacity: 0.7, marginTop: 3 },
-  mine: { backgroundColor: '#7C3AED', borderBottomRightRadius: 5 },
-  messageText: { fontSize: 15, lineHeight: 20 },
+  fileIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  fileText: { flex: 1, minWidth: 0 },
+  fileName: { fontSize: 14, fontWeight: '700' },
+  fileType: { fontSize: 11, opacity: 0.85, marginTop: 3 },
+  mine: { borderBottomRightRadius: 6 },
+  messageText: { fontSize: 15.5, lineHeight: 21, letterSpacing: 0.1 },
   deletedText: { fontStyle: 'italic', opacity: 0.75 },
   metaRow: {
     flexDirection: 'row',
@@ -888,11 +906,11 @@ const styles = StyleSheet.create({
     gap: 3,
     paddingHorizontal: 5,
   },
-  messageTime: { fontSize: 9, marginTop: 3 },
+  messageTime: { fontSize: 10, marginTop: 3, fontWeight: '500' },
   empty: { alignItems: 'center', paddingBottom: 120 },
   emptyText: { marginTop: 10 },
   composerWrap: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 0,
     paddingHorizontal: 10,
     paddingTop: 8,
   },
@@ -920,7 +938,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  input: { flex: 1, maxHeight: 105, paddingVertical: 8, fontSize: 15 },
+  input: { flex: 1, maxHeight: 105, paddingVertical: 8, fontSize: 15.5 },
   send: {
     width: 40,
     height: 40,

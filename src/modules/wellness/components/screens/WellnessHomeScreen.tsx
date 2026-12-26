@@ -368,15 +368,15 @@ export default function WellnessHomeScreen({ navigation }: Props) {
                 activeOpacity={0.75}
                 hitSlop={hitSlop(8)}
                 onPress={() => navigation.navigate('WellnessExplore')}
-                style={styles.sectionLinkBtn}
+                style={[styles.sectionLinkPill, { backgroundColor: w.neutralControl, borderColor: w.neutralControl }]}
               >
-                <Text style={[styles.sectionLinkText, { color: w.text }]}>
+                <Text style={[styles.sectionLinkText, { color: w.neutralControlText }]}>
                   Explore all
                 </Text>
                 <MaterialCommunityIcons
-                  name="chevron-right"
+                  name="arrow-right"
                   size={rs(15)}
-                  color={w.text}
+                  color={w.neutralControlText}
                 />
               </TouchableOpacity>
             </View>
@@ -683,15 +683,15 @@ export default function WellnessHomeScreen({ navigation }: Props) {
                     initialFilter: 'Packages',
                   })
                 }
-                style={[styles.sectionLinkPill, innerPillSurface]}
+                style={[styles.sectionLinkPill, { backgroundColor: w.neutralControl, borderColor: w.neutralControl }]}
               >
-                <Text style={[styles.sectionLinkText, { color: w.text }]}>
+                <Text style={[styles.sectionLinkText, { color: w.neutralControlText }]}>
                   View packs
                 </Text>
                 <MaterialCommunityIcons
-                  name="chevron-right"
+                  name="arrow-right"
                   size={rs(14)}
-                  color={w.text}
+                  color={w.neutralControlText}
                 />
               </TouchableOpacity>
             </View>
@@ -978,7 +978,7 @@ export default function WellnessHomeScreen({ navigation }: Props) {
         <WellnessBottomTabs
           activeTab="Home"
           onSelectTab={handleTabPress}
-          onCenterPress={handleGoToDashboard}
+          onDashboardPress={handleGoToDashboard}
         />
       </SafeAreaView>
     </View>
@@ -1011,11 +1011,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
   },
   greetingTextWrap: {
     flex: 1,
@@ -1026,7 +1021,7 @@ const styles = StyleSheet.create({
     lineHeight: rs(16),
   },
   employeeName: {
-    fontSize: fs(20),
+    fontSize: fs(17),
     fontWeight: '700',
     letterSpacing: -0.3,
     lineHeight: rs(25),
@@ -1038,20 +1033,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.07,
-    shadowRadius: 8,
-    elevation: 2,
   },
   heroCardShadow: {
     borderRadius: rs(20),
     marginBottom: rs(2),
-    shadowColor: '#2B4433',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 14,
-    elevation: 5,
   },
   freeIntroCard: {
     marginTop: rs(12),
@@ -1100,7 +1085,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   heroCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     paddingHorizontal: rs(14),
     paddingTop: rs(11),
     paddingBottom: rs(12),
@@ -1150,7 +1135,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroEyebrow: {
-    fontSize: fs(11.5),
+    fontSize: fs(12),
     fontWeight: '700',
     letterSpacing: 0.3,
   },
@@ -1160,11 +1145,6 @@ const styles = StyleSheet.create({
     borderRadius: rs(13),
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
   },
   quoteBodyRow: {
     flexDirection: 'row',
@@ -1217,7 +1197,8 @@ const styles = StyleSheet.create({
     borderRadius: rs(3),
   },
   sectionTitle: {
-    fontSize: fs(15.5),
+    flexShrink: 1,
+    fontSize: fs(16),
     fontWeight: '700',
     marginBottom: rs(10),
   },
@@ -1225,16 +1206,12 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   sectionSubCaption: {
-    fontSize: fs(11.5),
+    fontSize: fs(12),
     fontWeight: '500',
     paddingLeft: rs(13),
   },
-  sectionLinkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: rs(1),
-  },
   sectionLinkPill: {
+    minHeight: rs(32),
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: rs(999),
@@ -1264,11 +1241,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: rs(13),
     paddingVertical: rs(13),
     gap: rs(9),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    elevation: 2,
   },
   mindCardTitle: {
     flex: 1,
@@ -1276,15 +1248,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   moodCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1,
     padding: rs(15),
     gap: rs(12),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.07,
-    shadowRadius: 14,
-    elevation: 3,
   },
   sessionCard: {
     flexDirection: 'row',
@@ -1294,11 +1261,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: rs(15),
     paddingVertical: rs(15),
     gap: rs(12),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.07,
-    shadowRadius: 14,
-    elevation: 3,
   },
   sessionTicketCard: {
     borderLeftWidth: rs(4),
@@ -1308,7 +1270,7 @@ const styles = StyleSheet.create({
     gap: rs(2),
   },
   counsellorName: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '700',
   },
   sessionMeta: {
@@ -1371,15 +1333,10 @@ const styles = StyleSheet.create({
     gap: rs(10),
   },
   packCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1,
     paddingHorizontal: rs(15),
     paddingVertical: rs(14),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
   },
   packTopRow: {
     flexDirection: 'row',
@@ -1413,26 +1370,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   packTitle: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '700',
   },
   packMeta: {
     fontSize: fs(12),
   },
   packPrice: {
-    fontSize: fs(14.5),
+    fontSize: fs(14),
     fontWeight: '700',
   },
   careHerShadow: {
     borderRadius: rs(20),
-    shadowColor: '#365242',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 4,
   },
   careHerCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.38)',
     paddingHorizontal: rs(16),
@@ -1512,11 +1464,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: rs(14),
     paddingVertical: rs(13),
     gap: rs(12),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
   },
   trustIconCircle: {
     width: rs(34),
@@ -1535,25 +1482,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   trustSub: {
-    fontSize: fs(11.5),
+    fontSize: fs(12),
   },
   enquiryCard: {
-    borderRadius: rs(20),
+    borderRadius: rs(14),
     borderWidth: 1,
     paddingHorizontal: rs(16),
     paddingVertical: rs(16),
     gap: rs(13),
-    shadowColor: '#0A201A',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.07,
-    shadowRadius: 14,
-    elevation: 3,
   },
   enquiryTextCol: {
     gap: rs(3),
   },
   enquiryTitle: {
-    fontSize: fs(14.5),
+    fontSize: fs(14),
     fontWeight: '700',
   },
   enquirySub: {
@@ -1567,7 +1509,7 @@ const styles = StyleSheet.create({
     paddingVertical: rs(6),
   },
   enquiryStatusText: {
-    fontSize: fs(11.5),
+    fontSize: fs(12),
     fontWeight: '600',
   },
   enquiryBtn: {
@@ -1577,14 +1519,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: rs(7),
-    shadowColor: '#3D5B47',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    elevation: 3,
   },
   enquiryBtnText: {
-    fontSize: fs(13.5),
+    fontSize: fs(13),
     fontWeight: '700',
   },
 });

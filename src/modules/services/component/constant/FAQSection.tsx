@@ -34,7 +34,7 @@ const FAQItem = ({ item }: { item: FAQItemData }) => {
         <View style={[styles.itemWrapper, { borderBottomColor: servicesTheme.colors.divider }]}>
             <TouchableOpacity style={styles.itemHeader} onPress={toggle} activeOpacity={0.7}>
                 <Text style={[styles.questionText, { color: servicesTheme.colors.text }]}>{item.question}</Text>
-                <View style={[styles.toggleIconWrap, { backgroundColor: servicesTheme.isDark ? '#18112A' : '#F3EFFF' }, isExpanded && styles.toggleIconWrapActive]}>
+                <View style={[styles.toggleIconWrap, { backgroundColor: servicesTheme.isDark ? '#2B1E40' : '#F3EFFF' }, isExpanded && styles.toggleIconWrapActive]}>
                     <MaterialIcons
                         name={isExpanded ? 'remove' : 'add'}
                         size={16}
@@ -57,7 +57,7 @@ const FAQSection: React.FC<FAQSectionProps> = ({
     gradientColors = ['#FFF2B2', '#FFFEFF', '#FEFDFF'] 
 }) => {
     const servicesTheme = useServicesTheme();
-    const headerColors = servicesTheme.isDark ? ['#18112A', '#111113', '#111113'] : gradientColors;
+    const headerColors = servicesTheme.isDark ? ['#2B1E40', '#111113', '#111113'] : gradientColors;
 
     return (
         <View style={[styles.container, { backgroundColor: servicesTheme.colors.surface, shadowColor: servicesTheme.colors.shadow }]}>
@@ -118,10 +118,10 @@ const styles = StyleSheet.create({
         width: 38,
         height: 38,
         borderRadius: 19,
-        backgroundColor: '#5B47A3',
+        backgroundColor: '#6026B5',
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: '#5B47A3',
+        shadowColor: '#6026B5',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 6,
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
         flexShrink: 0,
     },
     toggleIconWrapActive: {
-        backgroundColor: '#5B47A3',
+        backgroundColor: '#6026B5',
     },
     questionText: {
         fontSize: 14,

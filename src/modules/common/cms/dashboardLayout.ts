@@ -13,6 +13,7 @@ export type MainDashboardSectionKey =
 export type EcommerceDashboardSectionKey =
   | 'homeBanner'
   | 'categories'
+  | 'shopByStyle'
   | 'bestSeller'
   | 'topRated'
   | 'offerHome'
@@ -70,6 +71,7 @@ export const DEFAULT_DASHBOARD_LAYOUTS: Record<DashboardLayoutId, DashboardLayou
     sections: [
       section('homeBanner', 10),
       section('categories', 20),
+      section('shopByStyle', 25),
       section('bestSeller', 30),
       section('topRated', 40),
       section('offerHome', 50),

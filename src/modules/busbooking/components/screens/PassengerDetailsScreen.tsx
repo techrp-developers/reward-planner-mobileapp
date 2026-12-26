@@ -1,7 +1,8 @@
+import { createBusStyles } from "../busTheme";
+import { useTranslation } from 'react-i18next';
 import React from "react";
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Switch,
@@ -16,7 +17,6 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import LinearGradient from "react-native-linear-gradient";
 import BusBookingStatusPopup, {
   useBusBookingPopup,
 } from "../BusBookingStatusPopup";
@@ -167,6 +167,8 @@ const createBlockRefId = () =>
     .padStart(3, "0")}`;
 
 export default function PassengerDetailsScreen() {
+  const { styles, palette } = useStyles();
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
   const route = useRoute<RouteProp<BusBookingStackParamList, "PassengerDetailsScreen">>();
   const { popup, showPopup, hidePopup } = useBusBookingPopup();
@@ -305,7 +307,7 @@ export default function PassengerDetailsScreen() {
           message: "Passenger removed from quick select.",
           variant: "success",
         });
-      } catch (error) {
+      } catch {
         setDeletedQuickSelectIds((current) => current.filter((id) => id !== profile.id));
         showPopup({
           title: "Quick Select",
@@ -571,6 +573,7 @@ export default function PassengerDetailsScreen() {
     passengers,
     resultIndex,
     selectedSeats,
+    showPopup,
     traceId,
     validatePassengers,
   ]);
@@ -583,10 +586,10 @@ export default function PassengerDetailsScreen() {
           onPress={() => navigation.goBack()}
           style={styles.backButton}
         >
-          <MaterialCommunityIcons name="chevron-left" size={28} color="#77737B" />
+          <MaterialCommunityIcons name="chevron-left" size={28} color={palette.secondary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Passenger Details</Text>
+        <Text style={styles.headerTitle}>{translateUi('common:passengerDetails')}</Text>
 
         <View style={styles.headerActions} />
       </View>
@@ -638,8 +641,8 @@ export default function PassengerDetailsScreen() {
                     onPress={() => removeQuickSelect(item)}
                     style={styles.quickSelectDeleteButton}
                   >
-                    <MaterialCommunityIcons name="delete-outline" size={14} color="#D31637" />
-                    <Text style={styles.quickSelectDeleteText}>Delete</Text>
+                    <MaterialCommunityIcons name="delete-outline" size={14} color={palette.action} />
+                    <Text style={styles.quickSelectDeleteText}>{translateUi('common:delete')}</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -647,7 +650,7 @@ export default function PassengerDetailsScreen() {
           </ScrollView>
         ) : (
           <View style={styles.quickSelectEmptyCard}>
-            <MaterialCommunityIcons name="account-clock-outline" size={18} color="#B45362" />
+            <MaterialCommunityIcons name="account-clock-outline" size={18} color={palette.action} />
             <Text style={styles.quickSelectEmptyText}>
               Travellers you enter in this booking will appear here for quick reuse.
             </Text>
@@ -686,7 +689,7 @@ export default function PassengerDetailsScreen() {
                   </View>
                   {isActivePassenger ? (
                     <View style={styles.activeFormBadge}>
-                      <Text style={styles.activeFormBadgeText}>Active</Text>
+                      <Text style={styles.activeFormBadgeText}>{translateUi('common:active')}</Text>
                     </View>
                   ) : null}
                 </View>
@@ -699,10 +702,10 @@ export default function PassengerDetailsScreen() {
                     placeholder="Enter first name"
                     autoCapitalize="words"
                     autoCorrect={false}
-                    placeholderTextColor="#B7B0B8"
+                    placeholderTextColor={palette.muted}
                     style={styles.input}
                   />
-                  <MaterialCommunityIcons name="account-outline" size={18} color="#A7A0A8" />
+                  <MaterialCommunityIcons name="account-outline" size={18} color={palette.muted} />
                 </View>
 
                 <Text style={styles.fieldLabel}>*Last Name</Text>
@@ -713,10 +716,10 @@ export default function PassengerDetailsScreen() {
                     placeholder="Enter last name"
                     autoCapitalize="words"
                     autoCorrect={false}
-                    placeholderTextColor="#B7B0B8"
+                    placeholderTextColor={palette.muted}
                     style={styles.input}
                   />
-                  <MaterialCommunityIcons name="account-outline" size={18} color="#A7A0A8" />
+                  <MaterialCommunityIcons name="account-outline" size={18} color={palette.muted} />
                 </View>
 
                 <View style={styles.rowFields}>
@@ -726,7 +729,7 @@ export default function PassengerDetailsScreen() {
                       value={passenger.age}
                       onChangeText={(value) => updatePassenger(index, "age", normalizeAge(value))}
                       placeholder="Enter your age"
-                      placeholderTextColor="#B7B0B8"
+                      placeholderTextColor={palette.muted}
                       keyboardType="number-pad"
                       maxLength={3}
                       style={styles.inputSolo}
@@ -767,12 +770,12 @@ export default function PassengerDetailsScreen() {
                     value={passenger.email}
                     onChangeText={(value) => updatePassenger(index, "email", value)}
                     placeholder="Enter your Email ID here"
-                    placeholderTextColor="#B7B0B8"
+                    placeholderTextColor={palette.muted}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     style={styles.input}
                   />
-                  <MaterialCommunityIcons name="email-outline" size={18} color="#A7A0A8" />
+                  <MaterialCommunityIcons name="email-outline" size={18} color={palette.muted} />
                 </View>
 
                 <Text style={styles.fieldLabel}>*Phone number</Text>
@@ -783,13 +786,13 @@ export default function PassengerDetailsScreen() {
                       updatePassenger(index, "phone", normalizePhoneNumber(value))
                     }
                     placeholder="Enter your phone number"
-                    placeholderTextColor="#B7B0B8"
+                    placeholderTextColor={palette.muted}
                     keyboardType="phone-pad"
                     maxLength={10}
                     style={styles.input}
                   />
 
-                  <MaterialCommunityIcons name="phone-outline" size={18} color="#A7A0A8" />
+                  <MaterialCommunityIcons name="phone-outline" size={18} color={palette.muted} />
                 </View>
 
                 <Text style={styles.fieldLabel}>*Address</Text>
@@ -798,12 +801,12 @@ export default function PassengerDetailsScreen() {
                     value={passenger.address}
                     onChangeText={(value) => updatePassenger(index, "address", value)}
                     placeholder="Enter your address"
-                    placeholderTextColor="#B7B0B8"
+                    placeholderTextColor={palette.muted}
                     multiline
                     style={[styles.input, styles.inputMultiline]}
                   />
 
-                  <MaterialCommunityIcons name="map-marker-outline" size={18} color="#A7A0A8" />
+                  <MaterialCommunityIcons name="map-marker-outline" size={18} color={palette.muted} />
                 </View>
 
                 {idProofRequired ? (
@@ -814,14 +817,14 @@ export default function PassengerDetailsScreen() {
                         value={passenger.idType}
                         onChangeText={(value) => updatePassenger(index, "idType", value)}
                         placeholder="Enter ID type"
-                        placeholderTextColor="#B7B0B8"
+                        placeholderTextColor={palette.muted}
                         style={styles.input}
                       />
 
                       <MaterialCommunityIcons
                         name="card-account-details-outline"
                         size={18}
-                        color="#A7A0A8"
+                        color={palette.muted}
                       />
                     </View>
 
@@ -831,11 +834,11 @@ export default function PassengerDetailsScreen() {
                         value={passenger.idNumber}
                         onChangeText={(value) => updatePassenger(index, "idNumber", value)}
                         placeholder="Enter ID number"
-                        placeholderTextColor="#B7B0B8"
+                        placeholderTextColor={palette.muted}
                         style={styles.input}
                       />
 
-                      <MaterialCommunityIcons name="identifier" size={18} color="#A7A0A8" />
+                      <MaterialCommunityIcons name="identifier" size={18} color={palette.muted} />
                     </View>
                   </>
                 ) : null}
@@ -844,9 +847,9 @@ export default function PassengerDetailsScreen() {
                   <Switch
                     value={passenger.whatsappUpdates}
                     onValueChange={(value) => updatePassenger(index, "whatsappUpdates", value)}
-                    trackColor={{ false: "#E4DADF", true: "#F2A0AD" }}
-                    thumbColor={passenger.whatsappUpdates ? "#BE1028" : "#FFFFFF"}
-                    ios_backgroundColor="#E4DADF"
+                    trackColor={{ false: palette.line, true: palette.soft }}
+                    thumbColor={passenger.whatsappUpdates ? palette.action : palette.onAction}
+                    ios_backgroundColor={palette.line}
                   />
                   <Text style={styles.checkboxText}>
                     Send booking confirmation and trip updates via WhatsApp and Email.
@@ -867,7 +870,7 @@ export default function PassengerDetailsScreen() {
           <View style={styles.bottomFareWrap}>
             <Text style={styles.bottomFare}>Rs {totalFare.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</Text>
             <View style={styles.addIconBox}>
-              <MaterialCommunityIcons name="plus" size={14} color="#6D6A72" />
+              <MaterialCommunityIcons name="plus" size={14} color={palette.secondary} />
             </View>
           </View>
         </View>
@@ -878,21 +881,16 @@ export default function PassengerDetailsScreen() {
           onPress={handleContinueToSummary}
           style={[styles.continueButtonWrap, blockingSeat ? { opacity: 0.7 } : null]}
         >
-          <LinearGradient
-            colors={["#D31637", "#B20C28"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.continueButton}
-          >
+          <View style={styles.continueButton}>
             {blockingSeat ? (
               <>
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={palette.onAction} />
                 <Text style={[styles.continueButtonText, { marginLeft: 8 }]}>Blocking seat...</Text>
               </>
             ) : (
-              <Text style={styles.continueButtonText}>Continue</Text>
+              <Text style={styles.continueButtonText}>{translateUi('common:continue')}</Text>
             )}
-          </LinearGradient>
+          </View>
         </TouchableOpacity>
       </View>
       <BusBookingStatusPopup
@@ -907,10 +905,10 @@ export default function PassengerDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FBF8F5",
+    backgroundColor: palette.canvas,
   },
   scroll: {
     flex: 1,
@@ -934,8 +932,8 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     flex: 1,
-    color: "#3B3740",
-    fontSize: 17,
+    color: palette.ink,
+    fontSize: 16,
     fontWeight: "700",
   },
   headerActions: {
@@ -953,17 +951,17 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: "#556A7A",
+    backgroundColor: palette.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
   pageIntroCard: {
     marginTop: 16,
     marginHorizontal: 12,
-    backgroundColor: "#FFF7F8",
+    backgroundColor: palette.soft,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#F3D7DC",
+    borderColor: palette.line,
     padding: 14,
   },
   pageIntroHeader: {
@@ -976,34 +974,34 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   pageIntroTitle: {
-    color: "#332D33",
-    fontSize: 17,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: "700",
   },
   pageIntroSubtitle: {
     marginTop: 4,
-    color: "#7B6670",
+    color: palette.secondary,
     fontSize: 13,
     lineHeight: 19,
   },
   pageIntroHint: {
     marginTop: 12,
-    color: "#A04A5B",
+    color: palette.action,
     fontSize: 12,
     fontWeight: "600",
   },
   seatBadge: {
     borderRadius: 999,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     paddingHorizontal: 12,
     paddingVertical: 8,
     alignItems: "center",
     justifyContent: "center",
   },
   seatBadgeText: {
-    color: "#BF1431",
+    color: palette.action,
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   quickHeaderRow: {
     marginTop: 16,
@@ -1013,12 +1011,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   quickHeaderTitle: {
-    color: "#4B4650",
-    fontSize: 16,
+    color: palette.ink,
+    fontSize: 15,
     fontWeight: "700",
   },
   quickHeaderMeta: {
-    color: "#8C5B66",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "600",
   },
@@ -1035,42 +1033,42 @@ const styles = StyleSheet.create({
     minHeight: 58,
     paddingHorizontal: 12,
     borderRadius: 12,
-    backgroundColor: "#FFF0F2",
+    backgroundColor: palette.soft,
     borderWidth: 1,
-    borderColor: "#F6D1D8",
+    borderColor: palette.line,
     flexDirection: "row",
     alignItems: "center",
   },
   quickSelectChipActive: {
-    borderColor: "#D31637",
-    backgroundColor: "#FFE9EE",
+    borderColor: palette.action,
+    backgroundColor: palette.soft,
   },
   quickAvatar: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: "#C81835",
+    backgroundColor: palette.actionFill,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
   },
   quickAvatarText: {
-    color: "#FFFFFF",
+    color: palette.onAction,
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   quickSelectBody: {
     flex: 1,
   },
   quickSelectText: {
-    color: "#CB1733",
+    color: palette.action,
     fontSize: 14,
     fontWeight: "700",
   },
   quickSelectMeta: {
     marginTop: 2,
-    color: "#8A6A74",
-    fontSize: 11,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "500",
   },
   quickSelectDeleteButton: {
@@ -1081,13 +1079,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: "#FFF1F4",
+    backgroundColor: palette.soft,
     borderWidth: 1,
-    borderColor: "#F4C8D0",
+    borderColor: palette.line,
   },
   quickSelectDeleteText: {
-    color: "#D31637",
-    fontSize: 11,
+    color: palette.action,
+    fontSize: 12,
     fontWeight: "700",
   },
   quickSelectEmptyCard: {
@@ -1097,15 +1095,15 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#F1DADF",
-    backgroundColor: "#FFFFFF",
+    borderColor: palette.line,
+    backgroundColor: palette.surface,
     flexDirection: "row",
     alignItems: "center",
   },
   quickSelectEmptyText: {
     flex: 1,
     marginLeft: 10,
-    color: "#8A6D75",
+    color: palette.secondary,
     fontSize: 12,
     lineHeight: 18,
   },
@@ -1120,35 +1118,35 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   passengerTitle: {
-    color: "#4A4650",
-    fontSize: 16,
+    color: palette.ink,
+    fontSize: 15,
     fontWeight: "700",
   },
   passengerSeatWrap: {
     borderRadius: 999,
-    backgroundColor: "#FCEBED",
+    backgroundColor: palette.soft,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   passengerSeatText: {
-    color: "#C21331",
-    fontSize: 11,
-    fontWeight: "800",
+    color: palette.action,
+    fontSize: 12,
+    fontWeight: "700",
   },
   formCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderWidth: 1,
-    borderColor: "#E8DFD9",
+    borderColor: palette.line,
     borderRadius: 14,
     padding: 12,
     shadowColor: "#000000",
     shadowOpacity: 0.04,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    elevation: 1,
   },
   formCardActive: {
-    borderColor: "#D31637",
+    borderColor: palette.action,
     shadowOpacity: 0.09,
   },
   formSectionHeader: {
@@ -1162,29 +1160,29 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   formSectionTitle: {
-    color: "#35303A",
+    color: palette.ink,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   formSectionSubtitle: {
     marginTop: 2,
-    color: "#8A8590",
+    color: palette.secondary,
     fontSize: 12,
     lineHeight: 17,
   },
   activeFormBadge: {
     borderRadius: 999,
-    backgroundColor: "#FFF1F3",
+    backgroundColor: palette.soft,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   activeFormBadgeText: {
-    color: "#C40F2A",
-    fontSize: 11,
-    fontWeight: "800",
+    color: palette.action,
+    fontSize: 12,
+    fontWeight: "700",
   },
   fieldLabel: {
-    color: "#59535D",
+    color: palette.secondary,
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 8,
@@ -1192,9 +1190,9 @@ const styles = StyleSheet.create({
   inputWrap: {
     minHeight: 42,
     borderWidth: 1,
-    borderColor: "#EFE6E0",
+    borderColor: palette.line,
     borderRadius: 8,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     paddingHorizontal: 10,
     flexDirection: "row",
     alignItems: "center",
@@ -1207,7 +1205,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    color: "#3D3840",
+    color: palette.ink,
     fontSize: 13,
     paddingVertical: 0,
   },
@@ -1231,11 +1229,11 @@ const styles = StyleSheet.create({
   inputSolo: {
     height: 42,
     borderWidth: 1,
-    borderColor: "#EFE6E0",
+    borderColor: palette.line,
     borderRadius: 8,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     paddingHorizontal: 10,
-    color: "#3D3840",
+    color: palette.ink,
     fontSize: 13,
   },
   genderRow: {
@@ -1248,22 +1246,22 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#CEC5C8",
-    backgroundColor: "#FFFFFF",
+    borderColor: palette.line,
+    backgroundColor: palette.surface,
     alignItems: "center",
     justifyContent: "center",
   },
   genderChipActive: {
-    backgroundColor: "#C40F2A",
-    borderColor: "#C40F2A",
+    backgroundColor: palette.actionFill,
+    borderColor: palette.action,
   },
   genderChipText: {
-    color: "#8D8690",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "700",
   },
   genderChipTextActive: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
   checkboxRow: {
     flexDirection: "row",
@@ -1273,14 +1271,14 @@ const styles = StyleSheet.create({
   checkboxText: {
     flex: 1,
     marginLeft: 8,
-    color: "#B1AAB3",
-    fontSize: 10,
+    color: palette.muted,
+    fontSize: 12,
     lineHeight: 14,
   },
   bottomBar: {
     borderTopWidth: 1,
-    borderTopColor: "#EEE7E2",
-    backgroundColor: "#FFFFFF",
+    borderTopColor: palette.line,
+    backgroundColor: palette.surface,
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 14,
@@ -1292,7 +1290,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   bottomSeatCount: {
-    color: "#3F3A43",
+    color: palette.ink,
     fontSize: 13,
     fontWeight: "500",
   },
@@ -1301,16 +1299,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   bottomFare: {
-    color: "#3C3740",
-    fontSize: 18,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: "700",
   },
   addIconBox: {
     width: 18,
     height: 18,
     borderRadius: 3,
     borderWidth: 1,
-    borderColor: "#A7A1AA",
+    borderColor: palette.muted,
     alignItems: "center",
     justifyContent: "center",
     marginLeft: 8,
@@ -1319,16 +1317,17 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   continueButton: {
+    backgroundColor: palette.actionFill,
     height: 42,
-    borderRadius: 22,
+    borderRadius: 28,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
   },
   continueButtonText: {
-    color: "#FFFFFF",
+    color: palette.onAction,
     fontSize: 15,
     fontWeight: "700",
   },
-});
+}));

@@ -18,6 +18,10 @@ const {
   calculateRedeemableCoins,
 } = require("../utils/rewardCalculate");
 const { priceLines } = require("../utils/activeOffers");
+const {
+  cartSelectionFilter,
+  assertSelectionFound,
+} = require("../utils/cartSelection");
 const { deliveryChargeForUser } = require("../utils/deliveryFeePolicy");
 const { orderOfferColumns, orderOffer } = require("../../../../utils/orderOffer");
 
@@ -46,8 +50,10 @@ class CheckoutModel {
     expectedTotal,
     expectedRedeemable,
     deliveryPreference,
+    cartItemIds = null,
   ) {
     const conn = await db.getConnection();
+    const selection = cartSelectionFilter(cartItemIds);
 
     try {
       // ===============================
@@ -76,6 +82,7 @@ class CheckoutModel {
       const [cartItems] = await conn.execute(
         `
         SELECT 
+          ci.cart_item_id,
           ci.product_id,
           ci.variant_id,
           ci.quantity,
@@ -97,9 +104,11 @@ class CheckoutModel {
 
         WHERE ci.user_id = ?
           AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
+          ${selection.sql}
         `,
-        [userId],
+        [userId, ...selection.params],
       );
+      assertSelectionFound(cartItemIds, cartItems);
       await priceLines(cartItems, { conn });
 
       if (!cartItems.length) throw new Error("CART_EMPTY");
@@ -344,8 +353,8 @@ class CheckoutModel {
                 v.stock
          FROM cart_items ci
          JOIN product_variants v ON v.variant_id = ci.variant_id
-         WHERE ci.user_id = ? FOR UPDATE`,
-        [userId],
+         WHERE ci.user_id = ?${selection.sql} FOR UPDATE`,
+        [userId, ...selection.params],
       );
       await priceLines(lockedCart, { conn, forUpdate: true });
       const cartUnchanged =
@@ -455,8 +464,8 @@ class CheckoutModel {
         await conn.execute(
           `
         INSERT INTO eorder_items
-        (order_id, vendor_order_id, product_id, variant_id, quantity, price, reward_discount, reward_coins_used, reward_earned, reward_coins_earned, final_price, flash_sale_campaign_id, promotional_content_id, original_price)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (order_id, vendor_order_id, product_id, variant_id, quantity, price, reward_discount, reward_coins_used, reward_earned, reward_coins_earned, final_price, flash_sale_campaign_id, promotional_content_id, original_price, is_returnable, is_replaceable, return_window_days)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
           [
             orderId,
@@ -473,6 +482,9 @@ class CheckoutModel {
             item.flash_sale_campaign_id,
             item.promotional_content_id,
             item.base_sale_price,
+            item.is_returnable ?? null,
+            item.is_replaceable ?? null,
+            item.return_window_days ?? null,
           ],
         );
 
@@ -536,8 +548,12 @@ class CheckoutModel {
         );
       }
 
-      // 11 Clear cart
-      await conn.execute(`DELETE FROM cart_items WHERE user_id = ?`, [userId]);
+      // 11 Clear cart (only the purchased lines when a selection was sent)
+      const purchased = cartSelectionFilter(cartItemIds, "cart_item_id");
+      await conn.execute(
+        `DELETE FROM cart_items WHERE user_id = ?${purchased.sql}`,
+        [userId, ...purchased.params],
+      );
 
       await conn.commit();
       return orderId;
@@ -840,8 +856,9 @@ class CheckoutModel {
       (order_id, vendor_order_id, product_id, variant_id, quantity, price,
        reward_discount, reward_coins_used,
        reward_earned, reward_coins_earned,
-       final_price, flash_sale_campaign_id, promotional_content_id, original_price)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       final_price, flash_sale_campaign_id, promotional_content_id, original_price,
+       is_returnable, is_replaceable, return_window_days)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
         [
           orderId,
@@ -858,6 +875,9 @@ class CheckoutModel {
           item.flash_sale_campaign_id,
           item.promotional_content_id,
           item.base_sale_price,
+          item.is_returnable ?? null,
+          item.is_replaceable ?? null,
+          item.return_window_days ?? null,
         ],
       );
 
@@ -935,7 +955,10 @@ class CheckoutModel {
     useRewards = true,
     addressId = null,
     deliveryPreference,
+    cartItemIds = null,
   ) {
+    const selection = cartSelectionFilter(cartItemIds);
+
     // ===============================
     // 1. WALLET
     // ===============================
@@ -990,10 +1013,12 @@ class CheckoutModel {
 
     WHERE ci.user_id = ?
       AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
+      ${selection.sql}
     GROUP BY ci.cart_item_id
     `,
-      [userId],
+      [userId, ...selection.params],
     );
+    assertSelectionFound(cartItemIds, rows);
     await priceLines(rows);
 
     if (!rows.length) throw new Error("CART_EMPTY");

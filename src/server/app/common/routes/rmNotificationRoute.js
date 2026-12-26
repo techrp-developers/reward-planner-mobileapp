@@ -23,6 +23,8 @@ const perUser = (limit, message) => rateLimit({
 
 router.use(perUser(240, "Too many requests. Please slow down."));
 const writeLimit = perUser(30, "Too many changes in a minute. Please wait and try again.");
+// Send test: one allow-listed test employee, one chosen device, one FCM send,
+// no retry (singleDeviceTestPush). Never the campaign audience.
 const testLimit = perUser(5, "Test sends are limited to 5 per minute.");
 
 const bind = (name) => controller[name].bind(controller);
@@ -68,6 +70,24 @@ router.post("/audience/preview", bind("previewAudience"));
 router.get("/audience/companies", bind("audienceCompanies"));
 router.get("/audience/employees", bind("audienceEmployees"));
 
+// Bulk campaigns from Excel / CSV: template (with dropdowns), export, upload (check, then create + schedule).
+const sheetUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 1, fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    const ok = /\.(xlsx|csv)$/i.test(file.originalname);
+    callback(ok ? null : Object.assign(new Error("Upload the campaigns as an .xlsx or .csv file."), { status: 422 }), ok);
+  },
+});
+const handleSheet = (req, res, next) => sheetUpload.single("file")(req, res, (error) => {
+  if (!error) return next();
+  const message = error.code === "LIMIT_FILE_SIZE" ? "The file must be 5 MB or smaller." : error.message;
+  return res.status(422).json({ success: false, message });
+});
+router.get("/campaigns/bulk/template", bind("bulkTemplate"));
+router.get("/campaigns/bulk/export", bind("bulkExport"));
+router.post("/campaigns/bulk/upload", writeLimit, handleSheet, bind("bulkUpload"));
+
 router.get("/campaigns", bind("listCampaigns"));
 router.post("/campaigns", writeLimit, bind("createCampaign"));
 router.get("/campaigns/:id", bind("getCampaign"));
@@ -81,6 +101,7 @@ router.post("/campaigns/:id/schedule", writeLimit, (req, res) => {
   return controller.sendCampaign(req, res);
 });
 router.post("/campaigns/:id/retry", writeLimit, bind("retryFailed"));
+router.post("/campaigns/bulk/cancel", writeLimit, bind("cancelCampaigns"));
 router.post("/campaigns/:id/cancel", writeLimit, bind("cancelCampaign"));
 router.get("/campaigns/:id/recipients", bind("campaignRecipients"));
 router.get("/campaigns/:id/attempts", bind("campaignAttempts"));

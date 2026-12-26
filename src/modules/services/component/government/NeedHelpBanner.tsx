@@ -1,198 +1,127 @@
 import React from 'react';
-import { Linking, View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { Linking, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-const StartConversationAvatars = require('../../assete/service/Gov_Conversation.png');
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 
-const CONTACT_NUMBER = '918660583751';
-const CONTACT_NUMBER_DISPLAY = '+91 8660 583751';
+import type { HomeStackParamList } from '../../navigation/type';
+import { useServiceSupport } from '../../utils/serviceSupport';
+import { useServicesTheme } from '../../utils/useServicesTheme';
+import { SERVICE_RADIUS, SERVICE_SPACE, useCategoryTheme } from '../../theme/serviceTheme';
 
-export default function NeedHelpBanner() {
+type ActionProps = { icon: string; label: string; background: string; color: string; onPress: () => void };
+
+function ActionButton({ icon, label, background, color, onPress }: ActionProps) {
   return (
-    <LinearGradient
-      colors={['#F8F9FF', '#EEF1FF']}
-      style={styles.container}
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={onPress}
+      style={[styles.actionButton, { backgroundColor: background }]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
     >
-      {/* TEXT + AVATAR ROW */}
+      <MaterialCommunityIcons name={icon} size={16} color={color} />
+      <Text style={[styles.actionText, { color }]} numberOfLines={1}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+/**
+ * Compact category help card on the category's tint. Contacts come from the
+ * dashboard-approved support settings (category → default); with none approved
+ * it offers the in-app help request. No "online" status is shown: there is no
+ * live availability source.
+ */
+export default function NeedHelpBanner({ categoryId, categoryName }: { categoryId?: number; categoryName?: string | null }) {
+  const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
+  const { colors } = useServicesTheme();
+  const theme = useCategoryTheme();
+  const support = useServiceSupport({ categoryId });
+  const open = (url: string | null) => { if (url) Linking.openURL(url).catch(() => undefined); };
+  const openHelp = () => navigation.navigate('HelpForm', { context: 'services' });
+  const heading = support?.heading ?? (categoryName ? `Need help with ${categoryName}?` : 'Need Assistance?');
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.highlight, borderColor: theme.border }]}>
       <View style={styles.topRow}>
-        <View style={styles.iconBadge}>
-          <MaterialCommunityIcons name="bank" size={26} color="#4F46E5" />
+        <View style={[styles.iconBadge, { backgroundColor: theme.iconBg }]}>
+          <MaterialCommunityIcons name="headset" size={22} color={theme.primary} />
         </View>
 
         <View style={styles.textCol}>
-          <Text style={styles.eyebrow}>WE'RE HERE TO HELP</Text>
-          <Text style={styles.title}>
-            Govt. Document <Text style={styles.titleAccent}>Help</Text>
-          </Text>
-          <Text style={styles.subtitle}>Quick guidance from our team</Text>
-        </View>
-
-        <View style={styles.avatarCol}>
-          <Image
-            source={StartConversationAvatars}
-            style={styles.avatarImage}
-            resizeMode="contain"
-          />
-          <View style={styles.onlineBadge}>
-            <View style={styles.onlineDot} />
-            <Text style={styles.onlineText}>Our team is online</Text>
-          </View>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>{heading}</Text>
+          <Text style={[styles.subtitle, { color: colors.muted }]}>{support?.message ?? 'Quick guidance from our team'}</Text>
+          {support?.workingHours ? <Text style={[styles.subtitle, { color: colors.muted }]}>{support.workingHours}</Text> : null}
         </View>
       </View>
 
-      {/* ACTION BUTTONS */}
       <View style={styles.buttonsRow}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => Linking.openURL(`tel:+${CONTACT_NUMBER}`)}
-          style={styles.buttonWrap}
-        >
-          <LinearGradient
-            colors={['#6D5DFB', '#4338CA']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.actionButton}
-          >
-            <View style={styles.actionIconCircle}>
-              <MaterialCommunityIcons name="phone" size={16} color="#4338CA" />
-            </View>
-            <Text style={styles.actionText} numberOfLines={1}>
-              {CONTACT_NUMBER_DISPLAY}
-            </Text>
-            <MaterialCommunityIcons name="chevron-right" size={18} color="#FFFFFF" />
-          </LinearGradient>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => Linking.openURL(`https://wa.me/${CONTACT_NUMBER}`)}
-          style={styles.buttonWrap}
-        >
-          <LinearGradient
-            colors={['#34D399', '#16A34A']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.actionButton}
-          >
-            <View style={styles.actionIconCircle}>
-              <MaterialCommunityIcons name="whatsapp" size={16} color="#16A34A" />
-            </View>
-            <Text style={styles.actionText} numberOfLines={1}>
-              Chat with us
-            </Text>
-            <MaterialCommunityIcons name="chevron-right" size={18} color="#FFFFFF" />
-          </LinearGradient>
-        </TouchableOpacity>
+        {support?.callUrl ? (
+          <ActionButton icon="phone" label={support.callDisplay ?? 'Call us'} background={theme.button} color={theme.buttonText} onPress={() => open(support.callUrl)} />
+        ) : null}
+        {support?.whatsappUrl ? (
+          <ActionButton icon="whatsapp" label="Chat with us" background="#1A8D4C" color="#FFFFFF" onPress={() => open(support.whatsappUrl)} />
+        ) : null}
+        {support?.emailUrl && !(support.callUrl && support.whatsappUrl) ? (
+          <ActionButton icon="email-outline" label="Email us" background={theme.button} color={theme.buttonText} onPress={() => open(support.emailUrl)} />
+        ) : null}
+        {!support ? (
+          <ActionButton icon="lifebuoy" label="Ask our team" background={theme.button} color={theme.buttonText} onPress={openHelp} />
+        ) : null}
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    padding: 16,
-    borderRadius: 20,
-    marginHorizontal: 16,
-    marginVertical: 8,
+    padding: 12,
+    borderRadius: SERVICE_RADIUS.card,
+    borderWidth: 1,
+    marginHorizontal: SERVICE_SPACE.page,
+    marginTop: 6,
+    marginBottom: 8,
   },
   topRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 16,
+    alignItems: 'center',
+    gap: 10,
   },
   iconBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: 'rgba(79, 70, 229, 0.1)',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     justifyContent: 'center',
     alignItems: 'center',
   },
   textCol: {
     flex: 1,
-    paddingHorizontal: 10,
-  },
-  eyebrow: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-    color: '#9CA3AF',
-    marginBottom: 2,
   },
   title: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#1E293B',
-  },
-  titleAccent: {
-    color: '#4F46E5',
+    fontSize: 15,
+    fontWeight: '700',
   },
   subtitle: {
-    fontSize: 12,
-    color: '#6B7280',
+    fontSize: 12.5,
     marginTop: 2,
-  },
-  avatarCol: {
-    alignItems: 'center',
-  },
-  avatarImage: {
-    width: 72,
-    height: 26,
-  },
-  onlineBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 6,
-    backgroundColor: 'rgba(148, 163, 184, 0.16)',
-    borderRadius: 10,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-  },
-  onlineDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#22C55E',
-    marginRight: 4,
-  },
-  onlineText: {
-    fontSize: 9,
-    fontWeight: '600',
-    color: '#475569',
   },
   buttonsRow: {
     flexDirection: 'row',
-    gap: 10,
-  },
-  buttonWrap: {
-    flex: 1,
-    borderRadius: 12,
-    overflow: 'hidden',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
+    gap: 8,
+    marginTop: 10,
   },
   actionButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    height: 46,
-    paddingHorizontal: 10,
-    gap: 8,
-  },
-  actionIconCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
-    alignItems: 'center',
+    minHeight: 44,
+    borderRadius: SERVICE_RADIUS.button,
+    paddingHorizontal: 10,
+    gap: 6,
   },
   actionText: {
-    flex: 1,
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

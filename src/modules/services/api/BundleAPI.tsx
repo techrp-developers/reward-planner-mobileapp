@@ -472,6 +472,8 @@ export const getBuyNowBundlePreview = async (payload: {
   bundle_id: number;
   selected_items: number[];
   redeem_coins?: number;
+  /** One Booking Details draft per selected bundle item. */
+  booking_refs?: string[];
 }) => {
   try {
     const headers = await getAuthHeaders();
@@ -484,6 +486,7 @@ export const getBuyNowBundlePreview = async (payload: {
           bundle_id: payload.bundle_id,
           selected_items: payload.selected_items.join(','), // ✅ FIX
           redeem_coins: payload.redeem_coins ?? 0,
+          ...(payload.booking_refs?.length ? { booking_refs: payload.booking_refs.join(',') } : {}),
         },
       }
     );
@@ -500,6 +503,9 @@ export const buyNowBundle = async (payload: {
   selected_items: number[];
   address_id: number;
   redeem_coins?: number;
+  booking_refs?: string[];
+  /** final_payable_amount the customer accepted on Review & Pay (now enforced for bundles). */
+  expected_payable?: number;
 }) => {
   try {
     const authHeaders = await getAuthHeaders();

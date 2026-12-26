@@ -2,7 +2,6 @@ import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 
-const PRIMARY = "#4F46E5";
 
 type Meridiem = "AM" | "PM";
 type Field = "hour" | "minute" | "second" | "meridiem";
@@ -63,11 +62,11 @@ const ReminderTimePicker = ({ value, onChange, isDark, textColor, showSeconds = 
   const parts = useMemo(() => parseReminderParts(value), [value]);
 
   const colors = {
-    box: isDark ? "#111827" : "#F8FAFC",
-    border: isDark ? "#374151" : "#E5E7EB",
-    list: isDark ? "#1F2937" : "#FFFFFF",
-    selectedBg: isDark ? "#312E81" : "#EEF2FF",
-    label: isDark ? "#9CA3AF" : "#777777",
+    box: isDark ? "#292929" : "#F5F5F5",
+    border: isDark ? "#404040" : "#D4D4D4",
+    list: isDark ? "#18181B" : "#FFFFFF",
+    selectedBg: isDark ? "#404040" : "#F0F0F0",
+    label: isDark ? "#A3A3A3" : "#777777",
   };
 
   const select = (field: Field, option: string) => {
@@ -86,7 +85,7 @@ const ReminderTimePicker = ({ value, onChange, isDark, textColor, showSeconds = 
           activeOpacity={0.8}
           style={[
             styles.trigger,
-            { backgroundColor: colors.box, borderColor: isOpen ? PRIMARY : colors.border },
+            { backgroundColor: colors.box, borderColor: isOpen ? textColor : colors.border },
           ]}
           onPress={() => setOpenField(isOpen ? null : field)}
         >
@@ -115,7 +114,7 @@ const ReminderTimePicker = ({ value, onChange, isDark, textColor, showSeconds = 
                   <Text
                     style={[
                       styles.optionText,
-                      { color: selected ? PRIMARY : textColor },
+                      { color: textColor },
                       selected && styles.optionTextSelected,
                     ]}
                   >

@@ -1,5 +1,6 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { BackHandler, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
@@ -10,7 +11,8 @@ import { authErrorMessage, isUserInactiveError, rateLimitDelay } from "../utils/
 import { useAlert } from "../../../ecommerce/components/alerts";
 import { useAppTheme } from "../../../../theme/ThemeContext";
 import { AuthButton, AuthLayout, authStyles } from "../../components/AuthLayout";
-import { AuthPressable } from "../../components/AuthMotion";
+import { AuthPressable, useAuthReducedMotion } from "../../components/AuthMotion";
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { requestPhoneNumberHint as getPhoneNumberHint } from "../services/phoneNumberHint";
 import { useOtpTimer } from "../hooks/useOtpTimer";
 import { OTP_RESEND_COOLDOWN_SECONDS } from "../constants/otp";
@@ -19,6 +21,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
 type Method = "phone" | "email";
 
 export default function LoginScreen({ navigation }: Props) {
+  const { t: authText } = useTranslation(['auth', 'common']);
   const { requestLoginOtp } = useAuth();
   const { theme, isDark } = useAppTheme();
   const alert = useAlert();
@@ -76,7 +79,7 @@ export default function LoginScreen({ navigation }: Props) {
     if (sendingRef.current || !limiter.canResend || hintLoading) return;
     const parsed = parseLoginIdentifier(method === "phone" ? mobile : email);
     if (parsed.kind !== method || (parsed.kind !== "phone" && parsed.kind !== "email")) {
-      setError(method === "phone" ? "Enter a valid 10-digit Indian mobile number." : "Enter a valid email address.");
+      setError(method === "phone" ? authText('auth:invalidMobile') : authText('auth:invalidEmail'));
       return;
     }
     setError("");
@@ -94,12 +97,12 @@ export default function LoginScreen({ navigation }: Props) {
       navigation.navigate("LoginOTP", { identifier: parsed.normalized, resendAvailableAt: deadline });
     } catch (failure) {
       if (isUserInactiveError(failure)) {
-        alert.error("Account Inactive", authErrorMessage(failure, "User inactive. Please contact your HR."));
+        alert.error(authText('auth:inactiveTitle'), authErrorMessage(failure, authText('auth:inactive')));
         return;
       }
       const retryAfter = rateLimitDelay(failure);
       if (retryAfter) limiter.reset(retryAfter);
-      setError(authErrorMessage(failure, "We couldn't send your code. Please try again."));
+      setError(authErrorMessage(failure, authText('auth:sendFailed')));
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -109,20 +112,16 @@ export default function LoginScreen({ navigation }: Props) {
   return (
     <AuthLayout welcome={!method} onBack={method && !sending ? backToMethods : undefined}>
       {!method ? <>
-        <Text style={[authStyles.title, { color: theme.text }]}>Welcome</Text>
-        <Text style={[authStyles.description, { color: theme.secondaryText }]}>Access the benefits your workplace has chosen for you.</Text>
-        <AuthButton animatePress title="Continue with Mobile" onPress={() => { void chooseMethod("phone"); }} />
-        <AuthPressable onPress={() => { void chooseMethod("email"); }} accessibilityRole="button" accessibilityLabel="Continue with Email" style={[styles.emailButton, { borderColor: theme.border }]}>
-          <MaterialCommunityIcons name="email-outline" size={21} color={theme.text} />
-          <Text style={[styles.emailButtonText, { color: theme.text }]}>Continue with Email</Text>
-        </AuthPressable>
-        <Text style={[styles.hint, { color: theme.secondaryText }]}>Sign in securely with a verification code. No password needed.</Text>
+        <Text style={[authStyles.title, { color: theme.text }]}>{authText('auth:welcome')}</Text>
+        <Text style={[authStyles.description, { color: theme.secondaryText }]}>{authText('auth:benefits')}</Text>
+        <FlipContinue onContinue={m => { void chooseMethod(m); }} />
+        <Text style={[styles.hint, { color: theme.secondaryText }]}>{authText('auth:signInSecurely')}</Text>
       </> : <>
-        <Text style={[authStyles.title, { color: theme.text }]}>{method === "phone" ? "Mobile Number" : "Email Address"}</Text>
+        <Text style={[authStyles.title, { color: theme.text }]}>{method === "phone" ? authText('common:mobileNumber') : authText('auth:emailTitle')}</Text>
         <Text style={[authStyles.description, { color: theme.secondaryText }]}>
-          {method === "phone" ? "Use your registered mobile number. Your code will arrive on WhatsApp." : "Use the email address registered with your employer."}
+          {method === "phone" ? authText('auth:registeredMobile') : authText('auth:registeredEmail')}
         </Text>
-        <Text style={[authStyles.label, { color: theme.text }]}>{method === "phone" ? "Mobile number" : "Email address"}</Text>
+        <Text style={[authStyles.label, { color: theme.text }]}>{method === "phone" ? authText('auth:mobileLabel') : authText('auth:emailLabel')}</Text>
         <View style={[styles.inputWrap, { backgroundColor: theme.card, borderColor: error ? "#C62842" : theme.border }]}>
           {method === "phone" && <Text style={[styles.prefix, { color: theme.text }]}>+91</Text>}
           <TextInput key={method} ref={input} value={method === "phone" ? mobile : email}
@@ -131,7 +130,7 @@ export default function LoginScreen({ navigation }: Props) {
               if (method === "phone") setMobile(normalizeIndianMobile(value) || value);
               else setEmail(value);
             }}
-            accessibilityLabel={method === "phone" ? "Mobile number" : "Email address"}
+            accessibilityLabel={method === "phone" ? authText('auth:mobileLabel') : authText('auth:emailLabel')}
             placeholder={method === "phone" ? "98765 43210" : "you@company.com"}
             placeholderTextColor={theme.secondaryText} keyboardType={method === "phone" ? "phone-pad" : "email-address"}
             textContentType={method === "phone" ? "telephoneNumber" : "emailAddress"}
@@ -141,19 +140,79 @@ export default function LoginScreen({ navigation }: Props) {
             returnKeyType="done" onSubmitEditing={() => { void onContinue(); }}
             style={[styles.input, { color: theme.text }]} />
         </View>
-        {hintLoading && <Text style={[styles.hint, { color: theme.secondaryText }]}>Choose a number, or dismiss the picker to enter one.</Text>}
+        {hintLoading && <Text style={[styles.hint, { color: theme.secondaryText }]}>{authText('auth:chooseNumber')}</Text>}
         {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[authStyles.error, isDark && styles.darkError]}>{error}</Text>}
-        <AuthButton title={sending ? "Sending code…" : limiter.secondsLeft > 0 ? `Try again in ${limiter.secondsLeft}s` : "Continue"}
+        <AuthButton title={sending ? authText('auth:sending') : limiter.secondsLeft > 0 ? authText('auth:retryIn', { count: limiter.secondsLeft }) : authText('common:continue')}
           onPress={() => { void onContinue(); }} busy={sending} disabled={hintLoading || !limiter.canResend} />
-        <Text style={[styles.hint, { color: theme.secondaryText }]}>Use the contact details provided to your employer.</Text>
+        <Text style={[styles.hint, { color: theme.secondaryText }]}>{authText('auth:employerContact')}</Text>
       </>}
     </AuthLayout>
   );
 }
 
+// One Continue button that flips between mobile and email; the switch above picks the side.
+function FlipContinue({ onContinue }: { onContinue: (method: Method) => void }) {
+  const { t: authText } = useTranslation(['auth', 'common']);
+  const { theme, isDark } = useAppTheme();
+  const reduced = useAuthReducedMotion();
+  const [choice, setChoice] = useState<Method>("phone");
+  const rotation = useSharedValue(0);
+  const flipTo = (next: Method) => {
+    if (next === choice) return;
+    if (reduced) { setChoice(next); return; }
+    rotation.value = withTiming(90, { duration: 150 }, finished => {
+      if (!finished) return;
+      runOnJS(setChoice)(next);
+      rotation.value = -90;
+      rotation.value = withTiming(0, { duration: 150 });
+    });
+  };
+  const flipStyle = useAnimatedStyle(() => ({
+    transform: [{ perspective: 800 }, { rotateX: `${rotation.value}deg` }] as any,
+  }));
+  const fg = isDark ? "#000000" : "#FFFFFF";
+  const bg = isDark ? "#FFFFFF" : "#000000";
+  const options: { key: Method; label: string; icon: string }[] = [
+    { key: "phone", label: authText('common:mobileNumber'), icon: "phone-outline" },
+    { key: "email", label: authText('auth:emailLabel'), icon: "email-outline" },
+  ];
+  return <>
+    <View style={[styles.switch, { backgroundColor: isDark ? "#2A2A2A" : "#E2E2E2" }]}>
+      {options.map(option => {
+        const active = choice === option.key;
+        return (
+          <TouchableOpacity key={option.key} accessibilityRole="button" accessibilityState={{ selected: active }}
+            onPress={() => flipTo(option.key)} activeOpacity={0.8}
+            style={[styles.switchItem, active && { backgroundColor: isDark ? "#4A4A4A" : "#FFFFFF" }]}>
+            <MaterialCommunityIcons name={option.icon} size={18} color={active ? theme.text : theme.secondaryText} />
+            <Text style={[styles.switchText, { color: active ? theme.text : theme.secondaryText }]}>{option.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+    <Animated.View style={flipStyle}>
+      <AuthPressable accessibilityRole="button"
+        accessibilityLabel={choice === "phone" ? authText('auth:continueMobile') : authText('common:continueEmail')}
+        onPress={() => onContinue(choice)} style={[styles.flipButton, { backgroundColor: bg }]}>
+        <MaterialCommunityIcons name={choice === "phone" ? "phone-outline" : "email-outline"} size={21} color={fg} />
+        <Text style={[styles.flipText, { color: fg }]}>{choice === "phone" ? authText('auth:continueMobile') : authText('common:continueEmail')}</Text>
+        <MaterialCommunityIcons name="arrow-right" size={20} color={fg} />
+      </AuthPressable>
+    </Animated.View>
+  </>;
+}
+
 const styles = StyleSheet.create({
-  emailButton: { flexDirection: "row", gap: 10, minHeight: 54, borderWidth: 1, borderRadius: 15, alignItems: "center", justifyContent: "center", marginTop: 14, padding: 12 },
-  emailButtonText: { flexShrink: 1, textAlign: "center", fontSize: 16, fontWeight: "600" },
+  switch: { flexDirection: "row", borderRadius: 24, padding: 4, marginBottom: 16 },
+  switchItem: { flex: 1, flexDirection: "row", gap: 7, minHeight: 42, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  switchText: { fontSize: 14, fontWeight: "600" },
+  flipButton: { flexDirection: "row", gap: 10, minHeight: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  flipText: { flexShrink: 1, fontSize: 16, fontWeight: "600", letterSpacing: 0.3 },
+  emailButton: { flexDirection: "row", gap: 10, minHeight: 54, borderWidth: 1.5, borderRadius: 27, alignItems: "center", justifyContent: "center", padding: 12 },
+  divider: { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 18 },
+  line: { flex: 1, height: StyleSheet.hairlineWidth },
+  dividerText: { fontSize: 13 },
+  emailButtonText: { flexShrink: 1, textAlign: "center", fontSize: 16, fontWeight: "600", letterSpacing: 0.3 },
   hint: { fontSize: 13, lineHeight: 20, textAlign: "center", marginTop: 18, marginBottom: 8 },
   inputWrap: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, minHeight: 56, marginBottom: 20 },
   prefix: { fontSize: 17, fontWeight: "600", marginRight: 12 },

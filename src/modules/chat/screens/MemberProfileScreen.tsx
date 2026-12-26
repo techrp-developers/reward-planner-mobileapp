@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -5,7 +6,7 @@ import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-n
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../common/auth/context/AuthContext';
-import { useAppTheme } from '../../../theme/ThemeContext';
+import { useChatColors } from '../theme/useChatColors';
 import ChatAvatar from '../components/ChatAvatar';
 import type { ChatStackParamList } from '../types';
 
@@ -13,11 +14,12 @@ type Route = NativeStackScreenProps<ChatStackParamList, 'MemberProfile'>['route'
 type Navigation = NativeStackNavigationProp<ChatStackParamList>;
 
 export default function MemberProfileScreen() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Navigation>();
   const { params } = useRoute<Route>();
   const { member } = params;
   const { user } = useAuth();
-  const { theme } = useAppTheme();
+  const theme = useChatColors();
   const insets = useSafeAreaInsets();
   const isMe = Number(member.user_id) === Number(user?.user_id);
 
@@ -29,10 +31,10 @@ export default function MemberProfileScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + 7, backgroundColor: theme.card, borderBottomColor: theme.border }]}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.back}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={translateUi('common:back')} onPress={() => navigation.goBack()} style={styles.back}>
           <MaterialCommunityIcons name="arrow-left" size={25} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Profile</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>{translateUi('common:profile')}</Text>
       </View>
 
       <View style={styles.summary}>
@@ -42,9 +44,9 @@ export default function MemberProfileScreen() {
           {[member.job_role, member.department].filter(Boolean).join(' · ') || 'Coworker'}
         </Text>
         {member.role === 'admin' ? (
-          <View style={[styles.adminBadge, { borderColor: theme.primary }]}>
-            <MaterialCommunityIcons name="shield-account-outline" size={15} color={theme.primary} />
-            <Text style={[styles.adminText, { color: theme.primary }]}>Group admin</Text>
+          <View style={[styles.adminBadge, { borderColor: theme.avatarText }]}>
+            <MaterialCommunityIcons name="shield-account-outline" size={15} color={theme.avatarText} />
+            <Text style={[styles.adminText, { color: theme.avatarText }]}>{translateUi('chat:groupAdmin')}</Text>
           </View>
         ) : null}
       </View>
@@ -53,14 +55,14 @@ export default function MemberProfileScreen() {
         {details.length ? details.map((detail, index) => (
           <View key={detail.label} style={[styles.detailRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
             <View style={[styles.icon, { backgroundColor: `${theme.primary}18` }]}>
-              <MaterialCommunityIcons name={detail.icon as any} size={22} color={theme.primary} />
+              <MaterialCommunityIcons name={detail.icon as any} size={22} color={theme.avatarText} />
             </View>
             <View>
               <Text style={[styles.detailLabel, { color: theme.secondaryText }]}>{detail.label}</Text>
               <Text style={[styles.detailValue, { color: theme.text }]}>{detail.value}</Text>
             </View>
           </View>
-        )) : <Text style={[styles.noDetails, { color: theme.secondaryText }]}>No additional profile details available.</Text>}
+        )) : <Text style={[styles.noDetails, { color: theme.secondaryText }]}>{translateUi('chat:noProfileDetails')}</Text>}
       </View>
     </View>
   );

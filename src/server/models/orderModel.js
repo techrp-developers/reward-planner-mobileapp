@@ -14,7 +14,9 @@ const { orderOfferColumns, orderOffer } = require("../utils/orderOffer");
 function formatShipmentProgress(shipment) {
   if (shipment.shipping_status === "cancelled") {
     return {
+      shipment_id: shipment.shipment_id,
       vendor_order_id: shipment.vendor_order_id,
+      vendor_name: shipment.vendor_name,
       courier_name: shipment.courier_name,
       awb_number: shipment.awb_number,
       shipping_status: "cancelled",
@@ -32,7 +34,9 @@ function formatShipmentProgress(shipment) {
   }
   const currentStep = mapShipmentStatusToStep(shipment.shipping_status);
   return {
+    shipment_id: shipment.shipment_id,
     vendor_order_id: shipment.vendor_order_id,
+    vendor_name: shipment.vendor_name,
     courier_name: shipment.courier_name,
     awb_number: shipment.awb_number,
     shipping_status: shipment.shipping_status,
@@ -127,8 +131,9 @@ class OrderModel {
         o.cancellation_status,
         o.created_at,
 
-        COUNT(oi.order_item_id) AS item_count,
-        COUNT(oi.flash_sale_campaign_id) + COUNT(oi.promotional_content_id) AS offer_item_count,
+        (SELECT COUNT(*) FROM eorder_items oi WHERE oi.order_id = o.order_id) AS item_count,
+        (SELECT COUNT(oi.flash_sale_campaign_id) + COUNT(oi.promotional_content_id)
+           FROM eorder_items oi WHERE oi.order_id = o.order_id) AS offer_item_count,
 
         s.shipping_status,
         s.awb_number,
@@ -162,16 +167,15 @@ class OrderModel {
 
       FROM eorders o
 
-      LEFT JOIN eorder_items oi 
-        ON o.order_id = oi.order_id
-
       LEFT JOIN order_shipments s
-        ON s.order_id = o.order_id
+        ON s.id = (
+          SELECT MAX(latest.id) FROM order_shipments latest
+          WHERE latest.order_id = o.order_id
+        )
 
       ${whereClause}
 
-      GROUP BY o.order_id
-      ORDER BY o.created_at DESC
+      ORDER BY o.created_at DESC, o.order_id DESC
       LIMIT ? OFFSET ?
       `,
       [...params, limit, offset],
@@ -303,13 +307,16 @@ class OrderModel {
     );
 
     const [shipments] = await db.execute(
-      `SELECT vendor_order_id, courier_name, awb_number, shipping_status,
-              booked_at, picked_up_at, in_transit_at, out_for_delivery_at,
-              delivered_at, cancelled_at, created_at AS shipment_created_at,
-              expected_delivery_date
-       FROM order_shipments
-       WHERE order_id = ?
-       ORDER BY id ASC`,
+      `SELECT os.id AS shipment_id, os.vendor_order_id,
+              COALESCE(v.company_name, v.full_name, CONCAT('Vendor #', os.vendor_id)) AS vendor_name,
+              os.courier_name, os.awb_number, os.shipping_status,
+              os.booked_at, os.picked_up_at, os.in_transit_at, os.out_for_delivery_at,
+              os.delivered_at, os.cancelled_at, os.created_at AS shipment_created_at,
+              os.expected_delivery_date
+       FROM order_shipments os
+       LEFT JOIN vendors v ON v.vendor_id = os.vendor_id
+       WHERE os.order_id = ?
+       ORDER BY os.id ASC`,
       [orderId],
     );
 
@@ -491,7 +498,10 @@ class OrderModel {
       ON ca.country_id = c.country_id
 
     LEFT JOIN order_shipments sh
-      ON sh.vendor_order_id = vo.vendor_order_id
+      ON sh.id = (
+        SELECT MAX(latest.id) FROM order_shipments latest
+        WHERE latest.vendor_order_id = vo.vendor_order_id
+      )
 
     WHERE vo.vendor_order_id = ?
     AND vo.vendor_id = ?
@@ -820,7 +830,7 @@ class OrderModel {
       `SELECT payment_id, razorpay_order_id, razorpay_payment_id, amount
      FROM order_payments
      WHERE order_id = ?
-       AND status = 'success'
+       AND status IN ('success', 'partially_refunded')
      LIMIT 1
      FOR UPDATE`,
       [orderId],
@@ -834,6 +844,7 @@ class OrderModel {
       const [[existingRefund]] = await conn.execute(
         `SELECT refund_id FROM order_refunds
        WHERE order_id = ?
+         AND order_item_id IS NULL AND shipment_id IS NULL
          AND refund_method = 'original'
          AND status IN ('initiated', 'completed')
        LIMIT 1`,
@@ -852,9 +863,33 @@ class OrderModel {
       `UPDATE product_variants pv
      JOIN eorder_items oi ON pv.variant_id = oi.variant_id
      SET pv.stock = pv.stock + oi.quantity
-     WHERE oi.order_id = ?`,
+     WHERE oi.order_id = ? AND oi.fulfillment_status <> 'cancelled'`,
       [orderId],
     );
+
+    // Lines cancelled earlier already had their coins and money returned.
+    const [[returned]] = await conn.execute(
+      `SELECT COALESCE(SUM(reward_coins_used), 0) AS coins
+       FROM eorder_items
+       WHERE order_id = ? AND fulfillment_status = 'cancelled'`,
+      [orderId],
+    );
+    const outstandingCoins = Math.max(
+      0,
+      Number(order.reward_coins_used || 0) - Number(returned.coins || 0),
+    );
+    if (payment) {
+      const [[earlier]] = await conn.execute(
+        `SELECT COALESCE(SUM(refund_amount), 0) AS amount
+         FROM order_refunds
+         WHERE order_id = ? AND refund_method = 'original'`,
+        [orderId],
+      );
+      payment.amount = Math.max(
+        0,
+        Number((Number(payment.amount) - Number(earlier.amount || 0)).toFixed(2)),
+      );
+    }
 
     // ==========================
     // 4. REVERSE REWARD COINS
@@ -862,7 +897,7 @@ class OrderModel {
     // ==========================
     const returnedUsedCoins = await addWalletAdjustment(conn, {
       userId: order.user_id,
-      coins: order.reward_coins_used,
+      coins: outstandingCoins,
       orderId,
       transactionType: "credit",
       reasonCode: "ORDER_REFUND",
@@ -874,7 +909,7 @@ class OrderModel {
         `INSERT INTO order_refunds
           (order_id, refund_amount, refund_method, status, refund_key)
          VALUES (?, ?, 'wallet', 'completed', ?)`,
-        [orderId, order.reward_coins_used, `wallet_order_${orderId}_refund`],
+        [orderId, outstandingCoins, `wallet_order_${orderId}_refund`],
       );
     }
 

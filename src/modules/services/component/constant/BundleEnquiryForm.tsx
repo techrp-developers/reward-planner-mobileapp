@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
@@ -57,6 +58,7 @@ const DEFAULT_SAFETY_TEXT =
 const hasAnyValue = (value: string | undefined) => Boolean(value && value.trim());
 
 function BundleEnquiryForm() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NavProp>();
   const route = useRoute<RoutePropType>();
   const alert = useAlert();
@@ -67,7 +69,7 @@ function BundleEnquiryForm() {
   const initialBundleId = Number(route?.params?.bundleId || 0);
   const [bundleId] = useState(initialBundleId);
   const [bundleTitle, setBundleTitle] = useState(route?.params?.title || 'Bundle Enquiry');
-  const [safetyTitle, setSafetyTitle] = useState(route?.params?.safetyTitle || '100% Data Safety');
+  const [safetyTitle, setSafetyTitle] = useState(route?.params?.safetyTitle || 'Your Data Privacy');
   const [safetyText, setSafetyText] = useState(route?.params?.safetyText || DEFAULT_SAFETY_TEXT);
   const [enquiryFields, setEnquiryFields] = useState<BundleEnquiryField[]>(
     Array.isArray(route?.params?.enquiryFields) && route.params.enquiryFields.length
@@ -435,7 +437,7 @@ function BundleEnquiryForm() {
               <MaterialIcons name="chat-bubble-outline" size={18} color={servicesTheme.colors.primary} />
             </View>
             <View style={styles.headerTextCol}>
-              <Text style={[styles.heading, { color: servicesTheme.colors.textStrong }]}>Enquire Now</Text>
+              <Text style={[styles.heading, { color: servicesTheme.colors.textStrong }]}>{translateUi('common:enquireNow')}</Text>
               <Text style={[styles.desc, { color: servicesTheme.colors.muted }]}>
                 Fill out the form below and our team will get in touch with you shortly.
               </Text>
@@ -470,7 +472,7 @@ function BundleEnquiryForm() {
             >
               {isSubmitting
                 ? <ActivityIndicator size="small" color="#FFFFFF" />
-                : <Text style={styles.submitText}>Submit</Text>
+                : <Text style={styles.submitText}>{translateUi('common:submit')}</Text>
               }
             </LinearGradient>
           </TouchableOpacity>
@@ -589,7 +591,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
     borderRadius: 10,
     borderWidth: 1.2,
-    borderColor: '#ECE7FF',
+    borderColor: '#F2EBFF',
     backgroundColor: '#FAF9FF',
     flexDirection: 'row',
     alignItems: 'center',
@@ -633,7 +635,7 @@ const styles = StyleSheet.create({
   submitBtnShadow: {
     marginTop: 18,
     borderRadius: 12,
-    shadowColor: '#5B47A3',
+    shadowColor: '#6026B5',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 10,

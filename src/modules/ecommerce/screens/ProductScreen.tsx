@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -105,6 +106,7 @@ const fetchCollectionPage = async (
 };
 
 function ProductScreen() {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<Nav>();
   const route = useRoute<ProductScreenRoute>();
   const { width } = useWindowDimensions();
@@ -112,19 +114,21 @@ function ProductScreen() {
   const { theme } = useAppTheme();
   const source = route.params?.source ?? "all";
   const title = route.params?.title ?? COLLECTION_TITLES[source];
-  const [showSearch, setShowSearch] = useState(false);
-  const [searchText, setSearchText] = useState('');
-  const [search, setSearch] = useState('');
+  const initialSearch = route.params?.search ?? '';
+  const [showSearch, setShowSearch] = useState(!!initialSearch);
+  const [searchText, setSearchText] = useState(initialSearch);
+  const [search, setSearch] = useState(initialSearch);
   const searchInput = useRef<TextInput>(null);
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchText.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchText]);
   useEffect(() => {
-    setSearchText('');
-    setSearch('');
-    setShowSearch(false);
-  }, [source, title]);
+    const next = route.params?.search ?? '';
+    setSearchText(next);
+    setSearch(next);
+    setShowSearch(!!next);
+  }, [source, title, route.params?.search]);
 
   const gap = 12;
   const horizontalPadding = 16;
@@ -198,7 +202,7 @@ function ProductScreen() {
             returnKeyType="search" onSubmitEditing={() => setSearch(searchText.trim())} />
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancel search"
             onPress={() => { setSearchText(''); setSearch(''); setShowSearch(false); }}>
-            <Text style={{ color: theme.text }}>Cancel</Text>
+            <Text style={{ color: theme.text }}>{translateUi('common:cancel')}</Text>
           </TouchableOpacity>
         </View>
       ) : null}
