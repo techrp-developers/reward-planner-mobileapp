@@ -34,6 +34,7 @@ import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import Share from 'react-native-share';
 import { useBottomTabsInset } from '../../../bottombar/BottomTabsInsetContext';
+import { requestDashboardTourReplay } from '../../dashboard/dashboard/dashboardCoachSteps';
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
@@ -279,6 +280,11 @@ const ProfileScreen: React.FC = () => {
     }
   }, [logout, rootNavigation]);
 
+  const handleStartHomeGuide = useCallback(() => {
+    requestDashboardTourReplay();
+    rootNavigation.navigate('App', { screen: 'Dashboard' });
+  }, [rootNavigation]);
+
   // ── Delete account ───────────────────────────────────────────────────────
   const handleDeleteAccount = useCallback(() => {
     setDeleteModalVisible(true);
@@ -500,6 +506,23 @@ const ProfileScreen: React.FC = () => {
           <AccountRow icon="lock-outline" label={translateUi('common:privacyPolicy')} isDark={isDark} theme={theme} onPress={() => navigation.navigate('PrivacyPolicy' as any)} />
           <AccountRow icon="star-outline" label={translateUi('common:rateUs')} isDark={isDark} theme={theme} onPress={handleRateUs} />
           <AccountRow icon="headset" label={translateUi('common:helpAndSupport')} isDark={isDark} theme={theme} last onPress={() => navigation.navigate('HelpForm' as any, { context: profileContext === 'bus' ? 'dashboard' : profileContext })} />
+        </View>
+        <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
+          <AccountRow
+            icon="compass-outline"
+            label={translateUi('profile:appGuide')}
+            isDark={isDark}
+            theme={theme}
+            onPress={handleStartHomeGuide}
+          />
+          <AccountRow
+            icon="help-circle-outline"
+            label={translateUi('profile:faqs')}
+            isDark={isDark}
+            theme={theme}
+            last
+            onPress={() => rootNavigation.navigate('App', { screen: 'FAQ' })}
+          />
         </View>
         <View style={[styles.menuGroup, cardColor(isDark, theme)]}>
           <AccountRow icon="logout" label={translateUi('common:logout')} isDark={isDark} theme={theme} danger onPress={() => setLogoutModalVisible(true)} />

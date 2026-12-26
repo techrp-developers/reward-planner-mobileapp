@@ -122,7 +122,7 @@ android {
         applicationId "com.rewardsplanners"
         minSdkVersion 26
         targetSdkVersion 36
-        versionCode 37
+        versionCode 39
         versionName "1.0"
     }
     signingConfigs {
