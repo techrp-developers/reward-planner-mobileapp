@@ -18,6 +18,7 @@ import {
   EMERGENCY_CALL_NUMBER,
   MPOWER_MINDS_NUMBER,
   TELE_MANAS_NUMBER,
+  getServicePriceForMode,
 } from '../../constants/wellnessData';
 import { useWellness } from '../../context/WellnessContext';
 import type { WellnessStackParamList } from '../../navigation/types';
@@ -32,40 +33,42 @@ export default function ReviewAndPayScreen({ navigation }: Props) {
   const w = useWellnessTheme();
   const {
     draft,
-    availablePoints,
     getServiceById,
     getCounsellorById,
     confirmBooking,
   } = useWellness();
 
-  const [usePoints, setUsePoints] = useState(
-    draft.usePoints && availablePoints > 0,
-  );
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [showConsentError, setShowConsentError] = useState(false);
+  const [submittingBooking, setSubmittingBooking] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const service = getServiceById(draft.serviceId);
   const counsellor = getCounsellorById(draft.counsellorId);
+  const totalToPay = getServicePriceForMode(service, draft.mode);
 
-  const pointsUsed = usePoints ? Math.min(availablePoints, service.price) : 0;
-  const totalToPay = Math.max(0, service.price - pointsUsed);
-
-  const handleTogglePoints = useCallback(() => {
-    if (availablePoints <= 0) return;
-    setUsePoints(prev => !prev);
-  }, [availablePoints]);
-
-  const handleConfirmPay = useCallback(() => {
+  const handleConfirmPay = useCallback(async () => {
+    if (submittingBooking) return;
     if (!consentAccepted) {
       setShowConsentError(true);
       return;
     }
-    const result = confirmBooking({ usePoints });
-    navigation.replace('BookingConfirmed', {
-      bookingId: result.booking.id,
-      rescheduled: result.rescheduled,
-    });
-  }, [confirmBooking, consentAccepted, navigation, usePoints]);
+    setSubmittingBooking(true);
+    setSubmitError(null);
+    try {
+      const result = await confirmBooking();
+      navigation.replace('BookingConfirmed', {
+        bookingId: result.booking.id,
+        rescheduled: result.rescheduled,
+      });
+    } catch (error: any) {
+      setSubmitError(
+        error?.message || 'Unable to confirm wellness booking right now.',
+      );
+    } finally {
+      setSubmittingBooking(false);
+    }
+  }, [confirmBooking, consentAccepted, navigation, submittingBooking]);
 
   const callNumber = useCallback((num: string) => {
     const dialable = num.replace(/[^+\d]/g, '');
@@ -161,97 +164,52 @@ export default function ReviewAndPayScreen({ navigation }: Props) {
               {service.kind === 'package' ? 'Package fee' : 'Session fee'}
             </Text>
             <Text style={[styles.detailValue, { color: w.text }]}>
-              {formatRupees(service.price)}
-            </Text>
-          </View>
-
-          <View style={styles.detailRow}>
-            <Text style={[styles.detailLabel, { color: w.textSecondary }]}>
-              Reward points used
-            </Text>
-            <Text style={[styles.detailValue, { color: w.text }]}>
-              {pointsUsed > 0 ? `− ${formatRupees(pointsUsed)}` : '₹0'}
+              {totalToPay === 0 ? 'Free (₹0)' : formatRupees(totalToPay)}
             </Text>
           </View>
 
           <View style={styles.totalRow}>
             <Text style={[styles.totalLabel, { color: w.text }]}>To pay</Text>
             <Text style={[styles.totalValue, { color: w.text }]}>
-              {formatRupees(totalToPay)}
+              {totalToPay === 0 ? 'Free' : formatRupees(totalToPay)}
             </Text>
           </View>
         </View>
 
-        {/* Pay with */}
+        {/* Payment method */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: w.text }]}>Pay with</Text>
-
-          <TouchableOpacity
-            activeOpacity={availablePoints > 0 ? 0.85 : 1}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: usePoints, disabled: availablePoints <= 0 }}
-            onPress={handleTogglePoints}
-            style={[
-              styles.payOptionCard,
-              usePoints && styles.payOptionCardSelected,
-              availablePoints <= 0 && styles.payOptionCardMuted,
-              {
-                backgroundColor: w.surface,
-                borderColor: usePoints ? w.borderStrong : w.border,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.checkboxBox,
-                { borderColor: usePoints ? w.neutralControl : w.textMuted },
-                usePoints && { backgroundColor: w.neutralControl },
-              ]}
-            >
-              {usePoints ? (
-                <MaterialCommunityIcons
-                  name="check"
-                  size={rs(15)}
-                  color={w.neutralControlText}
-                />
-              ) : null}
-            </View>
-
-            <Text style={[styles.payOptionText, { color: w.text }]}>
-              Use RewardPlanners points ({availablePoints.toLocaleString('en-IN')} available)
-            </Text>
-          </TouchableOpacity>
+          <Text style={[styles.sectionTitle, { color: w.text }]}>
+            {totalToPay === 0 ? 'Complimentary offer' : 'Payment method'}
+          </Text>
 
           <View
             style={[
               styles.payOptionCard,
-              totalToPay === 0 && styles.payOptionCardMuted,
+              styles.payOptionCardSelected,
               {
                 backgroundColor: w.surface,
-                borderColor: w.border,
+                borderColor: w.borderStrong,
               },
             ]}
           >
             <View
               style={[
                 styles.radioOuter,
-                {
-                  borderColor: totalToPay > 0 ? w.neutralControl : w.textMuted,
-                },
+                { borderColor: w.neutralControl },
               ]}
             >
-              {totalToPay > 0 ? (
-                <View
-                  style={[
-                    styles.radioInner,
-                    { backgroundColor: w.neutralControl },
-                  ]}
-                />
-              ) : null}
+              <View
+                style={[
+                  styles.radioInner,
+                  { backgroundColor: w.neutralControl },
+                ]}
+              />
             </View>
 
             <Text style={[styles.payOptionText, { color: w.text }]}>
-              UPI / card / net banking
+              {totalToPay === 0
+                ? 'Free 15-min demo session · ₹0'
+                : 'UPI / card / net banking'}
             </Text>
           </View>
         </View>
@@ -372,20 +330,32 @@ export default function ReviewAndPayScreen({ navigation }: Props) {
           { paddingBottom: Math.max(insets.bottom, rs(14)) },
         ]}
       >
+        {submitError ? (
+          <Text style={[styles.errorHint, { color: w.danger, marginBottom: rs(8) }]}>
+            {submitError}
+          </Text>
+        ) : null}
         <TouchableOpacity
           activeOpacity={0.88}
+          disabled={submittingBooking}
           accessibilityRole="button"
-          accessibilityLabel={`Pay ${formatRupees(totalToPay)} and confirm`}
+          accessibilityLabel={
+            totalToPay === 0
+              ? 'Book free session'
+              : `Pay ${formatRupees(totalToPay)} and confirm`
+          }
           onPress={handleConfirmPay}
           style={[
             styles.payCta,
-            !consentAccepted && styles.payCtaPending,
+            (!consentAccepted || submittingBooking) && styles.payCtaPending,
             { backgroundColor: w.primary },
           ]}
         >
           <Text style={[styles.payCtaText, { color: w.primaryText }]}>
-            {totalToPay === 0
-              ? 'Confirm with points'
+            {submittingBooking
+              ? 'Confirming booking...'
+              : totalToPay === 0
+              ? 'Book free session'
               : `Pay ${formatRupees(totalToPay)} & confirm`}
           </Text>
         </TouchableOpacity>

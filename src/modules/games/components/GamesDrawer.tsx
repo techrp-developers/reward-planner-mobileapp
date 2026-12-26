@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useMemo, useState } from 'react';
 import { PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Modal from 'react-native-modal';
@@ -37,9 +38,10 @@ const DEFAULT_GAMES: DrawerGame[] = [
   { id: 'sudoku', title: 'Sudoku', description: 'A little focus. A fresh challenge. Fill the grid and sharpen your mind.', category: 'Puzzle', icon: 'grid', color: '#B9A0FF', gradient: ['#D8B4FE', '#8B5CF6', '#4C1D95'] },
 ];
 
-type Props = { games?: DrawerGame[] };
+type Props = { games?: DrawerGame[]; handleRef?: React.Ref<View> };
 
-export default function GamesDrawer({ games: customGames }: Props) {
+export default function GamesDrawer({ games: customGames, handleRef }: Props) {
+  const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const games = customGames ?? [
     { id: 'quiz', title: 'Quiz', description: 'Five questions. A new challenge. Test your knowledge with Quivio.', category: 'Trivia', icon: 'head-question-outline', color: '#72DEEF', gradient: ['#67E8F9', '#0EA5E9', '#1E3A8A'], onPlay: () => navigation.navigate('Quiz') },
@@ -63,9 +65,11 @@ export default function GamesDrawer({ games: customGames }: Props) {
   return (
     <>
       <Pressable
+        ref={handleRef}
+        collapsable={false}
         accessibilityRole="button"
-        accessibilityLabel="Open games"
-        accessibilityHint="Opens the games side panel"
+        accessibilityLabel={translateUi('games:open')}
+        accessibilityHint={translateUi('games:openHint')}
         onPress={() => setVisible(true)}
         style={[styles.handle, { right: insets.right, top: Math.max(insets.top + 80, height * 0.43) }]}
       >
@@ -90,18 +94,18 @@ export default function GamesDrawer({ games: customGames }: Props) {
       >
         <View
           accessibilityViewIsModal
-          style={[styles.panel, { width: Math.min(width * 0.88, 420), paddingTop: Math.max(insets.top, 20), paddingBottom: Math.max(insets.bottom, 20), paddingRight: 20 + insets.right }]}
+          style={[styles.panel, { width: Math.min(width * 0.76, 330), paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 16), paddingRight: 14 + insets.right }]}
         >
           <View style={styles.header} {...headerSwipe.panHandlers}>
             <View style={styles.brandIcon}>
-              <MaterialCommunityIcons name="controller-classic" size={27} color="#BDF7D4" />
+              <MaterialCommunityIcons name="controller-classic" size={22} color="#BDF7D4" />
             </View>
             <View style={styles.headerText}>
-              <Text style={styles.eyebrow}>YOUR PLAY SPACE</Text>
-              <Text accessibilityRole="header" style={styles.title}>Games</Text>
+              <Text style={styles.eyebrow}>{translateUi('games:playSpace')}</Text>
+              <Text accessibilityRole="header" style={styles.title}>{translateUi('games:games')}</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close games" onPress={close} style={styles.close}>
-              <MaterialCommunityIcons name="close" size={26} color="#F5F5F5" />
+            <Pressable accessibilityRole="button" accessibilityLabel={translateUi('games:close')} onPress={close} style={styles.close}>
+              <MaterialCommunityIcons name="close" size={21} color="#F5F5F5" />
             </Pressable>
           </View>
           <ScrollView
@@ -112,14 +116,14 @@ export default function GamesDrawer({ games: customGames }: Props) {
             nestedScrollEnabled
           >
             <View style={styles.intro}>
-              <MaterialCommunityIcons name="creation" size={30} color="#BDF7D4" />
-              <Text style={styles.introTitle}>Take a play break</Text>
-              <Text style={styles.secondary}>Your next challenge is right here.</Text>
+              <MaterialCommunityIcons name="creation" size={22} color="#BDF7D4" />
+              <Text style={styles.introTitle}>{translateUi('games:playBreak')}</Text>
+              <Text style={styles.secondary}>{translateUi('games:nextChallenge')}</Text>
             </View>
             <View style={styles.sectionHeader}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>All games</Text>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>{translateUi('games:allGames')}</Text>
             </View>
-            {games.length === 0 && <Text style={styles.secondary}>New games will appear here when they are added.</Text>}
+            {games.length === 0 && <Text style={styles.secondary}>{translateUi('games:empty')}</Text>}
             {games.map((game, index) => {
               const gradient = game.gradient ?? CARD_PALETTE[index % CARD_PALETTE.length];
               const deep = gradient[2];
@@ -131,7 +135,7 @@ export default function GamesDrawer({ games: customGames }: Props) {
                     <View style={styles.glossOrb} pointerEvents="none" />
                     <View style={styles.cardTop}>
                       <View style={styles.gameIcon}>
-                        <MaterialCommunityIcons name={game.icon} size={38} color="#FFFFFF" />
+                        <MaterialCommunityIcons name={game.icon} size={28} color="#FFFFFF" />
                       </View>
                       <View style={styles.categoryChip}>
                         <Text style={styles.category}>{game.category}</Text>
@@ -146,13 +150,13 @@ export default function GamesDrawer({ games: customGames }: Props) {
                         onPress={() => { setPendingGame(game); close(); }}
                         style={({ pressed }) => [styles.playButton, pressed && styles.playPressed]}
                       >
-                        <Text style={[styles.playText, { color: deep }]}>Play now</Text>
-                        <MaterialCommunityIcons name="arrow-right" size={20} color={deep} />
+                        <Text style={[styles.playText, { color: deep }]}>{translateUi('games:play')}</Text>
+                        <MaterialCommunityIcons name="arrow-right" size={18} color={deep} />
                       </Pressable>
                     ) : (
                       <View style={styles.soonBadge}>
                         <MaterialCommunityIcons name="clock-outline" size={16} color="#FFFFFF" />
-                        <Text style={styles.soonText}>Coming soon</Text>
+                        <Text style={styles.soonText}>{translateUi('games:soon')}</Text>
                       </View>
                     )}
                   </LinearGradient>
@@ -170,40 +174,40 @@ const styles = StyleSheet.create({
   handle: { position: 'absolute', zIndex: 20, width: 44, minHeight: 92, borderTopLeftRadius: 24, borderBottomLeftRadius: 24, backgroundColor: '#171719', alignItems: 'center', justifyContent: 'center', gap: 12, elevation: 6 },
   handleLine: { width: 4, height: 24, borderRadius: 2, backgroundColor: '#929296' },
   modal: { margin: 0, alignItems: 'flex-end' },
-  panel: { height: '100%', backgroundColor: '#121214', borderTopLeftRadius: 30, borderBottomLeftRadius: 30, paddingLeft: 20, overflow: 'hidden' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 24 },
-  brandIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#25392E', alignItems: 'center', justifyContent: 'center' },
+  panel: { height: '100%', backgroundColor: '#121214', borderTopLeftRadius: 26, borderBottomLeftRadius: 26, paddingLeft: 14, overflow: 'hidden' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingBottom: 16 },
+  brandIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#25392E', alignItems: 'center', justifyContent: 'center' },
   headerText: { flex: 1 },
   eyebrow: { color: '#A5A5AD', fontSize: 9, fontWeight: '700', letterSpacing: 1 },
-  title: { color: '#FAFAFA', fontSize: 27, fontWeight: '700', marginTop: 3 },
-  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#242426', alignItems: 'center', justifyContent: 'center' },
-  content: { paddingBottom: 16, gap: 16 },
+  title: { color: '#FAFAFA', fontSize: 21, fontWeight: '700', marginTop: 2 },
+  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#242426', alignItems: 'center', justifyContent: 'center' },
+  content: { paddingBottom: 12, gap: 12 },
   scroll: { flex: 1 },
-  intro: { backgroundColor: '#20332A', borderRadius: 24, padding: 22, gap: 10 },
-  introTitle: { color: '#E5FFEE', fontSize: 25, fontWeight: '600' },
-  secondary: { color: '#BDBDC5', fontSize: 14, lineHeight: 21 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
-  sectionTitle: { color: '#F5F5F5', fontSize: 22, fontWeight: '600' },
+  intro: { backgroundColor: '#20332A', borderRadius: 18, padding: 14, gap: 6 },
+  introTitle: { color: '#E5FFEE', fontSize: 18, fontWeight: '600' },
+  secondary: { color: '#BDBDC5', fontSize: 12.5, lineHeight: 18 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  sectionTitle: { color: '#F5F5F5', fontSize: 17, fontWeight: '600' },
   // Shadow lives on a wrapper because the gradient card clips its gloss layers.
   cardShadow: {
-    borderRadius: 24,
+    borderRadius: 18,
     ...Platform.select({
       ios: { shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.45, shadowRadius: 18 },
       android: { elevation: 8 },
     }),
   },
-  card: { borderRadius: 24, padding: 20, gap: 12, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  card: { borderRadius: 18, padding: 14, gap: 8, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
   gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '55%' },
   glossOrb: { position: 'absolute', width: 180, height: 180, borderRadius: 90, top: -90, right: -50, backgroundColor: 'rgba(255,255,255,0.16)' },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  gameIcon: { width: 72, height: 72, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)' },
+  gameIcon: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)' },
   categoryChip: { borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(0,0,0,0.18)', flexShrink: 1 },
-  category: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
-  gameTitle: { color: '#FFFFFF', fontSize: 23, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.25)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
-  cardDescription: { color: 'rgba(255,255,255,0.9)', fontSize: 14, lineHeight: 21 },
+  category: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
+  gameTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.25)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  cardDescription: { color: 'rgba(255,255,255,0.9)', fontSize: 12, lineHeight: 17 },
   soonBadge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 12, paddingVertical: 8, marginTop: 4 },
   soonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
-  playButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 16, padding: 14, backgroundColor: 'rgba(255,255,255,0.94)', marginTop: 4 },
+  playButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: 'rgba(255,255,255,0.94)', marginTop: 2 },
   playPressed: { opacity: 0.85 },
-  playText: { fontSize: 14, fontWeight: '700' },
+  playText: { fontSize: 13, fontWeight: '700' },
 });

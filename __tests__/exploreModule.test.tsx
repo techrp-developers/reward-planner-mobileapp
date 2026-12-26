@@ -1,7 +1,23 @@
 import React from 'react';
 import { Image, TouchableOpacity, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import TestRenderer, { act } from 'react-test-renderer';
 import ExploreModule from '../src/modules/dashboard/explore/ExploreModule';
+import {
+  computeSectionHoverIndex,
+  computeSlotTopY,
+} from '../src/modules/dashboard/explore/DraggableSectionList';
+import { computeTileTargetIndex } from '../src/modules/dashboard/explore/EditableTileRow';
+import {
+  DEFAULT_SECTION_ORDER,
+  DEFAULT_TILE_ORDER,
+  getExploreLayoutStorageKey,
+  loadExploreLayout,
+  moveArrayItem,
+  normalizeExploreLayout,
+  resetExploreLayout,
+  saveExploreLayout,
+} from '../src/modules/dashboard/explore/exploreLayoutPrefs';
 import {
   extractProductCategories,
   matchByKeywords,
@@ -90,9 +106,101 @@ function findByAccessibilityLabel(
   return matches[0];
 }
 
+function makeTouchEvent(
+  prevX: number,
+  prevY: number,
+  x: number,
+  y: number,
+  ts: number,
+) {
+  return {
+    nativeEvent: { touches: [{ pageX: x, pageY: y }] },
+    touchHistory: {
+      numberActiveTouches: 1,
+      indexOfSingleActiveTouch: 0,
+      mostRecentTimeStamp: ts,
+      touchBank: [
+        {
+          touchActive: true,
+          currentPageX: x,
+          currentPageY: y,
+          previousPageX: prevX,
+          previousPageY: prevY,
+          currentTimeStamp: ts,
+          previousTimeStamp: Math.max(0, ts - 16),
+        },
+      ],
+    },
+  };
+}
+
+function findPanContainer(
+  node: TestRenderer.ReactTestInstance,
+): TestRenderer.ReactTestInstance {
+  let cursor: TestRenderer.ReactTestInstance | null = node.parent;
+  while (cursor) {
+    if (
+      typeof cursor.props?.onMoveShouldSetResponderCapture === 'function' &&
+      typeof cursor.props?.onResponderMove === 'function'
+    ) {
+      return cursor;
+    }
+    cursor = cursor.parent;
+  }
+  throw new Error('Expected ancestor Animated.View with PanResponder handlers');
+}
+
+function runDirectPanDrag(
+  panNode: TestRenderer.ReactTestInstance,
+  deltaX: number,
+  deltaY: number,
+  startX = 120,
+  startY = 400,
+) {
+  act(() => {
+    panNode.props.onStartShouldSetResponderCapture?.(
+      makeTouchEvent(startX, startY, startX, startY, 100),
+    );
+    const claimed = panNode.props.onMoveShouldSetResponderCapture?.(
+      makeTouchEvent(startX, startY, startX + 2, startY + 2, 200),
+    );
+    if (!claimed) {
+      throw new Error('Expected PanResponder to capture armed drag after long-press');
+    }
+    panNode.props.onResponderGrant?.(
+      makeTouchEvent(startX, startY, startX + 2, startY + 2, 200),
+    );
+  });
+
+  act(() => {
+    panNode.props.onResponderMove?.(
+      makeTouchEvent(
+        startX + 2,
+        startY + 2,
+        startX + 2 + deltaX,
+        startY + 2 + deltaY,
+        240,
+      ),
+    );
+  });
+
+  act(() => {
+    panNode.props.onResponderRelease?.(
+      makeTouchEvent(
+        startX + 2 + deltaX,
+        startY + 2 + deltaY,
+        startX + 2 + deltaX,
+        startY + 2 + deltaY,
+        280,
+      ),
+    );
+  });
+}
+
 describe('ExploreModule dashboard home experience', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await AsyncStorage.clear();
     mockIsDark = false;
     mockCanGoBack.mockReturnValue(true);
     mockGetAllServiceCategories.mockResolvedValue([
@@ -356,5 +464,280 @@ describe('ExploreModule dashboard home experience', () => {
       ['home appliances', 'appliances', 'home'],
     );
     expect(matched?.name).toBe('Home Appliances');
+  });
+
+  it('normalizes, reorders, and persists Explore layout preferences per user', async () => {
+    const movedSections = moveArrayItem(DEFAULT_SECTION_ORDER, 2, 0);
+    expect(movedSections[0]).toBe('essentials');
+    expect(movedSections[1]).toBe('discover_services');
+
+    const movedServices = moveArrayItem(DEFAULT_TILE_ORDER.discover_services, 2, 0);
+    expect(movedServices).toEqual([
+      'insurance',
+      'mutual_fund',
+      'govt_doc',
+      'tax_filing',
+    ]);
+
+    const normalized = normalizeExploreLayout({
+      sectionOrder: ['essentials', 'essentials', 'bogus_section'],
+      tileOrder: { discover_services: ['insurance', 'invalid_tile'] },
+    });
+    expect(normalized.sectionOrder).toEqual([
+      'essentials',
+      'discover_services',
+      'discover_products',
+      'discover_health',
+      'travel_play',
+    ]);
+    expect(normalized.tileOrder.discover_services).toEqual([
+      'insurance',
+      'mutual_fund',
+      'govt_doc',
+      'tax_filing',
+    ]);
+
+    expect(getExploreLayoutStorageKey(77)).toContain('77');
+    await saveExploreLayout(normalized, 77);
+    const loaded = await loadExploreLayout(77);
+    expect(loaded.sectionOrder[0]).toBe('essentials');
+    expect(loaded.tileOrder.discover_services[0]).toBe('insurance');
+
+    const afterReset = await resetExploreLayout(77);
+    expect(afterReset.sectionOrder).toEqual(DEFAULT_SECTION_ORDER);
+    expect(afterReset.tileOrder.discover_services).toEqual(
+      DEFAULT_TILE_ORDER.discover_services,
+    );
+  });
+
+  it('calculates section and tile drag target indices across variable heights and card widths', () => {
+    const frames = [
+      { y: 0, height: 140 },
+      { y: 168, height: 140 },
+      { y: 336, height: 170 },
+      { y: 534, height: 140 },
+      { y: 702, height: 270 },
+    ];
+    // Leading-edge overlap swaps Discover Services down into slot 1 with ~85px drag
+    expect(computeSectionHoverIndex(frames, 0, 85)).toBe(1);
+    expect(computeSectionHoverIndex(frames, 0, 30)).toBe(0);
+    // Essentials (index 2, top = 336) dragged up past index 0 (upThreshold = 88)
+    expect(computeSectionHoverIndex(frames, 2, -365)).toBe(0);
+    // Essentials dragged slightly up across Products only (upThreshold = 256)
+    expect(computeSectionHoverIndex(frames, 2, -210)).toBe(1);
+    // Discover Services (index 0) dragged down past Travel & Play (downThreshold = 754)
+    expect(computeSectionHoverIndex(frames, 0, 790)).toBe(4);
+
+    expect(computeSlotTopY(frames, 0, 1, 28)).toBe(168);
+    expect(computeSlotTopY(frames, 2, 0, 28)).toBe(0);
+
+    expect(computeTileTargetIndex(2, -195, 95, 4)).toBe(0);
+    expect(computeTileTargetIndex(0, 290, 95, 4)).toBe(3);
+  });
+
+  it('reorders whole sections and individual tiles directly via long-press drag-and-drop without buttons or arrows', async () => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(<ExploreModule />);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // No mode toggle button, Done/Reset bar, or up/down section arrow buttons
+    for (const forbiddenLabel of [
+      'Customize Explore layout',
+      'Finish customizing layout',
+      'Done editing layout',
+      'Reset default layout',
+      'Move Essentials up',
+      'Move Essentials down',
+    ]) {
+      expect(findTouchablesByLabel(tree.root, forbiddenLabel)).toHaveLength(0);
+    }
+
+    // Populate measured section frames on the PanResponder section slots
+    const panSections = tree.root.findAll(
+      node =>
+        node.type === View &&
+        typeof node.props?.onLayout === 'function' &&
+        typeof node.props?.onMoveShouldSetResponderCapture === 'function',
+    );
+    expect(panSections).toHaveLength(5);
+    const mockFrames = [
+      { y: 0, height: 140 },
+      { y: 168, height: 140 },
+      { y: 336, height: 170 },
+      { y: 534, height: 140 },
+      { y: 702, height: 270 },
+    ];
+    act(() => {
+      panSections.forEach((sec, idx) => {
+        sec.props.onLayout({ nativeEvent: { layout: mockFrames[idx] } });
+      });
+    });
+
+    // Dragging without long-press must NOT hijack ScrollView
+    expect(
+      panSections[2].props.onMoveShouldSetResponderCapture?.(
+        makeTouchEvent(100, 400, 100, 200, 120),
+      ),
+    ).toBe(false);
+
+    // 1. Long-press Essentials heading and drag up past Discover Services
+    const headerPressables = tree.root.findAll(
+      node =>
+        typeof node.props?.onLongPress === 'function' &&
+        node.props?.accessibilityHint === 'Long press and drag to reorder section' &&
+        collectText(node).includes('Essentials'),
+    );
+    expect(headerPressables.length).toBeGreaterThan(0);
+    const essentialsHeaderPressable = headerPressables[0];
+    const essentialsSectionPan = findPanContainer(essentialsHeaderPressable);
+
+    act(() => {
+      essentialsHeaderPressable.props.onLongPress();
+    });
+    // First drag Essentials (index 2) into slot 1 between Discover Services and Discover Products
+    runDirectPanDrag(essentialsSectionPan, 0, -210);
+
+    const textBetweenServicesAndProducts = collectText(tree.root);
+    expect(textBetweenServicesAndProducts.indexOf('Discover Services')).toBeLessThan(
+      textBetweenServicesAndProducts.indexOf('Essentials'),
+    );
+    expect(textBetweenServicesAndProducts.indexOf('Essentials')).toBeLessThan(
+      textBetweenServicesAndProducts.indexOf('Discover Products'),
+    );
+
+    // Confirm uniform top/bottom section gaps across reordered slots 0..3
+    const reorderedSectionSlots = tree.root.findAll(
+      node =>
+        node.type === View &&
+        typeof node.props?.onLayout === 'function' &&
+        typeof node.props?.onMoveShouldSetResponderCapture === 'function',
+    );
+    const marginGaps = reorderedSectionSlots.slice(0, 4).map(slot => {
+      const flat = Array.isArray(slot.props.style)
+        ? Object.assign({}, ...slot.props.style.filter(Boolean))
+        : slot.props.style;
+      return flat.marginBottom;
+    });
+    expect(new Set(marginGaps).size).toBe(1);
+
+    // Now drag Essentials from slot 1 to slot 0 above Discover Services
+    const essentialsAtSlotOne = tree.root.findAll(
+      node =>
+        typeof node.props?.onLongPress === 'function' &&
+        node.props?.accessibilityHint === 'Long press and drag to reorder section' &&
+        collectText(node).includes('Essentials'),
+    )[0];
+    act(() => {
+      essentialsAtSlotOne.props.onLongPress();
+    });
+    runDirectPanDrag(findPanContainer(essentialsAtSlotOne), 0, -200);
+
+    const textAfterSectionDrop = collectText(tree.root);
+    expect(textAfterSectionDrop.indexOf('Essentials')).toBeLessThan(
+      textAfterSectionDrop.indexOf('Discover Services'),
+    );
+
+    // 2. Long-press Insurance tile and drag left past Mutual Fund to slot 0
+    // (default Jest window width is 750, so each 4-col slot step is ~177px)
+    const insuranceTouchable = findByAccessibilityLabel(tree.root, 'Insurance');
+    const insuranceTilePan = findPanContainer(insuranceTouchable);
+
+    act(() => {
+      insuranceTouchable.props.onLongPress();
+    });
+    runDirectPanDrag(insuranceTilePan, -380, 0);
+
+    const textAfterTileDrop = collectText(tree.root);
+    expect(textAfterTileDrop.indexOf('Insurance')).toBeLessThan(
+      textAfterTileDrop.indexOf('Mutual Fund'),
+    );
+
+    // Partial section drag released below threshold must settle back to translateY = 0 without freezing
+    const firstHeader = tree.root.findAll(
+      node =>
+        typeof node.props?.onLongPress === 'function' &&
+        node.props?.accessibilityHint === 'Long press and drag to reorder section' &&
+        collectText(node).includes('Essentials'),
+    )[0];
+    const firstPan = findPanContainer(firstHeader);
+    act(() => {
+      firstHeader.props.onLongPress();
+    });
+    runDirectPanDrag(firstPan, 0, 30);
+    act(() => {
+      tree.update(<ExploreModule />);
+    });
+    const settledFirstHeader = tree.root.findAll(
+      node =>
+        typeof node.props?.onLongPress === 'function' &&
+        node.props?.accessibilityHint === 'Long press and drag to reorder section' &&
+        collectText(node).includes('Essentials'),
+    )[0];
+    const settledStyle = findPanContainer(settledFirstHeader).props.style;
+    expect(settledStyle).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          transform: expect.arrayContaining([
+            expect.objectContaining({ translateY: 0 }),
+          ]),
+        }),
+      ]),
+    );
+
+    // 3. Coming-soon tile supports long-press drag without turning into a navigation TouchableOpacity
+    const laundryNodes = tree.root.findAll(
+      node =>
+        node.type !== TouchableOpacity &&
+        typeof node.props?.onLongPress === 'function' &&
+        node.props?.accessibilityLabel === 'Laundry, coming soon',
+    );
+    expect(laundryNodes.length).toBeGreaterThan(0);
+    const laundryPressable = laundryNodes[0];
+    expect(laundryPressable.props.onPress).toBeUndefined();
+    act(() => {
+      laundryPressable.props.onLongPress();
+      laundryPressable.props.onPressOut?.({ nativeEvent: { touches: [] } });
+    });
+
+    await act(async () => {
+      tree.unmount();
+    });
+
+    // 4. Remount and confirm reordered section & tile positions persisted
+    let reloaded!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      reloaded = TestRenderer.create(<ExploreModule />);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const persistedText = collectText(reloaded.root);
+    expect(persistedText.indexOf('Essentials')).toBeLessThan(
+      persistedText.indexOf('Discover Services'),
+    );
+    expect(persistedText.indexOf('Insurance')).toBeLessThan(
+      persistedText.indexOf('Mutual Fund'),
+    );
+
+    // Tapping moved Insurance tile navigates normally
+    await act(async () => {
+      findByAccessibilityLabel(reloaded.root, 'Insurance').props.onPress();
+      await Promise.resolve();
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('Home', {
+      screen: 'ServicesModule',
+      params: {
+        screen: 'Government_Document_Screen',
+        params: { categoryId: 103 },
+      },
+      moduleName: 'Services',
+    });
+
+    await act(async () => {
+      reloaded.unmount();
+    });
   });
 });

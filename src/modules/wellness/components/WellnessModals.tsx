@@ -220,7 +220,7 @@ export function JoinVideoModal({
 const COMPLAINT_CATEGORIES = [
   'Session experience',
   'Video or audio issue',
-  'Refund or points',
+  'Refund or billing',
   'Confidentiality concern',
 ];
 
@@ -236,7 +236,7 @@ export function ComplaintModal({
     bookingId?: string;
     category: string;
     details: string;
-  }) => { id: string };
+  }) => { id: string } | Promise<{ id: string }>;
   onClose: () => void;
 }) {
   const w = useWellnessTheme();
@@ -247,26 +247,36 @@ export function ComplaintModal({
   const [details, setDetails] = useState('');
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleClose = () => {
     setSubmittedId(null);
     setDetails('');
     setErrorText('');
+    setSubmitting(false);
     onClose();
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
+    if (submitting) return;
     if (details.trim().length < 8) {
       setErrorText('Please share a brief description (at least 8 characters).');
       return;
     }
-    const created = onSubmit({
-      bookingId: selectedBookingId,
-      category: selectedCategory,
-      details,
-    });
-    setSubmittedId(created.id);
+    setSubmitting(true);
     setErrorText('');
+    try {
+      const created = await onSubmit({
+        bookingId: selectedBookingId,
+        category: selectedCategory,
+        details,
+      });
+      setSubmittedId(created.id);
+    } catch (error: any) {
+      setErrorText(error?.message || 'Unable to submit complaint right now.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -406,11 +416,16 @@ export function ComplaintModal({
 
                 <TouchableOpacity
                   activeOpacity={0.85}
+                  disabled={submitting}
                   onPress={handleSend}
-                  style={[styles.submitBtn, { backgroundColor: w.primary }]}
+                  style={[
+                    styles.submitBtn,
+                    submitting && { opacity: 0.7 },
+                    { backgroundColor: w.primary },
+                  ]}
                 >
                   <Text style={[styles.submitBtnText, { color: w.primaryText }]}>
-                    Submit confidentially
+                    {submitting ? 'Submitting...' : 'Submit confidentially'}
                   </Text>
                 </TouchableOpacity>
               </ScrollView>
@@ -446,7 +461,7 @@ export function EnquiryModal({
     email: string;
     location?: string;
     topic: string;
-  }) => { id: string };
+  }) => { id: string } | Promise<{ id: string }>;
   onClose: () => void;
 }) {
   const w = useWellnessTheme();
@@ -459,6 +474,7 @@ export function EnquiryModal({
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [submittedName, setSubmittedName] = useState<string>('');
   const [errorText, setErrorText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleClose = () => {
     setSubmittedId(null);
@@ -470,6 +486,7 @@ export function EnquiryModal({
     setSelectedTopic(ENQUIRY_TOPICS[0]);
     setCustomTopic('');
     setErrorText('');
+    setSubmitting(false);
     onClose();
   };
 
@@ -489,7 +506,8 @@ export function EnquiryModal({
     if (errorText) setErrorText('');
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
+    if (submitting) return;
     const cleanName = fullName.trim();
     const digits = phone.replace(/\D/g, '');
     const cleanEmail = email.trim();
@@ -515,16 +533,23 @@ export function EnquiryModal({
       return;
     }
 
-    const created = onSubmit({
-      fullName: cleanName,
-      phone: phone.trim(),
-      email: cleanEmail,
-      location: location.trim() || undefined,
-      topic: resolvedTopic,
-    });
-    setSubmittedName(cleanName.split(/\s+/)[0] || employeeName || '');
-    setSubmittedId(created.id);
+    setSubmitting(true);
     setErrorText('');
+    try {
+      const created = await onSubmit({
+        fullName: cleanName,
+        phone: phone.trim(),
+        email: cleanEmail,
+        location: location.trim() || undefined,
+        topic: resolvedTopic,
+      });
+      setSubmittedName(cleanName.split(/\s+/)[0] || employeeName || '');
+      setSubmittedId(created.id);
+    } catch (error: any) {
+      setErrorText(error?.message || 'Unable to submit enquiry right now.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const inputStyle = {
@@ -706,11 +731,16 @@ export function EnquiryModal({
 
                 <TouchableOpacity
                   activeOpacity={0.85}
+                  disabled={submitting}
                   onPress={handleSend}
-                  style={[styles.submitBtn, { backgroundColor: w.primary }]}
+                  style={[
+                    styles.submitBtn,
+                    submitting && { opacity: 0.7 },
+                    { backgroundColor: w.primary },
+                  ]}
                 >
                   <Text style={[styles.submitBtnText, { color: w.primaryText }]}>
-                    Submit enquiry
+                    {submitting ? 'Sending...' : 'Submit enquiry'}
                   </Text>
                 </TouchableOpacity>
               </ScrollView>

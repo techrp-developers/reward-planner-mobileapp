@@ -17,6 +17,10 @@ import { fetchTermsStatus } from "../../../ecommerce/api/TermsConditionAPI";
 import { isTokenExpiringSoon } from "../utils/jwtUtils";
 import { secureDeleteItem, secureGetItem, secureSetItem } from "../services/secureStorage";
 import { chatSocket } from "../../../chat/services/chatSocket";
+import { getPushTokenForLogout } from "../../notifications/pushRegistration";
+import { resetPushSession } from "../../notifications/pushSession";
+import { clearBookingSession } from "../../../services/utils/bookingSession";
+import { setActiveAuthUserId } from "../utils/activeUserId";
 
 const REFRESH_TOKEN_KEY = "@rewardsplanners_refresh_token";
 const DEVICE_ID_KEY = "@rewardsplanners_device_id";
@@ -123,6 +127,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   // Presence follows the signed-in app session, including screens outside chat.
   useEffect(() => {
+    setActiveAuthUserId(user?.user_id ?? null);
     if (user && accessToken) chatSocket.connect(accessToken);
     else chatSocket.disconnect();
   }, [user, accessToken]);
@@ -137,6 +142,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const clearLocalSession = useCallback(async () => {
     // Stop the chat socket from reconnecting with the signed-out user's token.
     chatSocket.disconnect();
+    // Drop service booking references so the next account can't reach them.
+    clearBookingSession();
     updateAccessToken(null);
     setUser(null);
     setTermsAccepted(null); // reset so next login re-checks
@@ -144,6 +151,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     await Promise.all([
       clearAuthToken(),
       secureDeleteItem(REFRESH_TOKEN_KEY),
+      resetPushSession(),
     ]);
   }, [updateAccessToken]);
 
@@ -194,15 +202,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const requestLoginOtp = useCallback(async (identifier: string) => {
     setLoading(true);
     try {
+      // Logcat is readable by anything on adb: never log the raw phone/email or the response body.
+      const maskedLogin = identifier.length > 4 ? `***${identifier.slice(-4)}` : "***";
       if (__DEV__) {
         console.log("[Auth] Request login OTP:", {
           url: `${API_BASE_URL}/v1/auth/request-otp`,
-          login: identifier,
+          login: maskedLogin,
         });
       }
       const response = await api.post("/v1/auth/request-otp", { login: identifier });
       if (__DEV__) {
-        console.log("[Auth] Request login OTP success:", response.data);
+        console.log("[Auth] Request login OTP success for", maskedLogin);
       }
       return response.data;
     } finally {
@@ -329,6 +339,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } catch (error: any) {
         const status = Number(error?.response?.status || 0);
 
+        // Maintenance blocks user-info even after token refresh succeeds.
+        // Keep restoring the saved session until that endpoint is available;
+        // otherwise exhausting the normal retry limit reveals the login screen.
+        if (status === 503 && error?.response?.data?.maintenance === true) {
+          restoreAttempts -= 1;
+          setIsInitializing(true);
+          restoreRetryRef.current = setTimeout(attemptRestore, 5000);
+          return;
+        }
+
         if (status === 401 || status === 403) {
           // The stored refresh session is definitively invalid/revoked.
           setIsInitializing(false);
@@ -389,10 +409,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setLoading(true);
 
     try {
-      const refreshToken = await secureGetItem(REFRESH_TOKEN_KEY);
+      const [refreshToken, fcmToken] = await Promise.all([
+        secureGetItem(REFRESH_TOKEN_KEY),
+        getPushTokenForLogout(),
+      ]);
 
+      // With fcm_token the backend unlinks only this device; without it, it
+      // would sign every one of the user's devices out of push.
       await api.post("/v1/auth/logout", {
         refreshToken: refreshToken || undefined,
+        fcm_token: fcmToken || undefined,
       });
     } catch {
       // logout local session even if API fails

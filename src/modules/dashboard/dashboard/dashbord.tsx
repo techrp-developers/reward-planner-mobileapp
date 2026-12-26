@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   RefreshControl,
@@ -35,10 +35,18 @@ import DashboardHeader from '../header/DashboardHeader';
 import RadialTargetGauge from './RadialTargetGauge';
 import FitnessMetricGrid from './FitnessMetricGrid';
 import SlideToExplore from './SlideToExplore';
+import DashboardCoachTour from './DashboardCoachTour';
+import { useDashboardCoachTour } from './useDashboardCoachTour';
+import HighlightsSection from '../birthday/HighlightsSection';
+import type { HighlightItem } from '../birthday/types';
 import {
   computeDashboardFitnessMetrics,
   DEFAULT_GOAL_STEPS,
 } from './fitnessMetrics';
+
+// Highlights (birthdays, HR announcements). Empty until the backend feed is connected;
+// the block hides itself while this list is empty.
+const HIGHLIGHTS: HighlightItem[] = [];
 
 const DASHBOARD_HEADER_CACHE_TTL_MS = 10 * 60 * 1000;
 const STEP_REFRESH_INTERVAL_MS = 30 * 1000;
@@ -61,7 +69,7 @@ function Dashbord() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, firstLoginReward } = useAuth();
   const { totalSteps, steps, refreshSteps } = useStepTracker();
   const chatUnreadCount = useChatUnreadCount(isAuthenticated);
 
@@ -97,6 +105,53 @@ function Dashbord() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSlidingExplore, setIsSlidingExplore] = useState(false);
   const [sliderResetKey, setSliderResetKey] = useState(0);
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
+  const [overlaySize, setOverlaySize] = useState({ width: 0, height: 0 });
+
+  const rootContainerRef = useRef<View | null>(null);
+  const scrollViewRef = useRef<ScrollView | null>(null);
+  const scrollOffsetRef = useRef(0);
+  const profileRef = useRef<View | null>(null);
+  const pointsPillRef = useRef<View | null>(null);
+  const bellRef = useRef<View | null>(null);
+  const statusTrayRef = useRef<View | null>(null);
+  const gaugeRef = useRef<View | null>(null);
+  const metricsGridRef = useRef<View | null>(null);
+  const gamesHandleRef = useRef<View | null>(null);
+  const chatButtonRef = useRef<View | null>(null);
+  const slideToExploreRef = useRef<View | null>(null);
+
+  const coachTargetRefs = useMemo(
+    () => ({
+      profile: profileRef,
+      pointsPill: pointsPillRef,
+      notifications: bellRef,
+      statusTray: statusTrayRef,
+      gauge: gaugeRef,
+      metricsGrid: metricsGridRef,
+      gamesHandle: gamesHandleRef,
+      chatButton: chatButtonRef,
+      slideToExplore: slideToExploreRef,
+    }),
+    [],
+  );
+
+  const coachTour = useDashboardCoachTour({
+    enabled:
+      isAuthenticated &&
+      isScreenFocused &&
+      typeof firstLoginReward !== 'number',
+    isAuthenticated,
+    userId: user?.user_id,
+    rootRef: rootContainerRef,
+    scrollViewRef,
+    scrollOffsetRef,
+    overlayWidth: overlaySize.width || windowWidth,
+    overlayHeight: overlaySize.height || windowHeight,
+    topSafeInset: insets.top,
+    bottomSafeInset: insets.bottom,
+    targetRefs: coachTargetRefs,
+  });
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -221,6 +276,7 @@ function Dashbord() {
 
   useFocusEffect(
     useCallback(() => {
+      setIsScreenFocused(true);
       loadHeaderInfo();
       setSliderResetKey((k) => k + 1);
       setIsSlidingExplore(false);
@@ -235,7 +291,10 @@ function Dashbord() {
         Promise.resolve(refreshSteps()).catch(() => {});
       }, STEP_REFRESH_INTERVAL_MS);
 
-      return () => clearInterval(pollTimer);
+      return () => {
+        setIsScreenFocused(false);
+        clearInterval(pollTimer);
+      };
     }, [
       isAuthenticated,
       loadHeaderInfo,
@@ -372,18 +431,32 @@ function Dashbord() {
   }, [navigation]);
 
   const rootBg = isDark ? '#000000' : '#FFFFFF';
-  const chatCircleBg = isDark ? '#FFFFFF' : '#F3F2F8';
-  const chatCircleBorder = isDark ? 'transparent' : '#E5E7EB';
+  const chatCircleBg = '#FFFFFF';
+  const chatCircleBorder = isDark ? '#FFFFFF' : '#E5E5E5';
   const sliderWidth = useMemo(
     () => Math.min(Math.max(rs(196), windowWidth - rs(118)), rs(260)),
     [windowWidth],
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: rootBg }]}>
+    <View
+      ref={rootContainerRef}
+      collapsable={false}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (width > 0 && height > 0) {
+          setOverlaySize((prev) =>
+            Math.abs(prev.width - width) > 1 || Math.abs(prev.height - height) > 1
+              ? { width, height }
+              : prev,
+          );
+        }
+      }}
+      style={[styles.root, { backgroundColor: rootBg }]}
+    >
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={rootBg}
+        barStyle={coachTour.visible || isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={coachTour.visible ? '#080C1A' : rootBg}
       />
 
       <DashboardHeader
@@ -392,12 +465,16 @@ function Dashbord() {
         companyLogoUri={headerCompanyLogo}
         rewardPoints={rewardPoints}
         unreadNotifications={unreadNotifications}
+        profileRef={profileRef}
+        pointsPillRef={pointsPillRef}
+        bellRef={bellRef}
         onProfilePress={handleOpenProfile}
         onPointsPress={handleOpenWallet}
         onNotificationPress={handleOpenNotifications}
       />
 
       <ScrollView
+        ref={scrollViewRef}
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
@@ -405,28 +482,45 @@ function Dashbord() {
         ]}
         showsVerticalScrollIndicator={false}
         scrollEnabled={!isSlidingExplore}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          scrollOffsetRef.current = e.nativeEvent.contentOffset.y;
+        }}
         bounces
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
-            tintColor={isDark ? '#FFFFFF' : '#6D28D9'}
+            tintColor={isDark ? '#FFFFFF' : '#171717'}
+            colors={['#171717']}
           />
         }
       >
-        <View style={styles.topSection}>
+        <View
+          ref={statusTrayRef}
+          collapsable={false}
+          style={styles.topSection}
+        >
           <StatusTray variant="minimal" />
         </View>
 
+        <HighlightsSection items={HIGHLIGHTS} />
+
         <View style={styles.gaugeSection}>
-          <RadialTargetGauge
-            percent={progressPercent}
-            size={gaugeSize}
-            onPress={handleOpenStepTracker}
-          />
+          <View ref={gaugeRef} collapsable={false}>
+            <RadialTargetGauge
+              percent={progressPercent}
+              size={gaugeSize}
+              onPress={handleOpenStepTracker}
+            />
+          </View>
         </View>
 
-        <View style={styles.gridSection}>
+        <View
+          ref={metricsGridRef}
+          collapsable={false}
+          style={styles.gridSection}
+        >
           <FitnessMetricGrid
             steps={currentSteps}
             goalSteps={targetSteps}
@@ -444,52 +538,72 @@ function Dashbord() {
 
         <View style={styles.sliderSection}>
           <View style={styles.bottomActionRow}>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={handleOpenChat}
-              accessibilityRole="button"
-              accessibilityLabel={
-                chatUnreadCount > 0 ? `Chats, ${chatUnreadCount} unread` : 'Chats'
-              }
+            <View
+              ref={chatButtonRef}
+              collapsable={false}
               style={styles.chatButtonWrap}
             >
-              <View
-                style={[
-                  styles.chatCircle,
-                  {
-                    backgroundColor: chatCircleBg,
-                    borderColor: chatCircleBorder,
-                  },
-                ]}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handleOpenChat}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  chatUnreadCount > 0 ? `Chats, ${chatUnreadCount} unread` : 'Chats'
+                }
               >
-                <MaterialCommunityIcons
-                  name="chat-outline"
-                  size={rs(23)}
-                  color="#111827"
-                />
-                {chatUnreadCount > 0 && (
-                  <View style={[styles.chatBadge, { borderColor: rootBg }]}>
-                    <Text style={styles.chatBadgeText}>
-                      {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </TouchableOpacity>
+                <View
+                  style={[
+                    styles.chatCircle,
+                    {
+                      backgroundColor: chatCircleBg,
+                      borderColor: chatCircleBorder,
+                    },
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name="message-processing"
+                    size={rs(27)}
+                    color="#111111"
+                  />
+                  {chatUnreadCount > 0 && (
+                    <View style={[styles.chatBadge, { borderColor: rootBg }]}>
+                      <Text style={styles.chatBadgeText}>
+                        {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </TouchableOpacity>
+            </View>
 
             <View style={styles.sliderSlot}>
-              <SlideToExplore
-                onComplete={handleSlideToExplore}
-                onSlidingChange={setIsSlidingExplore}
-                resetKey={sliderResetKey}
-                maxWidth={sliderWidth}
-              />
+              <View ref={slideToExploreRef} collapsable={false}>
+                <SlideToExplore
+                  onComplete={handleSlideToExplore}
+                  onSlidingChange={setIsSlidingExplore}
+                  resetKey={sliderResetKey}
+                  maxWidth={sliderWidth}
+                />
+              </View>
             </View>
           </View>
         </View>
       </ScrollView>
 
-      <GamesDrawer />
+      <GamesDrawer handleRef={gamesHandleRef} />
+
+      <DashboardCoachTour
+        visible={coachTour.visible}
+        steps={coachTour.steps}
+        stepIndex={coachTour.stepIndex}
+        targetRect={coachTour.targetRect}
+        containerWidth={overlaySize.width || windowWidth}
+        containerHeight={overlaySize.height || windowHeight}
+        onNext={coachTour.nextStep}
+        onBack={coachTour.prevStep}
+        onSkip={coachTour.skipTour}
+        onDone={coachTour.doneTour}
+      />
     </View>
   );
 }

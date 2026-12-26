@@ -2,10 +2,12 @@ import React from 'react';
 import {
   Image,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  type GestureResponderEvent,
   type ImageSourcePropType,
   type StyleProp,
   type TextStyle,
@@ -14,6 +16,15 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { fs, rs } from '../../../utils/responsive';
+import type { SectionDragTriggerProps } from './DraggableSectionList';
+import {
+  EditableTileRow,
+  type TileDragTriggerProps,
+} from './EditableTileRow';
+import type { ExploreSectionId } from './exploreLayoutPrefs';
+
+const tileColors = (isDark: boolean) =>
+  isDark ? ['#292929', '#1B1B1B'] : ['#FAFAFA', '#EFEFEF'];
 
 const HERO_BANNER_PNG = require('./assets/hero_banner.png');
 const SVC_MUTUAL_FUND_PNG = require('./assets/svc_mutual_fund.png');
@@ -23,7 +34,7 @@ const SVC_TAX_FILING_PNG = require('./assets/svc_tax_filing.png');
 const ESS_LAUNDRY_PNG = require('./assets/ess_laundry.png');
 const ESS_SALOON_PNG = require('./assets/ess_saloon.png');
 const ESS_HOUSE_CLEANING_PNG = require('./assets/ess_house_cleaning.png');
-const ESS_CAR_BIKE_WASH_PNG = require('./assets/ess_car_bike_wash.png');
+const ESS_CLEANING_RESTORATION_PNG = require('./assets/ess_cleaning_restoration.png');
 const PRODUCT_BEAUTY_PNG = require('./assets/product_beauty.png');
 const PRODUCT_FASHION_PNG = require('./assets/product_fashion.png');
 const PRODUCT_APPLIANCES_PNG = require('./assets/product_appliances.png');
@@ -38,6 +49,16 @@ const TRAVEL_TURF_PNG = require('./assets/travel_turf.png');
 export const HORIZONTAL_PADDING = rs(16);
 export const FOUR_COL_GAP = rs(10);
 export const TWO_COL_GAP = rs(12);
+
+export type ExploreRowDragConfig = {
+  sectionId: ExploreSectionId;
+  onMoveTile?: (
+    sectionId: ExploreSectionId,
+    fromIndex: number,
+    toIndex: number,
+  ) => void;
+  onDragActiveChange?: (dragging: boolean) => void;
+};
 
 // Matches standard app typography across Dashboard, Ecommerce, and Services
 const APP_BOLD_LABEL: TextStyle = {
@@ -56,7 +77,7 @@ export type ServiceTileId =
   | 'laundry'
   | 'saloon'
   | 'house_cleaning'
-  | 'car_bike_washes';
+  | 'cleaning_restoration';
 
 export type ProductTileId =
   | 'beauty'
@@ -83,10 +104,10 @@ export const DISCOVER_SERVICES_TILES: readonly TileDef<ServiceTileId>[] = [
 ];
 
 export const ESSENTIALS_TILES: readonly TileDef<ServiceTileId>[] = [
+  { id: 'cleaning_restoration', label: 'Cleaning &\nRestoration', searchLabel: 'Cleaning & Restoration' },
   { id: 'laundry', label: 'Laundry', searchLabel: 'Laundry', singleLine: true },
-  { id: 'saloon', label: 'Saloon', searchLabel: 'Saloon', singleLine: true },
+  { id: 'saloon', label: 'Salon', searchLabel: 'Saloon', singleLine: true },
   { id: 'house_cleaning', label: 'House\nCleaning', searchLabel: 'House Cleaning' },
-  { id: 'car_bike_washes', label: 'Car/Bike\nWashes', searchLabel: 'Car/Bike Washes' },
 ];
 
 export const DISCOVER_PRODUCTS_TILES: readonly TileDef<ProductTileId>[] = [
@@ -98,9 +119,9 @@ export const DISCOVER_PRODUCTS_TILES: readonly TileDef<ProductTileId>[] = [
 
 export const DISCOVER_HEALTH_TILES: readonly TileDef<HealthTileId>[] = [
   { id: 'labs', label: 'Labs', searchLabel: 'Labs', singleLine: true },
+  { id: 'wellness', label: 'Wellness', searchLabel: 'Wellness', singleLine: true },
   { id: 'gym', label: 'Gym', searchLabel: 'Gym', singleLine: true },
   { id: 'consultancy', label: 'Consultancy', searchLabel: 'Consultancy', singleLine: true },
-  { id: 'wellness', label: 'Wellness', searchLabel: 'Wellness', singleLine: true },
 ];
 
 export const TRAVEL_PLAY_TILES: readonly TileDef<TravelTileId>[] = [
@@ -112,8 +133,6 @@ type CardSpec = {
   baseW: number;
   baseH: number;
   radius: number;
-  lightColors: [string, string];
-  darkColors: [string, string];
   image: ImageSourcePropType;
   box: { x: number; y: number; w: number; h: number };
   img: { l: number; t: number; w: number; h: number };
@@ -124,8 +143,6 @@ const SERVICE_CARD_SPECS: Record<ServiceTileId, CardSpec> = {
     baseW: 95,
     baseH: 64,
     radius: 10,
-    lightColors: ['#CCB8DC', '#BEA0D9'],
-    darkColors: ['#221033', '#431F63'],
     image: SVC_MUTUAL_FUND_PNG,
     box: { x: 19, y: 9, w: 56, h: 48 },
     img: { l: 0, t: -0.18, w: 56, h: 48.36 },
@@ -134,8 +151,6 @@ const SERVICE_CARD_SPECS: Record<ServiceTileId, CardSpec> = {
     baseW: 95,
     baseH: 64,
     radius: 10,
-    lightColors: ['#F4F8FF', '#DFEAFD'],
-    darkColors: ['#121D30', '#1E3152'],
     image: SVC_GOVT_DOC_PNG,
     box: { x: 12, y: 6, w: 69, h: 52 },
     img: { l: -0.07, t: 0, w: 69.14, h: 52 },
@@ -144,8 +159,6 @@ const SERVICE_CARD_SPECS: Record<ServiceTileId, CardSpec> = {
     baseW: 95,
     baseH: 64,
     radius: 10,
-    lightColors: ['#F7F4FF', '#E8E0FC'],
-    darkColors: ['#1C1536', '#31255E'],
     image: SVC_INSURANCE_PNG,
     box: { x: 12, y: 6, w: 70, h: 49 },
     img: { l: 0, t: -0.13, w: 70, h: 49.26 },
@@ -154,8 +167,6 @@ const SERVICE_CARD_SPECS: Record<ServiceTileId, CardSpec> = {
     baseW: 95,
     baseH: 64,
     radius: 10,
-    lightColors: ['#FFF5F9', '#F7DFEE'],
-    darkColors: ['#2B1422', '#4D233C'],
     image: SVC_TAX_FILING_PNG,
     box: { x: 12, y: 6, w: 62, h: 51 },
     img: { l: 0, t: -0.06, w: 62, h: 51.11 },
@@ -164,8 +175,6 @@ const SERVICE_CARD_SPECS: Record<ServiceTileId, CardSpec> = {
     baseW: 91.85,
     baseH: 101.52,
     radius: 9.67,
-    lightColors: ['#F2F6FF', '#DCE6FB'],
-    darkColors: ['#131D36', '#21345C'],
     image: ESS_LAUNDRY_PNG,
     box: { x: 13.54, y: 27.07, w: 63.81, h: 55.11 },
     img: { l: 0, t: -1.61, w: 63.81, h: 58.32 },
@@ -174,8 +183,6 @@ const SERVICE_CARD_SPECS: Record<ServiceTileId, CardSpec> = {
     baseW: 91.85,
     baseH: 101.52,
     radius: 9.67,
-    lightColors: ['#FFF5FA', '#F7DCEF'],
-    darkColors: ['#331528', '#522240'],
     image: ESS_SALOON_PNG,
     box: { x: 11.6, y: 33.84, w: 67.5, h: 47.5 },
     img: { l: 0, t: -7.09, w: 67.5, h: 61.69 },
@@ -184,27 +191,21 @@ const SERVICE_CARD_SPECS: Record<ServiceTileId, CardSpec> = {
     baseW: 91.85,
     baseH: 101.52,
     radius: 9.67,
-    lightColors: ['#F2FBF5', '#D9F1E2'],
-    darkColors: ['#122921', '#1F4536'],
     image: ESS_HOUSE_CLEANING_PNG,
     box: { x: 11.6, y: 32.87, w: 64.52, h: 48.53 },
     img: { l: 0, t: -5.22, w: 64.52, h: 58.97 },
   },
-  car_bike_washes: {
+  cleaning_restoration: {
     baseW: 91.85,
     baseH: 101.52,
     radius: 9.67,
-    lightColors: ['#F0FAFF', '#D5EEF9'],
-    darkColors: ['#0E2636', '#19425C'],
-    image: ESS_CAR_BIKE_WASH_PNG,
-    box: { x: 13.54, y: 24.17, w: 67.85, h: 55.94 },
-    img: { l: 0, t: -5.96, w: 67.85, h: 67.85 },
+    image: ESS_CLEANING_RESTORATION_PNG,
+    box: { x: 8, y: 13, w: 76, h: 76 },
+    img: { l: 0, t: 0, w: 76, h: 76 },
   },
 };
 
 type ProductSpec = {
-  lightColors: [string, string];
-  darkColors: [string, string];
   image: ImageSourcePropType;
   box: { l: number; t: number; w: number; h: number };
   img: { l: number; t: number; w: number; h: number };
@@ -213,30 +214,22 @@ type ProductSpec = {
 
 const PRODUCT_SPECS: Record<ProductTileId, ProductSpec> = {
   beauty: {
-    lightColors: ['#FFF0F5', '#F5C6DC'],
-    darkColors: ['#662F4A', '#2B101E'],
     image: PRODUCT_BEAUTY_PNG,
     box: { l: 6, t: 6, w: 52, h: 52 },
     img: { l: 0, t: 0, w: 52, h: 52 },
   },
   electronics: {
-    lightColors: ['#EDF4FF', '#C5D9FA'],
-    darkColors: ['#153661', '#09182D'],
     image: PRODUCT_ELECTRONICS_PNG,
     box: { l: 10, t: 0, w: 45, h: 68 },
     img: { l: -0.17, t: 0, w: 45.33, h: 68 },
     isProtruding: true,
   },
   fashion: {
-    lightColors: ['#EFE7FF', '#D5C2FC'],
-    darkColors: ['#522E92', '#231043'],
     image: PRODUCT_FASHION_PNG,
     box: { l: 5, t: 5, w: 54, h: 54 },
     img: { l: 0, t: 0, w: 54, h: 54 },
   },
   home_appliances: {
-    lightColors: ['#EAF8F6', '#BFE3E5'],
-    darkColors: ['#30646C', '#142C31'],
     image: PRODUCT_APPLIANCES_PNG,
     box: { l: 2, t: 10, w: 61, h: 45 },
     img: { l: 0, t: -0.28, w: 61, h: 45.56 },
@@ -250,7 +243,7 @@ type ExploreHeroBannerProps = {
   onStartEarning: () => void;
 };
 
-export function ExploreHeroBanner({
+export const ExploreHeroBanner = React.memo(function ExploreHeroBanner({
   width,
   topInset,
   onBack,
@@ -258,6 +251,7 @@ export function ExploreHeroBanner({
 }: ExploreHeroBannerProps) {
   const bannerHeight = Math.round(width * (302 / 440));
   const safeTopPad = Math.max(topInset - rs(22), 0);
+  const controlsTop = Math.max(topInset, rs(8)) + rs(4);
 
   return (
     <View style={styles.heroWrapper}>
@@ -290,27 +284,33 @@ export function ExploreHeroBanner({
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         accessibilityRole="button"
         accessibilityLabel="Back to Dashboard"
-        style={[
-          styles.backButton,
-          { top: Math.max(topInset, rs(8)) + rs(4) },
-        ]}
+        style={[styles.backButton, { top: controlsTop }]}
       >
         <MaterialCommunityIcons name="chevron-left" size={rs(24)} color="#FFFFFF" />
       </TouchableOpacity>
     </View>
   );
-}
+});
 
 type TileWrapperProps = {
   onPress?: () => void;
+  onLongPress?: () => void;
+  onPressOut?: (event?: GestureResponderEvent) => void;
+  delayLongPress?: number;
   accessibilityLabel: string;
   style?: StyleProp<ViewStyle>;
   activeOpacity?: number;
   children: React.ReactNode;
 };
 
+const TILE_PRESS_RETENTION = { top: 22, bottom: 22, left: 22, right: 22 };
+const SECTION_PRESS_RETENTION = { top: 26, bottom: 26, left: 26, right: 26 };
+
 function TileWrapper({
   onPress,
+  onLongPress,
+  onPressOut,
+  delayLongPress,
   accessibilityLabel,
   style,
   activeOpacity = 0.8,
@@ -322,6 +322,10 @@ function TileWrapper({
         style={style}
         activeOpacity={activeOpacity}
         onPress={onPress}
+        onLongPress={onLongPress}
+        onPressOut={onPressOut}
+        delayLongPress={delayLongPress}
+        pressRetentionOffset={TILE_PRESS_RETENTION}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
       >
@@ -329,30 +333,64 @@ function TileWrapper({
       </TouchableOpacity>
     );
   }
-  return <View style={style}>{children}</View>;
+  if (onLongPress || onPressOut) {
+    return (
+      <Pressable
+        style={style}
+        onLongPress={onLongPress}
+        onPressOut={onPressOut}
+        delayLongPress={delayLongPress}
+        pressRetentionOffset={TILE_PRESS_RETENTION}
+        accessible
+        accessibilityRole="button"
+        accessibilityState={{ disabled: true }}
+        accessibilityLabel={accessibilityLabel}
+      >
+        {children}
+      </Pressable>
+    );
+  }
+  return (
+    <View style={style} accessible accessibilityRole="button"
+      accessibilityState={{ disabled: true }} accessibilityLabel={accessibilityLabel}>
+      {children}
+    </View>
+  );
 }
 
 type SectionHeaderProps = {
   title: string;
   isDark: boolean;
   onViewAll?: () => void;
-  showStaticViewAll?: boolean;
+  dragTriggerProps?: SectionDragTriggerProps;
 };
 
 export function SectionHeader({
   title,
   isDark,
   onViewAll,
-  showStaticViewAll,
+  dragTriggerProps,
 }: SectionHeaderProps) {
-  const textColor = isDark ? '#FFFFFF' : '#111827';
-  const viewAllColor = isDark ? '#E5E7EB' : '#1F2937';
+  const textColor = isDark ? '#FFFFFF' : '#222222';
+  const viewAllColor = textColor;
 
   return (
     <View style={styles.sectionHeader}>
-      <Text style={[styles.sectionTitle, { color: textColor }]}>{title}</Text>
+      <Pressable
+        onLongPress={dragTriggerProps?.onLongPress}
+        onPressOut={dragTriggerProps?.onPressOut}
+        delayLongPress={dragTriggerProps?.delayLongPress}
+        hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+        pressRetentionOffset={SECTION_PRESS_RETENTION}
+        accessibilityHint="Long press and drag to reorder section"
+        style={styles.sectionTitleWrap}
+      >
+        <Text style={[styles.sectionTitle, { color: textColor }]}>{title}</Text>
+      </Pressable>
+
       {onViewAll ? (
         <TouchableOpacity
+          style={styles.viewAllButton}
           onPress={onViewAll}
           activeOpacity={0.7}
           hitSlop={{ top: 10, bottom: 10, left: 12, right: 10 }}
@@ -362,12 +400,23 @@ export function SectionHeader({
           <Text style={[styles.viewAllText, { color: viewAllColor }]}>
             View All
           </Text>
+          <MaterialCommunityIcons name="chevron-right" size={rs(15)} color={viewAllColor} />
         </TouchableOpacity>
-      ) : showStaticViewAll ? (
-        <Text style={[styles.viewAllText, { color: viewAllColor }]}>
-          View All
-        </Text>
       ) : null}
+    </View>
+  );
+}
+
+function ComingSoon({ isDark }: { isDark: boolean }) {
+  return (
+    <View pointerEvents="none" style={styles.badgeFrame}>
+      <Text
+        adjustsFontSizeToFit
+        numberOfLines={1}
+        style={[styles.soonBadge, isDark ? styles.soonBadgeDark : styles.soonBadgeLight]}
+      >
+        Coming soon
+      </Text>
     </View>
   );
 }
@@ -377,7 +426,9 @@ type ServiceCardRowProps = {
   cardWidth: number;
   aspectRatio: number;
   isDark: boolean;
+  navigableIds?: readonly ServiceTileId[];
   onPressTile?: (tile: TileDef<ServiceTileId>) => void;
+  dragConfig?: ExploreRowDragConfig;
 };
 
 export function ServiceCardRow({
@@ -385,81 +436,106 @@ export function ServiceCardRow({
   cardWidth,
   aspectRatio,
   isDark,
+  navigableIds,
   onPressTile,
+  dragConfig,
 }: ServiceCardRowProps) {
   const cardHeight = Math.round(cardWidth / aspectRatio);
-  const labelColor = isDark ? '#FFFFFF' : '#111827';
+  const labelColor = isDark ? '#FFFFFF' : '#222222';
   const borderColor = isDark
     ? 'rgba(255, 255, 255, 0.16)'
     : 'rgba(218, 218, 218, 0.45)';
 
-  return (
-    <View style={styles.fourColRow}>
-      {tiles.map(tile => {
-        const spec = SERVICE_CARD_SPECS[tile.id];
-        const s = cardWidth / spec.baseW;
-        const colors = isDark ? spec.darkColors : spec.lightColors;
+  const renderTile = (
+    tile: TileDef<ServiceTileId>,
+    dragProps?: TileDragTriggerProps,
+  ) => {
+    const enabled = onPressTile && (!navigableIds || navigableIds.includes(tile.id));
+    const spec = SERVICE_CARD_SPECS[tile.id];
+    const s = cardWidth / spec.baseW;
+    const colors = tileColors(isDark);
 
-        return (
-          <TileWrapper
-            key={tile.id}
-            style={[styles.centeredColumn, { width: cardWidth }]}
-            onPress={onPressTile ? () => onPressTile(tile) : undefined}
-            accessibilityLabel={tile.searchLabel}
+    return (
+      <TileWrapper
+        key={tile.id}
+        style={[styles.centeredColumn, { width: cardWidth }]}
+        onPress={enabled ? () => onPressTile(tile) : undefined}
+        onLongPress={dragProps?.onLongPress}
+        onPressOut={dragProps?.onPressOut}
+        delayLongPress={dragProps?.delayLongPress}
+        accessibilityLabel={enabled ? tile.searchLabel : tile.searchLabel + ', coming soon'}
+      >
+        <LinearGradient
+          colors={colors}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={[
+            styles.cardFrame,
+            !enabled && styles.dimmed,
+            {
+              width: cardWidth,
+              height: cardHeight,
+              borderRadius: spec.radius * s,
+              borderColor,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.clippedBox,
+              {
+                left: spec.box.x * s,
+                top: spec.box.y * s,
+                width: spec.box.w * s,
+                height: spec.box.h * s,
+              },
+            ]}
           >
-            <LinearGradient
-              colors={colors}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
+            <Image
+              source={spec.image}
               style={[
-                styles.cardFrame,
+                styles.absoluteItem,
                 {
-                  width: cardWidth,
-                  height: cardHeight,
-                  borderRadius: spec.radius * s,
-                  borderColor,
+                  left: spec.img.l * s,
+                  top: spec.img.t * s,
+                  width: spec.img.w * s,
+                  height: spec.img.h * s,
                 },
               ]}
-            >
-              <View
-                style={[
-                  styles.clippedBox,
-                  {
-                    left: spec.box.x * s,
-                    top: spec.box.y * s,
-                    width: spec.box.w * s,
-                    height: spec.box.h * s,
-                  },
-                ]}
-              >
-                <Image
-                  source={spec.image}
-                  style={[
-                    styles.absoluteItem,
-                    {
-                      left: spec.img.l * s,
-                      top: spec.img.t * s,
-                      width: spec.img.w * s,
-                      height: spec.img.h * s,
-                    },
-                  ]}
-                  resizeMode="stretch"
-                />
-              </View>
-            </LinearGradient>
+              resizeMode="stretch"
+            />
+          </View>
+        </LinearGradient>
+        {!enabled && <ComingSoon isDark={isDark} />}
 
-            <Text
-              style={[styles.tileLabel, { color: labelColor }]}
-              numberOfLines={tile.singleLine ? 1 : 2}
-              adjustsFontSizeToFit={Boolean(tile.singleLine)}
-              minimumFontScale={0.85}
-            >
-              {tile.label}
-            </Text>
-          </TileWrapper>
-        );
-      })}
-    </View>
+        <Text
+          style={[styles.tileLabel, { color: labelColor }, !enabled && styles.disabledLabel]}
+          numberOfLines={tile.singleLine ? 1 : 2}
+          adjustsFontSizeToFit={Boolean(tile.singleLine) || tile.id === 'cleaning_restoration'}
+          minimumFontScale={0.85}
+        >
+          {tile.label}
+        </Text>
+      </TileWrapper>
+    );
+  };
+
+  if (!dragConfig) {
+    return <View style={styles.fourColRow}>{tiles.map((t) => renderTile(t))}</View>;
+  }
+
+  return (
+    <EditableTileRow
+      sectionId={dragConfig.sectionId}
+      tiles={tiles}
+      itemWidth={cardWidth}
+      gap={FOUR_COL_GAP}
+      rowStyle={styles.fourColRow}
+      isDark={isDark}
+      onMoveTile={dragConfig.onMoveTile}
+      onDragActiveChange={dragConfig.onDragActiveChange}
+      renderTile={(tile, _idx, dragProps) => renderTile(tile, dragProps)}
+    />
   );
 }
 
@@ -469,6 +545,7 @@ type ProductCircleRowProps = {
   circleSize: number;
   isDark: boolean;
   onPressTile: (tile: TileDef<ProductTileId>) => void;
+  dragConfig?: ExploreRowDragConfig;
 };
 
 export function ProductCircleRow({
@@ -477,8 +554,9 @@ export function ProductCircleRow({
   circleSize,
   isDark,
   onPressTile,
+  dragConfig,
 }: ProductCircleRowProps) {
-  const labelColor = isDark ? '#FFFFFF' : '#111827';
+  const labelColor = isDark ? '#FFFFFF' : '#222222';
   const unit = circleSize / 64;
   const slotHeight = Math.round(68 * unit);
   const circleTop = Math.round(2 * unit);
@@ -486,77 +564,98 @@ export function ProductCircleRow({
     ? 'rgba(255, 255, 255, 0.12)'
     : 'rgba(218, 218, 218, 0.28)';
 
-  return (
-    <View style={styles.fourColRow}>
-      {tiles.map(tile => {
-        const spec = PRODUCT_SPECS[tile.id];
-        const colors = isDark ? spec.darkColors : spec.lightColors;
+  const renderTile = (
+    tile: TileDef<ProductTileId>,
+    dragProps?: TileDragTriggerProps,
+  ) => {
+    const spec = PRODUCT_SPECS[tile.id];
+    const colors = tileColors(isDark);
 
-        return (
-          <TouchableOpacity
-            key={tile.id}
-            style={[styles.centeredColumn, { width: colWidth }]}
-            activeOpacity={0.8}
-            onPress={() => onPressTile(tile)}
-            accessibilityRole="button"
-            accessibilityLabel={tile.searchLabel}
+    return (
+      <TouchableOpacity
+        key={tile.id}
+        style={[styles.centeredColumn, { width: colWidth }]}
+        activeOpacity={0.8}
+        onPress={() => onPressTile(tile)}
+        onLongPress={dragProps?.onLongPress}
+        onPressOut={dragProps?.onPressOut}
+        delayLongPress={dragProps?.delayLongPress}
+        pressRetentionOffset={TILE_PRESS_RETENTION}
+        accessibilityRole="button"
+        accessibilityLabel={tile.searchLabel}
+      >
+        <View style={[styles.productSlot, { width: circleSize, height: slotHeight }]}>
+          <LinearGradient
+            colors={colors}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={[
+              styles.circleBase,
+              styles.borderedCircle,
+              {
+                width: circleSize,
+                height: circleSize,
+                borderRadius: circleSize / 2,
+                top: circleTop,
+                borderColor,
+              },
+            ]}
+          />
+          <View
+            style={[
+              styles.clippedBox,
+              {
+                left: spec.box.l * unit,
+                top: (spec.isProtruding ? spec.box.t : 2 + spec.box.t) * unit,
+                width: spec.box.w * unit,
+                height: spec.box.h * unit,
+              },
+            ]}
           >
-            <View style={[styles.productSlot, { width: circleSize, height: slotHeight }]}>
-              <LinearGradient
-                colors={colors}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={[
-                  styles.circleBase,
-                  styles.borderedCircle,
-                  {
-                    width: circleSize,
-                    height: circleSize,
-                    borderRadius: circleSize / 2,
-                    top: circleTop,
-                    borderColor,
-                  },
-                ]}
-              />
-              <View
-                style={[
-                  styles.clippedBox,
-                  {
-                    left: spec.box.l * unit,
-                    top: (spec.isProtruding ? spec.box.t : 2 + spec.box.t) * unit,
-                    width: spec.box.w * unit,
-                    height: spec.box.h * unit,
-                  },
-                ]}
-              >
-                <Image
-                  source={spec.image}
-                  style={[
-                    styles.absoluteItem,
-                    {
-                      left: spec.img.l * unit,
-                      top: spec.img.t * unit,
-                      width: spec.img.w * unit,
-                      height: spec.img.h * unit,
-                    },
-                  ]}
-                  resizeMode="stretch"
-                />
-              </View>
-            </View>
+            <Image
+              source={spec.image}
+              style={[
+                styles.absoluteItem,
+                {
+                  left: spec.img.l * unit,
+                  top: spec.img.t * unit,
+                  width: spec.img.w * unit,
+                  height: spec.img.h * unit,
+                },
+              ]}
+              resizeMode="stretch"
+            />
+          </View>
+        </View>
 
-            <Text
-              style={[styles.productLabel, { color: labelColor }]}
-              numberOfLines={tile.singleLine ? 1 : 2}
-              adjustsFontSizeToFit={Boolean(tile.singleLine)}
-              minimumFontScale={0.85}
-            >
-              {tile.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
+        <Text
+          style={[styles.productLabel, { color: labelColor }]}
+          numberOfLines={tile.singleLine ? 1 : 2}
+          adjustsFontSizeToFit={Boolean(tile.singleLine)}
+          minimumFontScale={0.85}
+        >
+          {tile.label}
+        </Text>
+      </TouchableOpacity>
+    );
+  };
+
+  if (!dragConfig) {
+    return <View style={styles.fourColRow}>{tiles.map((t) => renderTile(t))}</View>;
+  }
+
+  return (
+    <EditableTileRow
+      sectionId={dragConfig.sectionId}
+      tiles={tiles}
+      itemWidth={colWidth}
+      gap={FOUR_COL_GAP}
+      rowStyle={styles.fourColRow}
+      isDark={isDark}
+      onMoveTile={dragConfig.onMoveTile}
+      onDragActiveChange={dragConfig.onDragActiveChange}
+      renderTile={(tile, _idx, dragProps) => renderTile(tile, dragProps)}
+    />
   );
 }
 
@@ -566,6 +665,7 @@ type HealthCardRowProps = {
   isDark: boolean;
   navigableIds?: readonly HealthTileId[];
   onPressTile?: (tile: TileDef<HealthTileId>) => void;
+  dragConfig?: ExploreRowDragConfig;
 };
 
 export function HealthCardRow({
@@ -574,8 +674,9 @@ export function HealthCardRow({
   isDark,
   navigableIds,
   onPressTile,
+  dragConfig,
 }: HealthCardRowProps) {
-  const labelColor = isDark ? '#FFFFFF' : '#111827';
+  const labelColor = isDark ? '#FFFFFF' : '#222222';
   const s = cardWidth / 95;
   const cardH = Math.round(64 * s);
   const headReserve = Math.round(6 * s);
@@ -591,7 +692,7 @@ export function HealthCardRow({
       case 'labs':
         return (
           <LinearGradient
-            colors={['#DCE5F5', '#849AC4']}
+            colors={tileColors(isDark)}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
             style={[
@@ -620,7 +721,7 @@ export function HealthCardRow({
         return (
           <View style={[styles.healthSlotInner, { width: cardWidth, height: slotHeight }]}>
             <LinearGradient
-              colors={['#F5DCC6', '#C88B64']}
+              colors={tileColors(isDark)}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={[
@@ -655,7 +756,7 @@ export function HealthCardRow({
         return (
           <View style={[styles.healthSlotInner, { width: cardWidth, height: slotHeight }]}>
             <LinearGradient
-              colors={['#E8DDF5', '#A28AC8']}
+              colors={tileColors(isDark)}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={[
@@ -691,7 +792,7 @@ export function HealthCardRow({
         return (
           <View style={[styles.healthSlotInner, { width: cardWidth, height: slotHeight }]}>
             <LinearGradient
-              colors={['#DCECE1', '#86B49D']}
+              colors={tileColors(isDark)}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={[
@@ -734,34 +835,57 @@ export function HealthCardRow({
     }
   };
 
+  const renderHealthTile = (
+    tile: TileDef<HealthTileId>,
+    dragProps?: TileDragTriggerProps,
+  ) => {
+    const isNavigable =
+      Boolean(onPressTile) &&
+      (!navigableIds || navigableIds.includes(tile.id));
+    return (
+      <TileWrapper
+        key={tile.id}
+        style={[styles.centeredColumn, { width: cardWidth }]}
+        onPress={isNavigable && onPressTile ? () => onPressTile(tile) : undefined}
+        onLongPress={dragProps?.onLongPress}
+        onPressOut={dragProps?.onPressOut}
+        delayLongPress={dragProps?.delayLongPress}
+        accessibilityLabel={isNavigable ? tile.searchLabel : tile.searchLabel + ', coming soon'}
+      >
+        <View style={[styles.healthSlotInner, { width: cardWidth, height: slotHeight }]}>
+          <View style={[StyleSheet.absoluteFill, !isNavigable && styles.dimmed]}>
+            {renderCard(tile.id)}
+          </View>
+          {!isNavigable && <ComingSoon isDark={isDark} />}
+        </View>
+        <Text
+          style={[styles.healthLabel, { color: labelColor }, !isNavigable && styles.disabledLabel]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+        >
+          {tile.label}
+        </Text>
+      </TileWrapper>
+    );
+  };
+
+  if (!dragConfig) {
+    return <View style={styles.fourColRow}>{tiles.map((t) => renderHealthTile(t))}</View>;
+  }
+
   return (
-    <View style={styles.fourColRow}>
-      {tiles.map(tile => {
-        const isNavigable =
-          Boolean(onPressTile) &&
-          (!navigableIds || navigableIds.includes(tile.id));
-        return (
-          <TileWrapper
-            key={tile.id}
-            style={[styles.centeredColumn, { width: cardWidth }]}
-            onPress={isNavigable && onPressTile ? () => onPressTile(tile) : undefined}
-            accessibilityLabel={tile.searchLabel}
-          >
-            <View style={[styles.healthSlotInner, { width: cardWidth, height: slotHeight }]}>
-              {renderCard(tile.id)}
-            </View>
-            <Text
-              style={[styles.healthLabel, { color: labelColor }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-            >
-              {tile.label}
-            </Text>
-          </TileWrapper>
-        );
-      })}
-    </View>
+    <EditableTileRow
+      sectionId={dragConfig.sectionId}
+      tiles={tiles}
+      itemWidth={cardWidth}
+      gap={FOUR_COL_GAP}
+      rowStyle={styles.fourColRow}
+      isDark={isDark}
+      onMoveTile={dragConfig.onMoveTile}
+      onDragActiveChange={dragConfig.onDragActiveChange}
+      renderTile={(tile, _idx, dragProps) => renderHealthTile(tile, dragProps)}
+    />
   );
 }
 
@@ -771,6 +895,7 @@ type TravelPlayRowProps = {
   isDark: boolean;
   navigableIds?: readonly TravelTileId[];
   onPressTile?: (tile: TileDef<TravelTileId>) => void;
+  dragConfig?: ExploreRowDragConfig;
 };
 
 export function TravelPlayRow({
@@ -779,6 +904,7 @@ export function TravelPlayRow({
   isDark,
   navigableIds,
   onPressTile,
+  dragConfig,
 }: TravelPlayRowProps) {
   const s = cardWidth / 187;
   const topOffset = Math.round(3 * s);
@@ -786,136 +912,180 @@ export function TravelPlayRow({
   const slotHeight = topOffset + cardH;
   const footerH = Math.round(49 * s);
   const cardRadius = Math.round(16 * s);
-  const circleBtnSize = Math.round(38 * s);
+  const circleBtnSize = Math.round(32 * s);
 
-  return (
-    <View style={styles.twoColRow}>
-      {tiles.map(tile => {
-        const isBus = tile.id === 'bus_booking';
-        const isNavigable =
-          Boolean(onPressTile) &&
-          (!navigableIds || navigableIds.includes(tile.id));
-        const topTint = isBus
-          ? isDark
-            ? '#631C0A'
-            : '#FCA893'
-          : isDark
-            ? '#30480A'
-            : '#C9E1A3';
-        const badgeColor = isBus ? '#F74619' : '#77B418';
+  const renderTravelTile = (
+    tile: TileDef<TravelTileId>,
+    dragProps?: TileDragTriggerProps,
+  ) => {
+    const isBus = tile.id === 'bus_booking';
+    const isNavigable =
+      Boolean(onPressTile) &&
+      (!navigableIds || navigableIds.includes(tile.id));
+    const topTint = isDark ? '#242424' : '#F3F3F3';
+    const badgeColor = isDark ? '#FFFFFF' : '#222222';
 
-        return (
-          <TileWrapper
-            key={tile.id}
-            style={{ width: cardWidth, height: slotHeight }}
-            activeOpacity={0.85}
-            onPress={isNavigable && onPressTile ? () => onPressTile(tile) : undefined}
-            accessibilityLabel={tile.searchLabel}
-          >
+    return (
+      <TileWrapper
+        key={tile.id}
+        style={{ width: cardWidth, height: slotHeight }}
+        activeOpacity={0.85}
+        onPress={isNavigable && onPressTile ? () => onPressTile(tile) : undefined}
+        onLongPress={dragProps?.onLongPress}
+        onPressOut={dragProps?.onPressOut}
+        delayLongPress={dragProps?.delayLongPress}
+        accessibilityLabel={isNavigable ? tile.searchLabel : tile.searchLabel + ', coming soon'}
+      >
+        <View
+          style={[
+            styles.travelCardBody,
+            {
+              top: topOffset,
+              width: cardWidth,
+              height: cardH,
+              borderRadius: cardRadius,
+              backgroundColor: topTint,
+            },
+          ]}
+        >
+          {isBus && (
             <View
               style={[
-                styles.travelCardBody,
+                styles.clippedBox,
                 {
-                  top: topOffset,
-                  width: cardWidth,
-                  height: cardH,
-                  borderRadius: cardRadius,
-                  backgroundColor: topTint,
+                  left: 9 * s,
+                  top: 13 * s,
+                  width: 168 * s,
+                  height: 129 * s,
                 },
               ]}
             >
-              {isBus && (
-                <View
-                  style={[
-                    styles.clippedBox,
-                    {
-                      left: 9 * s,
-                      top: 13 * s,
-                      width: 168 * s,
-                      height: 129 * s,
-                    },
-                  ]}
-                >
-                  <Image
-                    source={TRAVEL_BUS_PNG}
-                    style={[
-                      styles.absoluteTopZero,
-                      {
-                        left: -13.25 * s,
-                        width: 193.5 * s,
-                        height: 129 * s,
-                      },
-                    ]}
-                    resizeMode="stretch"
-                  />
-                </View>
-              )}
-            </View>
-
-            {!isBus && (
               <Image
-                source={TRAVEL_TURF_PNG}
+                source={TRAVEL_BUS_PNG}
                 style={[
                   styles.absoluteTopZero,
                   {
-                    left: 12 * s,
-                    width: 158 * s,
-                    height: 158 * s,
+                    left: -13.25 * s,
+                    width: 193.5 * s,
+                    height: 129 * s,
                   },
                 ]}
                 resizeMode="stretch"
               />
-            )}
+            </View>
+          )}
+        </View>
 
+        {!isBus && (
+          <Image
+            source={TRAVEL_TURF_PNG}
+            style={[
+              styles.absoluteTopZero,
+              !isNavigable && styles.dimmed,
+              {
+                left: 12 * s,
+                width: 158 * s,
+                height: 158 * s,
+              },
+            ]}
+            resizeMode="stretch"
+          />
+        )}
+
+        {!isNavigable && <ComingSoon isDark={isDark} />}
+
+        <View
+          style={[
+            styles.travelFooter,
+            isDark ? styles.travelFooterDark : styles.travelFooterLight,
+            {
+              top: topOffset + cardH - footerH,
+              width: cardWidth,
+              height: footerH,
+              borderBottomLeftRadius: cardRadius,
+              borderBottomRightRadius: cardRadius,
+              paddingHorizontal: Math.round(14 * s),
+            },
+          ]}
+        >
+          <Text style={[styles.travelLabel, { color: badgeColor }, !isNavigable && styles.disabledLabel]} adjustsFontSizeToFit numberOfLines={1}>
+            {tile.label}
+          </Text>
+          {isNavigable && (
             <View
               style={[
-                styles.travelFooter,
+                styles.travelArrowCircle,
                 {
-                  top: topOffset + cardH - footerH,
-                  width: cardWidth,
-                  height: footerH,
-                  borderBottomLeftRadius: cardRadius,
-                  borderBottomRightRadius: cardRadius,
-                  paddingHorizontal: Math.round(14 * s),
+                  width: circleBtnSize,
+                  height: circleBtnSize,
+                  borderRadius: circleBtnSize / 2,
+                  backgroundColor: badgeColor,
                 },
               ]}
             >
-              <Text style={styles.travelLabel} numberOfLines={1}>
-                {tile.label}
-              </Text>
-              <View
-                style={[
-                  styles.travelArrowCircle,
-                  {
-                    width: circleBtnSize,
-                    height: circleBtnSize,
-                    borderRadius: circleBtnSize / 2,
-                    backgroundColor: badgeColor,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name="arrow-top-right"
-                  size={Math.round(20 * s)}
-                  color="#FFFFFF"
-                />
-              </View>
+              <MaterialCommunityIcons
+                name="arrow-top-right"
+                size={Math.round(20 * s)}
+                color={isDark ? '#111111' : '#FFFFFF'}
+              />
             </View>
-          </TileWrapper>
-        );
-      })}
-    </View>
+          )}
+        </View>
+      </TileWrapper>
+    );
+  };
+
+  if (!dragConfig) {
+    return <View style={styles.twoColRow}>{tiles.map((t) => renderTravelTile(t))}</View>;
+  }
+
+  return (
+    <EditableTileRow
+      sectionId={dragConfig.sectionId}
+      tiles={tiles}
+      itemWidth={cardWidth}
+      gap={TWO_COL_GAP}
+      rowStyle={styles.twoColRow}
+      isDark={isDark}
+      onMoveTile={dragConfig.onMoveTile}
+      onDragActiveChange={dragConfig.onDragActiveChange}
+      renderTile={(tile, _idx, dragProps) => renderTravelTile(tile, dragProps)}
+    />
   );
 }
 
 const styles = StyleSheet.create({
+  dimmed: { opacity: 0.36 },
+  disabledLabel: { opacity: 0.58 },
+  badgeFrame: {
+    position: 'absolute',
+    top: 0,
+    right: rs(2),
+    maxWidth: '96%',
+    borderRadius: rs(10),
+    overflow: 'hidden',
+  },
+  soonBadge: {
+    paddingHorizontal: rs(6),
+    paddingVertical: rs(2),
+    fontSize: fs(9),
+    lineHeight: fs(12),
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  soonBadgeLight: {
+    backgroundColor: '#222222',
+    color: '#FFFFFF',
+  },
+  soonBadgeDark: {
+    backgroundColor: '#F5F5F5',
+    color: '#171717',
+  },
   heroWrapper: {
     width: '100%',
   },
   heroBannerContainer: {
     overflow: 'hidden',
-    borderBottomLeftRadius: rs(28),
-    borderBottomRightRadius: rs(28),
   },
   backButton: {
     position: 'absolute',
@@ -931,13 +1101,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: rs(30),
     paddingHorizontal: HORIZONTAL_PADDING,
     marginBottom: rs(12),
   },
+  sectionTitleWrap: {
+    flex: 1,
+    minHeight: rs(30),
+    justifyContent: 'center',
+  },
   sectionTitle: {
     ...APP_BOLD_LABEL,
-    fontSize: fs(17.5),
+    fontSize: fs(18),
+    lineHeight: fs(24),
+    marginRight: rs(8),
+    flexShrink: 1,
     letterSpacing: -0.2,
+  },
+  viewAllButton: {
+    flexDirection: 'row', alignItems: 'center', gap: rs(5),
+    paddingLeft: rs(12), minHeight: rs(30),
   },
   viewAllText: {
     ...APP_BOLD_LABEL,
@@ -979,16 +1162,20 @@ const styles = StyleSheet.create({
   },
   tileLabel: {
     ...APP_BOLD_LABEL,
+    fontWeight: '600',
     marginTop: rs(7),
-    fontSize: fs(12),
-    lineHeight: fs(15.5),
+    minHeight: fs(34),
+    fontSize: fs(12.5),
+    lineHeight: fs(17),
     textAlign: 'center',
   },
   productLabel: {
     ...APP_BOLD_LABEL,
-    marginTop: rs(6),
-    fontSize: fs(12),
-    lineHeight: fs(15.5),
+    fontWeight: '600',
+    marginTop: rs(5),
+    minHeight: fs(34),
+    fontSize: fs(12.5),
+    lineHeight: fs(17),
     textAlign: 'center',
   },
   healthSlotInner: {
@@ -1002,9 +1189,11 @@ const styles = StyleSheet.create({
   },
   healthLabel: {
     ...APP_BOLD_LABEL,
-    marginTop: rs(4),
-    fontSize: fs(12),
-    lineHeight: fs(15.5),
+    fontWeight: '600',
+    marginTop: rs(3),
+    minHeight: fs(34),
+    fontSize: fs(12.5),
+    lineHeight: fs(17),
     textAlign: 'center',
   },
   travelCardBody: {
@@ -1023,10 +1212,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     zIndex: 2,
   },
+  travelFooterLight: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E5E5E5',
+  },
+  travelFooterDark: {
+    backgroundColor: '#191919',
+    borderColor: '#333333',
+  },
   travelLabel: {
     ...APP_BOLD_LABEL,
-    fontSize: fs(13.5),
-    color: '#111827',
+    fontSize: fs(14),
+    color: '#222222',
     flexShrink: 1,
   },
   travelArrowCircle: {

@@ -1,5 +1,6 @@
 ﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -49,6 +50,8 @@ export default function MySessionsScreen({ navigation, route }: Props) {
     upcomingBookings,
     pastBookings,
     refunds,
+    isLoadingData,
+    refreshWellnessData,
     startBookingDraft,
     cancelBooking,
   } = useWellness();
@@ -59,6 +62,7 @@ export default function MySessionsScreen({ navigation, route }: Props) {
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(
     null,
   );
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
   const [justCancelledBanner, setJustCancelledBanner] = useState<string | null>(
     null,
   );
@@ -125,16 +129,28 @@ export default function MySessionsScreen({ navigation, route }: Props) {
   );
 
   const handleConfirmCancel = useCallback(
-    (bookingId: string) => {
-      const createdRefund = cancelBooking(bookingId);
-      setCancellingBookingId(null);
-      if (createdRefund) {
+    async (bookingId: string) => {
+      if (cancelSubmitting) return;
+      setCancelSubmitting(true);
+      try {
+        const createdRefund = await cancelBooking(bookingId);
+        setCancellingBookingId(null);
+        if (createdRefund) {
+          setJustCancelledBanner(
+            `Session cancelled · ${formatRupees(createdRefund.refundAmount)} refund initiated (${createdRefund.id}).`,
+          );
+        } else {
+          setJustCancelledBanner('Session cancelled.');
+        }
+      } catch (error: any) {
         setJustCancelledBanner(
-          `Session cancelled · ${formatRupees(createdRefund.refundAmount)} refund initiated (${createdRefund.id}).`,
+          error?.message || 'Unable to cancel session right now.',
         );
+      } finally {
+        setCancelSubmitting(false);
       }
     },
-    [cancelBooking],
+    [cancelBooking, cancelSubmitting],
   );
 
   const handleBookAgain = useCallback(
@@ -193,6 +209,13 @@ export default function MySessionsScreen({ navigation, route }: Props) {
 
         <ScrollView
           style={styles.flex}
+          refreshControl={
+            <RefreshControl
+              refreshing={isLoadingData}
+              onRefresh={() => void refreshWellnessData()}
+              tintColor={w.primary}
+            />
+          }
           contentContainerStyle={[
             styles.scrollContent,
             {
@@ -325,7 +348,7 @@ export default function MySessionsScreen({ navigation, route }: Props) {
               const isCancellingThis = cancellingBookingId === booking.id;
               const refundBreakdown = computeRefundBreakdown(
                 booking.amountPaid,
-                booking.pointsUsed,
+                0,
                 booking.hoursUntilSession,
               );
 
@@ -477,18 +500,18 @@ export default function MySessionsScreen({ navigation, route }: Props) {
                           Refund as per policy
                         </Text>
                         <Text style={[styles.cancelValue, { color: w.text }]}>
-                          {formatRupees(refundBreakdown.refundAmount)}
-                          {refundBreakdown.pointsRestored > 0
-                            ? ` + ${refundBreakdown.pointsRestored} pts`
-                            : ''}
+                          {booking.amountPaid === 0
+                            ? 'Free session (₹0)'
+                            : formatRupees(refundBreakdown.refundAmount)}
                         </Text>
                       </View>
 
                       <Text
                         style={[styles.cancelCopy, { color: w.textSecondary }]}
                       >
-                        Refunded by RewardPlanners to your original payment method in{' '}
-                        {REFUND_WORKING_DAYS} working days. Points go back to your wallet.
+                        {booking.amountPaid === 0
+                          ? 'No payment was charged for this complimentary first session.'
+                          : `Refunded by RewardPlanners to your original payment method in ${REFUND_WORKING_DAYS} working days.`}
                       </Text>
 
                       <View style={styles.actionRow}>
@@ -512,9 +535,11 @@ export default function MySessionsScreen({ navigation, route }: Props) {
 
                         <TouchableOpacity
                           activeOpacity={0.88}
+                          disabled={cancelSubmitting}
                           onPress={() => handleConfirmCancel(booking.id)}
                           style={[
                             styles.confirmCancelBtn,
+                            cancelSubmitting && { opacity: 0.7 },
                             { backgroundColor: w.primary },
                           ]}
                         >
@@ -524,7 +549,7 @@ export default function MySessionsScreen({ navigation, route }: Props) {
                               { color: w.primaryText },
                             ]}
                           >
-                            Confirm cancel
+                            {cancelSubmitting ? 'Cancelling...' : 'Confirm cancel'}
                           </Text>
                         </TouchableOpacity>
                       </View>
@@ -762,9 +787,6 @@ export default function MySessionsScreen({ navigation, route }: Props) {
                   </Text>
                   <Text style={[styles.cancelValue, { color: w.text }]}>
                     {formatRupees(refund.refundAmount)}
-                    {refund.pointsRestored > 0
-                      ? ` (+ ${refund.pointsRestored} pts)`
-                      : ''}
                   </Text>
                 </View>
 

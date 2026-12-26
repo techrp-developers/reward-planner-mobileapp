@@ -101,13 +101,11 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    // CMake 3.22.1 bundles Ninja 1.10.2, which rejects Windows paths over
-    // 260 characters (including Firebase's generated TurboModule sources).
-    if (System.getProperty("os.name").toLowerCase().contains("windows")) {
-        externalNativeBuild {
-            cmake {
-                version "3.31.6"
-            }
+    // CMake 3.31.6 bundles ninja 1.12.1, which supports Windows paths > 260 chars
+    // (needed for @react-native-firebase/messaging codegen files).
+    externalNativeBuild {
+        cmake {
+            version "3.31.6"
         }
     }
 
@@ -124,7 +122,7 @@ android {
         applicationId "com.rewardsplanners"
         minSdkVersion 26
         targetSdkVersion 36
-        versionCode 36
+        versionCode 39
         versionName "1.0"
     }
     signingConfigs {
@@ -135,10 +133,13 @@ android {
             keyPassword 'android'
         }
         release {
-            storeFile file("$projectDir/release-key.keystore")
-            storePassword '123456'
-            keyAlias 'my-key-alias' 
-            keyPassword '123456'
+            storeFile = file(providers.gradleProperty("MYAPP_UPLOAD_STORE_FILE").getOrElse("release-key.keystore"))
+            storePassword = providers.environmentVariable("REWARDSPLANNERS_ANDROID_STORE_PASSWORD")
+                    .orElse(providers.gradleProperty("MYAPP_UPLOAD_STORE_PASSWORD")).orNull
+            keyAlias = providers.environmentVariable("REWARDSPLANNERS_ANDROID_KEY_ALIAS")
+                    .orElse(providers.gradleProperty("MYAPP_UPLOAD_KEY_ALIAS")).orNull
+            keyPassword = providers.environmentVariable("REWARDSPLANNERS_ANDROID_KEY_PASSWORD")
+                    .orElse(providers.gradleProperty("MYAPP_UPLOAD_KEY_PASSWORD")).orNull
         }
     }
     buildTypes {

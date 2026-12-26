@@ -1,6 +1,8 @@
 import React from 'react';
 import { Image, TextInput, TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
+import * as wellnessApi from '../src/modules/wellness/api/wellnessApi';
+import { useAuth } from '../src/modules/common/auth/context/AuthContext';
 import { WellnessProvider, useWellness } from '../src/modules/wellness/context/WellnessContext';
 import WellnessHomeScreen from '../src/modules/wellness/components/screens/WellnessHomeScreen';
 import WellnessExploreScreen from '../src/modules/wellness/components/screens/WellnessExploreScreen';
@@ -121,12 +123,35 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
 }));
 
+jest.mock('../src/modules/wellness/api/wellnessApi', () => ({
+  fetchWellnessHome: jest.fn(),
+  fetchWellnessServices: jest.fn(),
+  fetchWellnessCounsellors: jest.fn(),
+  fetchWellnessSlots: jest.fn(),
+  submitWellnessEnquiry: jest.fn(),
+  fetchMyWellnessEnquiries: jest.fn(),
+  createWellnessBooking: jest.fn(),
+  fetchMyWellnessBookings: jest.fn(),
+  rescheduleWellnessBooking: jest.fn(),
+  cancelWellnessBooking: jest.fn(),
+  markWellnessCalendarAdded: jest.fn(),
+  submitWellnessComplaint: jest.fn(),
+  fetchMyWellnessComplaints: jest.fn(),
+  extractApiErrorMessage: jest.fn(
+    (err: any, fallback: string) =>
+      err?.response?.data?.message || err?.message || fallback,
+  ),
+}));
+
 jest.mock('../src/modules/common/auth/context/AuthContext', () => ({
-  useAuth: () => ({
+  useAuth: jest.fn(() => ({
     user: { user_id: 1, name: 'Riya Kulkarni' },
     isAuthenticated: false,
-  }),
+  })),
 }));
+
+const mockWellnessApi = wellnessApi as jest.Mocked<typeof wellnessApi>;
+const mockUseAuth = useAuth as jest.Mock;
 
 jest.mock('../src/modules/common/auth/api/AuthAPI', () => ({
   fetchUserInfo: jest.fn(),
@@ -200,6 +225,18 @@ function renderWithProvider(
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockUseAuth.mockReturnValue({
+    user: { user_id: 1, name: 'Riya Kulkarni' },
+    isAuthenticated: false,
+  });
+  mockWellnessApi.fetchWellnessHome.mockRejectedValue(new Error('offline preview'));
+  mockWellnessApi.fetchWellnessSlots.mockRejectedValue(new Error('offline preview'));
+  mockWellnessApi.submitWellnessEnquiry.mockRejectedValue(new Error('offline preview'));
+  mockWellnessApi.createWellnessBooking.mockRejectedValue(new Error('offline preview'));
+  mockWellnessApi.rescheduleWellnessBooking.mockRejectedValue(new Error('offline preview'));
+  mockWellnessApi.cancelWellnessBooking.mockRejectedValue(new Error('offline preview'));
+  mockWellnessApi.markWellnessCalendarAdded.mockResolvedValue(undefined);
+  mockWellnessApi.submitWellnessComplaint.mockRejectedValue(new Error('offline preview'));
 });
 
 afterEach(() => {
@@ -262,7 +299,7 @@ describe('Wellness formatting & policy utilities', () => {
 });
 
 describe('Wellness complete frontend flow', () => {
-  it('renders WellnessHome with first name only, no RP badge, wellness quote card, hero CTA, topics, and next session', () => {
+  it('renders WellnessHome with first name only, no RP badge, wellness quote card, hero CTA, topics, and next session', async () => {
     const tree = renderWithProvider(
       <WellnessHomeScreen
         navigation={mockNavigation as any}
@@ -281,6 +318,10 @@ describe('Wellness complete frontend flow', () => {
     expect(text).not.toContain('POWERED BY PRATYAYA WELLBEING');
     expect(text).not.toContain('Book a session');
     expect(text).toContain('Daily thought');
+    expect(text).toContain('Free demo for 15 min');
+    expect(text).toContain('FREE DEMO');
+    expect(text).toContain('Private call with a counsellor · ₹0');
+    expect(text).not.toContain('1-on-1 intro');
     expect(text).toContain("What's on your mind?");
     expect(text).toContain('Work stress');
     expect(text).toContain('Anxiety');
@@ -353,8 +394,8 @@ describe('Wellness complete frontend flow', () => {
     });
 
     const submitEnquiryModalBtn = findTouchableByText(tree.root, 'Submit enquiry');
-    act(() => {
-      submitEnquiryModalBtn.props.onPress();
+    await act(async () => {
+      await submitEnquiryModalBtn.props.onPress();
     });
     expect(wellnessState.enquiries).toHaveLength(1);
     expect(wellnessState.enquiries[0]).toMatchObject({
@@ -494,7 +535,7 @@ describe('Wellness complete frontend flow', () => {
     expect(collectAllText(tree.root)).not.toContain('Career counselling');
   });
 
-  it('completes BookSession -> ReviewAndPay -> BookingConfirmed -> MySessions cancellation & refund', () => {
+  it('completes BookSession -> ReviewAndPay -> BookingConfirmed -> MySessions cancellation & refund', async () => {
     const tree = renderWithProvider(
       <React.Fragment>
         <BookSessionScreen
@@ -521,10 +562,13 @@ describe('Wellness complete frontend flow', () => {
     });
     expect(wellnessState.draft.timeSlot).toBe('17:30');
 
-    // ReviewAndPay consent required before confirming
-    const payBtn = findTouchableByText(tree.root, 'Pay ₹800 & confirm');
-    act(() => {
-      payBtn.props.onPress();
+    // ReviewAndPay consent required before confirming (no RewardPlanners points redeem shown)
+    const payPageText = collectAllText(tree.root);
+    expect(payPageText).not.toContain('Use RewardPlanners points');
+    expect(payPageText).not.toContain('Reward points used');
+    const payBtn = findTouchableByText(tree.root, 'Pay ₹1,200 & confirm');
+    await act(async () => {
+      await payBtn.props.onPress();
     });
     expect(mockNavigation.replace).not.toHaveBeenCalled();
 
@@ -536,15 +580,14 @@ describe('Wellness complete frontend flow', () => {
       consentCheckbox.props.onPress();
     });
 
-    const pointsBefore = wellnessState.availablePoints;
     const countBefore = wellnessState.bookings.length;
 
-    act(() => {
-      payBtn.props.onPress();
+    await act(async () => {
+      await payBtn.props.onPress();
     });
 
     expect(wellnessState.bookings.length).toBe(countBefore + 1);
-    expect(wellnessState.availablePoints).toBe(pointsBefore - 400);
+    expect(wellnessState.isFirstTimeUser).toBe(true);
     expect(mockNavigation.replace).toHaveBeenCalledWith(
       'BookingConfirmed',
       expect.objectContaining({
@@ -584,7 +627,7 @@ describe('Wellness complete frontend flow', () => {
     });
   });
 
-  it('allows cancelling an upcoming session in MySessions and creates a refund', () => {
+  it('allows cancelling an upcoming session in MySessions and creates a refund', async () => {
     const tree = renderWithProvider(
       <MySessionsScreen
         navigation={mockNavigation as any}
@@ -600,7 +643,6 @@ describe('Wellness complete frontend flow', () => {
 
     const initialUpcoming = wellnessState.upcomingBookings.length;
     const initialRefunds = wellnessState.refunds.length;
-    const initialPoints = wellnessState.availablePoints;
 
     const cancelBtn = findTouchableByText(tree.root, 'Cancel');
     act(() => {
@@ -609,15 +651,15 @@ describe('Wellness complete frontend flow', () => {
 
     expect(collectAllText(tree.root)).toContain('Cancel this session?');
     expect(collectAllText(tree.root)).toContain('Confirm cancel');
+    expect(collectAllText(tree.root)).not.toContain('Points go back to your wallet');
 
     const confirmCancelBtn = findTouchableByText(tree.root, 'Confirm cancel');
-    act(() => {
-      confirmCancelBtn.props.onPress();
+    await act(async () => {
+      await confirmCancelBtn.props.onPress();
     });
 
     expect(wellnessState.upcomingBookings.length).toBe(initialUpcoming - 1);
     expect(wellnessState.refunds.length).toBe(initialRefunds + 1);
-    expect(wellnessState.availablePoints).toBe(initialPoints + 300);
 
     const refundsTab = findTouchableByText(tree.root, 'Refunds');
     act(() => {
@@ -802,5 +844,297 @@ describe('Wellness complete frontend flow', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('hydrates dynamic packages, slots, mode prices, enquiry, booking, and cancel from backend API when authenticated', async () => {
+    mockUseAuth.mockReturnValue({
+      user: { user_id: 1, name: 'Riya Kulkarni' },
+      isAuthenticated: true,
+    });
+    const futureDates = buildUpcomingBookingDates(new Date(), 5);
+    mockWellnessApi.fetchWellnessHome.mockResolvedValue({
+      quotes: [
+        {
+          id: 'db-q1',
+          eyebrow: 'DAILY THOUGHT',
+          text: 'Live quote from MySQL database.',
+          reflectionTip: 'Mindful check-in',
+        },
+      ],
+      topics: [
+        {
+          id: 'work-stress',
+          label: 'Work stress',
+          subtitle: 'Balance',
+          concernQuery: 'Stress',
+          serviceId: 'one-on-one',
+        },
+      ],
+      moods: [
+        {
+          id: 'calm',
+          label: 'Calm',
+          nudge: 'Doing great today',
+        },
+      ],
+      services: [
+        {
+          id: 'one-on-one',
+          kind: 'single',
+          title: 'Single Session Counselling',
+          shortTitle: 'Single Session',
+          description: 'Confidential 1-on-1',
+          price: 1100,
+          onlinePrice: 1100,
+          offlinePrice: 1400,
+          durationMinutes: 50,
+          sessionsCount: 1,
+          modes: ['online', 'in_person'],
+          modeTags: ['Online · ₹1,100', 'In person · Pune · ₹1,400'],
+          tags: ['stress'],
+          counsellorIds: ['dr-meera'],
+        },
+        {
+          id: 'starter-pack-3',
+          kind: 'package',
+          title: 'Starter Package',
+          shortTitle: 'Starter Pack',
+          description: '3 sessions bundle from MySQL',
+          price: 3100,
+          onlinePrice: 3100,
+          offlinePrice: 4000,
+          durationMinutes: 50,
+          sessionsCount: 3,
+          validityWeeks: 12,
+          modes: ['online', 'in_person'],
+          modeTags: ['Package · 3 sessions'],
+          tags: ['package', 'starter'],
+          counsellorIds: ['dr-meera'],
+        },
+      ],
+      counsellors: [
+        {
+          id: 'dr-meera',
+          name: 'Dr. Meera Kulkarni',
+          initials: 'MK',
+          qualification: 'M.Phil Clinical Psychology',
+          experienceYears: 8,
+          languages: ['English', 'Hindi'],
+          partnerName: 'Pratyaya Wellbeing',
+          modes: ['online', 'in_person'],
+          specialties: ['Stress'],
+          timeSlots: ['10:00', '15:00'],
+          accentColor: '#1F2937',
+        },
+      ],
+      helplines: [
+        {
+          id: 'emergency-112',
+          label: 'Emergency',
+          subtitle: 'Crisis response',
+          phone: 'Call 112',
+          phoneDial: '112',
+          kind: 'emergency',
+        },
+      ],
+      isFirstTimeUser: true,
+    });
+    mockWellnessApi.fetchMyWellnessBookings.mockResolvedValue({
+      upcoming: [],
+      past: [],
+      refunds: [],
+      isFirstTimeUser: true,
+    });
+    mockWellnessApi.fetchMyWellnessEnquiries.mockResolvedValue([]);
+    mockWellnessApi.fetchMyWellnessComplaints.mockResolvedValue([]);
+    mockWellnessApi.fetchWellnessSlots.mockResolvedValue(
+      futureDates.map(d => ({ ...d, slots: ['10:00', '15:00'] })),
+    );
+    mockWellnessApi.submitWellnessEnquiry.mockResolvedValue({
+      id: 42,
+      enquiry_code: 'WE-10042',
+      full_name: 'Riya Kulkarni',
+      phone: '9876543210',
+      email: 'riya@corp.in',
+      location: 'Pune',
+      topic: 'Starter Package',
+      status: 'new',
+      created_at: '2026-12-22',
+    });
+    mockWellnessApi.createWellnessBooking.mockResolvedValue({
+      booking: {
+        id: 'RP-480099',
+        serviceId: 'one-on-one',
+        serviceTitle: 'Single Session Counselling',
+        shortTitle: 'Single Session',
+        durationMinutes: 50,
+        sessionsCount: 1,
+        counsellorId: 'dr-meera',
+        counsellorName: 'Dr. Meera Kulkarni',
+        counsellorInitials: 'MK',
+        partnerName: 'Pratyaya Wellbeing',
+        mode: 'in_person',
+        dateLabel: futureDates[0].fullDateLabel,
+        dayShort: futureDates[0].dayShort,
+        isoDate: futureDates[0].isoDate,
+        timeSlot: '15:00',
+        daysFromNow: futureDates[0].daysFromNow,
+        hoursUntilSession: 48,
+        sessionFee: 1400,
+        pointsUsed: 0,
+        amountPaid: 1400,
+        paymentMethodLabel: 'UPI / card / net banking',
+        status: 'upcoming',
+        createdAt: '2026-12-22',
+        calendarAdded: false,
+      },
+      freeIntroEligible: true,
+      isFirstTimeUser: true,
+    });
+    mockWellnessApi.cancelWellnessBooking.mockResolvedValue({
+      booking: {
+        id: 'RP-480099',
+        serviceId: 'one-on-one',
+        serviceTitle: 'Single Session Counselling',
+        shortTitle: 'Single Session',
+        durationMinutes: 50,
+        sessionsCount: 1,
+        counsellorId: 'dr-meera',
+        counsellorName: 'Dr. Meera Kulkarni',
+        counsellorInitials: 'MK',
+        partnerName: 'Pratyaya Wellbeing',
+        mode: 'in_person',
+        dateLabel: futureDates[0].fullDateLabel,
+        dayShort: futureDates[0].dayShort,
+        isoDate: futureDates[0].isoDate,
+        timeSlot: '15:00',
+        daysFromNow: futureDates[0].daysFromNow,
+        hoursUntilSession: 48,
+        sessionFee: 1400,
+        pointsUsed: 0,
+        amountPaid: 1400,
+        paymentMethodLabel: 'UPI / card / net banking',
+        status: 'cancelled',
+        createdAt: '2026-12-22',
+      },
+      refund: {
+        id: 'RF-200010',
+        bookingId: 'RP-480099',
+        serviceTitle: 'Single Session Counselling',
+        counsellorName: 'Dr. Meera Kulkarni',
+        refundAmount: 1400,
+        pointsRestored: 0,
+        requestedDateLabel: '2026-12-22',
+        expectedTimeline: '5–7 working days to original payment method',
+        status: 'In progress',
+        reason: 'Cancelled 48 hours before session',
+      },
+    });
+
+    const tree = renderWithProvider(
+      <WellnessHomeScreen
+        navigation={mockNavigation as any}
+        route={{ key: 'WellnessHome', name: 'WellnessHome' }}
+      />,
+    );
+
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+
+    const homeText = collectAllText(tree.root);
+    expect(homeText).toContain('Live quote from MySQL database.');
+    expect(homeText).toContain('Starter Package · 3 sessions');
+    expect(homeText).toContain('Save ₹200');
+    expect(homeText).toContain('Free demo for 15 min');
+
+    await act(async () => {
+      await wellnessState.submitEnquiry({
+        fullName: 'Riya Kulkarni',
+        phone: '9876543210',
+        email: 'riya@corp.in',
+        location: 'Pune',
+        topic: 'Starter Package',
+      });
+    });
+    expect(mockWellnessApi.submitWellnessEnquiry).toHaveBeenCalledTimes(1);
+    expect(wellnessState.enquiries[0].id).toBe('WE-10042');
+
+    act(() => {
+      wellnessState.startBookingDraft({ serviceId: 'one-on-one' });
+      wellnessState.updateDraft({ mode: 'in_person', timeSlot: '15:00' });
+    });
+
+    let confirmed!: { booking: any; rescheduled: boolean };
+    await act(async () => {
+      confirmed = await wellnessState.confirmBooking();
+    });
+    expect(mockWellnessApi.createWellnessBooking).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serviceCode: 'one-on-one',
+        counsellorCode: 'dr-meera',
+        mode: 'in_person',
+        timeSlot: '15:00',
+      }),
+    );
+    expect(confirmed.booking.id).toBe('RP-480099');
+    expect(wellnessState.isFirstTimeUser).toBe(true);
+    expect(collectAllText(tree.root)).toContain('Free demo for 15 min');
+
+    await act(async () => {
+      await wellnessState.cancelBooking('RP-480099');
+    });
+    expect(mockWellnessApi.cancelWellnessBooking).toHaveBeenCalledWith('RP-480099');
+    expect(wellnessState.refunds[0].id).toBe('RF-200010');
+  });
+
+  it('allows a first-time user to book the free 15-min intro session from Home -> BookSession -> ReviewAndPay', async () => {
+    const tree = renderWithProvider(
+      <React.Fragment>
+        <WellnessHomeScreen
+          navigation={mockNavigation as any}
+          route={{ key: 'WellnessHome', name: 'WellnessHome' }}
+        />
+        <BookSessionScreen
+          navigation={mockNavigation as any}
+          route={{ key: 'BookSession', name: 'BookSession' }}
+        />
+        <ReviewAndPayScreen
+          navigation={mockNavigation as any}
+          route={{ key: 'ReviewAndPay', name: 'ReviewAndPay' }}
+        />
+      </React.Fragment>,
+    );
+
+    const freeCard = tree.root.findByProps({
+      accessibilityLabel: 'Free demo for 15 min',
+    });
+    act(() => {
+      freeCard.props.onPress();
+    });
+    expect(wellnessState.draft.serviceId).toBe('free-intro-15');
+    expect(collectAllText(tree.root)).toContain('Book free session');
+
+    const consentCheckbox = findTouchableByText(
+      tree.root,
+      'I understand counsellors offer guidance, not decisions',
+    );
+    act(() => {
+      consentCheckbox.props.onPress();
+    });
+
+    const freeConfirmBtn = tree.root.findByProps({
+      accessibilityLabel: 'Book free session',
+    });
+    await act(async () => {
+      await freeConfirmBtn.props.onPress();
+    });
+
+    expect(wellnessState.isFirstTimeUser).toBe(false);
+    expect(wellnessState.upcomingBookings[0].amountPaid).toBe(0);
+    expect(mockNavigation.replace).toHaveBeenCalledWith(
+      'BookingConfirmed',
+      expect.objectContaining({ bookingId: expect.stringMatching(/^RP-/) }),
+    );
   });
 });

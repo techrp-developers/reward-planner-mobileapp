@@ -37,10 +37,15 @@ export interface WellnessService {
   title: string;
   shortTitle: string;
   description: string;
+  suitableFor?: string[];
+  whatToExpect?: string | null;
   price: number;
+  onlinePrice?: number;
+  offlinePrice?: number | null;
   durationMinutes: number;
   sessionsCount: number;
   validityWeeks?: number;
+  targetAudience?: string | null;
   modes: SessionMode[];
   modeTags: string[];
   tags: string[];
@@ -58,7 +63,22 @@ export interface Counsellor {
   partnerName: string;
   modes: SessionMode[];
   specialties: string[];
+  centreCity?: string | null;
+  centreAddress?: string | null;
+  timeSlots?: string[];
   accentColor: string;
+}
+
+export function getServicePriceForMode(
+  service: WellnessService,
+  mode: SessionMode,
+): number {
+  if (mode === 'in_person' && typeof service.offlinePrice === 'number') {
+    return service.offlinePrice;
+  }
+  return typeof service.onlinePrice === 'number'
+    ? service.onlinePrice
+    : service.price;
 }
 
 export interface BookingDateOption { 
@@ -137,6 +157,8 @@ export interface WellnessHelpline {
   label: string;
   subtitle: string;
   phone: string;
+  phoneDial?: string;
+  kind?: 'emergency' | 'primary' | 'partner';
 }
 
 export const CANCELLATION_WINDOW_HOURS = 12;
@@ -145,7 +167,6 @@ export const EMERGENCY_CALL_NUMBER = '112';
 export const TELE_MANAS_NUMBER = '14416';
 export const MPOWER_MINDS_NUMBER = '1800-120-820050';
 export const AASRA_NUMBER = '02227546669';
-export const DEFAULT_PREVIEW_POINTS = 400;
 
 export const SUPPORT_HELPLINES: WellnessHelpline[] = [
   {
@@ -438,6 +459,24 @@ export const BREATH_PHASES = [
 
 export const WELLNESS_SERVICES: WellnessService[] = [
   {
+    id: 'free-intro-15',
+    kind: 'single',
+    title: 'Free demo for 15 min',
+    shortTitle: '15-min Demo',
+    description:
+      'Private 15-minute online call with a counsellor (one free session per user).',
+    price: 0,
+    onlinePrice: 0,
+    offlinePrice: null,
+    durationMinutes: 15,
+    sessionsCount: 1,
+    targetAudience: 'all_users_once',
+    modes: ['online'],
+    modeTags: ['Free · 15 min', 'Demo session', 'Online'],
+    tags: ['free', 'demo', '15 min', 'complimentary'],
+    counsellorIds: ['dr-meera', 'rohan-deshmukh', 'neha-patwardhan'],
+  },
+  {
     id: 'one-on-one',
     kind: 'single',
     title: 'One-on-one counselling',
@@ -697,9 +736,9 @@ export function createInitialSeedBookings(
       daysFromNow: nextDate.daysFromNow,
       hoursUntilSession: Math.max(24, nextDate.daysFromNow * 24),
       sessionFee: 1200,
-      pointsUsed: 300,
-      amountPaid: 900,
-      paymentMethodLabel: 'UPI + RewardPlanners points',
+      pointsUsed: 0,
+      amountPaid: 1200,
+      paymentMethodLabel: 'UPI / card / net banking',
       status: 'upcoming',
       createdAt: new Date(referenceDate.getTime() - 86400000).toISOString(),
       calendarAdded: false,

@@ -16,6 +16,9 @@ export interface DashboardHeaderProps {
   onProfilePress?: () => void;
   onPointsPress?: () => void;
   onNotificationPress?: () => void;
+  profileRef?: React.Ref<View>;
+  pointsPillRef?: React.Ref<View>;
+  bellRef?: React.Ref<View>;
 }
 
 const getTimeGreeting = (): string => {
@@ -66,6 +69,9 @@ function DashboardHeader({
   onProfilePress,
   onPointsPress,
   onNotificationPress,
+  profileRef,
+  pointsPillRef,
+  bellRef,
 }: DashboardHeaderProps) {
   const { isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -104,59 +110,63 @@ function DashboardHeader({
 
   const colors = useMemo(
     () => ({
-      greeting: isDark ? '#A1A1AA' : '#64748B',
-      name: isDark ? '#FFFFFF' : '#111827',
+      greeting: isDark ? '#BDBDBD' : '#525252',
+      name: isDark ? '#FFFFFF' : '#171717',
       pillBg: '#FFFFFF',
-      pillBorder: isDark ? 'rgba(255,255,255,0.12)' : '#E5E7EB',
-      pillDivider: '#E5E7EB',
-      pointsLabel: '#6B7280',
-      pointsValue: '#111827',
-      bellBg: isDark ? '#FFFFFF' : '#F3F2F8',
-      bellIcon: '#111827',
-      avatarFallbackBg: isDark ? '#27272A' : '#EDE9FE',
-      avatarFallbackText: isDark ? '#F8FAFC' : '#5B21B6',
-      logoPlaceholderBg: '#F8FAFC',
+      pillBorder: isDark ? 'rgba(255,255,255,0.12)' : '#E5E5E5',
+      pillDivider: '#E5E5E5',
+      pointsLabel: '#525252',
+      pointsValue: '#171717',
+      bellBg: isDark ? '#FFFFFF' : '#F5F5F5',
+      bellIcon: '#171717',
+      avatarFallbackBg: isDark ? '#262626' : '#F0F0F0',
+      avatarFallbackText: isDark ? '#FFFFFF' : '#171717',
+      logoPlaceholderBg: '#F5F5F5',
     }),
     [isDark],
   );
 
   return (
     <View style={[styles.container, { paddingTop: safeTop + rs(6) }]}>
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={onProfilePress}
-        disabled={!onProfilePress}
-        accessibilityRole="button"
-        accessibilityLabel={`Open profile for ${userName}`}
-        style={styles.leftProfile}
-      >
-        {normalizedUserImage && !avatarFailed ? (
-          <Image
-            source={{ uri: normalizedUserImage }}
-            style={styles.avatar}
-            resizeMode="cover"
-            onError={() => setAvatarFailed(true)}
-          />
-        ) : (
-          <View style={[styles.avatarFallback, { backgroundColor: colors.avatarFallbackBg }]}>
-            <Text style={[styles.avatarInitials, { color: colors.avatarFallbackText }]}>
-              {initials}
+      <View ref={profileRef} collapsable={false} style={styles.leftProfile}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={onProfilePress}
+          disabled={!onProfilePress}
+          accessibilityRole="button"
+          accessibilityLabel={`Open profile for ${userName}`}
+          style={styles.leftProfileTouch}
+        >
+          {normalizedUserImage && !avatarFailed ? (
+            <Image
+              source={{ uri: normalizedUserImage }}
+              style={styles.avatar}
+              resizeMode="cover"
+              onError={() => setAvatarFailed(true)}
+            />
+          ) : (
+            <View style={[styles.avatarFallback, { backgroundColor: colors.avatarFallbackBg }]}>
+              <Text style={[styles.avatarInitials, { color: colors.avatarFallbackText }]}>
+                {initials}
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.greetingWrap}>
+            <Text adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.greetingText, { color: colors.greeting }]} numberOfLines={1}>
+              {greeting}
+            </Text>
+            <Text style={[styles.nameText, { color: colors.name }]} numberOfLines={1}>
+              {displayName}
             </Text>
           </View>
-        )}
-
-        <View style={styles.greetingWrap}>
-          <Text style={[styles.greetingText, { color: colors.greeting }]} numberOfLines={1}>
-            {greeting}
-          </Text>
-          <Text style={[styles.nameText, { color: colors.name }]} numberOfLines={1}>
-            {displayName}
-          </Text>
-        </View>
-      </TouchableOpacity>
+        </TouchableOpacity>
+      </View>
 
       <View style={styles.rightCluster}>
         <View
+          ref={pointsPillRef}
+          collapsable={false}
           style={[
             styles.pointsBrandPill,
             {
@@ -196,32 +206,34 @@ function DashboardHeader({
               />
             ) : (
               <View style={[styles.companyFallback, { backgroundColor: colors.logoPlaceholderBg }]}>
-                <MaterialCommunityIcons name="domain" size={rs(18)} color="#6D28D9" />
+                <MaterialCommunityIcons name="domain" size={rs(18)} color="#171717" />
               </View>
             )}
           </View>
         </View>
 
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={onNotificationPress}
-          accessibilityRole="button"
-          accessibilityLabel={
-            unreadNotifications > 0
-              ? `Notifications, ${unreadNotifications} unread`
-              : 'Notifications'
-          }
-          style={[styles.bellButton, { backgroundColor: colors.bellBg }]}
-        >
-          <MaterialCommunityIcons
-            name="bell-outline"
-            size={rs(20)}
-            color={colors.bellIcon}
-          />
-          {unreadNotifications > 0 && (
-            <View style={[styles.unreadDot, { borderColor: colors.bellBg }]} />
-          )}
-        </TouchableOpacity>
+        <View ref={bellRef} collapsable={false}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={onNotificationPress}
+            accessibilityRole="button"
+            accessibilityLabel={
+              unreadNotifications > 0
+                ? `Notifications, ${unreadNotifications} unread`
+                : 'Notifications'
+            }
+            style={[styles.bellButton, { backgroundColor: colors.bellBg }]}
+          >
+            <MaterialCommunityIcons
+              name="bell-outline"
+              size={rs(20)}
+              color={colors.bellIcon}
+            />
+            {unreadNotifications > 0 && (
+              <View style={[styles.unreadDot, { borderColor: colors.bellBg }]} />
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
@@ -241,6 +253,8 @@ const styles = StyleSheet.create({
   leftProfile: {
     flex: 1,
     minWidth: 0,
+  },
+  leftProfileTouch: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: rs(8),
@@ -270,14 +284,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   greetingText: {
-    fontSize: fs(11),
-    fontWeight: '500',
-    lineHeight: rs(14),
+    fontSize: fs(12),
+    fontWeight: '600',
+    lineHeight: fs(16),
   },
   nameText: {
-    fontSize: fs(14),
+    fontSize: fs(16),
     fontWeight: '700',
-    lineHeight: rs(18),
+    lineHeight: fs(20),
     marginTop: 1,
   },
   rightCluster: {
@@ -295,7 +309,7 @@ const styles = StyleSheet.create({
     paddingVertical: rs(5),
     ...Platform.select({
       ios: {
-        shadowColor: '#0F172A',
+        shadowColor: '#000000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.06,
         shadowRadius: 6,
@@ -314,14 +328,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pointsLabel: {
-    fontSize: fs(9.5),
-    fontWeight: '500',
-    lineHeight: rs(12),
+    fontSize: fs(11),
+    fontWeight: '600',
+    lineHeight: fs(14),
   },
   pointsValue: {
-    fontSize: fs(11.5),
-    fontWeight: '800',
-    lineHeight: rs(14),
+    fontSize: fs(13),
+    fontWeight: '700',
+    lineHeight: fs(16),
   },
   pillDivider: {
     width: 1,

@@ -1,20 +1,28 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   StatusBar,
   StyleSheet,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useActiveAuthUserId } from '../../common/auth/utils/activeUserId';
 import { rs } from '../../../utils/responsive';
 import { getAllServiceCategories } from '../../services/api/ServiceAPI';
 import {
   fetchAllCategories,
   fetchCategoriesScreenAll,
 } from '../../ecommerce/api/ProductApi';
+import {
+  DraggableSectionList,
+  type SectionDragTriggerProps,
+} from './DraggableSectionList';
 import {
   DISCOVER_HEALTH_TILES,
   DISCOVER_PRODUCTS_TILES,
@@ -30,12 +38,22 @@ import {
   TRAVEL_PLAY_TILES,
   TWO_COL_GAP,
   TravelPlayRow,
+  type ExploreRowDragConfig,
   type HealthTileId,
   type ProductTileId,
   type ServiceTileId,
   type TileDef,
   type TravelTileId,
 } from './ExploreSections';
+import {
+  createDefaultExploreLayout,
+  loadExploreLayout,
+  moveArrayItem,
+  orderTilesById,
+  saveExploreLayout,
+  type ExploreLayoutConfig,
+  type ExploreSectionId,
+} from './exploreLayoutPrefs';
 import {
   extractProductCategories,
   navigateToProductModule,
@@ -48,6 +66,7 @@ import {
 } from './exploreNavigation';
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
+const SECTION_GAP = rs(24);
 
 let cachedServices: { data: ServiceCategoryRecord[]; fetchedAt: number } | null = null;
 let cachedProducts: { data: ProductCategoryRecord[]; fetchedAt: number } | null = null;
@@ -89,8 +108,19 @@ const PRODUCT_KEYWORDS: Record<ProductTileId, readonly string[]> = {
 const ExploreModule = () => {
   const navigation = useNavigation<AppNavigation>();
   const { isDark } = useAppTheme();
+  const userId = useActiveAuthUserId();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
+
+  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollYRef = useRef(0);
+  const viewportHeightRef = useRef(0);
+  const contentHeightRef = useRef(0);
+
+  const [layoutConfig, setLayoutConfig] = useState<ExploreLayoutConfig>(() =>
+    createDefaultExploreLayout(),
+  );
+  const [isDraggingAny, setIsDraggingAny] = useState(false);
 
   const [serviceCategories, setServiceCategories] = useState<ServiceCategoryRecord[]>(
     () => (cachedServices && Date.now() - cachedServices.fetchedAt < CACHE_TTL_MS ? cachedServices.data : []),
@@ -98,6 +128,16 @@ const ExploreModule = () => {
   const [productCategories, setProductCategories] = useState<ProductCategoryRecord[]>(
     () => (cachedProducts && Date.now() - cachedProducts.fetchedAt < CACHE_TTL_MS ? cachedProducts.data : []),
   );
+
+  useEffect(() => {
+    let active = true;
+    loadExploreLayout(userId).then((loaded) => {
+      if (active) setLayoutConfig(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   useEffect(() => {
     let active = true;
@@ -158,7 +198,7 @@ const ExploreModule = () => {
     navigation.navigate('Dashboard');
   }, [navigation]);
 
-  const handleStartEarning = useCallback(() => {
+  const handleViewAllProducts = useCallback(() => {
     navigateToProductModule(navigation);
   }, [navigation]);
 
@@ -166,12 +206,21 @@ const ExploreModule = () => {
     navigateToServiceModule(navigation);
   }, [navigation]);
 
-  const handleViewAllProducts = useCallback(() => {
-    navigateToProductModule(navigation, 'CategoriesScreen');
-  }, [navigation]);
+  const handleHealthPress = useCallback(
+    (tile: TileDef<HealthTileId>) => {
+      const nav = navigation as any;
+      if (tile.id === 'labs') nav.navigate('LabStack', { screen: 'LabWidget', params: { title: 'Labs' } });
+      else if (tile.id === 'wellness') nav.navigate('WellnessStack', { screen: 'WellnessHome' });
+    },
+    [navigation],
+  );
 
   const handleServicePress = useCallback(
     (tile: TileDef<ServiceTileId>) => {
+      if (tile.id === 'cleaning_restoration') {
+        navigation.navigate('CleaningRestorationStack');
+        return;
+      }
       if (!(tile.id in SERVICE_KEYWORDS)) return;
       const config = SERVICE_KEYWORDS[tile.id as DiscoverServiceId];
       openServiceTile(navigation, serviceCategories, {
@@ -197,22 +246,6 @@ const ExploreModule = () => {
     [navigation, productCategories],
   );
 
-  const handleHealthPress = useCallback(
-    (tile: TileDef<HealthTileId>) => {
-      if (tile.id === 'labs') {
-        navigation.navigate('LabStack', {
-          screen: 'LabWidget',
-          params: { title: 'Labs' },
-        });
-        return;
-      }
-      if (tile.id === 'wellness') {
-        navigation.navigate('WellnessStack', { screen: 'WellnessHome' });
-      }
-    },
-    [navigation],
-  );
-
   const handleTravelPress = useCallback(
     (tile: TileDef<TravelTileId>) => {
       if (tile.id === 'bus_booking') {
@@ -226,8 +259,257 @@ const ExploreModule = () => {
     [navigation],
   );
 
+  const handleDragActiveChange = useCallback((dragging: boolean) => {
+    scrollViewRef.current?.setNativeProps?.({ scrollEnabled: !dragging });
+    setIsDraggingAny(dragging);
+  }, []);
+
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollYRef.current = e.nativeEvent.contentOffset.y;
+  }, []);
+
+  const handleScrollLayout = useCallback((e: LayoutChangeEvent) => {
+    viewportHeightRef.current = e.nativeEvent.layout.height;
+  }, []);
+
+  const handleContentSizeChange = useCallback((_w: number, h: number) => {
+    contentHeightRef.current = h;
+  }, []);
+
+  const getScrollY = useCallback(() => scrollYRef.current, []);
+  const getViewportHeight = useCallback(() => viewportHeightRef.current, []);
+
+  const handleScrollByDelta = useCallback((deltaY: number): number => {
+    const maxScroll = Math.max(0, contentHeightRef.current - viewportHeightRef.current);
+    const prev = scrollYRef.current;
+    const next = Math.max(0, Math.min(maxScroll, prev + deltaY));
+    const applied = next - prev;
+    if (applied !== 0) {
+      scrollYRef.current = next;
+      scrollViewRef.current?.scrollTo({ y: next, animated: false });
+    }
+    return applied;
+  }, []);
+
+  const commitLayoutUpdate = useCallback(
+    (updater: (prev: ExploreLayoutConfig) => ExploreLayoutConfig) => {
+      setLayoutConfig((prev) => {
+        const next = updater(prev);
+        saveExploreLayout(next, userId);
+        return next;
+      });
+    },
+    [userId],
+  );
+
+  const handleReorderSection = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      commitLayoutUpdate((prev) => ({
+        ...prev,
+        sectionOrder: moveArrayItem(prev.sectionOrder, fromIndex, toIndex),
+      }));
+    },
+    [commitLayoutUpdate],
+  );
+
+  const handleMoveTile = useCallback(
+    (sectionId: ExploreSectionId, fromIndex: number, toIndex: number) => {
+      commitLayoutUpdate((prev) => ({
+        ...prev,
+        tileOrder: {
+          ...prev.tileOrder,
+          [sectionId]: moveArrayItem(
+            prev.tileOrder[sectionId],
+            fromIndex,
+            toIndex,
+          ),
+        },
+      }));
+    },
+    [commitLayoutUpdate],
+  );
+
+  const orderedDiscoverServices = useMemo(
+    () =>
+      orderTilesById<ServiceTileId, TileDef<ServiceTileId>>(
+        DISCOVER_SERVICES_TILES,
+        layoutConfig.tileOrder.discover_services,
+      ),
+    [layoutConfig.tileOrder.discover_services],
+  );
+
+  const orderedDiscoverProducts = useMemo(
+    () =>
+      orderTilesById<ProductTileId, TileDef<ProductTileId>>(
+        DISCOVER_PRODUCTS_TILES,
+        layoutConfig.tileOrder.discover_products,
+      ),
+    [layoutConfig.tileOrder.discover_products],
+  );
+
+  const orderedEssentials = useMemo(
+    () =>
+      orderTilesById<ServiceTileId, TileDef<ServiceTileId>>(
+        ESSENTIALS_TILES,
+        layoutConfig.tileOrder.essentials,
+      ),
+    [layoutConfig.tileOrder.essentials],
+  );
+
+  const orderedHealth = useMemo(
+    () =>
+      orderTilesById<HealthTileId, TileDef<HealthTileId>>(
+        DISCOVER_HEALTH_TILES,
+        layoutConfig.tileOrder.discover_health,
+      ),
+    [layoutConfig.tileOrder.discover_health],
+  );
+
+  const orderedTravel = useMemo(
+    () =>
+      orderTilesById<TravelTileId, TileDef<TravelTileId>>(
+        TRAVEL_PLAY_TILES,
+        layoutConfig.tileOrder.travel_play,
+      ),
+    [layoutConfig.tileOrder.travel_play],
+  );
+
+  const buildDragConfig = useCallback(
+    (sectionId: ExploreSectionId): ExploreRowDragConfig => ({
+      sectionId,
+      onMoveTile: handleMoveTile,
+      onDragActiveChange: handleDragActiveChange,
+    }),
+    [handleDragActiveChange, handleMoveTile],
+  );
+
+  const renderSection = useCallback(
+    (
+      sectionId: ExploreSectionId,
+      _idx: number,
+      dragTriggerProps: SectionDragTriggerProps,
+    ) => {
+      switch (sectionId) {
+        case 'discover_services':
+          return (
+            <View>
+              <SectionHeader
+                title="Discover Services"
+                isDark={isDark}
+                onViewAll={handleViewAllServices}
+                dragTriggerProps={dragTriggerProps}
+              />
+              <ServiceCardRow
+                tiles={orderedDiscoverServices}
+                cardWidth={fourColCardWidth}
+                aspectRatio={95 / 64}
+                isDark={isDark}
+                onPressTile={handleServicePress}
+                dragConfig={buildDragConfig('discover_services')}
+              />
+            </View>
+          );
+
+        case 'discover_products':
+          return (
+            <View>
+              <SectionHeader
+                title="Discover Products"
+                isDark={isDark}
+                onViewAll={handleViewAllProducts}
+                dragTriggerProps={dragTriggerProps}
+              />
+              <ProductCircleRow
+                tiles={orderedDiscoverProducts}
+                colWidth={fourColCardWidth}
+                circleSize={productCircleSize}
+                isDark={isDark}
+                onPressTile={handleProductPress}
+                dragConfig={buildDragConfig('discover_products')}
+              />
+            </View>
+          );
+
+        case 'essentials':
+          return (
+            <View>
+              <SectionHeader
+                title="Essentials"
+                isDark={isDark}
+                dragTriggerProps={dragTriggerProps}
+              />
+              <ServiceCardRow
+                tiles={orderedEssentials}
+                navigableIds={['cleaning_restoration']}
+                onPressTile={handleServicePress}
+                cardWidth={fourColCardWidth}
+                aspectRatio={92 / 102}
+                isDark={isDark}
+                dragConfig={buildDragConfig('essentials')}
+              />
+            </View>
+          );
+
+        case 'discover_health':
+          return (
+            <View>
+              <SectionHeader
+                title="Discover Health"
+                isDark={isDark}
+                dragTriggerProps={dragTriggerProps}
+              />
+              <HealthCardRow
+                tiles={orderedHealth}
+                cardWidth={fourColCardWidth}
+                isDark={isDark}
+                navigableIds={['labs', 'wellness']}
+                onPressTile={handleHealthPress}
+                dragConfig={buildDragConfig('discover_health')}
+              />
+            </View>
+          );
+
+        case 'travel_play':
+          return (
+            <View>
+              <SectionHeader
+                title="Travel & Play"
+                isDark={isDark}
+                dragTriggerProps={dragTriggerProps}
+              />
+              <TravelPlayRow
+                tiles={orderedTravel}
+                cardWidth={twoColCardWidth}
+                isDark={isDark}
+                navigableIds={['bus_booking']}
+                onPressTile={handleTravelPress}
+                dragConfig={buildDragConfig('travel_play')}
+              />
+            </View>
+          );
+      }
+    },
+    [
+      buildDragConfig,
+      fourColCardWidth,
+      handleHealthPress,
+      handleProductPress,
+      handleServicePress,
+      handleTravelPress,
+      handleViewAllProducts,
+      handleViewAllServices,
+      isDark,
+      orderedDiscoverProducts,
+      orderedDiscoverServices,
+      orderedEssentials,
+      orderedHealth,
+      orderedTravel,
+      productCircleSize,
+      twoColCardWidth,
+    ],
+  );
+
   const screenBg = isDark ? '#000000' : '#FFFFFF';
-  const dividerColor = isDark ? '#1A1A1F' : '#ECEEF2';
   const bottomPad = Math.max(insets.bottom, rs(12)) + rs(24);
 
   return (
@@ -239,90 +521,35 @@ const ExploreModule = () => {
       />
 
       <ScrollView
+        ref={scrollViewRef}
         style={[styles.scrollView, { backgroundColor: screenBg }]}
         contentContainerStyle={{ paddingBottom: bottomPad }}
         showsVerticalScrollIndicator={false}
+        scrollEnabled={!isDraggingAny}
+        onScroll={handleScroll}
+        onLayout={handleScrollLayout}
+        onContentSizeChange={handleContentSizeChange}
+        scrollEventThrottle={16}
         bounces
       >
         <ExploreHeroBanner
           width={screenWidth}
           topInset={insets.top}
           onBack={handleBack}
-          onStartEarning={handleStartEarning}
+          onStartEarning={handleViewAllProducts}
         />
 
-        {/* Discover Services */}
-        <View style={styles.sectionServices}>
-          <SectionHeader
-            title="Discover Services"
-            isDark={isDark}
-            onViewAll={handleViewAllServices}
-          />
-          <ServiceCardRow
-            tiles={DISCOVER_SERVICES_TILES}
-            cardWidth={fourColCardWidth}
-            aspectRatio={95 / 64}
-            isDark={isDark}
-            onPressTile={handleServicePress}
-          />
-        </View>
-
-        {/* Essentials */}
-        <View style={styles.sectionBlock}>
-          <SectionHeader
-            title="Essentials"
-            isDark={isDark}
-            showStaticViewAll
-          />
-          <ServiceCardRow
-            tiles={ESSENTIALS_TILES}
-            cardWidth={fourColCardWidth}
-            aspectRatio={92 / 102}
-            isDark={isDark}
-          />
-        </View>
-
-        <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
-        {/* Discover Products */}
-        <View style={styles.sectionProducts}>
-          <SectionHeader
-            title="Discover Products"
-            isDark={isDark}
-            onViewAll={isDark ? handleViewAllProducts : undefined}
-          />
-          <ProductCircleRow
-            tiles={DISCOVER_PRODUCTS_TILES}
-            colWidth={fourColCardWidth}
-            circleSize={productCircleSize}
-            isDark={isDark}
-            onPressTile={handleProductPress}
-          />
-        </View>
-
-        {/* Discover Health */}
-        <View style={styles.sectionHealth}>
-          <SectionHeader title="Discover Health" isDark={isDark} />
-          <HealthCardRow
-            tiles={DISCOVER_HEALTH_TILES}
-            cardWidth={fourColCardWidth}
-            isDark={isDark}
-            navigableIds={['labs', 'wellness']}
-            onPressTile={handleHealthPress}
-          />
-        </View>
-
-        {/* Travel & Play */}
-        <View style={styles.sectionTravel}>
-          <SectionHeader title="Travel & Play" isDark={isDark} />
-          <TravelPlayRow
-            tiles={TRAVEL_PLAY_TILES}
-            cardWidth={twoColCardWidth}
-            isDark={isDark}
-            navigableIds={['bus_booking']}
-            onPressTile={handleTravelPress}
-          />
-        </View>
+        <DraggableSectionList
+          sectionOrder={layoutConfig.sectionOrder}
+          isDark={isDark}
+          sectionGap={SECTION_GAP}
+          getScrollY={getScrollY}
+          getViewportHeight={getViewportHeight}
+          onRequestScrollBy={handleScrollByDelta}
+          onReorderSection={handleReorderSection}
+          onDragActiveChange={handleDragActiveChange}
+          renderSection={renderSection}
+        />
       </ScrollView>
     </View>
   );
@@ -334,27 +561,6 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
-  },
-  sectionServices: {
-    marginTop: rs(18),
-  },
-  sectionBlock: {
-    marginTop: rs(20),
-  },
-  divider: {
-    height: 1,
-    width: '100%',
-    marginTop: rs(18),
-    marginBottom: rs(16),
-  },
-  sectionProducts: {
-    marginTop: 0,
-  },
-  sectionHealth: {
-    marginTop: rs(20),
-  },
-  sectionTravel: {
-    marginTop: rs(22),
   },
 });
 

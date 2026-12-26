@@ -1,6 +1,7 @@
 ﻿import React, { useCallback, useRef, useState } from 'react';
 import {
   Animated,
+  RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -14,10 +15,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useWellnessTheme } from '../../constants/wellnessTheme';
 import {
-  MIND_TOPICS,
-  MOOD_CHECKINS,
-  WELLNESS_QUOTES,
   getDailyWellnessQuoteIndex,
+  getServicePriceForMode,
 } from '../../constants/wellnessData';
 import { useWellness } from '../../context/WellnessContext';
 import type { WellnessStackParamList, WellnessTabKey } from '../../navigation/types';
@@ -46,9 +45,15 @@ export default function WellnessHomeScreen({ navigation }: Props) {
   const w = useWellnessTheme();
   const {
     employeeFirstName,
+    isFirstTimeUser,
     nextUpcomingBooking,
+    quotes,
+    mindTopics,
+    moodOptions,
     services,
     enquiries,
+    isLoadingData,
+    refreshWellnessData,
     startBookingDraft,
     submitEnquiry,
   } = useWellness();
@@ -61,9 +66,10 @@ export default function WellnessHomeScreen({ navigation }: Props) {
   );
   const [selectedMoodId, setSelectedMoodId] = useState<string | null>(null);
   const quoteOpacity = useRef(new Animated.Value(1)).current;
-  const activeQuote = WELLNESS_QUOTES[quoteIndex % WELLNESS_QUOTES.length];
+  const activeQuote =
+    quotes[quoteIndex % Math.max(1, quotes.length)] ?? quotes[0];
   const selectedMood =
-    MOOD_CHECKINS.find(item => item.id === selectedMoodId) ?? null;
+    moodOptions.find(item => item.id === selectedMoodId) ?? null;
   const carePackages = services.filter(item => item.kind === 'package');
 
   const pureCardSurface = {
@@ -84,14 +90,14 @@ export default function WellnessHomeScreen({ navigation }: Props) {
       duration: 120,
       useNativeDriver: true,
     }).start(() => {
-      setQuoteIndex(prev => (prev + 1) % WELLNESS_QUOTES.length);
+      setQuoteIndex(prev => (prev + 1) % Math.max(1, quotes.length));
       Animated.timing(quoteOpacity, {
         toValue: 1,
         duration: 180,
         useNativeDriver: true,
       }).start();
     });
-  }, [quoteOpacity]);
+  }, [quoteOpacity, quotes.length]);
 
   const handleBackToApp = useCallback(() => {
     const parent = navigation.getParent() as any;
@@ -110,6 +116,11 @@ export default function WellnessHomeScreen({ navigation }: Props) {
   const handleBookSession = useCallback(() => {
     startBookingDraft({ serviceId: 'one-on-one' });
     navigation.navigate('BookSession', { serviceId: 'one-on-one' });
+  }, [navigation, startBookingDraft]);
+
+  const handleBookFreeIntro = useCallback(() => {
+    startBookingDraft({ serviceId: 'free-intro-15' });
+    navigation.navigate('BookSession', { serviceId: 'free-intro-15' });
   }, [navigation, startBookingDraft]);
 
   const handleOpenNotification = useCallback(() => {
@@ -139,6 +150,13 @@ export default function WellnessHomeScreen({ navigation }: Props) {
 
         <ScrollView
           style={styles.flex}
+          refreshControl={
+            <RefreshControl
+              refreshing={isLoadingData}
+              onRefresh={() => void refreshWellnessData()}
+              tintColor={w.primary}
+            />
+          }
           contentContainerStyle={[
             styles.scrollContent,
             {
@@ -253,6 +271,60 @@ export default function WellnessHomeScreen({ navigation }: Props) {
             </LinearGradient>
           </View>
 
+          {isFirstTimeUser ? (
+            <TouchableOpacity
+              activeOpacity={0.88}
+              accessibilityRole="button"
+              accessibilityLabel="Free demo for 15 min"
+              onPress={handleBookFreeIntro}
+              style={[styles.freeIntroCard, pureCardSurface]}
+            >
+              <View style={styles.freeIntroLeft}>
+                <View
+                  style={[
+                    styles.freeIntroPill,
+                    { backgroundColor: w.accentPeach },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.freeIntroPillText,
+                      { color: w.accentPeachText },
+                    ]}
+                  >
+                    FREE DEMO
+                  </Text>
+                </View>
+                <Text style={[styles.freeIntroTitle, { color: w.text }]}>
+                  Free demo for 15 min
+                </Text>
+                <Text
+                  style={[styles.freeIntroSub, { color: w.textSecondary }]}
+                >
+                  Private call with a counsellor · ₹0
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.freeIntroCta,
+                  { backgroundColor: w.primary },
+                ]}
+              >
+                <Text
+                  style={[styles.freeIntroCtaText, { color: w.primaryText }]}
+                >
+                  Claim
+                </Text>
+                <MaterialCommunityIcons
+                  name="arrow-right"
+                  size={rs(14)}
+                  color={w.primaryText}
+                />
+              </View>
+            </TouchableOpacity>
+          ) : null}
+
           {/* Guided Breathing Reset Sanctuary (Clean White Section Matching Reference Card) */}
           <View style={styles.calmSectionWhite}>
             <View style={styles.sectionHeaderRow}>
@@ -310,7 +382,7 @@ export default function WellnessHomeScreen({ navigation }: Props) {
             </View>
 
             <View style={styles.mindGrid}>
-              {MIND_TOPICS.map(topic => (
+              {mindTopics.map(topic => (
                 <TouchableOpacity
                   key={topic.id}
                   activeOpacity={0.86}
@@ -378,7 +450,7 @@ export default function WellnessHomeScreen({ navigation }: Props) {
 
             <View style={[styles.moodCard, pureCardSurface]}>
               <View style={styles.moodPillRow}>
-                {MOOD_CHECKINS.map(mood => {
+                {moodOptions.map(mood => {
                   const active = selectedMoodId === mood.id;
                   const chipStyle = active
                     ? {
@@ -627,6 +699,10 @@ export default function WellnessHomeScreen({ navigation }: Props) {
             <View style={styles.packList}>
               {carePackages.map(pkg => {
                 const isCareForHer = pkg.id === 'care-for-her';
+                const displayPrice = getServicePriceForMode(
+                  pkg,
+                  pkg.modes.includes('online') ? 'online' : pkg.modes[0],
+                );
 
                 if (isCareForHer) {
                   return (
@@ -634,7 +710,7 @@ export default function WellnessHomeScreen({ navigation }: Props) {
                       key={pkg.id}
                       activeOpacity={0.88}
                       accessibilityRole="button"
-                      accessibilityLabel={`${pkg.title}, ${formatRupees(pkg.price)}`}
+                      accessibilityLabel={`${pkg.title}, ${formatRupees(displayPrice)}`}
                       onPress={() => {
                         startBookingDraft({ serviceId: pkg.id });
                         navigation.navigate('BookSession', {
@@ -688,7 +764,7 @@ export default function WellnessHomeScreen({ navigation }: Props) {
                               { color: w.heroTitleColor },
                             ]}
                           >
-                            {formatRupees(pkg.price)}
+                            {formatRupees(displayPrice)}
                           </Text>
                         </View>
 
@@ -731,12 +807,21 @@ export default function WellnessHomeScreen({ navigation }: Props) {
                   );
                 }
 
+                const singleRef = services.find(s => s.kind === 'single');
+                const unitPrice = singleRef
+                  ? getServicePriceForMode(singleRef, 'online')
+                  : 1100;
+                const savingsAmount = Math.max(
+                  0,
+                  pkg.sessionsCount * unitPrice - displayPrice,
+                );
+
                 return (
                   <TouchableOpacity
                     key={pkg.id}
                     activeOpacity={0.86}
                     accessibilityRole="button"
-                    accessibilityLabel={`${pkg.title}, ${formatRupees(pkg.price)}`}
+                    accessibilityLabel={`${pkg.title}, ${formatRupees(displayPrice)}`}
                     onPress={() => {
                       startBookingDraft({ serviceId: pkg.id });
                       navigation.navigate('BookSession', { serviceId: pkg.id });
@@ -770,7 +855,7 @@ export default function WellnessHomeScreen({ navigation }: Props) {
 
                       <View style={styles.packRightCol}>
                         <Text style={[styles.packPrice, { color: w.text }]}>
-                          {formatRupees(pkg.price)}
+                          {formatRupees(displayPrice)}
                         </Text>
                         <View style={[styles.saveBadgePill, innerPillSurface]}>
                           <Text
@@ -779,7 +864,9 @@ export default function WellnessHomeScreen({ navigation }: Props) {
                               { color: w.text },
                             ]}
                           >
-                            Save ₹600
+                            {savingsAmount > 0
+                              ? `Save ${formatRupees(savingsAmount)}`
+                              : `${pkg.sessionsCount} sessions`}
                           </Text>
                         </View>
                       </View>
@@ -965,6 +1052,52 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 14,
     elevation: 5,
+  },
+  freeIntroCard: {
+    marginTop: rs(12),
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: rs(16),
+    borderWidth: 1,
+    paddingHorizontal: rs(14),
+    paddingVertical: rs(13),
+    gap: rs(12),
+  },
+  freeIntroLeft: {
+    flex: 1,
+    gap: rs(4),
+  },
+  freeIntroPill: {
+    alignSelf: 'flex-start',
+    borderRadius: rs(8),
+    paddingHorizontal: rs(8),
+    paddingVertical: rs(2.5),
+  },
+  freeIntroPillText: {
+    fontSize: fs(10),
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  freeIntroTitle: {
+    fontSize: fs(15),
+    fontWeight: '800',
+  },
+  freeIntroSub: {
+    fontSize: fs(12),
+    lineHeight: rs(16.5),
+  },
+  freeIntroCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: rs(4),
+    borderRadius: rs(12),
+    paddingHorizontal: rs(12),
+    paddingVertical: rs(9),
+  },
+  freeIntroCtaText: {
+    fontSize: fs(12),
+    fontWeight: '700',
   },
   heroCard: {
     borderRadius: rs(20),
