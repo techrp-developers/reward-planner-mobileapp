@@ -29,6 +29,7 @@ import Dashbord from "../modules/dashboard/dashboard/dashbord";
 import { useLanguagePreference } from "../i18n/LanguageContext";
 import { AppLanguageScreen, FirstLanguageScreen } from "../i18n/LanguageScreens";
 import { logFitnessAndroid, readPendingFitnessSetup } from "../modules/step_counter/utils/pendingFitnessSetup";
+import { useMemberShares } from "./memberShares";
 import { navigationRef, isAppStackMounted } from "./navigationRef";
 export type { AuthStackParamList };
 
@@ -504,6 +505,7 @@ export default function RootNavigator() {
   const canPromptForNotifications =
     !showLaunch && biometricCleared && canEnterApp &&
     firstLoginReward === null && !versionModal.visible;
+  useMemberShares(canPromptForNotifications);
   const [showPermissionPrompt, setShowPermissionPrompt] = useState(false);
   useEffect(() => {
     if (!canPromptForNotifications) return;

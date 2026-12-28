@@ -13,6 +13,7 @@ import DeliverySection from "../components/cart/deliverysections";
 import BenefitsRow from "../components/cart/benefitsrow";
 import ProductInfoAccordions from "../components/cart/productInioaccordions";
 import BuySection from "../components/cart/buysections";
+import { shareProduct } from "../../../navigation/memberShares";
 import ProductHead from "../constants/heading/ProductDetailHeader";
 import ProductBottomBar from "../components/cart/ProductBottomBar";
 import RelatedProductsRow from "../components/cart/RelatedProductsRow";
@@ -69,6 +70,7 @@ export default function
     contentId,
   } = route.params;
   const { isAuthenticated } = useAuth();
+  const [sharing, setSharing] = React.useState(false);
   const alert = useAlert();
   const { addItem, updateQuantity, items: cartItems } = useCart();
   const stickyCTA = useStickyBottomCTA();
@@ -549,6 +551,20 @@ export default function
       <ScrollView contentContainerStyle={[styles.content, { backgroundColor: theme.background, paddingBottom: stickyCTA.scrollContentPaddingBottom }]}>
 
         <View>
+          {isAuthenticated && product?.product_id && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Share product"
+              style={[styles.heartIcon, { top: 54, backgroundColor: theme.card, borderColor: theme.border }]}
+              disabled={sharing}
+              onPress={async () => {
+                setSharing(true);
+                try { await shareProduct(Number(product.product_id)); }
+                finally { setSharing(false); }
+              }}>
+              <MaterialCommunityIcons name="share-variant-outline" size={18} color={theme.text} />
+            </TouchableOpacity>
+          )}
           <MemoProductHero
             images={images}
             activeDot={activeDot}
