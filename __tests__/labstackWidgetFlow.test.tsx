@@ -37,10 +37,13 @@ jest.mock('react-native-webview', () => ({
 }));
 
 import {
+  clearLabWidgetSessionCache,
   createLabWidgetToken,
   getLabWidgetConfig,
   LabApiError,
+  prefetchLabWidgetSession,
 } from '../src/modules/lab/api/labApi';
+import { setActiveAuthUserId } from '../src/modules/common/auth/utils/activeUserId';
 import LabWidgetScreen from '../src/modules/lab/screens/LabWidgetScreen';
 
 function collectText(node: TestRenderer.ReactTestInstance): string {
@@ -65,6 +68,8 @@ describe('Standalone Lab module API and direct Widget preview integration', () =
 
   beforeEach(() => {
     jest.clearAllMocks();
+    clearLabWidgetSessionCache();
+    setActiveAuthUserId(null);
     mockGetAuthHeaders.mockResolvedValue({ Authorization: 'Bearer user-jwt' });
   });
 
@@ -289,6 +294,92 @@ describe('Standalone Lab module API and direct Widget preview integration', () =
       await flushPromises();
     });
     expect(linkingSpy).toHaveBeenCalledWith('https://widget.labstack.in/launch/jwe-tok-2');
+
+    act(() => {
+      tree.unmount();
+    });
+  });
+
+  it('caches reusable sessions, deduplicates prefetch, resets on auth switch, and prevents stuck SPA spinners', async () => {
+    jest.spyOn(TurboModuleRegistry, 'get').mockImplementation(name =>
+      name === 'RNCWebViewModule' ? ({} as any) : originalTurboGet(name),
+    );
+
+    const sessionPayload = {
+      data: {
+        success: true,
+        ok: true,
+        token: 'jwe-tok-cached',
+        launchUrl: 'https://widget.labstack.in/launch/jwe-tok-cached',
+        baseUrl: 'https://widget.labstack.in',
+        embedScriptUrl: 'https://widget.labstack.in/embed.js',
+        expiresAt: Date.now() + 60 * 60 * 1000,
+        summary: { configId: 39, flags: [], singleUse: false, member: 'pre-verified' },
+        warnings: [],
+        member: { uniqueId: 'RP_USER_37', mode: 'member' },
+      },
+    };
+
+    mockApiPost.mockResolvedValue(sessionPayload);
+
+    // Concurrent prefetch + createLabWidgetToken shares a single network POST
+    await Promise.all([
+      prefetchLabWidgetSession(),
+      createLabWidgetToken(),
+    ]);
+    expect(mockApiPost).toHaveBeenCalledTimes(1);
+
+    // Subsequent open returns cached session with 0 network calls
+    const cached = await createLabWidgetToken();
+    expect(cached.token).toBe('jwe-tok-cached');
+    expect(mockApiPost).toHaveBeenCalledTimes(1);
+
+    // Switching active user drops prior user's cached session
+    setActiveAuthUserId(99);
+    await createLabWidgetToken();
+    expect(mockApiPost).toHaveBeenCalledTimes(2);
+
+    // forceRefresh bypasses cache
+    await createLabWidgetToken({}, { forceRefresh: true });
+    expect(mockApiPost).toHaveBeenCalledTimes(3);
+
+    // Verify LabWidgetScreen clears skeleton on LAB_WIDGET_READY and ignores same-origin SPA replaceState
+    const navigation = { navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true } as any;
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(
+        <LabWidgetScreen
+          navigation={navigation}
+          route={{ key: 'LabWidget-spa', name: 'LabWidget', params: { title: 'Labs' } }}
+        />,
+      );
+      await flushPromises();
+    });
+
+    const webViewProps = mockWebViewRender.mock.calls[0][0];
+    expect(collectText(tree.root)).toContain('Loading tests, labs & packages...');
+    expect(webViewProps.cacheEnabled).toBe(true);
+    expect(webViewProps.cacheMode).toBe('LOAD_DEFAULT');
+    expect(webViewProps.mixedContentMode).toBe('compatibility');
+    expect(webViewProps.setSupportMultipleWindows).toBe(false);
+
+    act(() => {
+      webViewProps.onLoadEnd();
+      webViewProps.onMessage({
+        nativeEvent: { data: JSON.stringify({ type: 'LAB_WIDGET_READY', href: 'https://widget.labstack.in/launch' }) },
+      });
+    });
+    expect(collectText(tree.root)).not.toContain('Loading tests, labs & packages...');
+
+    // Simulating Android RNCWebViewClient.doUpdateVisitedHistory -> onLoadStart('/launch')
+    act(() => {
+      webViewProps.onLoadStart({ nativeEvent: { url: 'https://widget.labstack.in/launch' } });
+    });
+    // Corner spinner must NOT appear on same-origin SPA transitions after load
+    const cornerSpinners = tree.root.findAll(
+      n => n.props?.color === '#0F766E' && n.props?.size === 'small',
+    );
+    expect(cornerSpinners.length).toBe(0);
 
     act(() => {
       tree.unmount();

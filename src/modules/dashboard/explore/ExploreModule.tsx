@@ -19,6 +19,7 @@ import {
   fetchAllCategories,
   fetchCategoriesScreenAll,
 } from '../../ecommerce/api/ProductApi';
+import { prefetchLabWidgetSession } from '../../lab/api/labApi';
 import {
   DraggableSectionList,
   type SectionDragTriggerProps,
@@ -170,10 +171,14 @@ const ExploreModule = () => {
         .catch(() => {});
     }
 
+    if (userId) {
+      prefetchLabWidgetSession().catch(() => {});
+    }
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [userId]);
 
   const fourColCardWidth = useMemo(
     () => (screenWidth - HORIZONTAL_PADDING * 2 - FOUR_COL_GAP * 3) / 4,

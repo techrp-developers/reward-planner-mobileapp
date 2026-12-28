@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -37,6 +37,227 @@ const INTERNAL_WEBVIEW_PROTOCOLS = new Set([
   'data:',
 ]);
 
+const WIDGET_READY_FALLBACK_MS = 11000;
+const SPA_SPINNER_SAFETY_MS = 8000;
+
+/**
+ * Injected before page scripts execute:
+ * 1) Preconnects to image and font CDNs so TLS handshakes overlap chunk downloads.
+ * 2) Passively inspects /api/widget/bootstrap once to warm homevar-main imagery (~1MB)
+ *    without eagerly fetching inactive variant trees.
+ * 3) Promotes below-the-fold lazy images to eager and notifies RN once real UI renders.
+ */
+const LABSTACK_BEFORE_LOAD_JS = `
+(function() {
+  if (window.__rpLabBeforeHooked) return true;
+  window.__rpLabBeforeHooked = true;
+
+  var readyPosted = false;
+  var homeImagesWarmed = false;
+  var warmedUrls = {};
+
+  function postToNative(payload) {
+    try {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify(payload));
+      }
+    } catch (e) {}
+  }
+
+  function injectPreconnects() {
+    try {
+      var head = document.head || document.documentElement;
+      if (!head || document.getElementById('rp-lab-preconnects')) return;
+      var marker = document.createElement('meta');
+      marker.id = 'rp-lab-preconnects';
+      head.appendChild(marker);
+      var origins = [
+        ['preconnect', 'https://storage.googleapis.com', true],
+        ['preconnect', 'https://fonts.gstatic.com', true],
+        ['dns-prefetch', 'https://fonts.googleapis.com', false],
+        ['dns-prefetch', 'https://encrypted-tbn0.gstatic.com', false]
+      ];
+      for (var i = 0; i < origins.length; i++) {
+        var link = document.createElement('link');
+        link.rel = origins[i][0];
+        link.href = origins[i][1];
+        if (origins[i][2]) link.crossOrigin = 'anonymous';
+        head.appendChild(link);
+      }
+    } catch (e) {}
+  }
+
+  function warmUrl(url) {
+    if (!url || typeof url !== 'string' || warmedUrls[url]) return;
+    if (url.indexOf('https://') !== 0 && url.indexOf('http://') !== 0) return;
+    if (url.indexOf('du8ef2qvb6oy7.cloudfront.net') !== -1) return;
+    warmedUrls[url] = true;
+    try {
+      var img = new Image();
+      img.decoding = 'async';
+      img.src = url;
+    } catch (e) {}
+  }
+
+  function collectUrls(node, out) {
+    if (!node) return;
+    if (typeof node === 'string') {
+      if (node.indexOf('https://') === 0 || node.indexOf('http://') === 0) {
+        if (/\\.(webp|png|jpe?g|svg)(\\?|$)|widgetGallery|googleusercontent/i.test(node)) {
+          out.push(node);
+        }
+      }
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (var i = 0; i < node.length; i++) collectUrls(node[i], out);
+      return;
+    }
+    if (typeof node === 'object') {
+      var keys = Object.keys(node);
+      for (var j = 0; j < keys.length; j++) collectUrls(node[keys[j]], out);
+    }
+  }
+
+  function promoteDomImages() {
+    try {
+      var imgs = document.querySelectorAll('img');
+      for (var i = 0; i < imgs.length; i++) {
+        var img = imgs[i];
+        if (img.getAttribute('loading') === 'lazy') {
+          img.setAttribute('loading', 'eager');
+          img.loading = 'eager';
+        }
+        if (!img.getAttribute('decoding')) {
+          img.decoding = 'async';
+        }
+      }
+    } catch (e) {}
+  }
+
+  function checkReady() {
+    if (readyPosted) return true;
+    try {
+      var body = document.body;
+      if (!body) return false;
+      var textLen = (body.innerText || '').trim().length;
+      var interactiveCount = document.querySelectorAll('header, nav, input, button').length;
+      if (textLen > 40 || interactiveCount >= 4) {
+        readyPosted = true;
+        postToNative({ type: 'LAB_WIDGET_READY', href: String(location.href || '') });
+        promoteDomImages();
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function startObserver() {
+    try {
+      if (checkReady()) return;
+      var obs = new MutationObserver(function(mutations) {
+        var hasNewImg = false;
+        for (var m = 0; m < mutations.length && !hasNewImg; m++) {
+          var added = mutations[m].addedNodes;
+          for (var a = 0; a < added.length; a++) {
+            var n = added[a];
+            if (n && n.nodeType === 1 && (n.tagName === 'IMG' || (n.querySelector && n.querySelector('img')))) {
+              hasNewImg = true;
+              break;
+            }
+          }
+        }
+        if (hasNewImg) promoteDomImages();
+        if (checkReady()) {
+          setTimeout(promoteDomImages, 300);
+          setTimeout(promoteDomImages, 1200);
+        }
+      });
+      obs.observe(document.documentElement || document, { childList: true, subtree: true });
+    } catch (e) {}
+  }
+
+  try {
+    var origFetch = window.fetch;
+    if (typeof origFetch === 'function') {
+      window.fetch = function() {
+        var args = arguments;
+        var reqUrl = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
+        var p = origFetch.apply(this, args);
+        if (!homeImagesWarmed && String(reqUrl).indexOf('/api/widget/bootstrap') !== -1) {
+          p.then(function(res) {
+            if (!res || !res.ok || homeImagesWarmed) return;
+            homeImagesWarmed = true;
+            res.clone().json().then(function(data) {
+              var homeCfg = data && data.config && data.config.home;
+              var variants = homeCfg && homeCfg.variants;
+              if (!Array.isArray(variants) || variants.length === 0) return;
+              var defId = homeCfg.defaultVariant || 'homevar-main';
+              var targetVar = variants.find(function(v) { return v && v.id === defId; }) || variants[0];
+              var urls = [];
+              collectUrls(targetVar, urls);
+              setTimeout(function() {
+                promoteDomImages();
+                for (var i = 0; i < urls.length && i < 35; i++) warmUrl(urls[i]);
+              }, 120);
+            }).catch(function() {});
+          }).catch(function() {});
+        }
+        return p;
+      };
+    }
+  } catch (e) {}
+
+  injectPreconnects();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      injectPreconnects();
+      startObserver();
+      promoteDomImages();
+    });
+  } else {
+    startObserver();
+    promoteDomImages();
+  }
+  window.addEventListener('load', function() {
+    promoteDomImages();
+    checkReady();
+  });
+})();
+true;
+`;
+
+const LABSTACK_AFTER_LOAD_JS = `
+(function() {
+  try {
+    var imgs = document.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      if (imgs[i].getAttribute('loading') === 'lazy') {
+        imgs[i].setAttribute('loading', 'eager');
+        imgs[i].loading = 'eager';
+      }
+      imgs[i].decoding = 'async';
+    }
+    var body = document.body;
+    if (body && ((body.innerText || '').trim().length > 40 || document.querySelectorAll('header, nav, input, button').length >= 4)) {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'LAB_WIDGET_READY', href: String(location.href || '') }));
+      }
+    }
+  } catch (e) {}
+})();
+true;
+`;
+
+function getUrlOrigin(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+  try {
+    return new URL(rawUrl).origin;
+  } catch {
+    return null;
+  }
+}
+
 function resolveWebViewComponent(): React.ComponentType<any> | null {
   try {
     if (!TurboModuleRegistry.get('RNCWebViewModule')) {
@@ -49,13 +270,46 @@ function resolveWebViewComponent(): React.ComponentType<any> | null {
   }
 }
 
+function LabHomeSkeleton({ statusText }: { statusText: string }) {
+  return (
+    <View style={styles.skeletonContainer} pointerEvents="none">
+      <View style={styles.skeletonTopBar}>
+        <View style={styles.skeletonStatusPill}>
+          <ActivityIndicator size="small" color="#0F766E" />
+          <Text style={styles.skeletonStatusText}>{statusText}</Text>
+        </View>
+      </View>
+
+      <View style={styles.skeletonSearchBar} />
+      <View style={styles.skeletonHeading} />
+
+      <View style={styles.skeletonGrid}>
+        {[0, 1, 2, 3, 4, 5].map((idx) => (
+          <View key={idx} style={styles.skeletonCard}>
+            <View style={styles.skeletonCardIcon} />
+            <View style={styles.skeletonCardLineLong} />
+            <View style={styles.skeletonCardLineShort} />
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.skeletonBanner} />
+    </View>
+  );
+}
+
 export default function LabWidgetScreen({ navigation, route }: Props) {
   const webViewRef = useRef<any>(null);
   const requestIdRef = useRef(0);
+  const initialDocumentLoadedRef = useRef(false);
+  const authRecoveryUsedRef = useRef(false);
+  const webLoadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const readyFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [session, setSession] = useState<LabWidgetTokenSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [webLoading, setWebLoading] = useState(false);
+  const [widgetReady, setWidgetReady] = useState(false);
   const [canGoBackInWebView, setCanGoBackInWebView] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -66,44 +320,117 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
   const requirePreVerified = route.params?.requirePreVerified;
 
   const WebViewComponent = resolveWebViewComponent();
+  const widgetOrigin = useMemo(
+    () => getUrlOrigin(session?.baseUrl || session?.launchUrl),
+    [session?.baseUrl, session?.launchUrl],
+  );
 
-  const loadWidgetSession = useCallback(async () => {
-    const reqId = requestIdRef.current + 1;
-    requestIdRef.current = reqId;
-    setLoading(true);
-    setErrorMessage(null);
-    setCanGoBackInWebView(false);
-
-    try {
-      const nextSession = await createLabWidgetToken({
-        ...(flags && flags.length > 0 ? { flags } : {}),
-        ...(addressId !== undefined ? { addressId } : {}),
-        ...(otpOnly !== undefined ? { otpOnly } : {}),
-        ...(requirePreVerified !== undefined ? { requirePreVerified } : {}),
-      });
-      if (requestIdRef.current !== reqId) return;
-      setSession(nextSession);
-    } catch (err) {
-      if (requestIdRef.current !== reqId) return;
-      const normalized = normalizeLabApiError(
-        err,
-        'Unable to connect to lab booking right now.',
-      );
-      setSession(null);
-      setErrorMessage(normalized.message);
-    } finally {
-      if (requestIdRef.current === reqId) {
-        setLoading(false);
-      }
+  const clearTimers = useCallback(() => {
+    if (webLoadingTimerRef.current) {
+      clearTimeout(webLoadingTimerRef.current);
+      webLoadingTimerRef.current = null;
     }
-  }, [flags, addressId, otpOnly, requirePreVerified]);
+    if (readyFallbackTimerRef.current) {
+      clearTimeout(readyFallbackTimerRef.current);
+      readyFallbackTimerRef.current = null;
+    }
+  }, []);
+
+  const beginWebLoading = useCallback(() => {
+    setWebLoading(true);
+    if (webLoadingTimerRef.current) clearTimeout(webLoadingTimerRef.current);
+    webLoadingTimerRef.current = setTimeout(() => {
+      setWebLoading(false);
+      webLoadingTimerRef.current = null;
+    }, SPA_SPINNER_SAFETY_MS);
+  }, []);
+
+  const finishWebLoading = useCallback(() => {
+    if (webLoadingTimerRef.current) {
+      clearTimeout(webLoadingTimerRef.current);
+      webLoadingTimerRef.current = null;
+    }
+    setWebLoading(false);
+  }, []);
+
+  const scheduleReadyFallback = useCallback(() => {
+    if (readyFallbackTimerRef.current) clearTimeout(readyFallbackTimerRef.current);
+    readyFallbackTimerRef.current = setTimeout(() => {
+      setWidgetReady(true);
+      finishWebLoading();
+      readyFallbackTimerRef.current = null;
+    }, WIDGET_READY_FALLBACK_MS);
+  }, [finishWebLoading]);
+
+  const loadWidgetSession = useCallback(
+    async (forceRefresh = false) => {
+      const reqId = requestIdRef.current + 1;
+      requestIdRef.current = reqId;
+      clearTimers();
+      initialDocumentLoadedRef.current = false;
+      if (forceRefresh) {
+        authRecoveryUsedRef.current = false;
+      }
+
+      setLoading(true);
+      setWidgetReady(false);
+      setWebLoading(false);
+      setErrorMessage(null);
+      setCanGoBackInWebView(false);
+
+      try {
+        const nextSession = await createLabWidgetToken(
+          {
+            ...(flags && flags.length > 0 ? { flags } : {}),
+            ...(addressId !== undefined ? { addressId } : {}),
+            ...(otpOnly !== undefined ? { otpOnly } : {}),
+            ...(requirePreVerified !== undefined ? { requirePreVerified } : {}),
+          },
+          { forceRefresh },
+        );
+        if (requestIdRef.current !== reqId) return;
+        setSession(nextSession);
+        scheduleReadyFallback();
+      } catch (err) {
+        if (requestIdRef.current !== reqId) return;
+        const normalized = normalizeLabApiError(
+          err,
+          'Unable to connect to lab booking right now.',
+        );
+        setSession(null);
+        setErrorMessage(normalized.message);
+      } finally {
+        if (requestIdRef.current === reqId) {
+          setLoading(false);
+        }
+      }
+    },
+    [
+      flags,
+      addressId,
+      otpOnly,
+      requirePreVerified,
+      clearTimers,
+      scheduleReadyFallback,
+    ],
+  );
 
   useEffect(() => {
-    loadWidgetSession();
+    loadWidgetSession(false);
     return () => {
       requestIdRef.current += 1;
+      clearTimers();
     };
-  }, [loadWidgetSession]);
+  }, [loadWidgetSession, clearTimers]);
+
+  const handleHeaderRefresh = useCallback(() => {
+    if (session?.launchUrl && !errorMessage && widgetReady && webViewRef.current?.reload) {
+      beginWebLoading();
+      webViewRef.current.reload();
+      return;
+    }
+    loadWidgetSession(true);
+  }, [session?.launchUrl, errorMessage, widgetReady, beginWebLoading, loadWidgetSession]);
 
   const handleExit = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -163,6 +490,81 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
     [handleOpenExternalUrl],
   );
 
+  const handleLoadStart = useCallback(
+    (event: { nativeEvent?: { url?: string } }) => {
+      const targetUrl = event?.nativeEvent?.url;
+      const targetOrigin = getUrlOrigin(targetUrl);
+
+      // Android WebView fires doUpdateVisitedHistory -> onLoadStart for SPA replaceState/pushState
+      // (such as /launch/<token> -> /launch and tab navigation) without ever firing onLoadEnd.
+      if (
+        initialDocumentLoadedRef.current &&
+        widgetOrigin &&
+        targetOrigin === widgetOrigin &&
+        targetUrl !== session?.launchUrl
+      ) {
+        return;
+      }
+      beginWebLoading();
+    },
+    [widgetOrigin, session?.launchUrl, beginWebLoading],
+  );
+
+  const handleLoadEnd = useCallback(() => {
+    initialDocumentLoadedRef.current = true;
+    finishWebLoading();
+  }, [finishWebLoading]);
+
+  const handleLoadProgress = useCallback(
+    (event: { nativeEvent?: { progress?: number } }) => {
+      const progress = Number(event?.nativeEvent?.progress ?? 0);
+      if (progress >= 0.92) {
+        initialDocumentLoadedRef.current = true;
+        finishWebLoading();
+      }
+    },
+    [finishWebLoading],
+  );
+
+  const handleWebViewMessage = useCallback(
+    (event: { nativeEvent?: { data?: string } }) => {
+      const raw = event?.nativeEvent?.data;
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed?.type === 'LAB_WIDGET_READY') {
+          if (readyFallbackTimerRef.current) {
+            clearTimeout(readyFallbackTimerRef.current);
+            readyFallbackTimerRef.current = null;
+          }
+          setWidgetReady(true);
+          finishWebLoading();
+        }
+      } catch {
+        // Ignore messages originating from inside the third-party widget itself.
+      }
+    },
+    [finishWebLoading],
+  );
+
+  const handleHttpError = useCallback(
+    (event: { nativeEvent?: { statusCode?: number; url?: string } }) => {
+      const statusCode = Number(event?.nativeEvent?.statusCode ?? 0);
+      const url = event?.nativeEvent?.url;
+      if (
+        statusCode >= 400 &&
+        url &&
+        session?.launchUrl &&
+        url === session.launchUrl &&
+        !authRecoveryUsedRef.current
+      ) {
+        authRecoveryUsedRef.current = true;
+        loadWidgetSession(true);
+      }
+    },
+    [session?.launchUrl, loadWidgetSession],
+  );
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
@@ -187,7 +589,7 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
           <TouchableOpacity
             activeOpacity={0.75}
             style={styles.iconBtn}
-            onPress={loadWidgetSession}
+            onPress={handleHeaderRefresh}
             accessibilityRole="button"
             accessibilityLabel="Reload lab widget"
           >
@@ -208,11 +610,7 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
 
       <View style={styles.body}>
         {loading ? (
-          <View style={styles.centerState}>
-            <ActivityIndicator size="large" color="#0F766E" />
-            <Text style={styles.stateTitle}>Loading Lab Diagnostics</Text>
-            <Text style={styles.stateSub}>Starting your secure LabStack session...</Text>
-          </View>
+          <LabHomeSkeleton statusText="Starting your secure LabStack session..." />
         ) : errorMessage || !session?.launchUrl ? (
           <View style={styles.centerState}>
             <View style={styles.errorIconCircle}>
@@ -227,7 +625,7 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
               <TouchableOpacity
                 activeOpacity={0.85}
                 style={styles.primaryBtn}
-                onPress={loadWidgetSession}
+                onPress={() => loadWidgetSession(true)}
               >
                 <Text style={styles.primaryBtnText}>Retry</Text>
               </TouchableOpacity>
@@ -250,10 +648,15 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
               domStorageEnabled
               thirdPartyCookiesEnabled
               sharedCookiesEnabled
+              cacheEnabled
+              cacheMode="LOAD_DEFAULT"
+              mixedContentMode="compatibility"
+              setSupportMultipleWindows={false}
               geolocationEnabled
               allowsInlineMediaPlayback
-              startInLoadingState
               allowsBackForwardNavigationGestures={Platform.OS === 'ios'}
+              injectedJavaScriptBeforeContentLoaded={LABSTACK_BEFORE_LOAD_JS}
+              injectedJavaScript={LABSTACK_AFTER_LOAD_JS}
               originWhitelist={[
                 'http://*',
                 'https://*',
@@ -270,16 +673,27 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
               onNavigationStateChange={(navState: WebViewNavState) => {
                 setCanGoBackInWebView(Boolean(navState?.canGoBack));
               }}
-              onLoadStart={() => setWebLoading(true)}
-              onLoadEnd={() => setWebLoading(false)}
+              onLoadStart={handleLoadStart}
+              onLoadProgress={handleLoadProgress}
+              onLoadEnd={handleLoadEnd}
+              onMessage={handleWebViewMessage}
+              onHttpError={handleHttpError}
+              onRenderProcessGone={() => {
+                finishWebLoading();
+                loadWidgetSession(true);
+              }}
               onError={() => {
-                setWebLoading(false);
+                finishWebLoading();
+                setWidgetReady(true);
                 setErrorMessage('Failed to load the LabStack widget.');
               }}
               onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
               style={styles.webView}
             />
-            {webLoading && (
+            {!widgetReady && (
+              <LabHomeSkeleton statusText="Loading tests, labs & packages..." />
+            )}
+            {widgetReady && webLoading && (
               <View style={styles.loadingOverlay} pointerEvents="none">
                 <ActivityIndicator size="small" color="#0F766E" />
               </View>
@@ -364,6 +778,88 @@ const styles = StyleSheet.create({
   webView: {
     flex: 1,
     backgroundColor: '#FFFFFF',
+  },
+  skeletonContainer: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingTop: 14,
+  },
+  skeletonTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    marginBottom: 14,
+  },
+  skeletonStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#CCFBF1',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  skeletonStatusText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#0F766E',
+  },
+  skeletonSearchBar: {
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#F1F5F9',
+    marginBottom: 20,
+  },
+  skeletonHeading: {
+    width: 150,
+    height: 20,
+    borderRadius: 8,
+    backgroundColor: '#E2E8F0',
+    marginBottom: 14,
+  },
+  skeletonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  skeletonCard: {
+    width: '48%',
+    borderRadius: 16,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
+    marginBottom: 4,
+  },
+  skeletonCardIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#E0E7FF',
+    marginBottom: 12,
+  },
+  skeletonCardLineLong: {
+    width: '78%',
+    height: 14,
+    borderRadius: 6,
+    backgroundColor: '#E2E8F0',
+    marginBottom: 8,
+  },
+  skeletonCardLineShort: {
+    width: '55%',
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#F1F5F9',
+  },
+  skeletonBanner: {
+    marginTop: 14,
+    height: 132,
+    borderRadius: 18,
+    backgroundColor: '#F1F5F9',
   },
   loadingOverlay: {
     position: 'absolute',

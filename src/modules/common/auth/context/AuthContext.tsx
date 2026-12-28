@@ -20,6 +20,7 @@ import { chatSocket } from "../../../chat/services/chatSocket";
 import { getPushTokenForLogout } from "../../notifications/pushRegistration";
 import { resetPushSession } from "../../notifications/pushSession";
 import { clearBookingSession } from "../../../services/utils/bookingSession";
+import { clearLabWidgetSessionCache } from "../../../lab/api/labApi";
 import { setActiveAuthUserId } from "../utils/activeUserId";
 
 const REFRESH_TOKEN_KEY = "@rewardsplanners_refresh_token";
@@ -142,8 +143,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const clearLocalSession = useCallback(async () => {
     // Stop the chat socket from reconnecting with the signed-out user's token.
     chatSocket.disconnect();
-    // Drop service booking references so the next account can't reach them.
+    // Drop service & lab widget sessions so the next account can't reach them.
     clearBookingSession();
+    clearLabWidgetSessionCache();
     updateAccessToken(null);
     setUser(null);
     setTermsAccepted(null); // reset so next login re-checks
