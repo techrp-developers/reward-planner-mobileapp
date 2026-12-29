@@ -17,6 +17,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { usePromotionProducts } from './usePromotionProducts';
 import ProductHeadColor from "../constants/heading/Poduct_Head_Color";
+import ProductCount from '../components/common/ProductCount';
 import ProductCard from "../constants/product_cart/ProductCard";
 import { fetchAllProducts } from "../api/ProductApi";
 import {
@@ -221,6 +222,7 @@ function ProductCollection() {
       ) : null}
 
       {(products.length > 0 || hasFilters) && controls}
+      <ProductCount count={results.length} hasMore={hasNextPage} />
 
       {isLoading ? (
         <View style={[styles.skeletonWrap, { backgroundColor: theme.background }]}>
@@ -258,7 +260,7 @@ function ProductCollection() {
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.35}
           renderItem={({ item }) => (
-            <ProductCard item={item} cardWidth={cardWidth} shouldLoadImage />
+            <ProductCard listing item={item} cardWidth={cardWidth} shouldLoadImage />
           )}
           ListFooterComponent={
             isFetchingNextPage ? (

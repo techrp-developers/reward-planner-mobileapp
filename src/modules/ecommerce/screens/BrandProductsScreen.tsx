@@ -5,6 +5,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import ProductHeadColor from '../constants/heading/Poduct_Head_Color';
+import ProductCount from '../components/common/ProductCount';
 import ProductCard from '../constants/product_cart/ProductCard';
 import { fetchProductsByBrand } from '../api/ProductApi';
 import { normalizeProduct } from '../utils/normalizeProduct';
@@ -69,6 +70,7 @@ export default function BrandProductsScreen() {
           </TouchableOpacity>
         </View>
       ) : null}
+      <ProductCount count={products.length} hasMore={query.hasNextPage} />
       {query.isPending ? (
         <ActivityIndicator style={styles.message} color={theme.text} />
       ) : query.isError && !query.data ? retry() : (
@@ -88,7 +90,7 @@ export default function BrandProductsScreen() {
             }
           }}
           renderItem={({ item }) => (
-            <ProductCard
+            <ProductCard listing
               item={item}
               cardWidth={(width - 44) / 2}
               shouldLoadImage

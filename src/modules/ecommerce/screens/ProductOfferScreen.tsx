@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { usePromotionProducts } from './usePromotionProducts';
 import ProductHeadColor from '../constants/heading/Poduct_Head_Color';
+import ProductCount from '../components/common/ProductCount';
 import ProductCard from '../constants/product_cart/ProductCard';
 import SkeletonBox from '../../services/component/constant/SkeletonBox';
 import { fetchProductsByIds, uniqueProductIds } from '../api/ProductsByIdsAPI';
@@ -105,7 +106,7 @@ export default function ProductOfferScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
-          <ProductCard
+          <ProductCard listing
             item={item}
             cardWidth={cardWidth}
             shouldLoadImage
@@ -124,6 +125,7 @@ export default function ProductOfferScreen() {
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <ProductHeadColor showSearch={products.length > 0} onSearchPress={toggleSearch} title={params.title || 'Offers'} onBackPress={goBack} />
       {!isError && products.length > 0 && controls}
+      <ProductCount count={results.length} />
       {body}
     </View>
   );

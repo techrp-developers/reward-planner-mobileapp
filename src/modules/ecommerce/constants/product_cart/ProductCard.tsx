@@ -35,6 +35,7 @@ type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
 type Props = {
   item: any;
+  listing?: boolean;
   cardWidth?: number;
   shouldLoadImage?: boolean;
   onProductPress?: (productId: string | number, item: any) => void;
@@ -96,6 +97,7 @@ const ProductCardComponent = ({
   cardWidth,
   shouldLoadImage = true,
   onProductPress,
+  listing = false,
   onDark = false,
 }: Props) => {
   const navigation = useNavigation<Nav>();
@@ -117,6 +119,8 @@ const ProductCardComponent = ({
   const usedCardWidth = cardWidth ?? CARD_WIDTH;
   const normalizedProduct = useMemo(() => normalizeProduct(item), [item]);
 
+  const rating = Number(normalizedProduct.rating);
+  const subtitle = item?.variant_name || item?.brand || item?.brand_name;
   const productId = getProductId(item);
   const variantId = getVariantId(item);
 
@@ -375,10 +379,11 @@ const ProductCardComponent = ({
     <View
       style={[
         styles.card,
+        listing && styles.listingCard,
         {
           width: usedCardWidth,
-                    borderRadius: calculations.borderRadius,
-          backgroundColor: onDark ? "transparent" : isDark ? theme.card : "#FFFFFF",
+          borderRadius: calculations.borderRadius,
+          backgroundColor: listing || onDark ? "transparent" : isDark ? theme.card : "#FFFFFF",
         },
       ]}
     >
@@ -386,13 +391,13 @@ const ProductCardComponent = ({
         <View style={[
           styles.imageWrap,
           {
-            height: calculations.imageDynamicSize,
+            height: listing ? usedCardWidth * 1.12 : calculations.imageDynamicSize,
             borderRadius: calculations.borderRadius,
             backgroundColor: isDark ? "#303038" : "#F3F4F6",
           },
         ]}>
           {/* Discount badge, top-left over the image */}
-          {!!discount && (
+          {!listing && !!discount && (
             <View style={styles.discountBadgeWrap}>
               <View style={styles.discountBadge}>
                 <Text style={[styles.discountArrow, { fontSize: calculations.fontSizeDiscount }]}>
@@ -428,17 +433,20 @@ const ProductCardComponent = ({
             resizeMode="contain"
             sizePreset="thumbnail"
             priority="high"
-            quality={40}
+            quality={listing ? 75 : 40}
             loadEnabled={shouldLoadImage}
             style={styles.productImage}
             fallbackBackgroundColor="transparent"
           />
+          {listing && rating > 0 && rating <= 5 && (
+            <Text style={styles.ratingBadge}>{rating.toFixed(1)} ★</Text>
+          )}
         </View>
       </TouchableOpacity>
 
       <View style={styles.details}>
         <TouchableOpacity activeOpacity={0.75} onPress={goToDetails}>
-        {!!brandText && (
+        {!listing && !!brandText && (
           <Text
             style={[styles.brandName, { fontSize: calculations.fontSizeLabel, color: txt }]}
             numberOfLines={1}
@@ -449,12 +457,15 @@ const ProductCardComponent = ({
         )}
 
         <Text
-          style={[styles.productTitle, { fontSize: calculations.fontSizeLabel, color: txt }]}
+          style={[styles.productTitle, { fontSize: calculations.fontSizeLabel, color: txt }, listing && styles.listingTitle]}
           numberOfLines={2}
           ellipsizeMode="tail"
         >
           {productNameText}
         </Text>
+        {listing && !!subtitle && (
+          <Text numberOfLines={1} style={[styles.subtitle, { color: sec }]}>{subtitle}</Text>
+        )}
         </TouchableOpacity>
 
         <View style={styles.priceRow}>
@@ -462,14 +473,14 @@ const ProductCardComponent = ({
             numberOfLines={1}
             style={[styles.price, { fontSize: calculations.fontSizePrice, color: txt }]}
           >
-            {priceText}
+            {listing && /^\d/.test(priceText) ? "₹" : ""}{priceText}
           </Text>
           {!!originalPriceText && (
             <Text
               numberOfLines={1}
               style={[styles.original, { fontSize: calculations.fontSizeOriginal, color: sec }]}
             >
-              {originalPriceText}
+              {listing && /^\d/.test(originalPriceText) ? "₹" : ""}{originalPriceText}
             </Text>
           )}
         </View>
@@ -480,9 +491,10 @@ const ProductCardComponent = ({
           </Text>
         )}
 
+        {listing && <View style={{ flex: 1 }} />}
         <TouchableOpacity
           activeOpacity={0.8}
-          style={[styles.addBtn, { borderColor: onDark ? "#71717A" : isDark ? theme.border : "#D1D5DB" }]}
+          style={[styles.addBtn, listing && styles.listingButton, { borderColor: onDark ? "#71717A" : isDark ? theme.border : "#D1D5DB" }]}
           onPress={handleAddToCart}
           onLayout={(e) => setBtnWidth(e.nativeEvent.layout.width)}
         >
@@ -529,7 +541,7 @@ const ProductCardComponent = ({
 
         <TouchableOpacity
           activeOpacity={0.85}
-          style={[styles.buyBtn, { backgroundColor: invertedUi ? "#FFFFFF" : "#111111" }]}
+          style={[styles.buyBtn, listing && styles.listingButton, { backgroundColor: invertedUi ? "#FFFFFF" : "#111111" }]}
           onPress={handleBuyNow}
         >
           <Text style={[styles.buyBtnText, { color: invertedUi ? "#111111" : "#FFFFFF" }]} numberOfLines={1}>
@@ -544,6 +556,7 @@ const ProductCardComponent = ({
 
 // Memoized export
 const ProductCard = React.memo(ProductCardComponent, (prevProps, nextProps) => {
+  if (prevProps.listing !== nextProps.listing || (nextProps.listing && prevProps.item !== nextProps.item)) return false;
   const prevItem = prevProps.item;
   const nextItem = nextProps.item;
 
@@ -585,6 +598,15 @@ export default ProductCard;
 
 // ======================= STYLES =======================
 const styles = StyleSheet.create({
+  listingCard: { paddingHorizontal: 0, paddingVertical: 0, marginBottom: 20 },
+  listingTitle: { fontSize: 15, fontWeight: "800", lineHeight: 20, minHeight: 40 },
+  subtitle: { fontSize: 13, fontWeight: "600", marginTop: 3 },
+  listingButton: { width: "88%", height: 42, marginTop: 12 },
+  ratingBadge: {
+    position: "absolute", bottom: 10, left: 10, borderRadius: 5,
+    backgroundColor: "#EDEDED", color: "#151515", overflow: "hidden",
+    fontSize: 12, fontWeight: "800", paddingHorizontal: 5, paddingVertical: 3,
+  },
   card: {
     backgroundColor: "#FFF",
     paddingHorizontal: 8,
@@ -696,7 +718,7 @@ const styles = StyleSheet.create({
   addBtnText: {
     fontFamily: "Manrope",
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "800",
   },
   buyBtn: {
     marginTop: 6,

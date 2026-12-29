@@ -17,6 +17,7 @@ import { useBottomTabsInset } from '../../../bottombar/BottomTabsInsetContext';
 
 import { usePromotionProducts } from './usePromotionProducts';
 import ProductHeadColor from '../constants/heading/Poduct_Head_Color';
+import ProductCount from '../components/common/ProductCount';
 import ProductCard from '../constants/product_cart/ProductCard';
 import SkeletonBox from '../../services/component/constant/SkeletonBox';
 import { fetchFeaturedCampaignProducts } from '../api/ProductApi';
@@ -145,6 +146,7 @@ export default function FeaturedCampaignProductsScreen() {
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <ProductHeadColor showSearch={products.length > 0} onSearchPress={toggleSearch} title={title} onBackPress={() => navigation.goBack()} />
       {products.length > 0 && controls}
+      <ProductCount count={results.length} hasMore={hasNextPage} />
       {isLoading ? (
         <View style={styles.skeletonGrid}>
           {skeletonItems.map((_, index) => (
@@ -188,7 +190,7 @@ export default function FeaturedCampaignProductsScreen() {
             />
           }
           renderItem={({ item }) => (
-            <ProductCard
+            <ProductCard listing
               item={item}
               cardWidth={cardWidth}
               shouldLoadImage
