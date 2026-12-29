@@ -12,6 +12,7 @@ const STORE_URLS = {
 export type AppVersionResult = {
   success: boolean;
   maintenance: boolean;
+  drainMode: boolean;
   updateAvailable: boolean;
   forceUpdate: boolean;
   updateUrl: string;
@@ -20,6 +21,7 @@ export type AppVersionResult = {
 const FAILED: AppVersionResult = {
   success: false,
   maintenance: false,
+  drainMode: false,
   updateAvailable: false,
   forceUpdate: false,
   updateUrl: '',
@@ -50,11 +52,12 @@ export const checkAppVersion = async (): Promise<AppVersionResult> => {
 
     const data = result.data;
 
-    // Maintenance check
-    if (data.maintenance_mode === 1) {
+    // Drain mode only blocks new transactions; it must not lock browsing.
+    if (Number(data.maintenance_mode) === 1) {
       return {
         success: true,
         maintenance: true,
+        drainMode: Number(data.drain_mode) === 1,
         updateAvailable: false,
         forceUpdate: false,
         updateUrl: '',
@@ -101,6 +104,7 @@ export const checkAppVersion = async (): Promise<AppVersionResult> => {
     return {
       success: true,
       maintenance: false,
+      drainMode: Number(data.drain_mode) === 1,
       updateAvailable,
       forceUpdate: updateAvailable && forceUpdate,
       updateUrl,

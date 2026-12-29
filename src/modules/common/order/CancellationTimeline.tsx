@@ -1,7 +1,7 @@
-import React from "react";
+﻿import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import RewardCoin from "../../../assets/product/rewards.svg";
+import { useOrderDetailColors } from "./useOrderDetailColors";
 
 type TimelineItem = {
   label: string;
@@ -34,6 +34,8 @@ export default function CancellationAndRefundCard({
   timeline,
   refunds,
 }: Props) {
+  const colors = useOrderDetailColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const totalRefund = refunds.reduce((sum, refund) => sum + Number(refund.amount || 0), 0);
 
   return (
@@ -48,7 +50,7 @@ export default function CancellationAndRefundCard({
           <MaterialCommunityIcons
             name="check-circle"
             size={18}
-            color="#16A34A"
+            color={colors.text}
           />
 
           <View style={styles.timelineText}>
@@ -70,12 +72,12 @@ export default function CancellationAndRefundCard({
             <View key={index} style={styles.refundRow}>
               <View style={styles.refundLeft}>
                 {refund.label.toLowerCase().includes("coin") ? (
-                  <RewardCoin width={20} height={20} />
+                  <MaterialCommunityIcons name="cash-multiple" size={20} color={colors.text} />
                 ) : (
                   <MaterialCommunityIcons
                     name="bank-outline"
                     size={20}
-                    color="#374151"
+                    color={colors.text}
                   />
                 )}
                 <View style={styles.refundText}>
@@ -103,29 +105,29 @@ export default function CancellationAndRefundCard({
     </View>
   );
 }
-const styles = StyleSheet.create({
+const createStyles = (colors: ReturnType<typeof useOrderDetailColors>) => StyleSheet.create({
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    backgroundColor: colors.card,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: colors.border,
 
     overflow: "hidden",
     marginBottom: 16,
-    marginTop:16,
+    marginTop: 12,
   },
 
   title: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "700",
-    color: "#EF4444",
+    color: colors.text,
     padding: 16,
     paddingBottom: 8,
   },
 
   reasonText: {
     fontSize: 12,
-    color: "#6B7280",
+    color: colors.secondaryText,
     paddingHorizontal: 16,
     marginBottom: 8,
   },
@@ -145,26 +147,28 @@ const styles = StyleSheet.create({
   },
 
   label: {
+    flex: 1,
+    marginRight: 8,
     fontSize: 13,
-    fontWeight: "500",
-    color: "#374151",
+    fontWeight: "600",
+    color: colors.text,
   },
 
   date: {
     fontSize: 12,
-    color: "#6B7280",
+    color: colors.secondaryText,
   },
 
   divider: {
     height: 1,
-    backgroundColor: "#E5E7EB",
+    backgroundColor: colors.border,
     marginVertical: 12,
   },
 
   refundTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
     paddingHorizontal: 16,
     marginBottom: 8,
   },
@@ -184,24 +188,26 @@ const styles = StyleSheet.create({
   },
 
   refundText: {
+    flex: 1,
+    marginRight: 8,
     marginLeft: 10,
   },
 
   amount: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#111827",
+    color: colors.text,
   },
 
   subText: {
     fontSize: 12,
-    color: "#6B7280",
+    color: colors.secondaryText,
     marginTop: 2,
   },
 
   badge: {
-    backgroundColor: "#E7F8EE",
-    borderRadius: 6,
+    backgroundColor: colors.muted,
+    borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
@@ -209,11 +215,11 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#16A34A",
+    color: colors.text,
   },
 
   infoBanner: {
-    backgroundColor: "#FFF4E6",
+    backgroundColor: colors.muted,
     paddingVertical: 12,
     paddingHorizontal: 16,
     marginTop: 8,
@@ -221,7 +227,7 @@ const styles = StyleSheet.create({
 
   infoText: {
     fontSize: 12,
-    color: "#92400E",
+    color: colors.secondaryText,
     textAlign: "center",
   },
 });

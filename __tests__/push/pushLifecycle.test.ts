@@ -69,7 +69,6 @@ const remote = (patch: Record<string, any> = {}) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   Platform.OS = 'android';
-  jest.spyOn(Image, 'getSize').mockImplementation(() => Promise.resolve({ width: 1200, height: 600 }));
   settings.mockResolvedValue({ authorizationStatus: 1 });
   display.mockResolvedValue('id');
   (notifee.cancelDisplayedNotifications as jest.Mock).mockResolvedValue(undefined);
@@ -132,18 +131,80 @@ describe('foreground messages', () => {
     }) as any);
 
     expect(display).toHaveBeenCalledTimes(2);
-    expect(display.mock.calls[0][0].android.style).toEqual({ type: 0, picture: 'https://cdn.rewardplanners.com/sale.png', summary: 'Big sale' });
+    expect(display.mock.calls[0][0].android.style).toEqual({ type: 0, picture: 'https://cdn.rewardplanners.com/sale.png', summary: 'Big sale', largeIcon: null });
     expect(display.mock.calls[1][0].android.style).toEqual({ type: 1, text: 'Big sale' });
+    // The fallback must not keep the image that just failed as its thumbnail.
+    expect(display.mock.calls[1][0].android.largeIcon).not.toBe('https://cdn.rewardplanners.com/sale.png');
   });
 
-  it('posts text directly when Android cannot decode the image', async () => {
-    (Image.getSize as jest.Mock).mockRejectedValueOnce(new Error('404'));
+  // Campaign 53 Send test (inbox 15460) as built by the backend's buildPushMessage.
+  const campaignImage = 'https://cdn.rewardplanners.com/public/notifications/2026/12/195b66d2-a9f6-4fe8-939e-6ee632f3d3ca.jpg';
+  const campaignPush = (notificationId = '15460') => remote({
+    notification: { title: 'Get Your 2-Wheeler Licence Hassle-Free!', body: 'Skip the long RTO queues.', android: { imageUrl: campaignImage, channelId: 'reward_planners_offers' } },
+    data: {
+      notification_id: notificationId, campaign_id: '53', module: 'common', type: 'campaign_marketing', media_type: 'image',
+      image_url: campaignImage, android_channel_id: 'reward_planners_offers', screen: 'ServiceDescription',
+      destination_type: 'service', deep_link: 'rp://service/11',
+      target_route: JSON.stringify({ path: ['App', 'Home', 'ServicesModule', 'ServiceDescription'], params: { serviceId: 11 } }),
+    },
+  });
+
+  it('renders a campaign image as Big Picture with the image as the collapsed thumbnail', async () => {
+    await handleForegroundMessage(campaignPush() as any);
+    expect(display).toHaveBeenCalledTimes(1);
+    const shown = display.mock.calls[0][0];
+    expect(shown.title).toBe('Get Your 2-Wheeler Licence Hassle-Free!');
+    expect(shown.android).toEqual(expect.objectContaining({
+      channelId: 'reward_planners_offers',
+      smallIcon: 'ic_stat_notification',
+      largeIcon: campaignImage,
+      style: { type: 0, picture: campaignImage, summary: 'Skip the long RTO queues.', largeIcon: null },
+    }));
+    expect(shown.data).toEqual(expect.objectContaining({ image_url: campaignImage, notification_id: '15460' }));
+  });
+
+  it('keeps the brand mark as large icon for text-only notifications', async () => {
+    await handleForegroundMessage(remote() as any);
+    expect(typeof display.mock.calls[0][0].android.largeIcon).not.toBe('string');
+  });
+
+  it('names the real MainActivity in the tap action (launcher is an activity-alias)', async () => {
+    await handleForegroundMessage(campaignPush('15461') as any);
+    expect(display.mock.calls[0][0].android.pressAction).toEqual({ id: 'default', launchActivity: 'com.rewardsplanners.MainActivity' });
+  });
+
+  it('opens the CRM-selected service once when the local campaign alert is tapped', async () => {
+    setActivePushUser(3);
+    await handleForegroundMessage(campaignPush('15462') as any);
+    const shown = display.mock.calls[0][0];
+    expect(queueLocalOpen(shown, 'background')).toBe(true);
+    expect(queueLocalOpen(shown, 'background')).toBe(false);
+    const open = takePendingOpen(3);
+    expect(open).not.toBeNull();
+    performNotificationOpen(open!);
+    expect(navigationRef.navigate).toHaveBeenCalledTimes(1);
+    expect(navigationRef.navigate).toHaveBeenCalledWith('App', {
+      screen: 'Home',
+      params: { screen: 'ServicesModule', params: { screen: 'ServiceDescription', params: { serviceId: 11 } } },
+    });
+    expect(reportNotificationOpened).toHaveBeenCalledWith(15462, expect.objectContaining({ app_state: 'background', outcome: 'opened_target' }));
+  });
+
+  it('lets Android load valid notification artwork without a React Native image pre-check', async () => {
+    const getSize = jest.spyOn(Image, 'getSize').mockRejectedValue(new Error('unsupported by React Native image loader'));
     await handleForegroundMessage(remote({
       notification: { title: 'Sale', body: 'Big sale' },
-      data: { image_url: 'https://cdn.rewardplanners.com/unavailable.png' },
+      data: { image_url: 'https://cdn.rewardplanners.com/sale.png' },
     }) as any);
+
     expect(display).toHaveBeenCalledTimes(1);
-    expect(display.mock.calls[0][0].android.style).toEqual({ type: 1, text: 'Big sale' });
+    expect(getSize).not.toHaveBeenCalled();
+    expect(display.mock.calls[0][0].android.style).toEqual({
+      type: 0,
+      picture: 'https://cdn.rewardplanners.com/sale.png',
+      summary: 'Big sale',
+      largeIcon: null,
+    });
   });
 
   it('drops untrusted image hosts instead of fetching them', async () => {

@@ -1,3 +1,5 @@
+import { useFocusEffect } from '@react-navigation/native';
+import { CartCheck, SelectAll, useCartSelection } from '../../../common/CartSelection';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -38,9 +40,11 @@ type NavProps = NativeStackNavigationProp<HomeStackParamList>;
 
 import { getAppliedOffer } from '../../../common/order/appliedOffer';
 import { parseCustomerPricing, parseCustomerRp } from '../../utils/customerPricing';
+import { parseBillBreakdown } from '../../utils/serviceBillBreakdown';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 import { getServiceBillEarnCoins } from '../../utils/serviceBillRewards';
 import ServiceCardPressable from '../common/ServiceCardPressable';
+import { useServiceAutoRefresh } from '../../hooks/useServiceAutoRefresh';
 
 type ServiceCartItem = {
   offer?: import('../../../common/order/appliedOffer').AppliedOffer | null;
@@ -139,7 +143,7 @@ const normalizeCartItems = (response: any): ServiceCartItem[] => {
       price: Number(item.price),
       mrp: Number(item.regular_price ?? item.original_price ?? item.price),
       offer: getAppliedOffer(item),
-      pricing: parseCustomerPricing(item.customer_pricing),
+      pricing: parseCustomerPricing(item.customer_pricing, item),
       priceMatchesCatalogue: typeof item.price_matches_catalogue === 'boolean' ? item.price_matches_catalogue : null,
       imageUrl: item.image_url || item.variant_image
         ? String(item.image_url || item.variant_image)
@@ -177,7 +181,11 @@ function CartScreen() {
   const [busyItemId, setBusyItemId] = useState<string | number | null>(null);
   const [error, setError] = useState('');
 
+  // Only the newest cart response is applied (a slow refresh never overwrites a newer load).
+  const cartGeneration = useRef(0);
+
   const loadCart = useCallback(async (isRefresh = false) => {
+    const ticket = ++cartGeneration.current;
     try {
       if (isRefresh) {
         setRefreshing(true);
@@ -186,8 +194,10 @@ function CartScreen() {
       }
 
       const response = await getServiceCartItems();
+      if (ticket !== cartGeneration.current) return;
       const normalized = normalizeCartItems(response);
 
+      if (isRefresh) void queryClient.invalidateQueries({ queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals'] });
       setItems(normalized);
       setCartRp(parseCustomerRp((response as any)?.pricing));
       queryClient.setQueryData(cartKey, response);
@@ -197,7 +207,9 @@ function CartScreen() {
       queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
       setError('');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unable to fetch cart items.';
+      // CartAPI rethrows the server's JSON body ({ success, message }), which is not an Error.
+      const serverMessage = (err as { message?: unknown } | null)?.message;
+      const message = typeof serverMessage === 'string' && serverMessage ? serverMessage : 'Unable to fetch cart items.';
       setError(message);
     } finally {
       setLoading(false);
@@ -205,9 +217,37 @@ function CartScreen() {
     }
   }, [cartKey, items.length, queryClient]);
 
-  useEffect(() => {
-    loadCart();
-  }, [loadCart]);
+  useFocusEffect(useCallback(() => {
+    void loadCart();
+  }, [loadCart]));
+
+  /**
+   * Silent revalidation on return, foreground and reconnect: the cart lines,
+   * the server totals and the booking status. Keeps the last good cart when a
+   * request fails; never removes lines on its own (the server's cart policy does).
+   */
+  const revalidateCart = useCallback(async () => {
+    const ticket = ++cartGeneration.current;
+    try {
+      const response = await getServiceCartItems();
+      if (ticket !== cartGeneration.current) return;
+      const changed = JSON.stringify(response) !== JSON.stringify(queryClient.getQueryData(cartKey));
+      if (changed) {
+        setItems(normalizeCartItems(response));
+        setCartRp(parseCustomerRp((response as any)?.pricing));
+        queryClient.setQueryData(cartKey, response);
+        queryClient.invalidateQueries({ queryKey: [...SERVICE_CART_QUERY_KEY, 'count'] });
+      }
+      setError('');
+    } catch {
+      return;
+    }
+    await Promise.all([
+      queryClient.refetchQueries({ queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals', userId], type: 'active' }),
+      queryClient.refetchQueries({ queryKey: ['service-booking', 'cart-summary'], type: 'active' }),
+    ]);
+  }, [cartKey, queryClient, userId]);
+  useServiceAutoRefresh(revalidateCart, { intervalMs: null, enabled: isAuthenticated && !loading && busyItemId === null });
 
   useEffect(() => {
     const animation = Animated.loop(
@@ -255,12 +295,16 @@ function CartScreen() {
   // All money comes from the server's checkout preview (no coins here: the
   // customer chooses RP redemption once, on Review & Pay).
   const cartSignature = items.map(item => `${item.id}:${item.variant_id ?? ''}`).join(',');
+  const selection = useCartSelection(items.map(item => String(item.id)));
+  const cartIds = items.filter(item => selection.checked(String(item.id))).flatMap(item =>
+    item.isBundle ? (item.bundle_items ?? []).map(line => Number(line.id)) : [Number(item.id)]);
+  const validSelection = cartIds.length > 0 && cartIds.length <= 100 && cartIds.every(id => Number.isSafeInteger(id) && id > 0);
   const totalsQuery = useQuery({
     // Keyed by account and the exact cart lines: after a removal the old totals are never
     // shown (no placeholder from a previous cart); the bill reappears with the new server totals.
-    queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals', userId, cartSignature],
-    queryFn: () => getCheckoutPreview(0),
-    enabled: isAuthenticated && items.length > 0,
+    queryKey: [...SERVICE_CHECKOUT_QUERY_KEY, 'cart-totals', userId, cartSignature, cartIds],
+    queryFn: () => getCheckoutPreview(0, cartIds),
+    enabled: isAuthenticated && validSelection,
     staleTime: 15 * 1000,
   });
   const serverSummary = (totalsQuery.data as { data?: { summary?: Record<string, unknown> } } | undefined)?.data?.summary ?? null;
@@ -268,14 +312,28 @@ function CartScreen() {
     const n = Number(String(value ?? '').replace(/[^0-9.]/g, ''));
     return Number.isFinite(n) ? n : 0;
   };
-  const billRp = useMemo(() => parseCustomerRp(serverSummary?.rp) ?? cartRp, [serverSummary?.rp, cartRp]);
+  const billRp = useMemo(() => parseCustomerRp(serverSummary?.rp) ?? (selection.all ? cartRp : null), [serverSummary?.rp, cartRp, selection.all]);
   const rpPrice = billRp?.rpAvailable ? formatInr(billRp.rpPrice) : null;
+  const billBreakdown = useMemo(() => parseBillBreakdown(serverSummary?.bill), [serverSummary?.bill]);
+  const billTotal = (serverSummary?.bill as { totals?: { final_payable?: unknown } } | undefined)?.totals?.final_payable;
   const totals = {
     subtotal: money(serverSummary?.item_total),
     discount: money(serverSummary?.discount),
-    grandTotal: money(serverSummary?.final_payable_amount ?? serverSummary?.total),
+    grandTotal: money(billTotal ?? serverSummary?.final_payable_amount ?? serverSummary?.total),
     earnCoins: getServiceBillEarnCoins(serverSummary),
   };
+
+  // Same cart lines, new server total: a published price changed while the cart
+  // was open. Tell the customer; Review & Pay confirms the final amount again.
+  const [priceChanged, setPriceChanged] = useState(false);
+  const lastTotal = useRef<{ signature: string; total: number } | null>(null);
+  useEffect(() => {
+    if (!serverSummary) return;
+    const previous = lastTotal.current;
+    if (previous && previous.signature === cartSignature && previous.total !== totals.grandTotal) setPriceChanged(true);
+    if (previous && previous.signature !== cartSignature) setPriceChanged(false);
+    lastTotal.current = { signature: cartSignature, total: totals.grandTotal };
+  }, [cartSignature, serverSummary, totals.grandTotal]);
 
   // Booking details status per cart line (server matches drafts by cart_item_id).
   const bookingQuery = useQuery({
@@ -298,13 +356,21 @@ function CartScreen() {
   }, [bookingQuery.data, bookingStatusByCartItem]);
 
   const onContinueBooking = useCallback(() => {
-    navigation.navigate('BookingDetails', { mode: 'cart' });
-  }, [navigation]);
+    if (validSelection) navigation.navigate('BookingDetails', { mode: 'cart', cart_item_ids: cartIds });
+  }, [navigation, validSelection, cartIds]);
 
   const showInitialSkeleton = loading;
 
   const renderItem = useCallback(({ item }: { item: ServiceCartItem }) => (
     <CartCard
+      checkbox={
+        <CartCheck
+          iconOnly
+          label={(item.isBundle ? 'Select bundle ' : 'Select ') + item.service_name}
+          checked={selection.checked(String(item.id))}
+          onPress={() => selection.toggle(String(item.id))}
+        />
+      }
       offer={item.offer}
       id={item.id}
       serviceName={item.service_name}
@@ -321,7 +387,7 @@ function CartScreen() {
       bookingStatus={statusFor(item)}
       removing={busyItemId === item.id}
       onRemove={() => onRemove(item)} />
-  ), [busyItemId, onRemove, statusFor]);
+  ), [selection, busyItemId, onRemove, statusFor]);
 
   const keyExtractor = useCallback((item: ServiceCartItem, index: number) =>
     String(item.id ?? index), []);
@@ -342,17 +408,10 @@ function CartScreen() {
         <Text accessibilityRole="header" style={[styles.listHeaderTitle, { color: servicesTheme.colors.text }]}>
           Your services
         </Text>
-        <View style={[styles.itemCount, { backgroundColor: servicesTheme.colors.iconBg }]}>
-          <Text style={[styles.itemCountText, { color: servicesTheme.colors.primaryDark }]}>
-            {items.length}
-          </Text>
-        </View>
       </View>
-      <Text style={[styles.listHeaderNote, { color: servicesTheme.colors.muted }]}>
-        RP Prices and rewards are shown when available.
-      </Text>
+
     </Animated.View>
-  ), [headerEntrance, items.length, servicesTheme.colors.iconBg, servicesTheme.colors.muted, servicesTheme.colors.primaryDark, servicesTheme.colors.text]);
+  ), [headerEntrance, servicesTheme.colors.text]);
 
   const footer = useMemo(() => (
     <>
@@ -366,10 +425,15 @@ function CartScreen() {
         </View>
         <View style={styles.addMoreCopy}>
           <Text style={[styles.addMoreTitle, { color: servicesTheme.colors.text }]}>Add another service</Text>
-          <Text style={[styles.addMoreNote, { color: servicesTheme.colors.muted }]}>Browse available services</Text>
+
         </View>
         <MaterialIcons name="chevron-right" size={22} color={servicesTheme.colors.muted} />
       </ServiceCardPressable>
+      {priceChanged && serverSummary ? (
+        <Text testID="cart-price-changed" accessibilityRole="alert" style={[styles.priceNotice, { color: servicesTheme.colors.textStrong, backgroundColor: servicesTheme.colors.primarySoft }]}>
+          Prices in your cart were updated. Please review the new total before you pay.
+        </Text>
+      ) : null}
       {serverSummary ? (
         <ServiceBillCard
           itemTotal={totals.subtotal}
@@ -377,15 +441,16 @@ function CartScreen() {
           total={totals.grandTotal}
           earnCoins={totals.earnCoins}
           rpOffer={billRp && rpPrice ? { amount: rpPrice, coins: billRp.rpRedeemCoins, limitedByWallet: billRp.limitedByWallet } : null}
+          breakdown={billBreakdown}
           footnote="Add booking details next. Apply RP coins to this bill on Review & Pay."
         />
       ) : null}
       {!serverSummary && totalsQuery.isError ? (
-        <Text style={[styles.totalsNote, { color: servicesTheme.colors.muted }]}>Totals will be confirmed on Review & Pay.</Text>
+        <Text style={[styles.totalsNote, { color: servicesTheme.colors.muted }]}>Could not load selected totals. Pull down to refresh.</Text>
       ) : null}
       <View style={styles.listBottomSpace} />
     </>
-  ), [billRp, rpPrice, navigation, serverSummary, servicesTheme.colors.border, servicesTheme.colors.iconBg, servicesTheme.colors.muted, servicesTheme.colors.primaryDark, servicesTheme.colors.surface, servicesTheme.colors.text, totals.discount, totals.earnCoins, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
+  ), [billBreakdown, billRp, rpPrice, navigation, priceChanged, serverSummary, servicesTheme.colors.primarySoft, servicesTheme.colors.textStrong, servicesTheme.colors.border, servicesTheme.colors.iconBg, servicesTheme.colors.muted, servicesTheme.colors.primaryDark, servicesTheme.colors.surface, servicesTheme.colors.text, totals.discount, totals.earnCoins, totals.grandTotal, totals.subtotal, totalsQuery.isError]);
 
   if (!loading && !error && !refreshing && items.length === 0) {
     return (
@@ -435,7 +500,7 @@ function CartScreen() {
 
       <FlatList
         data={items}
-        ListHeaderComponent={listHeader}
+        ListHeaderComponent={<View>{listHeader}<SelectAll selection={selection} total={items.length} /></View>}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         ListFooterComponent={footer}
@@ -452,9 +517,9 @@ function CartScreen() {
 
       <ServiceBottomBar
         price={serverSummary ? formatInr(String(totals.grandTotal)) ?? null : null}
-        caption={`Total · ${items.length === 1 ? '1 service' : `${items.length} services`}`}
+        caption="Total"
         label="Continue Booking"
-        disabled={!serverSummary}
+        disabled={!validSelection || !serverSummary || totalsQuery.isError || totalsQuery.isFetching || refreshing || busyItemId !== null}
         onPress={onContinueBooking}
         bottomOffset={stickyCTA.bottomOffset}
         onLayout={stickyCTA.onCtaLayout}
@@ -473,19 +538,16 @@ const styles = StyleSheet.create({
   wrapper: { paddingHorizontal: 14, marginTop: 10 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   headerText: { fontSize: 15, fontWeight: '600', color: '#111' },
-  viewAllText: { fontSize: 14, fontWeight: '600', color: '#7C3AED' },
+  viewAllText: { fontSize: 14, fontWeight: '600', color: '#7135C4' },
   listBottomSpace: { height: 12 },
+  priceNotice: { marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 12, fontSize: 13, lineHeight: 18 },
   listHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   listHeaderTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  listHeaderTitle: { fontSize: 18, fontWeight: '800' },
-  itemCount: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
-  itemCountText: { fontSize: 12, fontWeight: '800' },
-  listHeaderNote: { fontSize: 12.5, marginTop: 3 },
-  addMore: { marginHorizontal: 14, marginTop: 10, borderWidth: 1, borderRadius: 14, minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 },
+  listHeaderTitle: { fontSize: 16, fontWeight: '700' },
+  addMore: { marginHorizontal: 14, marginTop: 10, borderWidth: 1, borderRadius: 14, minHeight: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 },
   addMoreIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   addMoreCopy: { flex: 1 },
   addMoreTitle: { fontSize: 14, fontWeight: '700' },
-  addMoreNote: { fontSize: 12, marginTop: 2 },
   totalsNote: { fontSize: 12.5, textAlign: 'center', marginHorizontal: 16, marginTop: 8, color: '#6B7280' },
   centeredWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
   errorText: { fontSize: 14, color: '#B91C1C', textAlign: 'center', marginBottom: 14 },

@@ -171,7 +171,7 @@ const buildSpecs = (product: any, selectedVariant: any): SpecGroup[] => {
 
 const SpecGroupView = memo(({ group, theme }: { group: SpecGroup; theme: ReturnType<typeof useAppTheme>["theme"] }) => (
   <View style={styles.specGroup}>
-    <Text style={[styles.specGroupTitle, { borderBottomColor: theme.border }]}>{group.title}</Text>
+    <Text style={[styles.specGroupTitle, { borderBottomColor: theme.border, color: theme.text }]}>{group.title}</Text>
     {group.rows.map((row, i) => (
       <View
         key={`${row.label}-${i}`}
@@ -180,7 +180,7 @@ const SpecGroupView = memo(({ group, theme }: { group: SpecGroup; theme: ReturnT
           i % 2 === 1 && { backgroundColor: theme.background },
         ]}
       >
-        <Text style={[styles.specLabel, { color: theme.secondaryText }]}>{row.label}</Text>
+        <Text style={[styles.specLabel, { color: theme.text }]}>{row.label}</Text>
         <Text style={[styles.specValue, { color: theme.text }]}>{row.value}</Text>
       </View>
     ))}
@@ -244,10 +244,10 @@ export default function ProductInfoAccordions({
               onPress={() => setActiveTab(tab)}
               style={styles.tab}
             >
-              <Text style={[styles.tabText, { color: theme.secondaryText }, activeTab === tab && styles.tabTextActive]}>
+              <Text style={[styles.tabText, { color: theme.text }, activeTab === tab && styles.tabTextActive]}>
                 {tab}
               </Text>
-              {activeTab === tab && <View style={styles.tabUnderline} />}
+              {activeTab === tab && <View style={[styles.tabUnderline, { backgroundColor: theme.text }]} />}
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -275,7 +275,7 @@ export default function ProductInfoAccordions({
                 <MaterialIcons
                   name="check-circle"
                   size={15}
-                  color="#22C55E"
+                  color={theme.text}
                   style={styles.pointIcon}
                 />
                 <Text style={[styles.pointText, { color: theme.text }]}>{t}</Text>
@@ -288,7 +288,7 @@ export default function ProductInfoAccordions({
           <View>
             {brandPoints.map((t, i) => (
               <View key={i} style={styles.pointRow}>
-                <Text style={[styles.bulletDot, { color: theme.secondaryText }]}>•</Text>
+                <Text style={[styles.bulletDot, { color: theme.text }]}>•</Text>
                 <Text style={[styles.pointText, { color: theme.text }]}>{t}</Text>
               </View>
             ))}
@@ -338,7 +338,6 @@ const styles = StyleSheet.create({
     color: "#9CA3AF",
   },
   tabTextActive: {
-    color: "#7C3AED",
     fontWeight: "800",
   },
   tabUnderline: {
@@ -348,7 +347,7 @@ const styles = StyleSheet.create({
     right: 0,
     height: 3,
     borderRadius: 2,
-    backgroundColor: "#7C3AED",
+    backgroundColor: "#000000",
   },
 
   // ── Content area ─────────────────────────────────────────────────────────────

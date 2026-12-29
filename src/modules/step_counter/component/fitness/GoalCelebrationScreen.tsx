@@ -21,7 +21,7 @@ import i18n from "../../../../i18n";
 import { translateSourceText } from "../../../../i18n/sourceText";
 import { Trans } from "react-i18next";
 import { formatNumber } from "../../../../i18n/format";
-import { useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 export type AchievementCategory = keyof typeof achievementArtwork;
@@ -346,7 +346,9 @@ const AchievementCard: React.FC<{
         <RingPulse />
         <BadgeSvg width={190} height={210} />
         <View style={styles.badgeOverlay}>
-          <Text style={styles.badgeValue}>{badgeValue}</Text>
+          <Text style={styles.badgeValue} numberOfLines={1} adjustsFontSizeToFit>
+            {badgeValue || (steps > 0 ? formatNumber(steps) : "✓")}
+          </Text>
         </View>
       </View>
 
@@ -502,18 +504,18 @@ export default GoalCelebrationScreen;
 // ─── Styles ───────────────────────────────────────────────────────────────────
 // ─── Step counter dark palette ────────────────────────────────────────────────
 const VD_DARK = {
-  bg0:         "#070A16",
-  bg1:         "#111735",
-  bg2:         "#201A3F",
-  accent:      "#8EA2FF",
+  bg0:         steel.bg,
+  bg1:         steel.panel,
+  bg2:         steel.bg,
+  accent:      steel.blue,
   accentDark:  "#EEF1FF",
-  accentFaint: "rgba(142,162,255,0.12)",
+  accentFaint: "rgba(159,202,235,0.12)",
   accentDim:   "rgba(105,118,178,0.44)",
-  cardBg:      "rgba(255,255,255,0.075)",
-  cardBorder:  "rgba(174,188,255,0.16)",
+  cardBg:      steel.panel,
+  cardBorder:  "rgba(159,202,235,0.16)",
   white:       "#FFFFFF",
-  whiteMid:    "#CDD2EA",
-  whiteLow:    "#979EBC",
+  whiteMid:    steel.silver,
+  whiteLow:    steel.muted,
   whiteGhost:  "rgba(255,255,255,0.055)",
   warning:     "#F5B86B",
 };
@@ -521,19 +523,19 @@ const VD_DARK = {
 type Palette = typeof VD_DARK;
 
 const VD_LIGHT: Palette = {
-  bg0: "#F5F9FF",
+  bg0: daylight.bg,
   bg1: "#EEF4FF",
-  bg2: "#F3EEFF",
-  accent: "#426BFF",
-  accentDark: "#5B3FD9",
+  bg2: daylight.bg,
+  accent: daylight.blue,
+  accentDark: daylight.blue,
   accentFaint: "rgba(66,107,255,0.10)",
   accentDim: "rgba(66,107,255,0.22)",
   cardBg: "#FFFFFF",
-  cardBorder: "#E9EEFA",
-  white: "#10152D",
-  whiteMid: "#4A5275",
-  whiteLow: "#777FA5",
-  whiteGhost: "#E3EBFA",
+  cardBorder: daylight.edge,
+  white: daylight.ink,
+  whiteMid: daylight.muted,
+  whiteLow: daylight.muted,
+  whiteGhost: daylight.raised,
   warning: "#C27C00",
 };
 

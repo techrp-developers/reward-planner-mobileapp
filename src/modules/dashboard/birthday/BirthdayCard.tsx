@@ -1,8 +1,6 @@
-import React, { memo, useEffect, useRef } from 'react';
+import React, { memo } from 'react';
 import {
   ActivityIndicator,
-  Animated,
-  Easing,
   Image,
   Platform,
   Pressable,
@@ -11,100 +9,45 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { fs, rs } from '../../../utils/responsive';
 import type { BirthdayEmployee } from './types';
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const AVATAR_SIZE   = rs(64);
-const RING_SIZE     = AVATAR_SIZE + rs(6);   // 3px ring each side
-
-// ─── Avatar ───────────────────────────────────────────────────────────────────
-
-const Avatar = memo(({ name, photo }: { name: string; photo?: string | null }) => {
-  const initials = name
-    .split(' ')
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? '')
-    .join('');
-
-  return (
-    // Gold-warm gradient ring — contrasts beautifully with the purple card
-    <LinearGradient
-      colors={['#E0E7FF', '#818CF8', '#4F46E5']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[styles.avatarRing, { width: RING_SIZE, height: RING_SIZE, borderRadius: RING_SIZE / 2 }]}
-    >
-      <View style={[styles.avatarInner, { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2 }]}>
-        {photo ? (
-          <Image
-            source={{ uri: photo }}
-            style={[styles.avatarImage, { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2 }]}
-            resizeMode="cover"
-          />
-        ) : (
-          <Text style={styles.initialsText}>{initials}</Text>
-        )}
-      </View>
-    </LinearGradient>
-  );
-});
-
-// ─── Decorative sparkle dot ───────────────────────────────────────────────────
-
-const SparkDot = memo(({
-  size, top, right, left, bottom, color, delay,
-}: {
-  size: number;
-  top?: number; right?: number; left?: number; bottom?: number;
-  color: string;
-  delay: number;
-}) => {
-  const pulse = useRef(new Animated.Value(0.3)).current;
-
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 1200, delay, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.3, duration: 1200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      ])
-    ).start();
-  }, [pulse, delay]);
-
-  return (
-    <Animated.View
-      style={[
-        styles.sparkDot,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: color,
-          top, right, left, bottom,
-          opacity: pulse,
-        },
-      ]}
-    />
-  );
-});
-
-// ─── Send wishes button ───────────────────────────────────────────────────────
+const AVATAR_SIZE = rs(60);
 
 export type WishStatus = 'idle' | 'sending' | 'sent';
 
-const WishButton = memo(({
-  status,
-  onPress,
-}: {
-  status:  WishStatus;
-  onPress: () => void;
-}) => {
-  const sent    = status === 'sent';
-  const sending = status === 'sending';
+export type Palette = {
+  surface: string;
+  border: string;
+  text: string;
+  muted: string;
+  chip: string;
+  avatarBg: string;
+  button: string;
+  buttonText: string;
+};
 
+export const paletteFor = (isDark: boolean): Palette => (isDark
+  ? { surface: '#151517', border: '#2A2A2E', text: '#FFFFFF', muted: '#A1A1AA', chip: '#262629', avatarBg: '#2A2A2E', button: '#FFFFFF', buttonText: '#000000' }
+  : { surface: '#FFFFFF', border: '#ECECEF', text: '#111111', muted: '#6B7280', chip: '#F3F4F6', avatarBg: '#111111', button: '#111111', buttonText: '#FFFFFF' });
+
+const Avatar = memo(({ name, photo, p }: { name: string; photo?: string | null; p: Palette }) => {
+  const initials = name.split(' ').slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('');
+  return (
+    <View style={[styles.avatar, { backgroundColor: p.avatarBg, borderColor: p.border }]}>
+      {photo ? (
+        <Image source={{ uri: photo }} style={styles.avatarImage} resizeMode="cover" />
+      ) : (
+        <Text style={[styles.initials, { color: p.avatarBg === '#111111' ? '#FFFFFF' : p.text }]}>{initials}</Text>
+      )}
+    </View>
+  );
+});
+
+const WishButton = memo(({ status, onPress, p }: { status: WishStatus; onPress: () => void; p: Palette }) => {
+  const sent = status === 'sent';
+  const sending = status === 'sending';
   return (
     <Pressable
       onPress={onPress}
@@ -115,44 +58,34 @@ const WishButton = memo(({
       accessibilityState={{ disabled: sent || sending, busy: sending }}
       style={({ pressed }) => [
         styles.wishButton,
-        sent && styles.wishButtonSent,
-        pressed && styles.wishButtonPressed,
+        { backgroundColor: sent ? p.chip : p.button },
+        pressed && styles.pressed,
       ]}
     >
       {sending ? (
-        <ActivityIndicator size="small" color="#FFFFFF" style={styles.wishSpinner} />
+        <ActivityIndicator size="small" color={p.buttonText} style={styles.spinner} />
       ) : (
-        <MaterialCommunityIcons
-          name={sent ? 'check-circle' : 'party-popper'}
-          size={fs(12)}
-          color={sent ? '#A7F3D0' : '#FFFFFF'}
-        />
+        <MaterialCommunityIcons name={sent ? 'check' : 'gift-outline'} size={fs(14)} color={sent ? p.text : p.buttonText} />
       )}
-      <Text style={[styles.wishButtonText, sent && styles.wishButtonTextSent]}>
-        {sent ? 'Wished' : sending ? 'Sending…' : 'Send Wishes'}
+      <Text style={[styles.wishText, { color: sent ? p.text : p.buttonText }]}>
+        {sent ? 'Wished' : sending ? 'Sending…' : 'Send wishes'}
       </Text>
     </Pressable>
   );
 });
 
-// ─── Wishes received chip (own birthday) ──────────────────────────────────────
-
-const WishesReceivedChip = memo(({ count, onPress }: { count: number; onPress?: () => void }) => (
+const WishesReceivedChip = memo(({ count, onPress, p }: { count: number; onPress?: () => void; p: Palette }) => (
   <Pressable
     onPress={onPress}
     hitSlop={rs(8)}
     accessibilityRole="button"
     accessibilityLabel={`${count} birthday ${count === 1 ? 'wish' : 'wishes'} received, open chat`}
-    style={({ pressed }) => [styles.wishButton, styles.wishButtonSent, pressed && styles.wishButtonPressed]}
+    style={({ pressed }) => [styles.wishButton, { backgroundColor: p.chip }, pressed && styles.pressed]}
   >
-    <MaterialCommunityIcons name="gift-outline" size={fs(12)} color="#A7F3D0" />
-    <Text style={[styles.wishButtonText, styles.wishButtonTextSent]}>
-      {count} {count === 1 ? 'Wish' : 'Wishes'}
-    </Text>
+    <MaterialCommunityIcons name="gift-outline" size={fs(14)} color={p.text} />
+    <Text style={[styles.wishText, { color: p.text }]}>{count} {count === 1 ? 'wish' : 'wishes'}</Text>
   </Pressable>
 ));
-
-// ─── BirthdayCard ─────────────────────────────────────────────────────────────
 
 const BirthdayCard = memo(({
   employee,
@@ -162,326 +95,73 @@ const BirthdayCard = memo(({
   wishesReceived = 0,
   onOpenChat,
 }: {
-  employee:    BirthdayEmployee;
-  isDark:      boolean;
+  employee: BirthdayEmployee;
+  isDark: boolean;
   wishStatus?: WishStatus;
   onSendWish?: (employee: BirthdayEmployee) => void;
   wishesReceived?: number;
   onOpenChat?: () => void;
 }) => {
   const { width } = useWindowDimensions();
-  const cardWidth = width - rs(32);  // matches dashboard horizontal padding
-
-  // Subtle floating lift animation
-  const floatAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim, {
-          toValue: 1, duration: 2800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(floatAnim, {
-          toValue: 0, duration: 2800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, [floatAnim]);
-
-  const translateY = floatAnim.interpolate({ inputRange: [0, 1], outputRange: [0, -5] });
-
-  const message =
-    employee.message ??
-    `Wishing you a year filled with success, happiness, and everything you deserve.`;
+  const cardWidth = width - rs(32); // matches dashboard horizontal padding
+  const p = paletteFor(isDark);
+  const message = employee.message ?? 'Wishing you a year filled with success and happiness.';
 
   return (
-    <Animated.View style={[styles.wrapper, { width: cardWidth, transform: [{ translateY }] }]}>
-      <LinearGradient
-        colors={isDark
-          ? ['#09090B', '#111827', '#18181B']
-          : ['#111827', '#1E1B4B', '#312E81']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.card}
-      >
-        {/* ── Decorative background blobs ─────────────────────────────── */}
-        <View style={styles.blobTopRight} />
-        <View style={styles.blobBottomLeft} />
-        <SparkDot size={rs(5)}  top={rs(18)} right={rs(56)} color="rgba(199,210,254,0.75)"  delay={0} />
-        <SparkDot size={rs(4)}  top={rs(40)} right={rs(30)} color="rgba(255,255,255,0.5)" delay={400} />
-        <SparkDot size={rs(5)}  bottom={rs(22)} right={rs(72)} color="rgba(129,140,248,0.75)" delay={800} />
-        <SparkDot size={rs(3)}  bottom={rs(40)} right={rs(20)} color="rgba(99,102,241,0.55)" delay={200} />
-
-        {/* ── Glassmorphism inner panel ────────────────────────────────── */}
-        <View style={styles.glass}>
-
-          {/* Celebration chip — top row */}
-          <View style={styles.chipRow}>
-            <View style={styles.chip}>
-              <MaterialCommunityIcons name="cake-variant" size={fs(12)} color="#C7D2FE" />
-              <Text style={styles.chipText}>Happy Birthday!</Text>
-            </View>
-            {!employee.isSelf && onSendWish && (
-              <WishButton status={wishStatus} onPress={() => onSendWish(employee)} />
-            )}
-            {employee.isSelf && wishesReceived > 0 && (
-              <WishesReceivedChip count={wishesReceived} onPress={onOpenChat} />
-            )}
-          </View>
-
-          {/* Main content row: avatar left, info right */}
-          <View style={styles.contentRow}>
-
-            {/* Avatar + department badge */}
-            <View style={styles.avatarSection}>
-              <Avatar name={employee.name} photo={employee.photo} />
-              <View style={styles.deptBadge}>
-                <MaterialCommunityIcons name="domain" size={fs(9)} color="rgba(255,255,255,0.7)" />
-                <Text style={styles.deptBadgeText} numberOfLines={1}>
-                  {employee.department}
-                </Text>
-              </View>
-            </View>
-
-            {/* Text content */}
-            <View style={styles.textSection}>
-              <Text style={styles.nameText} numberOfLines={1}>
-                {employee.name}
-              </Text>
-              <Text style={styles.designationText} numberOfLines={1}>
-                {employee.designation}
-              </Text>
-
-              <View style={styles.separator} />
-
-              <Text style={styles.messageText} numberOfLines={2}>
-                "{message}"
-              </Text>
-            </View>
-
-          </View>
+    <View style={[styles.card, { width: cardWidth, backgroundColor: p.surface, borderColor: p.border }]}>
+      <View style={styles.topRow}>
+        <View style={[styles.tag, { backgroundColor: p.chip }]}>
+          <MaterialCommunityIcons name="cake-variant-outline" size={fs(13)} color={p.text} />
+          <Text style={[styles.tagText, { color: p.text }]}>
+            {employee.isSelf ? 'Happy birthday to you' : 'Birthday today'}
+          </Text>
         </View>
+        {!employee.isSelf && onSendWish ? <WishButton status={wishStatus} onPress={() => onSendWish(employee)} p={p} /> : null}
+        {employee.isSelf && wishesReceived > 0 ? <WishesReceivedChip count={wishesReceived} onPress={onOpenChat} p={p} /> : null}
+      </View>
 
-        {/* ── Cake icon — decorative, top-right corner ─────────────────── */}
-        <View style={styles.cakeIconWrap}>
-          <MaterialCommunityIcons name="cake-variant-outline" size={rs(36)} color="rgba(255,255,255,0.08)" />
+      <View style={styles.body}>
+        <Avatar name={employee.name} photo={employee.photo} p={p} />
+        <View style={styles.info}>
+          <Text style={[styles.name, { color: p.text }]} numberOfLines={1}>{employee.name}</Text>
+          <Text style={[styles.role, { color: p.muted }]} numberOfLines={1}>
+            {[employee.designation, employee.department].filter(Boolean).join(' · ')}
+          </Text>
         </View>
+      </View>
 
-      </LinearGradient>
-    </Animated.View>
+      <Text style={[styles.message, { color: p.muted, borderLeftColor: p.border }]} numberOfLines={2}>
+        {message}
+      </Text>
+    </View>
   );
 });
 
 export default BirthdayCard;
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  wrapper: {
-    // width set inline; shadow on wrapper so it's visible outside card bounds
-    borderRadius: rs(20),
+  card: {
+    borderRadius: rs(22),
+    borderWidth: 1,
+    padding: rs(16),
     ...Platform.select({
-      ios: {
-        shadowColor: '#111827',
-        shadowOffset: { width: 0, height: rs(10) },
-        shadowOpacity: 0.45,
-        shadowRadius: rs(20),
-      },
-      android: { elevation: 12 },
+      ios: { shadowColor: '#000000', shadowOffset: { width: 0, height: rs(4) }, shadowOpacity: 0.07, shadowRadius: rs(10) },
+      android: { elevation: 2 },
     }),
   },
-
-  card: {
-    borderRadius: rs(20),
-    overflow: 'hidden',
-    minHeight: rs(162),
-    position: 'relative',
-  },
-
-  // ── Background decoration ────────────────────────────────────────────────────
-  blobTopRight: {
-    position: 'absolute',
-    width: rs(140),
-    height: rs(140),
-    borderRadius: rs(70),
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    top: -rs(40),
-    right: -rs(30),
-  },
-  blobBottomLeft: {
-    position: 'absolute',
-    width: rs(90),
-    height: rs(90),
-    borderRadius: rs(45),
-    backgroundColor: 'rgba(79,70,229,0.16)',
-    bottom: -rs(30),
-    left: -rs(20),
-  },
-
-  // ── Glass panel ──────────────────────────────────────────────────────────────
-  sparkDot: {
-    position: 'absolute',
-  },
-  glass: {
-    margin: rs(2),
-    borderRadius: rs(18),
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    paddingHorizontal: rs(14),
-    paddingTop: rs(10),
-    paddingBottom: rs(12),
-  },
-
-  // ── Celebration chip ─────────────────────────────────────────────────────────
-  chipRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: rs(10),
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: rs(5),
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: rs(20),
-    paddingHorizontal: rs(10),
-    paddingVertical: rs(4),
-    borderWidth: 1,
-    borderColor: 'rgba(199,210,254,0.28)',
-    alignSelf: 'flex-start',
-  },
-  chipText: {
-    fontSize: fs(11),
-    fontWeight: '700',
-    color: '#C7D2FE',
-    letterSpacing: 0.2,
-  },
-
-  // ── Send wishes button ───────────────────────────────────────────────────────
-  wishButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: rs(5),
-    backgroundColor: '#4F46E5',
-    borderRadius: rs(20),
-    paddingHorizontal: rs(11),
-    paddingVertical: rs(5),
-    borderWidth: 1,
-    borderColor: 'rgba(199,210,254,0.45)',
-  },
-  wishButtonSent: {
-    backgroundColor: 'rgba(16,185,129,0.18)',
-    borderColor: 'rgba(167,243,208,0.45)',
-  },
-  wishButtonPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.97 }],
-  },
-  wishSpinner: {
-    transform: [{ scale: 0.6 }],
-    width: fs(12),
-    height: fs(12),
-  },
-  wishButtonText: {
-    fontSize: fs(11),
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
-  },
-  wishButtonTextSent: {
-    color: '#A7F3D0',
-  },
-
-  // ── Content row ──────────────────────────────────────────────────────────────
-  contentRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: rs(14),
-  },
-
-  // ── Avatar section ───────────────────────────────────────────────────────────
-  avatarSection: {
-    alignItems: 'center',
-    gap: rs(6),
-    flexShrink: 0,
-  },
-  avatarRing: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInner: {
-    backgroundColor: '#111827',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  avatarImage: {
-    resizeMode: 'cover',
-  },
-  initialsText: {
-    fontSize: fs(18),
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
-  },
-  deptBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: rs(3),
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderRadius: rs(10),
-    paddingHorizontal: rs(6),
-    paddingVertical: rs(2),
-    maxWidth: rs(76),
-  },
-  deptBadgeText: {
-    fontSize: fs(8),
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.75)',
-    flexShrink: 1,
-  },
-
-  // ── Text section ─────────────────────────────────────────────────────────────
-  textSection: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  nameText: {
-    fontSize: fs(17),
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
-    lineHeight: fs(22),
-  },
-  designationText: {
-    fontSize: fs(11),
-    fontWeight: '500',
-    color: 'rgba(255,255,255,0.65)',
-    marginTop: rs(2),
-  },
-  separator: {
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    marginVertical: rs(8),
-  },
-  messageText: {
-    fontSize: fs(10.5),
-    fontStyle: 'italic',
-    color: 'rgba(255,255,255,0.55)',
-    lineHeight: fs(15),
-  },
-
-  // ── Cake watermark ───────────────────────────────────────────────────────────
-  cakeIconWrap: {
-    position: 'absolute',
-    bottom: rs(8),
-    right: rs(12),
-    pointerEvents: 'none',
-  },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: rs(14) },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: rs(6), borderRadius: rs(20), paddingHorizontal: rs(11), paddingVertical: rs(6) },
+  tagText: { fontSize: fs(11.5), fontWeight: '700', letterSpacing: 0.1 },
+  wishButton: { flexDirection: 'row', alignItems: 'center', gap: rs(6), borderRadius: rs(20), paddingHorizontal: rs(14), paddingVertical: rs(8) },
+  wishText: { fontSize: fs(12), fontWeight: '700' },
+  spinner: { transform: [{ scale: 0.7 }], width: fs(14), height: fs(14) },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  body: { flexDirection: 'row', alignItems: 'center', gap: rs(14) },
+  avatar: { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avatarImage: { width: '100%', height: '100%' },
+  initials: { fontSize: fs(19), fontWeight: '800', letterSpacing: 0.5 },
+  info: { flex: 1 },
+  name: { fontSize: fs(18), fontFamily: 'Manrope', fontWeight: '800', letterSpacing: -0.3 },
+  role: { fontSize: fs(12.5), marginTop: rs(3) },
+  message: { fontSize: fs(12.5), lineHeight: fs(18), fontStyle: 'italic', marginTop: rs(14), paddingLeft: rs(10), borderLeftWidth: 2 },
 });

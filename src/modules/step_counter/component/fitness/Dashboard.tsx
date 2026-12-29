@@ -2,7 +2,6 @@ import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
-  Image,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -16,7 +15,7 @@ import LinearGradient from "./FitnessGradient";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
-import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from "react-native-svg";
+import Svg, { Rect, Line, Text as SvgText } from "react-native-svg";
 
 
 import type { DailyData } from "../../navigation/type";
@@ -35,8 +34,7 @@ import GoalReachedScreen from "./GoalReachedScreen";
 import TodayGoalCompletedScreen from "./TodayGoalCompletedScreen";
 import type { GoalSyncData } from "../../api/Stepsapi";
 import WeeklyGraph from "./WeeklyGraph";
-import { genderFromUserInfo, type UserGender } from "../../utils/userGender";
-import { useStepStyles } from "../../utils/useStepTheme";
+import { daylight, steel, useStepStyles } from "../../utils/useStepTheme";
 import { RESPONSIVE } from "../../utils/theme";
 import { useTranslation } from "react-i18next";
 import { dashboardStepCount } from "../../utils/stepData";
@@ -44,41 +42,26 @@ import i18n from "../../../../i18n";
 
 
 // ─── Theme ────────────────────────────────────────────────────────────────────
-// The hero is a daylight illustration panel, so it keeps its sky colours in
-// both modes; everything below it follows the app light/dark setting.
-const H = {
-  ink: "#10152D",
-  muted: "#777FA5",
-  blue: "#426BFF",
-  purple: "#773CFF",
-  cyan: "#36CFFF",
-  track: "#E3EBFA",
-  white: "#FFFFFF",
-  sky: ["#CFE5FF", "#E4F1FF", "#F5F9FF"],
-  shadow: "#4664A5",
-};
-
-
 const C_LIGHT = {
-  bg: "#F5F9FF",
+  bg: daylight.bg,
   card: "#FFFFFF",
-  ink: "#10152D",
-  muted: "#777FA5",
-  blue: "#426BFF",
-  purple: "#773CFF",
-  border: "#E9EEFA",
+  ink: daylight.ink,
+  muted: daylight.muted,
+  blue: daylight.blue,
+  purple: daylight.blue,
+  border: daylight.edge,
   shadow: "#4664A5",
-  chip: "#EEF3FF",
+  chip: daylight.tint,
   calorieFg: "#FF743A",
   calorieBg: "#FFEDE3",
-  distanceFg: "#773CFF",
-  distanceBg: "#EEE9FF",
+  distanceFg: daylight.blue,
+  distanceBg: daylight.tint,
   timeFg: "#F5A524",
   timeBg: "#FFF3D6",
   streakFg: "#FF3775",
   streakBg: "#FFE6EE",
   dot: "#F1F4FB",
-  dotToday: "#EEE9FF",
+  dotToday: daylight.tint,
   onAccent: "#FFFFFF",
 };
 
@@ -87,26 +70,26 @@ type Palette = typeof C_LIGHT;
 
 
 const C_DARK: Palette = {
-  bg: "#0B1020",
-  card: "#161C33",
-  ink: "#F2F4FF",
-  muted: "#9AA3C7",
-  blue: "#7B93FF",
-  purple: "#A585FF",
-  border: "rgba(174,188,255,0.14)",
+  bg: steel.bg,
+  card: steel.panel,
+  ink: steel.ink,
+  muted: steel.muted,
+  blue: steel.blue,
+  purple: steel.silver,
+  border: "rgba(159,202,235,0.14)",
   shadow: "#02030A",
-  chip: "rgba(123,147,255,0.16)",
-  calorieFg: "#FF8A57",
-  calorieBg: "rgba(255,116,58,0.16)",
-  distanceFg: "#A585FF",
-  distanceBg: "rgba(165,133,255,0.16)",
+  chip: "rgba(159,202,235,0.16)",
+  calorieFg: steel.blue,
+  calorieBg: "rgba(159,202,235,0.16)",
+  distanceFg: steel.silver,
+  distanceBg: "rgba(159,202,235,0.16)",
   timeFg: "#FFC24D",
-  timeBg: "rgba(245,165,36,0.16)",
-  streakFg: "#FF5C8E",
-  streakBg: "rgba(255,55,117,0.16)",
-  dot: "#1F2744",
-  dotToday: "rgba(165,133,255,0.20)",
-  onAccent: "#FFFFFF",
+  timeBg: "rgba(159,202,235,0.16)",
+  streakFg: steel.blue,
+  streakBg: "rgba(159,202,235,0.16)",
+  dot: steel.raised,
+  dotToday: "rgba(159,202,235,0.20)",
+  onAccent: steel.bg,
 };
 
 
@@ -122,16 +105,6 @@ const shadow = (color: string) => ({
 const useDashStyles = () => useStepStyles(C_LIGHT, C_DARK, createStyles);
 
 
-// Static artwork. "default" (other / unknown gender) uses the male runner,
-// matching the welcome banner; there is no neutral illustration yet.
-const HERO_ART: Record<UserGender, { source: number; aspect: number }> = {
-  male: { source: require("../../assets/StepCount/dashboard_runner_male.png"), aspect: 369 / 508 },
-  female: { source: require("../../assets/StepCount/dashboard_runner_female.png"), aspect: 510 / 649 },
-  default: { source: require("../../assets/StepCount/dashboard_runner_male.png"), aspect: 369 / 508 },
-};
-
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 const localDateKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -162,12 +135,10 @@ interface RingProps {
 
 const StepRing = React.memo(({ steps, goal, size, numberFmt }: RingProps) => {
   const { t: tx } = useTranslation();
-  const { styles } = useDashStyles();
-  const stroke = 10;
-  const outer = size + 16;
-  const c = outer / 2;
-  const r = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * r;
+  const { styles, isDark } = useDashStyles();
+  const outer = size;
+  const c = size / 2;
+  const r = size * 0.36;
   const hasGoal = goal > 0;
   const percent = hasGoal ? Math.round((steps / goal) * 100) : 0;
   // Visible fill is clamped; the step count itself is never capped.
@@ -184,44 +155,41 @@ const StepRing = React.memo(({ steps, goal, size, numberFmt }: RingProps) => {
       accessibilityLabel={`${numberFmt.format(steps)} ${tx("stepCounter:dashboard.steps")}`}
       accessibilityValue={hasGoal ? { text: tx("stepCounter:dashboard.goalProgress", { percent }) } : undefined}
     >
-      <Svg width={outer} height={outer}>
-        <Defs>
-          <SvgGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={H.cyan} />
-            <Stop offset="0.45" stopColor={H.blue} />
-            <Stop offset="1" stopColor={H.purple} />
-          </SvgGradient>
-        </Defs>
-        <Circle cx={c} cy={c} r={size / 2} fill={H.white} />
-        <Circle cx={c} cy={c} r={r} fill="none" stroke={H.track} strokeWidth={stroke} />
-        {fill > 0 && (
-          <Circle
-            cx={c}
-            cy={c}
-            r={r}
-            fill="none"
-            stroke="url(#ringGrad)"
-            strokeWidth={stroke}
-            strokeLinecap={fill < 0.02 ? "butt" : "round"}
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={circumference * (1 - fill)}
-            transform={`rotate(-90 ${c} ${c})`}
-          />
-        )}
+      <Svg width={size} height={size}>
+        {Array.from({ length: 49 }, (_, i) => {
+          const angle = -135 + i * 270 / 48;
+          const lit = i < Math.round(fill * 49);
+          return (
+            <Rect key={i} x={c - size * 0.011} y={c - r}
+              width={size * 0.022} height={size * 0.067} rx={2}
+              rotation={angle} originX={c} originY={c}
+              fill={lit ? (isDark ? steel.silver : daylight.silver) : (isDark ? "#394552" : daylight.edge)}
+              stroke={lit ? "rgba(219,230,248,0.12)" : "transparent"} strokeWidth={4} />
+          );
+        })}
+        {hasGoal && [0, 1, 2, 3, 4].map(i => {
+          const angle = (-135 + i * 67.5) * Math.PI / 180;
+          const dx = Math.sin(angle) * size;
+          const dy = -Math.cos(angle) * size;
+          return (
+            <React.Fragment key={i}>
+              <Line x1={c + dx * .38} y1={c + dy * .38}
+                x2={c + dx * .42} y2={c + dy * .42} stroke="#778798" />
+              <SvgText x={c + dx * .46} y={c + dy * .46 + 4}
+                textAnchor="middle" fill={isDark ? steel.muted : daylight.muted} fontSize={11} fontWeight="700">
+                {numberFmt.format(Math.round(goal * i / 4))}
+              </SvgText>
+            </React.Fragment>
+          );
+        })}
       </Svg>
-
-
-      <View style={[styles.ringInner, { width: size - stroke * 2 - 8, height: size - stroke * 2 - 8, top: 8 + stroke + 4, left: 8 + stroke + 4 }]}>
-        <Text
-          style={[styles.ringSteps, { fontSize: Math.round(size * 0.23) }]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          maxFontSizeMultiplier={1.2}
-        >
-          {numberFmt.format(steps)}
-        </Text>
+      <View style={[styles.ringInner, { width: size * .56, left: size * .22, top: size * .24, height: size * .52 }]}>
         <Text style={styles.ringLabel} maxFontSizeMultiplier={1.3}>
           {tx("stepCounter:dashboard.steps")}
+        </Text>
+        <Text style={[styles.ringSteps, { fontSize: Math.round(size * .15) }]}
+          numberOfLines={1} adjustsFontSizeToFit>
+          {numberFmt.format(steps)}
         </Text>
         <Text style={styles.ringGoal} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
           {hasGoal ? (
@@ -245,22 +213,6 @@ const StepRing = React.memo(({ steps, goal, size, numberFmt }: RingProps) => {
 });
 
 
-// ─── Hero art ─────────────────────────────────────────────────────────────────
-const HeroArt = React.memo(({ gender, width }: { gender: UserGender; width: number }) => {
-  const art = HERO_ART[gender];
-  const { styles } = useDashStyles();
-  return (
-    <Image
-      source={art.source}
-      style={[styles.heroArt, { width, height: width / art.aspect }]}
-      resizeMode="contain"
-      accessibilityIgnoresInvertColors
-    />
-  );
-});
-
-
-// ─── Stat card ────────────────────────────────────────────────────────────────
 const StatCard = React.memo(
   ({ icon, color, bg, value, unit, label }: {
     icon: string; color: string; bg: string; value: string; unit: string; label: string;
@@ -352,8 +304,7 @@ const Dashboard: React.FC = () => {
 
   const pad = RESPONSIVE.horizontalPadding;
   const contentWidth = Math.min(width - pad * 2, 560);
-  const ringSize = Math.round(Math.max(160, Math.min(contentWidth * 0.5, 220)));
-  const heroArtWidth = Math.min(width * 0.56, 300);
+  const ringSize = Math.round(Math.min(contentWidth - 12, 356));
 
 
   // ── Queries ──────────────────────────────────────────────────────────────
@@ -465,7 +416,6 @@ const Dashboard: React.FC = () => {
 
 
   // Render the hero only once user-info has settled so the wrong runner never flashes.
-  const heroGender = userInfoQuery.isPending ? null : genderFromUserInfo(userInfoQuery.data);
 
 
   const server = summaryQuery.data?.data ?? null;
@@ -541,17 +491,12 @@ const Dashboard: React.FC = () => {
   // ─────────────────────────────────────────────────────────────────────────
   return (
     <View style={styles.root}>
-      {/* The hero is always a light sky panel, so status-bar icons stay dark over it. */}
-      <StatusBar translucent backgroundColor="transparent" barStyle="dark-content" />
+      <StatusBar translucent backgroundColor="transparent" barStyle={isDark ? "light-content" : "dark-content"} />
 
 
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handlePullRefresh} tintColor={C.blue} />} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         {/* ── Hero ── */}
-        <View style={[styles.hero, isDark && styles.heroDark, { paddingTop: insets.top + 12, paddingHorizontal: pad, minHeight: insets.top + 12 + heroArtWidth / HERO_ART.male.aspect }]}>
-          <LinearGradient colors={H.sky} style={StyleSheet.absoluteFill} />
-          {heroGender && <HeroArt gender={heroGender} width={heroArtWidth} />}
-
-
+        <LinearGradient colors={isDark ? steel.backdrop : daylight.backdrop} style={{ paddingTop: insets.top + 12, paddingHorizontal: pad }}>
           <View style={styles.heroHeader}>
             <View style={styles.flexShrink}>
               <Text style={styles.hello} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.25}>
@@ -559,25 +504,19 @@ const Dashboard: React.FC = () => {
               </Text>
               <Text style={styles.date} maxFontSizeMultiplier={1.3}>{dateLabel}</Text>
             </View>
-            {/* <TouchableOpacity
-              style={styles.homeBtn}
-              onPress={handleGoHome}
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              accessibilityLabel={tx("stepCounter:dashboard.home")}
-            >
-              <MaterialCommunityIcons name="home-variant-outline" size={22} color={H.ink} />
-            </TouchableOpacity> */}
           </View>
-
-
           {!isLoading && !(errorMsg && !hasAnyData) && (
-            <View style={styles.ringWrap}>
-              <StepRing steps={currentSteps} goal={goalSteps} size={ringSize} numberFmt={numberFmt} />
-            </View>
+            <>
+              <View style={styles.section}>
+                <Text style={styles.tag}>01</Text>
+                <Text style={styles.sectionTitle}>{tx("stepCounter:plan.today")}</Text>
+              </View>
+              <LinearGradient colors={isDark ? ["#303944", "#171E26", "#0E151D"] : ["#FFFFFF", "#F5F9FC", "#EDF2F6"]} style={[styles.ringWrap, { width: contentWidth }]}>
+                <StepRing steps={currentSteps} goal={goalSteps} size={ringSize} numberFmt={numberFmt} />
+              </LinearGradient>
+            </>
           )}
-        </View>
-
+        </LinearGradient>
 
         <View style={[styles.body, { paddingHorizontal: pad }]}>
           <View style={[styles.content, { maxWidth: contentWidth }]}>
@@ -634,15 +573,17 @@ const Dashboard: React.FC = () => {
           </View>
         </View>
       </ScrollView>
-      <StatusBarShield color={H.sky[0]} />
+      <StatusBarShield color={isDark ? steel.top : daylight.top} />
 
 
       {/* ── Celebration overlay ── */}
       {celebrationData && (
-        <GoalCelebrationScreen
-          response={celebrationData}
-          onDismiss={handleDismissCelebration}
-        />
+        <View style={styles.summaryOverlay}>
+          <GoalCelebrationScreen
+            response={celebrationData}
+            onDismiss={handleDismissCelebration}
+          />
+        </View>
       )}
 
 
@@ -686,52 +627,38 @@ const createStyles = (C: Palette) => StyleSheet.create({
 
 
   // ── Hero ──
-  // Grows with its text; the artwork is positioned inside it.
-  hero: { paddingBottom: 40 },
-  // Dark mode: the light hero reads as a rounded panel on the dark page.
-  heroDark: { overflow: "hidden", borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingBottom: 48, marginBottom: 8 },
-  heroArt: { position: "absolute", right: 0, bottom: 0 },
-  heroHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
-  hello: { fontSize: 30, lineHeight: 36, fontWeight: "800", color: H.ink },
-  date: { fontSize: 15, fontWeight: "600", color: H.muted, marginTop: 2 },
-  homeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    alignItems: "center",
-    justifyContent: "center",
-    ...shadow(H.shadow),
-  },
-
-
-  // ── Ring ──
-  ringWrap: { marginTop: 18, marginLeft: -8, alignSelf: "flex-start" },
+  heroHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  hello: { fontSize: 23, fontWeight: "900", color: C.ink },
+  date: { fontSize: 14, color: C.muted, marginTop: 3 },
+  section: { flexDirection: "row", gap: 10, alignItems: "center", marginVertical: 16 },
+  tag: { backgroundColor: C.purple, color: C.onAccent, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, fontSize: 11, fontWeight: "900" },
+  sectionTitle: { color: C.ink, fontSize: 14, fontWeight: "900", letterSpacing: 2, textTransform: "uppercase" },
+  ringWrap: { alignSelf: "center", alignItems: "center", borderRadius: 26, borderWidth: 1, borderColor: C.border },
   ringInner: {
     position: "absolute",
     borderRadius: 999,
-    backgroundColor: H.white,
+
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 10,
   },
-  ringSteps: { fontWeight: "800", color: H.ink, fontVariant: ["tabular-nums"], letterSpacing: -1.5, includeFontPadding: false },
-  ringLabel: { fontSize: 11, fontWeight: "600", color: H.muted, letterSpacing: 1.4, textTransform: "uppercase" },
-  ringGoal: { fontSize: 11, color: H.muted, marginTop: 4 },
+  ringSteps: { fontWeight: "500", color: C.ink, fontVariant: ["tabular-nums"], letterSpacing: -1.5, includeFontPadding: false },
+  ringLabel: { fontSize: 11, fontWeight: "600", color: C.muted, letterSpacing: 1.4, textTransform: "uppercase" },
+  ringGoal: { fontSize: 11, color: C.muted, marginTop: 4 },
   ringPill: {
     marginTop: 8,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 3,
-    backgroundColor: "#EEF3FF",
+    backgroundColor: C.chip,
     alignItems: "center",
     maxWidth: "100%",
   },
-  ringPillText: { fontSize: 11, fontWeight: "700", color: H.blue, includeFontPadding: false },
+  ringPillText: { fontSize: 11, fontWeight: "700", color: C.blue, includeFontPadding: false },
 
 
   // ── Body ──
-  body: { marginTop: -22, alignItems: "center" },
+  body: { marginTop: 14, alignItems: "center" },
   content: { width: "100%" },
   card: {
     backgroundColor: C.card,

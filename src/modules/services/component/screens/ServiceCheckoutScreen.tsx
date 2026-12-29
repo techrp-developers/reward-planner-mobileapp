@@ -68,6 +68,7 @@ const THIRTY_MINUTES = 30 * 60 * 1000;
 
 import { getAppliedOffer } from '../../../common/order/appliedOffer';
 import { parseCustomerPricing, parseCustomerRp, type CustomerRp } from '../../utils/customerPricing';
+import { parseBillBreakdown, type BillBreakdown } from '../../utils/serviceBillBreakdown';
 import type { ServicePricing } from '../../types/ServiceHomeTypes';
 
 /**
@@ -98,12 +99,13 @@ const parseBill = (raw: any): PreviewBill | null => {
   const rates: unknown[] = Array.isArray(raw.gst_rates) ? raw.gst_rates : [];
   const complete = raw.tax_complete === true;
   const final = num(totals.final_payable);
+  const benefit = totals.rp_deduction ?? totals.rp_benefit;
   return {
     regularPrice: money(totals.regular_price),
     promoDiscount: money(totals.promo_discount),
     rpCoins: totals.rp_coins == null ? null : Math.floor(money(totals.rp_coins)),
-    rpBenefit: money(totals.rp_benefit),
-    rpBenefitText: totals.rp_benefit === null || totals.rp_benefit === undefined ? null : String(totals.rp_benefit),
+    rpBenefit: money(benefit),
+    rpBenefitText: benefit == null ? null : String(benefit),
     taxBreakdown: complete && totals.taxable_amount != null && totals.gst_amount != null
       ? {
           taxable_amount: String(totals.taxable_amount),
@@ -184,6 +186,8 @@ type PreviewSummary = {
   /** The server bill and the final payable disagree: the preview can't be paid. */
   billMismatch: boolean;
   feeNotices: string[];
+  /** Itemised bill (MRP excl. GST, rewards, GST, fees) when the server prices excl. GST. */
+  breakdown: BillBreakdown | null;
   /** summary.rp: this customer's RP Price for the whole order (server customerRp). */
   rp: CustomerRp | null;
   /** reward_discount as the server's decimal string, for display. */
@@ -348,7 +352,7 @@ function normalizePreview(
         price: parseMoney(entry?.price),
         mrp: parseMoney(entry?.regular_price ?? entry?.original_price ?? entry?.mrp ?? entry?.price),
         offer: getAppliedOffer(entry),
-        pricing: parseCustomerPricing(entry?.customer_pricing),
+        pricing: parseCustomerPricing(entry?.customer_pricing, entry),
         priceMatchesCatalogue: typeof entry?.price_matches_catalogue === 'boolean' ? entry.price_matches_catalogue : null,
 
         imageUrl: getFirstImage(entry, ['image_url', 'variant_image']),
@@ -376,7 +380,7 @@ function normalizePreview(
   const discount = bill ? bill.promoDiscount : parseMoney(summaryRaw.discount);
   // Coins and rupees are different units: the coin count is never read from reward_discount.
   const redeemCoins = Math.floor(parseMoney(summaryRaw.wallet_capabilities?.applied_redeem_coins ?? bill?.rpCoins ?? summaryRaw.redeem_coins));
-  const finalRaw = summaryRaw.final_payable_amount ?? summaryRaw.total;
+  const finalRaw = summaryRaw.final_payable_amount ?? bill?.finalPayable ?? summaryRaw.total;
   const finalPayable = finalRaw === undefined || finalRaw === null || finalRaw === '' ? null : parseMoney(finalRaw);
   const booking = raw?.booking && typeof raw.booking === 'object' && Array.isArray(raw.booking.items)
     ? (raw.booking as CheckoutBookingBlock)
@@ -406,6 +410,7 @@ function normalizePreview(
         ? bill.feeNotices
         : Array.isArray(summaryRaw.additional_fee_notices) ? summaryRaw.additional_fee_notices.map(String) : [],
       rp: parseCustomerRp(summaryRaw.rp),
+      breakdown: parseBillBreakdown(summaryRaw.bill),
       rewardDiscountText: bill
         ? bill.rpBenefitText
         : summaryRaw.reward_discount === undefined || summaryRaw.reward_discount === null
@@ -440,11 +445,12 @@ const serviceCheckoutQueryKey = (
   redeemCoins = 0,
   bookingRefs = '',
   bundleId?: number,
+  cartIdentity?: string,
 ) => {
   if (mode === 'buy_now') {
     return [...SERVICE_CHECKOUT_QUERY_KEY, 'buy-now', String(service_id ?? ''), String(variant_id ?? ''), String(bundleId ?? ''), redeemCoins, bookingRefs] as const;
   }
-  return [...SERVICE_CHECKOUT_QUERY_KEY, 'cart', redeemCoins] as const;
+  return [...SERVICE_CHECKOUT_QUERY_KEY, 'cart', cartIdentity, redeemCoins] as const;
 };
 
 /**
@@ -455,7 +461,7 @@ const serviceCheckoutQueryKey = (
 const checkoutTarget = (key: readonly unknown[]) =>
   key[SERVICE_CHECKOUT_QUERY_KEY.length] === 'buy-now'
     ? key.slice(0, SERVICE_CHECKOUT_QUERY_KEY.length + 4).join('|')
-    : key.slice(0, SERVICE_CHECKOUT_QUERY_KEY.length + 1).join('|');
+    : key.slice(0, SERVICE_CHECKOUT_QUERY_KEY.length + 2).join('|');
 
 /**
  * Unpaid orders placed in this app session, by checkout identity. Place Order has no
@@ -506,13 +512,14 @@ export default function ServiceCheckoutScreen({
     booking_refs,
   } = params;
   const mode = routeMode === 'buy_now' ? 'buy_now' : 'cart';
+  const cartIds = mode === 'cart' ? params.cart_item_ids : undefined;
   const bookingRefsKey = (booking_refs ?? (booking_ref ? [booking_ref] : [])).join(',');
 
   const { isAuthenticated, user } = useAuth();
   const alert = useAlert();
   // Identifies this checkout for the unresolved-order guard.
   const checkoutIdentity = mode === 'cart'
-    ? `cart:${user?.user_id ?? 0}`
+    ? `cart:${user?.user_id ?? 0}:${cartIds?.join(',') ?? 'all'}`
     : `bn:${user?.user_id ?? 0}:${service_id ?? ''}:${variant_id ?? ''}:${bundle_id ?? ''}:${bookingRefsKey}`;
   // Place Order got no response (network): the booking may exist. Never retry blindly.
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
@@ -568,8 +575,8 @@ export default function ServiceCheckoutScreen({
 
   // ── checkout/buy-now preview query ─────────────────────────────────────────
   const checkoutQueryKey = useMemo(
-    () => serviceCheckoutQueryKey(mode, service_id, variant_id, redeemCoinsForRequest, bookingRefsKey, bundle_id),
-    [bookingRefsKey, bundle_id, mode, redeemCoinsForRequest, service_id, variant_id],
+    () => serviceCheckoutQueryKey(mode, service_id, variant_id, redeemCoinsForRequest, bookingRefsKey, bundle_id, checkoutIdentity),
+    [checkoutIdentity, bookingRefsKey, bundle_id, mode, redeemCoinsForRequest, service_id, variant_id],
   );
 
   const {
@@ -598,7 +605,7 @@ export default function ServiceCheckoutScreen({
         }
         return Promise.resolve({ data: { items: [], summary: {} } });
       }
-      return getCheckoutPreview(redeemCoinsForRequest);
+      return getCheckoutPreview(redeemCoinsForRequest, cartIds);
     },
     enabled: isAuthenticated && (!embedded || active),
     staleTime: 30 * 1000,
@@ -638,7 +645,7 @@ export default function ServiceCheckoutScreen({
     () => checkoutData?.summary ?? {
       subtotal: 0, discount: 0, grandTotal: 0, earnCoins: 0, redeemCoins: 0, maxRedeemCoins: 0, walletBalance: 0,
       rewardDiscount: 0, wallet: null, redemptionRefusedReason: null,
-      finalPayable: null, taxBreakdown: null, gstRate: null, taxIncomplete: false, billMismatch: false, feeNotices: [], rp: null, rewardDiscountText: null,
+      finalPayable: null, taxBreakdown: null, gstRate: null, taxIncomplete: false, billMismatch: false, feeNotices: [], breakdown: null, rp: null, rewardDiscountText: null,
     },
     [checkoutData?.summary]
   );
@@ -653,6 +660,15 @@ export default function ServiceCheckoutScreen({
   const coinsForRpPrice = summary.rp?.rpAvailable && summary.rp.rpRedeemCoins > 0
     ? Math.min(summary.rp.rpRedeemCoins, redeemableCoins)
     : redeemableCoins;
+
+  // Use RP coins is on by default whenever coins can be redeemed, until the customer turns it off.
+  const userToggledCoins = useRef(false);
+  useEffect(() => {
+    if (!userToggledCoins.current && !useRewardCoins && !placing && redeemableCoins > 0 && coinsForRpPrice > 0) {
+      setUseRewardCoins(true);
+      setRequestedRedeemCoins(coinsForRpPrice);
+    }
+  }, [redeemableCoins, coinsForRpPrice, useRewardCoins, placing]);
 
   // Redemption switched off server-side: never send coins Place Order would refuse.
   useEffect(() => {
@@ -712,7 +728,7 @@ export default function ServiceCheckoutScreen({
       return;
     }
     if (mode === 'cart') {
-      navigation.navigate('BookingDetails', { mode: 'cart', editLineId });
+      navigation.navigate('BookingDetails', { mode: 'cart', cart_item_ids: cartIds, editLineId });
     } else if (bundle_id) {
       navigation.navigate('BookingDetails', {
         mode: 'bundle',
@@ -723,7 +739,7 @@ export default function ServiceCheckoutScreen({
     } else if (service_id && variant_id) {
       navigation.navigate('BookingDetails', { mode: 'buy_now', serviceId: service_id, variantId: variant_id, editLineId });
     }
-  }, [bundle_id, embedded, mode, navigation, onEditDetails, routeSelectedItems, service_id, variant_id]);
+  }, [cartIds, bundle_id, embedded, mode, navigation, onEditDetails, routeSelectedItems, service_id, variant_id]);
 
   const addressLine = address
     ? [address.address1, address.city, address.state ?? address.state_name, address.zipcode]
@@ -854,7 +870,7 @@ export default function ServiceCheckoutScreen({
           expected_payable: expectedPayable,
         });
       } else {
-        orderRes = await placeCartOrder({ address_id, redeem_coins: redeemCoinsForRequest, expected_payable: expectedPayable });
+        orderRes = await placeCartOrder({ cart_item_ids: cartIds, address_id, redeem_coins: redeemCoinsForRequest, expected_payable: expectedPayable });
       }
 
       // Check for explicit API failure
@@ -907,6 +923,10 @@ export default function ServiceCheckoutScreen({
 
       __DEV__ && console.log("✅ Order created successfully:", { numeric_order_id, parent_order_id, mode });
 
+      if (mode === 'cart') {
+        void queryClient.invalidateQueries({ queryKey: ['service-booking'] , refetchType: 'none' });
+        void queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY, refetchType: 'none' });
+      }
       // Place Order consumed the drafts and froze the booking on the order.
       sentRefs.forEach(forgetBookingRefValue);
       await queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
@@ -958,7 +978,7 @@ export default function ServiceCheckoutScreen({
         order_id: paymentData.orderId,
         name: "Reward Planners",
         description: "Service Payment",
-        theme: { color: "#8665FF" },
+        theme: { color: "#6026B5" },
       };
 
       setPlacing(false);
@@ -1162,6 +1182,7 @@ export default function ServiceCheckoutScreen({
               {
                 text: 'Continue Without RP Coins',
                 onPress: () => {
+                  userToggledCoins.current = true;
                   setUseRewardCoins(false);
                   setRequestedRedeemCoins(0);
                 },
@@ -1173,7 +1194,7 @@ export default function ServiceCheckoutScreen({
           alert.error?.("Error", err.message || "We couldn't place your booking. Please try again.");
       }
     }
-  }, [mode, service_id, variant_id, bundle_id, routeSelectedItems, address, navigation, placing, alert, items, queryClient, refetchCheckout, redeemCoinsForRequest, bookingProblem, openBookingDetails, bookingItems, summary.finalPayable, booking_ref, booking_refs, checkoutData, checkoutIdentity, isCheckoutFetching, isPreviewPlaceholder, payBlockReason, previewUpdatedAt, completePayment]);
+  }, [cartIds, mode, service_id, variant_id, bundle_id, routeSelectedItems, address, navigation, placing, alert, items, queryClient, refetchCheckout, redeemCoinsForRequest, bookingProblem, openBookingDetails, bookingItems, summary.finalPayable, booking_ref, booking_refs, checkoutData, checkoutIdentity, isCheckoutFetching, isPreviewPlaceholder, payBlockReason, previewUpdatedAt, completePayment]);
   const handleRemoveFromCheckout = useCallback(async (item: ServicePreviewItem) => {
     if (mode !== 'cart' || !item.id) return;
     if (removingId === item.id) return;
@@ -1202,8 +1223,12 @@ export default function ServiceCheckoutScreen({
       }
       // ✅ Invalidate both caches; active checkout query will refetch automatically.
       await queryClient.invalidateQueries({ queryKey: SERVICE_CART_QUERY_KEY });
-      await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY });
-
+      if (cartIds) {
+        await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY, refetchType: 'none' });
+        navigation.navigate('CartScreen');
+      } else {
+        await queryClient.invalidateQueries({ queryKey: SERVICE_CHECKOUT_QUERY_KEY });
+      }
     } catch {
       console.error("❌ Failed to remove item");
       // Revert optimistic state when backend removal fails.
@@ -1212,7 +1237,7 @@ export default function ServiceCheckoutScreen({
     } finally {
       setRemovingId(null);
     }
-  }, [mode, queryClient, removingId, alert]);
+  }, [mode, queryClient, removingId, alert, cartIds, navigation]);
 
   // ── loading skeleton ───────────────────────────────────────────────────────
   const isLoading =
@@ -1418,6 +1443,7 @@ export default function ServiceCheckoutScreen({
             enabled: useRewardCoins,
             disabled: placing,
             onToggle: (enabled) => {
+              userToggledCoins.current = true;
               setUseRewardCoins(enabled);
               setRequestedRedeemCoins(enabled ? coinsForRpPrice : 0);
             },
@@ -1430,7 +1456,10 @@ export default function ServiceCheckoutScreen({
           taxBreakdown={summary.taxBreakdown}
           gstRate={summary.gstRate}
           feeNotices={summary.feeNotices}
-          footnote={summary.taxIncomplete
+          breakdown={summary.breakdown}
+          footnote={summary.breakdown
+            ? 'Documents are uploaded after payment.'
+            : summary.taxIncomplete
             ? 'Prices include applicable GST. Documents are uploaded after payment.'
             : 'Inclusive of applicable taxes. Documents are uploaded after payment.'}
         />
@@ -1444,7 +1473,7 @@ export default function ServiceCheckoutScreen({
         label="Pay Now"
         loading={placing}
         // No pay while pricing loads, details are incomplete or the address is missing.
-        disabled={isCheckoutFetching || isPreviewPlaceholder || Boolean(bookingProblem) || Boolean(payBlockReason) || !address || summary.finalPayable === null}
+        disabled={Boolean(checkoutError) || isCheckoutFetching || isPreviewPlaceholder || Boolean(bookingProblem) || Boolean(payBlockReason) || !address || summary.finalPayable === null}
         onPress={handlePlaceOrder}
         bottomOffset={stickyCTA.bottomOffset}
         onLayout={stickyCTA.onCtaLayout}
@@ -1470,7 +1499,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#EDE9FE',
+    borderColor: '#F2EBFF',
   },
 
   // address card
@@ -1480,7 +1509,7 @@ const styles = StyleSheet.create({
   addressTitle: { fontSize: 13, fontWeight: '700' },
   inlineAction: { paddingHorizontal: 8, minHeight: 36, justifyContent: 'center', borderRadius: 8 },
   inlineActionText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  changeText: { fontSize: 13, fontWeight: '600', color: '#7C3AED', marginLeft: 8 },
+  changeText: { fontSize: 13, fontWeight: '600', color: '#7135C4', marginLeft: 8 },
   addressSub: { marginTop: 2, fontSize: 12, lineHeight: 16 },
 
   // service item card
@@ -1488,7 +1517,7 @@ const styles = StyleSheet.create({
   iconBg: {
     width: 72,
     height: 72,
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#F2EBFF',
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1514,15 +1543,15 @@ const styles = StyleSheet.create({
   variantTag: {
     marginTop: 4,
     alignSelf: 'flex-start',
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#F2EBFF',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
   },
-  variantText: { color: '#7C3AED', fontSize: 11, fontWeight: '700' },
+  variantText: { color: '#7135C4', fontSize: 11, fontWeight: '700' },
   descText: { marginTop: 5, fontSize: 12, color: '#6B7280', lineHeight: 16 },
   priceRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 6 },
-  priceText: { fontSize: 17, fontWeight: '800', color: '#065F46' },
+  priceText: { fontSize: 17, fontWeight: '700', color: '#065F46' },
   mrpText: { fontSize: 13, color: '#9CA3AF', textDecorationLine: 'line-through' },
   saveBadge: { backgroundColor: '#FEF3C7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
   saveText: { fontSize: 11, color: '#B45309', fontWeight: '700' },
@@ -1531,7 +1560,7 @@ const styles = StyleSheet.create({
   docsSection: { marginTop: 14, borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingTop: 12 },
   docsTitle: { fontSize: 13, fontWeight: '700', color: '#374151', marginBottom: 8 },
   docRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 6 },
-  docDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#7C3AED', marginTop: 5, flexShrink: 0 },
+  docDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#7135C4', marginTop: 5, flexShrink: 0 },
   docText: { flex: 1, fontSize: 13, color: '#374151', lineHeight: 18 },
 
   // booking details (applicant summary)

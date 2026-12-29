@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -37,15 +36,11 @@ type StepOnboardingScreenProps = {
 export const StepOnboardingScreen = ({
   progress, onBack, backLabel, title, subtitle, children, footer,
 }: StepOnboardingScreenProps) => {
-  const { palette: OB, styles, isDark } = useObStyles();
+  const { styles, isDark } = useObStyles();
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.root}>
       <StatusBar translucent backgroundColor="transparent" barStyle={isDark ? "light-content" : "dark-content"} />
-      <LinearGradient colors={[OB.bg, OB.bgAlt]} style={StyleSheet.absoluteFill} />
-      <View pointerEvents="none" style={[styles.glow, styles.glowTop]} />
-      <View pointerEvents="none" style={[styles.glow, styles.glowBottom]} />
-
       <View style={{ paddingTop: insets.top + 8 }}>
         <OnboardingHeader progress={progress} onBack={onBack} backLabel={backLabel} />
       </View>
@@ -105,24 +100,9 @@ export const OnboardingProgress = ({ index, total }: { index: number; total: num
     accessibilityRole="progressbar"
     accessibilityValue={{ min: 1, max: total, now: index + 1 }}
   >
-    {Array.from({ length: total }).map((_, i) => {
-      const done = i < index;
-      const current = i === index;
-      return (
-        <React.Fragment key={i}>
-          {i > 0 && (
-            <View style={[styles.progressLine, (done || current) && styles.progressLineActive]} />
-          )}
-          <View
-            style={[
-              styles.progressDot,
-              done && styles.progressDotDone,
-              current && styles.progressDotCurrent,
-            ]}
-          />
-        </React.Fragment>
-      );
-    })}
+    {Array.from({ length: total }, (_, i) => (
+      <View key={i} style={[styles.progressLine, i <= index && styles.progressLineActive]} />
+    ))}
   </View>
   );
 };
@@ -133,14 +113,13 @@ type PlatformSelectionCardProps = {
   label: string;
   hint?: string;
   icon: React.ReactNode;
-  iconBg: string;
   selected: boolean;
   onPress: () => void;
   disabled?: boolean;
 };
 
 export const PlatformSelectionCard = ({
-  label, hint, icon, iconBg, selected, onPress, disabled,
+  label, hint, icon, selected, onPress, disabled,
 }: PlatformSelectionCardProps) => {
   const { palette: OB, styles } = useObStyles();
   return (
@@ -151,14 +130,14 @@ export const PlatformSelectionCard = ({
     accessibilityRole="radio"
     accessibilityState={{ checked: selected, disabled }}
     accessibilityLabel={hint ? `${label}, ${hint}` : label}
-    style={[styles.platformCard, selected ? styles.platformCardSelected : softShadow(1, 0.04)]}
+    style={[styles.platformCard, selected && styles.platformCardSelected]}
   >
-    <View style={[styles.platformIcon, { backgroundColor: iconBg }]}>{icon}</View>
+    <View style={styles.platformIcon}>{icon}</View>
     <View style={styles.platformCopy}>
       <Text style={styles.platformLabel}>{label}</Text>
       {!!hint && <Text style={styles.platformHint}>{hint}</Text>}
     </View>
-    <MaterialCommunityIcons name={disabled ? 'lock-outline' : 'chevron-right'} size={24} color={disabled ? OB.muted : OB.text} />
+    <MaterialCommunityIcons name={disabled ? 'lock-outline' : selected ? 'check-circle' : 'circle-outline'} size={20} color={selected ? OB.selected : OB.muted} />
   </TouchableOpacity>
   );
 };
@@ -313,21 +292,21 @@ export const GradientPrimaryButton = ({
     accessibilityRole="button"
     accessibilityLabel={label}
     accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
-    style={[styles.primaryWrap, softShadow(4, 0.18), (disabled && !loading) && styles.disabled]}
+    style={[styles.primaryWrap, (disabled && !loading) && styles.disabled]}
   >
     <LinearGradient
-      colors={OB.gradient as unknown as string[]}
+      colors={OB.gradient}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 0 }}
       style={styles.primary}
     >
       {loading ? (
-        <ActivityIndicator color={OB.white} />
+        <ActivityIndicator color={OB.bg} />
       ) : (
         <>
           {leftIcon}
-          <Text style={styles.primaryText} numberOfLines={Platform.OS === 'ios' ? 1 : undefined}>{label}</Text>
-          {!!rightIcon && <MaterialCommunityIcons name={rightIcon} size={20} color={OB.white} />}
+          <Text style={styles.primaryText}>{label}</Text>
+          {!!rightIcon && <MaterialCommunityIcons name={rightIcon} size={20} color={OB.bg} />}
         </>
       )}
     </LinearGradient>
@@ -354,145 +333,70 @@ export const SecondaryLink = ({
 
 // ─── Success ──────────────────────────────────────────────────────────────────
 
-const CONFETTI = [
-  { top: 22, left: '14%', w: 12, h: 6, color: '#3BC46F', rotate: '-35deg' },
-  { top: 70, left: '8%', w: 6, h: 6, color: '#F58FB0', rotate: '0deg' },
-  { top: 118, left: '16%', w: 12, h: 6, color: '#F6C343', rotate: '50deg' },
-  { top: 16, right: '18%', w: 6, h: 6, color: '#F58FB0', rotate: '0deg' },
-  { top: 58, right: '10%', w: 5, h: 5, color: '#3BC46F', rotate: '0deg' },
-  { top: 112, right: '14%', w: 10, h: 10, color: '#7FA3FF', rotate: '45deg', ring: true },
-] as const;
+type Feature = { icon: string; label: string };
 
-export const OnboardingSuccess = ({
-  title, body, rows, hero,
-}: {
-  title: string;
-  body: string;
-  rows: { icon: string; color: string; bg: string; label: string }[];
-  hero?: OnboardingSvg | null;
-}) => {
+export const SetupFeatures = ({ rows }: { rows: Feature[] }) => {
   const { palette: OB, styles } = useObStyles();
-  const { width } = useWindowDimensions();
   return (
-  <View style={styles.success}>
-    {hero ? (
-      <View style={styles.successHero} accessible accessibilityRole="image" accessibilityLabel={title}>
-        <SvgAsset asset={hero} width={Math.min(width - OB_LAYOUT.padding * 2, 280)} height={170} />
-      </View>
-    ) : (
-    <View style={styles.successHero}>
-      {CONFETTI.map((c, i) => (
-        <View
-          key={i}
-          pointerEvents="none"
-          style={[
-            styles.confetti,
-            {
-              top: c.top,
-              left: 'left' in c ? c.left : undefined,
-              right: 'right' in c ? c.right : undefined,
-              width: c.w,
-              height: c.h,
-              transform: [{ rotate: c.rotate }],
-            },
-            'ring' in c ? [styles.confettiRing, { borderColor: c.color }] : { backgroundColor: c.color },
-          ]}
-        />
-      ))}
-      <View style={styles.successRing} accessible accessibilityRole="image" accessibilityLabel={title}>
-        <LinearGradient colors={['#45CC77', '#1FA35A']} style={styles.successCircle}>
-          <MaterialCommunityIcons name="check" size={48} color={OB.white} />
-        </LinearGradient>
-      </View>
-    </View>
-    )}
-
-    <Text style={[styles.title, styles.center]} accessibilityRole="header">{title}</Text>
-    <Text style={[styles.subtitle, styles.center]}>{body}</Text>
-
-    {rows.map(row => (
-      <View key={row.label} style={[styles.featureRow, softShadow(1, 0.05)]}>
-        <View style={[styles.featureIcon, { backgroundColor: row.bg }]}>
-          <MaterialCommunityIcons name={row.icon} size={22} color={row.color} />
+    <View style={styles.features}>
+      {rows.map(({ icon, label }, index) => (
+        <View key={icon} style={[styles.featureRow, index > 0 && styles.divider]}>
+          <MaterialCommunityIcons name={icon} size={22} color={OB.selected} />
+          <Text style={styles.featureText}>{label}</Text>
         </View>
-        <Text style={styles.featureText}>{row.label}</Text>
-      </View>
-    ))}
-  </View>
+      ))}
+    </View>
   );
 };
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
+export const OnboardingSuccess = ({ title, body, rows }: {
+  title: string;
+  body: string;
+  rows: Feature[];
+}) => {
+  const { palette: OB, styles } = useObStyles();
+  return (
+    <>
+      <View style={styles.successIcon}>
+        <MaterialCommunityIcons name="check" size={30} color={OB.selected} />
+      </View>
+      <Text style={styles.title} accessibilityRole="header">{title}</Text>
+      <Text style={styles.subtitle}>{body}</Text>
+      <SetupFeatures rows={rows} />
+    </>
+  );
+};
 
 const createStyles = (OB: ObPalette) => StyleSheet.create({
   root: { flex: 1, backgroundColor: OB.bg },
   flex: { flex: 1 },
-  center: { textAlign: 'center' },
-  glow: { position: 'absolute', borderRadius: 999 },
-  glowTop: { width: 320, height: 320, top: -120, right: -140, backgroundColor: OB.glow },
-  glowBottom: { width: 280, height: 280, bottom: 40, left: -160, backgroundColor: OB.glowBlue },
-
   header: {
     height: 48,
     paddingHorizontal: OB_LAYOUT.padding - 4,
     flexDirection: 'row',
     alignItems: 'center',
   },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: OB.card,
-    borderWidth: 1,
-    borderColor: OB.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
-    ...softShadow(2, 0.06),
-  },
+  backBtn: { width: 44, height: 44, marginLeft: -8, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   progressWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   progress: { flexDirection: 'row', alignItems: 'center' },
-  progressLine: { width: 20, height: 3, borderRadius: 2, backgroundColor: OB.track },
+  progressLine: { width: 24, height: 4, marginHorizontal: 2, borderRadius: 2, backgroundColor: OB.track },
   progressLineActive: { backgroundColor: OB.selected },
-  progressDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: OB.track },
-  progressDotDone: { backgroundColor: OB.selected },
-  progressDotCurrent: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: OB.selected,
-    borderWidth: 3,
-    borderColor: '#DCD0FF',
-  },
 
   scroll: { flexGrow: 1, paddingHorizontal: OB_LAYOUT.padding, paddingTop: 22, paddingBottom: 24 },
-  title: { fontSize: 26, lineHeight: 32, fontWeight: '800', color: OB.text, marginBottom: 8 },
-  subtitle: { fontSize: 15, lineHeight: 21, color: OB.muted, marginBottom: 24 },
+  title: { fontSize: 24, lineHeight: 31, fontWeight: '800', color: OB.text, marginBottom: 8 },
+  subtitle: { fontSize: 14, lineHeight: 21, color: OB.muted, marginBottom: 24 },
 
   footer: { paddingHorizontal: OB_LAYOUT.padding, paddingTop: 8, gap: 4 },
 
   platformCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 104,
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    marginBottom: 14,
-    borderRadius: OB_LAYOUT.cardRadius,
-    borderWidth: 1,
-    borderColor: OB.border,
-    backgroundColor: OB.card,
-    gap: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    minHeight: 74, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 12,
+    borderRadius: 16, borderWidth: 1, borderColor: OB.border, backgroundColor: OB.card,
   },
-  platformCardSelected: {
-    borderWidth: 1.5,
-    borderColor: OB.selected,
-    backgroundColor: OB.selectedBg,
-    ...softShadow(4, 0.12),
-  },
-  platformIcon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
+  platformCardSelected: { borderColor: OB.selected, backgroundColor: OB.selectedBg },
+  platformIcon: { width: 32, alignItems: 'center' },
   platformCopy: { flex: 1, minWidth: 0 },
-  platformLabel: { fontSize: 18, fontWeight: '700', color: OB.text },
+  platformLabel: { fontSize: 16, fontWeight: '700', color: OB.text },
   platformHint: { fontSize: 12, color: OB.muted, marginTop: 3 },
 
   iconTile: { backgroundColor: OB.white, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
@@ -533,10 +437,7 @@ const createStyles = (OB: ObPalette) => StyleSheet.create({
 
   primaryWrap: { borderRadius: OB_LAYOUT.buttonRadius },
   primary: {
-    ...Platform.select({
-      android: { minHeight: OB_LAYOUT.buttonHeight, paddingVertical: 12 },
-      default: { height: OB_LAYOUT.buttonHeight },
-    }),
+    minHeight: OB_LAYOUT.buttonHeight, paddingVertical: 12,
     borderRadius: OB_LAYOUT.buttonRadius,
     flexDirection: 'row',
     alignItems: 'center',
@@ -544,39 +445,23 @@ const createStyles = (OB: ObPalette) => StyleSheet.create({
     gap: 10,
     paddingHorizontal: 20,
   },
-  primaryText: { fontSize: 17, fontWeight: '700', color: OB.white, flexShrink: 1, textAlign: 'center' },
+  primaryText: { fontSize: 16, fontWeight: '700', color: OB.bg, flexShrink: 1, textAlign: 'center' },
   disabled: { opacity: 0.45 },
   secondary: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12 },
   secondaryText: { fontSize: 14, fontWeight: '600', color: OB.lavenderText },
 
-  success: { alignItems: 'stretch' },
-  successHero: { height: 170, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  confetti: { position: 'absolute', borderRadius: 2 },
-  confettiRing: { borderWidth: 2 },
   clip: { overflow: 'hidden' },
   illustration: { alignItems: 'center', marginBottom: 18 },
-  successRing: {
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: OB.successBg,
-    alignItems: 'center',
-    justifyContent: 'center',
+  successIcon: {
+    width: 52, height: 52, borderRadius: 26, marginBottom: 18,
+    backgroundColor: OB.selectedBg, alignItems: 'center', justifyContent: 'center',
   },
-  successCircle: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
-  featureRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 14,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: OB.border,
-    backgroundColor: OB.card,
-    marginBottom: 12,
+  features: {
+    backgroundColor: OB.card, borderRadius: 16, borderWidth: 1, borderColor: OB.border, paddingHorizontal: 16,
   },
-  featureIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  featureText: { flex: 1, fontSize: 15, color: OB.text, fontWeight: '500' },
+  featureRow: { flexDirection: 'row', gap: 14, alignItems: 'center', minHeight: 64, paddingVertical: 14 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: OB.border },
+  featureText: { flex: 1, fontSize: 14, lineHeight: 21, color: OB.text, fontWeight: '600' },
 });
 
 function useObStyles() {

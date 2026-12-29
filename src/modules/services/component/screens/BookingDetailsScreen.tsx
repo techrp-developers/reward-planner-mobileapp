@@ -128,7 +128,7 @@ async function loadLines(params: HomeStackParamList['BookingDetails'], userId: n
     // The server matches cart drafts by cart_item_id, so this survives app restarts.
     const summary = await getBookingSummary({ source: 'cart' });
     return summary.items
-      .filter(item => item.cart_item_id)
+      .filter(item => item.cart_item_id && (!params.cart_item_ids || params.cart_item_ids.includes(Number(item.cart_item_id))))
       .map(item => {
         const session: BookingLineKey = { source: 'cart', cartItemId: Number(item.cart_item_id) };
         if (item.booking_ref) setBookingRef(userId, session, item.booking_ref);
@@ -306,7 +306,7 @@ function BookingFlow() {
         booking_ref: refs[0],
       };
     }
-    if (params.mode === 'cart') return { mode: 'cart' };
+    if (params.mode === 'cart') return { mode: 'cart', cart_item_ids: params.cart_item_ids };
     return {
       mode: 'buy_now',
       bundle_id: params.bundleId,
@@ -446,7 +446,7 @@ function BookingFlow() {
               : 'There are no services to book here.'}
           </Text>
           {linesQuery.isError ? (
-            <TouchableOpacity style={[styles.retry, { backgroundColor: colors.primary }]} onPress={() => linesQuery.refetch()}>
+            <TouchableOpacity style={[styles.retry, { backgroundColor: colors.button }]} onPress={() => linesQuery.refetch()}>
               <Text style={styles.retryText}>Retry</Text>
             </TouchableOpacity>
           ) : null}
@@ -828,7 +828,7 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
               : "We couldn't load the booking form. Check your connection and try again."}
         </Text>
         <TouchableOpacity
-          style={[styles.retry, { backgroundColor: colors.primary }]}
+          style={[styles.retry, { backgroundColor: colors.button }]}
           onPress={() => (enquiry ? onEnquiryOnly() : formQuery.refetch())}
         >
           <Text style={styles.retryText}>{enquiry ? 'Send an Enquiry' : 'Retry'}</Text>

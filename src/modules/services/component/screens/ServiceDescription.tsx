@@ -29,6 +29,7 @@ import { addServiceToCart } from '../../api/CartAPI';
 import { fetchUserInfo } from '../../../common/auth/api/AuthAPI';
 import { useAuth } from '../../../common/auth/context/AuthContext';
 import { useServiceDetails } from '../../hooks/useServiceDetails';
+import { useServiceAutoRefresh } from '../../hooks/useServiceAutoRefresh';
 import HeaderCartButton from '../common/HeaderCartButton';
 import type { HomeStackParamList } from '../../navigation/type';
 import { SERVICE_CART_QUERY_KEY, SERVICE_CHECKOUT_QUERY_KEY } from '../../constant/queryKeys';
@@ -84,23 +85,31 @@ function ServiceDescription() {
   const scrollRef = useRef<KeyboardAwareFormHandle>(null);
   const enquiryFormY = useRef(0);
   const lastTap = useRef(0);
-  const { data: serviceData, loading, error } = useServiceDetails(serviceId, route?.params?.serviceData);
+  const { data: serviceData, loading, error, refresh } = useServiceDetails(serviceId, route?.params?.serviceData);
 
   const [submitting, setSubmitting] = useState(false);
   const [addingToCart, setAddingToCart] = useState(false);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // The customer's choice, by stable variant id, for the service it was made on.
+  const [selection, setSelection] = useState<{ serviceId: number; variantId: number } | null>(null);
+  const selectedId = selection?.serviceId === serviceId ? selection.variantId : null;
+  const setSelectedId = useCallback((variantId: number) => setSelection({ serviceId, variantId }), [serviceId]);
   const [formValues, setFormValues] = useState<Record<string, string>>({});
 
-  // Preselect the variant the customer came from (banner, Quick Pick, search…).
+  // Preselect the variant the customer came from (banner, Quick Pick, search…)
+  // once; a background refresh never moves the selection.
   useEffect(() => {
-    if (!serviceData?.variants?.length) return;
+    if (selectedId != null || !serviceData?.variants?.length) return;
     const wanted = serviceData.variants.find(v => v.id === route.params.variantId);
     setSelectedId((wanted ?? serviceData.variants[0]).id);
-  }, [serviceData, route.params.variantId]);
+  }, [selectedId, serviceData, route.params.variantId, setSelectedId]);
 
+  // A refresh removed the selected option: show no variant (and allow no
+  // booking) until the customer picks one of the remaining options.
+  const selectedVariantGone = selectedId != null && Boolean(serviceData?.variants?.length)
+    && !serviceData!.variants.some(v => v.id === selectedId);
   const activeVariant: NormalizedVariant | null = useMemo(
-    () => serviceData?.variants.find(v => v.id === selectedId) ?? serviceData?.variants?.[0] ?? null,
-    [selectedId, serviceData],
+    () => (selectedVariantGone ? null : serviceData?.variants.find(v => v.id === selectedId) ?? serviceData?.variants?.[0] ?? null),
+    [selectedId, selectedVariantGone, serviceData],
   );
   const content = useMemo(
     () => (serviceData ? resolveServiceDetails(serviceData, activeVariant) : null),
@@ -126,10 +135,23 @@ function ServiceDescription() {
     retry: false,
   });
   const documents = useMemo(
-    () => resolveDocuments(bookingFormQuery.data?.documents_preview, serviceData?.documents ?? []),
-    [bookingFormQuery.data, serviceData?.documents],
+    // While the selected variant's booking form loads, its data is undefined
+    // (the query key includes the variant), so the variant's own server list is
+    // shown: never the previous variant's documents.
+    () => resolveDocuments(bookingFormQuery.data?.documents_preview, activeVariant, serviceData?.documents ?? []),
+    [bookingFormQuery.data, activeVariant, serviceData?.documents],
   );
   const hasConditionalDocs = documents.some(doc => doc.requirement === 'conditional');
+
+  // Published dashboard changes (content, prices, variants, documents) appear
+  // while the page is open. Paused while an add-to-cart or enquiry is in flight.
+  useServiceAutoRefresh(
+    useCallback(() => Promise.all([
+      refresh(),
+      queryClient.refetchQueries({ queryKey: ['service-booking', 'form', user?.user_id ?? 0, currentServiceId], type: 'active', stale: true }),
+    ]), [currentServiceId, queryClient, refresh, user?.user_id]),
+    { enabled: !submitting && !addingToCart },
+  );
 
   const variantOptions = useMemo<VariantOption[]>(
     () => (serviceData?.variants ?? []).map(v => ({ id: v.id, ...variantLabel(v), price: variantPrice(v).price, pricing: v.pricing })),
@@ -308,6 +330,12 @@ function ServiceDescription() {
           rating={content.rating}
         />
 
+        {selectedVariantGone ? (
+          <Text testID="variant-unavailable" accessibilityRole="alert" style={[styles.notice, { color: colors.textStrong, backgroundColor: colors.primarySoft }]}>
+            The option you selected is no longer available. Please choose another option.
+          </Text>
+        ) : null}
+
         {showVariants ? (
           <VariantSelector options={variantOptions} selectedId={activeVariant?.id ?? null} onSelect={setSelectedId} showPrices={!isEnquiryOnly} />
         ) : null}
@@ -320,32 +348,33 @@ function ServiceDescription() {
         />
 
         {content.included.length ? (
-          <DetailsSection title="What's Included" icon="verified" collapsible={false}>
+          <DetailsSection title="What's Included" icon="check-decagram-outline" collapsible={false}>
             <IncludedList items={content.included} />
           </DetailsSection>
         ) : null}
 
         {documents.length ? (
-          <DetailsSection title="Required Documents" icon="description" badge={String(documents.length)} initiallyOpen={false}>
+          <DetailsSection title="Required Documents" icon="file-document-multiple-outline" initiallyOpen={false}>
             <DocumentsList documents={documents} conditional={hasConditionalDocs} />
           </DetailsSection>
         ) : null}
 
         {content.howItWorks ? (
-          <DetailsSection title="How It Works" icon="timeline" initiallyOpen={false}>
+          <DetailsSection title="How It Works" icon="format-list-numbered" initiallyOpen={false}>
             <HowItWorksTimeline data={content.howItWorks} />
           </DetailsSection>
         ) : null}
 
         {content.important.length ? (
-          <DetailsSection title="Important Information" icon="info-outline" tone="amber" initiallyOpen={false}>
+          <DetailsSection title="Important Information" icon="information-outline" tone="amber" initiallyOpen={false}>
             <InfoBlocks blocks={content.important} />
           </DetailsSection>
         ) : null}
 
         {content.faqs.length ? (
           <DetailsSection title="FAQs" icon="help-outline" badge={String(content.faqs.length)} collapsible={false}>
-            <FaqAccordion faqs={content.faqs} />
+            {/* Keyed by variant: switching closes any open answer from the previous variant. */}
+            <FaqAccordion key={activeVariant?.id ?? 'service'} faqs={content.faqs} />
           </DetailsSection>
         ) : null}
 
@@ -389,7 +418,7 @@ function ServiceDescription() {
         price={price.price}
         rpPrice={activeRpPrice}
         isEnquiryOnly={isEnquiryOnly}
-        bookable={activeVariant?.pricing ? activeVariant.pricing.purchasable : true}
+        bookable={!selectedVariantGone && (activeVariant?.pricing ? activeVariant.pricing.purchasable : true)}
         showAddToCart={!insurance}
         addingToCart={addingToCart}
         onAddToCart={handleAddToCart}
@@ -410,4 +439,5 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   centerText: { fontSize: 14, textAlign: 'center' },
   enquiry: { marginTop: 8 },
+  notice: { marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 12, fontSize: 13, lineHeight: 18 },
 });

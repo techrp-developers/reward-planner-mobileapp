@@ -39,8 +39,34 @@ const positiveId = (value: unknown): number | null => {
 /** Ordering only (never arithmetic on money): is `a` strictly greater than `b`? */
 const greater = (a: string, b: string) => Number(a) > Number(b);
 
-export function parseCustomerPricing(value: unknown): ServicePricing | null {
-  if (!isObject(value)) return null;
+/**
+ * The base service price shown on cards, details, variants and cart lines: MRP excluding
+ * GST, fees and rewards. Priority: customer_pricing.display_price, item.display_price,
+ * customer_pricing.mrp_excl_gst, item.pricing.display_price, item.mrp_excl_gst. Null when
+ * none is sent; the caller then keeps the legacy (GST-inclusive) payable. Never a payment amount.
+ */
+export function resolveDisplayPrice(customerPricing: unknown, item?: unknown): string | null {
+  const cp = isObject(customerPricing) ? customerPricing : null;
+  const it = isObject(item) ? item : null;
+  const itemPricing = it && isObject(it.pricing) ? it.pricing : null;
+  return amount(cp?.display_price)
+    ?? amount(it?.display_price)
+    ?? amount(cp?.mrp_excl_gst)
+    ?? amount(itemPricing?.display_price)
+    ?? amount(it?.mrp_excl_gst);
+}
+
+/** `item` is the row carrying customer_pricing, for its item-level display_price fallbacks. */
+export function parseCustomerPricing(value: unknown, item?: unknown): ServicePricing | null {
+  const row = isObject(item) ? item : {};
+  const displayPrice = resolveDisplayPrice(value, row);
+  const source = isObject(value) ? value : {};
+  const enquiry = bool(row.enquiry_only) || bool(row.enquiry) || row.pricing_mode === 'enquiry_only';
+  if (!isObject(value) && !displayPrice && !enquiry) return null;
+  return parseCustomerPricingObject(source, displayPrice, enquiry);
+}
+
+function parseCustomerPricingObject(value: Json, displayPrice: string | null, enquiry: boolean): ServicePricing | null {
   const rewards = isObject(value.rewards) ? value.rewards : null;
   const base = {
     variant_id: positiveId(value.variant_id),
@@ -51,7 +77,7 @@ export function parseCustomerPricing(value: unknown): ServicePricing | null {
     additional_fee_notice: str(value.additional_fee_notice),
   };
 
-  const enquiryOnly = bool(value.enquiry_only) || value.pricing_mode === 'enquiry_only' || value.cta === 'enquire';
+  const enquiryOnly = enquiry || bool(value.enquiry_only) || value.pricing_mode === 'enquiry_only' || value.cta === 'enquire';
   if (enquiryOnly) {
     return {
       ...base,
@@ -60,6 +86,7 @@ export function parseCustomerPricing(value: unknown): ServicePricing | null {
       cta: 'enquire',
       purchasable: false,
       payable: null,
+      display_price: null,
       regular_payable: null,
       offer_payable: null,
       mrp: null,
@@ -77,7 +104,7 @@ export function parseCustomerPricing(value: unknown): ServicePricing | null {
 
   const payable = amount(value.payable);
   // A bookable service without a valid price can't be shown honestly.
-  if (!payable) return null;
+  if (!payable && !displayPrice) return null;
   const regular = amount(value.regular_payable);
 
   // customer_pricing.v1 says explicitly whether a live offer applies. Older payloads
@@ -86,7 +113,7 @@ export function parseCustomerPricing(value: unknown): ServicePricing | null {
     ? value.has_offer
     : percent(value.discount_percent) !== null && regular !== null && regular !== payable;
   const compareCandidate = hasOffer ? amount(value.compare_at_price) ?? regular : null;
-  const compareAt = compareCandidate && greater(compareCandidate, payable) ? compareCandidate : null;
+  const compareAt = compareCandidate && payable && greater(compareCandidate, payable) ? compareCandidate : null;
 
   // Wallet capability: v1 nests it under rewards; Home also mirrors can_redeem/can_earn.
   const canRedeem = rewards
@@ -103,6 +130,7 @@ export function parseCustomerPricing(value: unknown): ServicePricing | null {
     cta: 'book',
     purchasable: value.purchasable !== false,
     payable,
+    display_price: displayPrice,
     regular_payable: regular,
     offer_payable: amount(value.offer_payable),
     mrp: compareAt ?? regular ?? payable,

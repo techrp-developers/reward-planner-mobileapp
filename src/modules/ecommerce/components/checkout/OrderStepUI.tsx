@@ -1,3 +1,4 @@
+import { orderSavings } from '../../utils/orderSavings'
 import { useTranslation } from 'react-i18next';
 import React, {
   useState,
@@ -30,7 +31,6 @@ import OrderProcedbutton from './OrderProcedbutton';
 import CheckoutItemCart from './CheckoutItemCart';
 import {
   addToCart,
-  deleteAllCartItems,
   fetchCartItems,
   updateCartQty,
 } from '../../api/CartApi';
@@ -174,7 +174,8 @@ export default function OrderStepUI() {
   alertRef.current = alert;
   const [items, setItems] = useState<any[]>([]);
   // const [showAllCoupons, setShowAllCoupons] = useState(false);
-  const [useRewards, setUseRewards] = useState(true);
+  const route = useRoute<RouteT>();
+  const [useRewards, setUseRewards] = useState(route.params?.use_rewards ?? true);
   const [deliveryPreference, setDeliveryPreference] = useState<DeliveryPreference>('cheapest');
   const [placing, setPlacing] = useState(false);
   const [showRecommendations, setShowRecommendations] = useState(false);
@@ -207,8 +208,8 @@ export default function OrderStepUI() {
     }
   }, [logout, navigation]);
 
-  const route = useRoute<RouteT>();
   const mode = route?.params?.mode === 'buy_now' ? 'buy_now' : 'cart';
+  const cartIds = mode === 'cart' ? route.params?.cart_item_ids : undefined;
   const product_id = Number(route?.params?.product_id);
   const variant_id = Number(route?.params?.variant_id);
   const qty = Math.max(1, Number(route?.params?.qty ?? 1));
@@ -351,7 +352,7 @@ export default function OrderStepUI() {
 
   const checkoutQueryKey = useMemo(
     () =>
-      checkoutPreviewQueryKey({
+      [...checkoutPreviewQueryKey({
         mode,
         product_id,
         variant_id,
@@ -361,8 +362,8 @@ export default function OrderStepUI() {
         use_rewards: useRewards,
         delivery_preference: deliveryPreference,
         address_id: previewAddressId,
-      }),
-    [mode, product_id, variant_id, buyNowQty, campaign_id, content_id, useRewards, deliveryPreference, previewAddressId],
+      }), cartIds],
+    [cartIds, mode, product_id, variant_id, buyNowQty, campaign_id, content_id, useRewards, deliveryPreference, previewAddressId],
   );
 
   const {
@@ -384,7 +385,7 @@ export default function OrderStepUI() {
           deliveryPreference,
         );
       }
-      return fetchCheckoutCart(useRewards, previewAddressId, deliveryPreference);
+      return fetchCheckoutCart(useRewards, previewAddressId, deliveryPreference, cartIds);
     },
     enabled: isAuthenticated && isBuyNowValid,
     staleTime: 0,
@@ -559,32 +560,14 @@ export default function OrderStepUI() {
     );
   }, [items]);
 
-  const markCartAsCleared = useCallback(() => {
-    const emptySummary = emptyCheckoutSummary();
-    const emptyCartSummary = {
-      cartTotal: 0,
-      finalPayable: 0,
-      totalRewardEarn: 0,
-      totalRedeemed: 0,
-    };
-
-    setItems([]);
-    setCartSummary(emptySummary);
-    queryClient.setQueryData(cartItemsQueryKey, { items: [] });
-    queryClient.setQueryData(cartSummaryQueryKey(true), emptyCartSummary);
-    queryClient.setQueryData(cartSummaryQueryKey(false), emptyCartSummary);
-    const emptyCheckoutData = {
-      items: [],
-      summary: emptySummary,
-    };
-    queryClient.setQueryData(
-      checkoutPreviewQueryKey({ mode: 'cart', use_rewards: true }),
-      emptyCheckoutData,
-    );
-    queryClient.setQueryData(
-      checkoutPreviewQueryKey({ mode: 'cart', use_rewards: false }),
-      emptyCheckoutData,
-    );
+  // The server removes only the ordered lines in its transaction.
+  const refreshCart = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: cartItemsQueryKey, refetchType: 'all' }),
+      queryClient.invalidateQueries({ queryKey: cartSummaryQueryKey(true), refetchType: 'none' }),
+      queryClient.invalidateQueries({ queryKey: cartSummaryQueryKey(false), refetchType: 'none' }),
+      queryClient.invalidateQueries({ queryKey: ['ecommerce', 'checkout-preview', 'cart'], refetchType: 'none' }),
+    ]);
   }, [queryClient]);
 
   const navigateToOrderConfirm = useCallback(
@@ -694,23 +677,17 @@ export default function OrderStepUI() {
 
       try {
         const existingCart = await fetchCartItems();
-        const existingItems = existingCart?.items || existingCart?.data || [];
-
-        if (Array.isArray(existingItems) && existingItems.length > 0) {
-          __DEV__ &&
-            console.log(
-              'ℹ️ Cart already has items after payment failure, skipping restore',
-            );
-          await queryClient.invalidateQueries({ queryKey: checkoutQueryKey });
-          return;
-        }
-
+        const existingItems = existingCart?.items ?? existingCart?.data?.items ?? existingCart?.data;
+        if (!Array.isArray(existingItems)) throw new Error('Cart unavailable');
         for (const cartItem of cartSnapshot) {
-          await addToCart(cartItem);
+          const present = existingItems.some((line: any) =>
+            Number(line.variant_id) === cartItem.variant_id && Number(line.product_id) === cartItem.product_id);
+          if (!present) await addToCart(cartItem);
         }
-
-        __DEV__ && console.log('↩️ Cart restored after payment failure/cancel');
-        await queryClient.invalidateQueries({ queryKey: checkoutQueryKey });
+        await refreshCart();
+        // Restored lines have new IDs. Return to the cart for a fresh selection.
+        if (cartIds) navigation.goBack();
+        else await queryClient.invalidateQueries({ queryKey: checkoutQueryKey });
       } catch (restoreErr) {
         console.error(
           '❌ Failed to restore cart after payment failure:',
@@ -792,7 +769,7 @@ export default function OrderStepUI() {
               deliveryPreference,
             );
           }
-          return fetchCheckoutCart(useRewards, safeToNumber(selectedAddressId), deliveryPreference);
+          return fetchCheckoutCart(useRewards, safeToNumber(selectedAddressId), deliveryPreference, cartIds);
         },
         staleTime: 0,
       });
@@ -836,6 +813,7 @@ export default function OrderStepUI() {
         orderRes = await addBuyNowOrder(buyNowOrderPayload);
       } else {
         const cartOrderPayload = {
+          cart_item_ids: cartIds,
           address_id: safeToNumber(selectedAddressId),
           expected_total: safeToNumber(expectedPrice),
           expected_redeemable: useRewards
@@ -881,6 +859,7 @@ export default function OrderStepUI() {
         return;
       }
 
+      if (mode === 'cart') void refreshCart();
       const paymentAmount = expectedPrice;
 
       __DEV__ &&
@@ -939,15 +918,6 @@ export default function OrderStepUI() {
 
             if (isPaymentVerified(verifyRes)) {
               // ✅ Payment verified, proceed with success flow
-              if (mode !== 'buy_now') {
-                try {
-                  await deleteAllCartItems();
-                  markCartAsCleared();
-                  __DEV__ && console.log('🧹 Cart cleared');
-                } catch (clearErr) {
-                  console.error('❌ Cart clear failed:', clearErr);
-                }
-              }
 
               isCreatingOrder.current = false;
               setPlacing(false);
@@ -965,15 +935,6 @@ export default function OrderStepUI() {
 
             if (statusResult.outcome === 'paid') {
               // ✅ Status check passed
-              if (mode !== 'buy_now') {
-                try {
-                  await deleteAllCartItems();
-                  markCartAsCleared();
-                  __DEV__ && console.log('🧹 Cart cleared after status check');
-                } catch (clearErr) {
-                  console.error('❌ Cart clear failed:', clearErr);
-                }
-              }
 
               isCreatingOrder.current = false;
               setPlacing(false);
@@ -1013,7 +974,6 @@ export default function OrderStepUI() {
               isCreatingOrder.current = false;
               setPlacing(false);
               if (statusResult.outcome === 'paid') {
-                if (mode !== 'buy_now') markCartAsCleared();
                 navigateToOrderConfirm(orderId);
               } else if (statusResult.outcome === 'pending') {
                 alert.info(
@@ -1051,7 +1011,6 @@ export default function OrderStepUI() {
         .catch(async (error: any) => {
           isCreatingOrder.current = false;
           setPlacing(false);
-          console.error('❌ Payment cancelled/failed:', error);
 
           const errorCode = String(error?.code ?? '');
           let errorText =
@@ -1104,6 +1063,7 @@ export default function OrderStepUI() {
           }
 
           // Payment failed
+          console.error('Payment failed:', errorCode, String(errorText));
           const released = await cancelOrderAndRestoreCart(orderId);
           if (released) {
             alert.error('Payment Failed', String(errorText));
@@ -1193,6 +1153,41 @@ export default function OrderStepUI() {
     }
   };
 
+  const setQty = async (item: any, newQty: number) => {
+    if (!Number.isFinite(newQty) || newQty < 1 || newQty === item.quantity) return;
+
+    if (Number.isFinite(Number(item?.stock)) && newQty > Number(item.stock)) {
+      alert.warning('Stock Limit', 'Only limited stock available');
+      return;
+    }
+
+    if (mode === 'buy_now') {
+      setBuyNowQty(newQty);
+      setItems(prev => prev.map(i => ({ ...i, quantity: newQty })));
+      return;
+    }
+
+    setItems(p =>
+      p.map(i =>
+        i.cart_item_id === item.cart_item_id ? { ...i, quantity: newQty } : i,
+      ),
+    );
+    try {
+      await updateCartQty(item.cart_item_id, newQty);
+      skipItemsRefresh.current = true;
+      await queryClient.invalidateQueries({ queryKey: checkoutQueryKey });
+    } catch {
+      setItems(p =>
+        p.map(i =>
+          i.cart_item_id === item.cart_item_id
+            ? { ...i, quantity: item.quantity }
+            : i,
+        ),
+      );
+      alert.error('Update Failed', 'Could not update quantity. Please try again.');
+    }
+  };
+
   const decreaseQty = async (item: any) => {
     if (item.quantity <= 1) return;
     const newQty = item.quantity - 1;
@@ -1240,21 +1235,12 @@ export default function OrderStepUI() {
     setItems(p => p.filter(i => i.cart_item_id !== item.cart_item_id));
     try {
       await removeFromCart(item.cart_item_id);
+      if (cartIds) navigation.goBack();
     } catch (err) {
       console.error('Error removing item from cart:', err);
       // Restore item on error
       setItems(p => [...p, item]);
     }
-  };
-
-  const removeAll = async () => {
-    if (mode === 'buy_now') {
-      exitBuyNowCheckout();
-      return;
-    }
-
-    await deleteAllCartItems();
-    markCartAsCleared();
   };
 
   const checkoutDataItems = Array.isArray(checkoutData?.items)
@@ -1363,11 +1349,13 @@ export default function OrderStepUI() {
     );
   }
 
+  const totalSavings = orderSavings(items, useRewards ? cartSummary.reward.redeemCoins : 0);
+
   if (isEmptyCheckoutState) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <ProductHeadColor
-          title={translateUi('common:cart')}
+          title="Review Order"
           onBackPress={handleEmptyCheckoutBack}
           showSearch={false}
           isDark={isDark}
@@ -1383,10 +1371,17 @@ export default function OrderStepUI() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ProductHeadColor
-        title={translateUi('common:checkout')}
+        title="Review Order"
         onBackPress={() => navigation.goBack()}
         showSearch={false}
         isDark={isDark}
+        rightContent={
+          totalSavings > 0 ? (
+            <View style={styles.savedPill}>
+              <Text style={styles.savedText}>You saved {formatMoney(totalSavings)}</Text>
+            </View>
+          ) : null
+        }
       />
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -1396,54 +1391,34 @@ export default function OrderStepUI() {
         ]}
       >
         <View style={styles.scrollPadding}>
-          {/* Step Counter */}
-          <View style={styles.stepRow}>
-            <Step status="done" label={translateUi('common:address')} />
-            <Line />
-            <Step status="current" label={translateUi('common:orderSummary')} />
-            <Line />
-            <Step status="upcoming" label="Payment" />
-          </View>
-
-          {/* Address Card */}
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: theme.card, borderColor: theme.border },
-            ]}
-          >
-            <View style={styles.cardRow}>
-              <MaterialCommunityIcons
-                name="home-variant"
-                size={30}
-                color={theme.text}
-                style={styles.homeIcon}
-              />
-
-              <View style={styles.cardContent}>
-                <View style={styles.cardTopRow}>
-                  <Text style={[styles.title, { color: theme.text }]}>
-                    {address
-                      ? `Delivering to ${address.contact_name || 'User'}`
-                      : 'Delivery address'}
-                  </Text>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => navigation.navigate('AddressSelect')}
-                  >
-                    <Text style={styles.change}>
-                      {address ? 'Change' : 'Add'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={[styles.address, { color: theme.secondaryText }]}>
-                  {address
-                    ? addressLine || 'No address selected'
-                    : 'No address selected'}
-                </Text>
-              </View>
+          {/* Address */}
+          <View style={styles.addressWrap}>
+            <View style={styles.addressTop}>
+              <MaterialCommunityIcons name="map-marker-outline" size={18} color={theme.text} />
+              <Text style={[styles.addressTitle, { color: theme.text }]} numberOfLines={1}>
+                {address ? `Deliver to: ${address.address_type || address.label || 'Home'}` : 'Delivery address'}
+              </Text>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={[styles.changeBtn, { backgroundColor: theme.card }]}
+                onPress={() => navigation.navigate('AddressSelect')}
+              >
+                <Text style={[styles.changeText, { color: theme.text }]}>{address ? 'Change' : 'Add'}</Text>
+              </TouchableOpacity>
             </View>
+            {address ? (
+              <>
+                <Text style={[styles.addressLineText, { color: theme.text }]} numberOfLines={2}>
+                  <Text style={styles.addressName}>{address.contact_name || 'User'}  </Text>
+                  {addressLine}
+                </Text>
+                <Text style={[styles.addressLineText, { color: theme.text }]} numberOfLines={1}>
+                  {[address.contact_phone || address.phone, address.contact_email || address.email].filter(Boolean).join('  •  ')}
+                </Text>
+              </>
+            ) : (
+              <Text style={[styles.addressLineText, { color: theme.secondaryText }]}>No address selected</Text>
+            )}
           </View>
 
           {/* Select/Remove Row */}
@@ -1459,7 +1434,7 @@ export default function OrderStepUI() {
                   onPress={() => setDeliveryPreference(choice.preference)}
                   style={styles.deliveryOption}
                 >
-                  <MaterialCommunityIcons name={deliveryPreference === choice.preference ? 'radiobox-marked' : 'radiobox-blank'} size={24} color={PURPLE_1} />
+                  <MaterialCommunityIcons name={deliveryPreference === choice.preference ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={isDark ? '#FFFFFF' : '#000000'} />
                   <View style={styles.cardContent}>
                     <Text style={[styles.title, { color: theme.text }]}>{choice.label}</Text>
                     <Text style={[styles.address, { color: theme.secondaryText }]}>
@@ -1479,13 +1454,14 @@ export default function OrderStepUI() {
           ) : null}
           {mode !== 'buy_now' && items.length > 0 && (
             <View style={styles.actionsRow}>
-              <TouchableOpacity onPress={removeAll}>
-                <Text style={styles.actionDanger}>Remove all</Text>
+              <TouchableOpacity onPress={() => navigation.goBack()}>
+                <Text style={styles.actionDanger}>Edit selection in cart</Text>
               </TouchableOpacity>
             </View>
           )}
 
           {/* Cart Items */}
+          <View style={{ marginHorizontal: -14 }}>
           {items.map((item, index) => (
             <CheckoutItemCart
               key={String(
@@ -1497,6 +1473,7 @@ export default function OrderStepUI() {
               item={item}
               onIncrease={() => increaseQty(item)}
               onDecrease={() => decreaseQty(item)}
+              onSetQuantity={(qty) => setQty(item, qty)}
               onRemove={() => removeItem(item)}
               onPress={() =>
                 Number(item?.product_id) > 0 &&
@@ -1507,6 +1484,7 @@ export default function OrderStepUI() {
               }
             />
           ))}
+          </View>
 
           {/* Coupons */}
           {/* <View style={styles.wrapper}>
@@ -1524,7 +1502,6 @@ export default function OrderStepUI() {
             cartTotal={cartSummary.productTotal}
             finalPayable={cartSummary.payableAmount}
             totalRedeemed={cartSummary.reward.redeemCoins}
-            totalRewardEarn={cartSummary.reward.earnCoins}
             shippingCharges={cartSummary.shippingTotal}
             shippingLabel="Shipping Fee"
             handlingFees={0}
@@ -1536,26 +1513,10 @@ export default function OrderStepUI() {
 
         </View>
 
-        {showRecommendations && (
-          <>
-            <RecommendedProducts />
-            {relatedProductId ? (
-              <View style={styles.relatedSection}>
-                <Text style={[styles.relatedTitle, { color: theme.text }]}>
-                  {translateUi('common:relatedProducts')}
-                </Text>
-                <ProductGrid
-                  key={`related-${relatedProductId}`}
-                  useFlatList={false}
-                  relatedProductId={relatedProductId}
-                  take={8}
-                />
-              </View>
-            ) : null}
-          </>
-        )}
       </ScrollView>
       <OrderProcedbutton
+        reviewStyle
+        earnText={cartSummary.reward.earnCoins > 0 ? `You'll earn ${cartSummary.reward.earnCoins} Reward Points (1 RP = ₹1)` : undefined}
         total={checkoutPayableAmount}
         count={checkoutItemCount}
         loading={placing}
@@ -1696,10 +1657,10 @@ const styles = StyleSheet.create({
   address: { marginTop: 6, fontSize: 13, color: '#555', lineHeight: 18 },
   actionsRow: {
     marginTop: 10,
-    marginBottom: 6,
-    paddingHorizontal: 14,
+    marginBottom: 0,
+    paddingHorizontal: 0,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
   },
   actionLink: {
@@ -1708,10 +1669,19 @@ const styles = StyleSheet.create({
     color: '#3585FF',
   },
   actionDanger: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#3585FF',
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#000000',
   },
+  savedPill: { backgroundColor: '#D7F5DE', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 },
+  savedText: { color: '#15803D', fontSize: 11, fontWeight: '800' },
+  addressWrap: { paddingTop: 2, paddingBottom: 4, gap: 4 },
+  addressTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  addressTitle: { flex: 1, fontSize: 14, fontWeight: '800' },
+  changeBtn: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  changeText: { fontSize: 11.5, fontWeight: '700' },
+  addressLineText: { fontSize: 11, fontWeight: '500' },
+  addressName: { fontWeight: '800' },
 
   wrapper: { paddingHorizontal: 14, marginTop: 10 },
 

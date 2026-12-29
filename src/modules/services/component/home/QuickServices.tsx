@@ -13,6 +13,7 @@ import type { ServiceItem } from '../../navigation/type';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import ServiceCardPressable from '../common/ServiceCardPressable';
 import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
+import { MrpExclGstLabel } from '../common/ServicePriceDisplay';
 import CachedImage from '../../../common/components/CachedImage';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { SectionOf } from '../../types/ServiceHomeTypes';
@@ -22,12 +23,14 @@ import HomeSectionHeader, { HOME_COLORS, HOME_SECTION_GAP } from './HomeSectionH
 const HORIZONTAL_PADDING = 16;
 const GRID_COLUMNS = 3;
 const GRID_GAP = 10;
+/** Legacy home shows two rows; See All shows the rest. */
+const LEGACY_HOME_QUICK_LIMIT = GRID_COLUMNS * 2;
 
 const fallbackImg = require('../../assete/gov_documet/domacile_certificate.png');
 
 /** Figma circular pastel backgrounds, cycled when no colour is configured. */
-const QUICK_PALETTE = ['#FDE6DC', '#FDE1EA', '#DCEAFB', '#ECE3FB', '#DCE5F6', '#FCEFD9'];
-const QUICK_PALETTE_DARK = ['#3D2E28', '#3A2A31', '#26323F', '#30283F', '#252E3B', '#3A3326'];
+const QUICK_PALETTE = ['#F3F4F6'];
+const QUICK_PALETTE_DARK = ['#2A2A2E'];
 
 type QuickProps = { section: SectionOf<'quick_picks_grid'> };
 
@@ -37,8 +40,8 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
   const servicesTheme = useServicesTheme();
   const openDestination = useServiceHomeNavigation();
   const cellWidth = Math.floor((width - HORIZONTAL_PADDING * 2 - GRID_GAP * (columns - 1)) / columns);
-  // Figma: 54-60 dp circles with a ~36 dp illustration.
-  const circle = Math.round(Math.min(Math.max(cellWidth * 0.52, 54), 60));
+  // Rounded image well inside a white card (ecommerce style).
+  const circle = Math.round(Math.min(Math.max(cellWidth * 0.56, 54), 64));
   const palette = servicesTheme.isDark ? QUICK_PALETTE_DARK : QUICK_PALETTE;
   // The backend picks the items; a repeated key would only be an accidental duplicate.
   const unique = useMemo(() => {
@@ -51,12 +54,13 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
       {unique.map((item, index) => {
         const display = item.pricing ? getServicePriceDisplay(item.pricing) : null;
         const price = display?.kind === 'price' ? display : null;
+        const enquiry = display?.kind === 'enquiry' || (!display && item.cta_label === 'Enquire Now');
 
         return (
           <ServiceCardPressable
             key={item.key}
             onPress={() => openDestination(item.navigation, item.title, { displayed: item })}
-            style={[dynamicStyles.cell, { width: cellWidth }]}
+            style={[dynamicStyles.cell, { width: cellWidth, backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent' }]}
             accessibilityLabel={price ? `${item.title}, ${price.payable}` : item.title}
           >
             <View
@@ -66,8 +70,8 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
 
                   width: circle,
                   height: circle,
-                  borderRadius: circle / 2,
-                  backgroundColor: (!servicesTheme.isDark && item.background_color) || palette[index % palette.length],
+                  borderRadius: 18,
+                  backgroundColor: palette[index % palette.length],
                 },
               ]}
             >
@@ -81,12 +85,21 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
             <Text style={[dynamicStyles.label, { color: servicesTheme.isDark ? servicesTheme.colors.text : HOME_COLORS.text }]} numberOfLines={2}>
               {item.title}
             </Text>
-            {/* A shortcut, not a product card: one compact price line at most (full pricing is on Details). */}
-            {price ? (
-              <Text style={[dynamicStyles.price, { color: servicesTheme.isDark ? servicesTheme.colors.muted : HOME_COLORS.muted }]} numberOfLines={1}>
-                {price.payable}
-              </Text>
-            ) : null}
+            {/* Fixed price slot so every card is the same height, priced or not. */}
+            <View style={dynamicStyles.priceSlot}>
+              {price ? (
+                <>
+                  <MrpExclGstLabel align="center" color={servicesTheme.isDark ? servicesTheme.colors.muted : HOME_COLORS.muted} />
+                  <Text style={[dynamicStyles.price, { color: servicesTheme.isDark ? servicesTheme.colors.text : HOME_COLORS.text }]} numberOfLines={1}>
+                    {price.payable}
+                  </Text>
+                </>
+              ) : enquiry ? (
+                <Text style={[dynamicStyles.enquiry, { color: servicesTheme.isDark ? servicesTheme.colors.text : HOME_COLORS.text }]} numberOfLines={2}>
+                  Price on enquiry
+                </Text>
+              ) : null}
+            </View>
 
           </ServiceCardPressable>
         );
@@ -121,13 +134,19 @@ const dynamicStyles = StyleSheet.create({
     flexWrap: 'wrap',
     paddingHorizontal: HORIZONTAL_PADDING,
     columnGap: GRID_GAP,
-    rowGap: 18,
+    rowGap: 12,
   },
-  cell: { alignItems: 'center', borderRadius: 14, paddingHorizontal: 2 },
-  // Flat pastel circle: no ring, no shadow.
+  cell: {
+    alignItems: 'center', borderRadius: 18, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 12,
+    shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.07, shadowRadius: 8, elevation: 2,
+  },
+  // Soft grey rounded image well.
   circle: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  label: { marginTop: 7, fontSize: 13, lineHeight: 17, fontWeight: '500', textAlign: 'center' },
-  price: { marginTop: 2, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  // Title always reserves two lines; with the fixed price slot every card matches.
+  label: { marginTop: 9, fontSize: 12.5, lineHeight: 16, minHeight: 32, fontFamily: 'Manrope', fontWeight: '600', textAlign: 'center' },
+  enquiry: { fontSize: 11.5, lineHeight: 14, fontFamily: 'Manrope', fontWeight: '700', textAlign: 'center' },
+  priceSlot: { marginTop: 4, minHeight: 30, alignItems: 'center', justifyContent: 'flex-start' },
+  price: { fontSize: 12, fontFamily: 'Manrope', fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
 
 /** No published layout: the legacy rows drawn as the same circular shortcuts. */
@@ -164,10 +183,10 @@ function LegacyQuickServices() {
       <HomeSectionHeader
         title={title}
         seeAll={{ enabled: true, total_items: items.length, destination: { type: 'section', section_key: 'quick_services' } }}
-        // The legacy screen has no section endpoint: See All opens search, as before.
-        onSeeAll={() => navigation.navigate('ServiceSearch')}
+        // No section endpoint without a layout: See All lists every quick service from the home payload.
+        onSeeAll={() => navigation.navigate('ServiceHomeSection', { legacySectionKey: 'quick_services', title })}
       />
-      <QuickPicksGrid items={items} columns={GRID_COLUMNS} />
+      <QuickPicksGrid items={items.slice(0, LEGACY_HOME_QUICK_LIMIT)} columns={GRID_COLUMNS} />
     </View>
   );
 }

@@ -311,6 +311,31 @@ export const getServiceHomeSection = async (sectionKey: string): Promise<Service
   return json;
 };
 
+const CATALOG_PAGE_SIZE = 50;
+const CATALOG_MAX_PAGES = 20;
+
+/**
+ * Every published service, read page by page (`/service/all-services` pages
+ * by default and sends no total, so stop at the first short page).
+ */
+export const getAllServicesCatalog = async (): Promise<any[]> => {
+  const rows: any[] = [];
+  for (let page = 1; page <= CATALOG_MAX_PAGES; page += 1) {
+    const response = await fetch(
+      `${API_BASE}/service/all-services?page=${page}&limit=${CATALOG_PAGE_SIZE}`,
+      { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+    );
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json || json.success === false) {
+      throw new Error(json?.message || 'Failed to fetch services');
+    }
+    const batch: any[] = Array.isArray(json.data) ? json.data : [];
+    rows.push(...batch);
+    if (batch.length < CATALOG_PAGE_SIZE) break;
+  }
+  return rows;
+};
+
 export const getAllServices = async (search = '') => {
   try {
     const response = await axios.get(

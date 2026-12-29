@@ -15,6 +15,8 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAppTheme } from '../../../../theme/ThemeContext';
 import { rs, fs } from '../../../../utils/responsive';
 import { fetchClaimHistory } from '../../services/inssuranceApi';
+import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
+import InsuranceTabBar from '../InsuranceTabBar';
 
 // ── Types & Helpers ───────────────────────────────────────────────────────────
 interface StepData {
@@ -55,7 +57,7 @@ const HealthClaimsScreen: React.FC = () => {
     return (
       <View style={styles.timelineContainer}>
         {/* Connecting line behind dots */}
-        <View style={[styles.timelineLine, { backgroundColor: isDark ? '#3F3F46' : '#E2E8F0' }]} />
+        <View style={[styles.timelineLine, { backgroundColor: isDark ? '#3F3F46' : '#E5E7EB' }]} />
         
         {steps.map((step, idx) => (
           <View key={idx} style={styles.timelineStep}>
@@ -66,12 +68,12 @@ const HealthClaimsScreen: React.FC = () => {
               </View>
             )}
             {step.status === 'active' && (
-              <View style={[styles.nodeActive, { borderColor: '#005b7f', backgroundColor: '#FFFFFF' }]}>
-                <View style={[styles.nodeActiveInner, { backgroundColor: '#005b7f' }]} />
+              <View style={[styles.nodeActive, { borderColor: '#111111', backgroundColor: '#FFFFFF' }]}>
+                <View style={[styles.nodeActiveInner, { backgroundColor: '#111111' }]} />
               </View>
             )}
             {step.status === 'pending' && (
-              <View style={[styles.nodePending, { borderColor: isDark ? '#52525B' : '#CBD5E1', backgroundColor: isDark ? '#18181B' : '#FFFFFF' }]} />
+              <View style={[styles.nodePending, { borderColor: isDark ? '#52525B' : '#D1D5DB', backgroundColor: isDark ? '#111113' : '#FFFFFF' }]} />
             )}
 
             {/* Labels */}
@@ -79,15 +81,15 @@ const HealthClaimsScreen: React.FC = () => {
               style={[
                 styles.stepLabel, 
                 { 
-                  color: step.status === 'active' ? '#005b7f' : isDark ? '#D4D4D8' : '#334155',
-                  fontWeight: step.status === 'active' ? '800' : '600',
+                  color: step.status === 'active' ? '#111111' : isDark ? '#D4D4D8' : '#374151',
+                  fontFamily: 'Manrope', fontWeight: step.status === 'active' ? '800' : '600',
                 }
               ]}
               numberOfLines={2}
             >
               {step.label}
             </Text>
-            <Text style={[styles.stepSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>
+            <Text style={[styles.stepSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
               {step.sub}
             </Text>
           </View>
@@ -97,22 +99,16 @@ const HealthClaimsScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#09090B' : '#F8FAFC' }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#000000' : '#F9FAFB' }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Header bar fixed at the top */}
-      <View style={styles.topHeader}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={[styles.backBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="arrow-left" size={20} color={isDark ? '#FFFFFF' : '#0F172A'} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>My Claims</Text>
-        </View>
-      </View>
+      <OrderHeading
+        title="My Claims"
+        isDark={isDark}
+        fallbackRouteNames={['HealthDashboard', 'Home', 'Dashboard']}
+        onHelpPress={() => (navigation as any).navigate('HelpForm', { context: 'dashboard' })}
+      />
 
       {/* Scrollable contents */}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContainer}>
@@ -121,34 +117,34 @@ const HealthClaimsScreen: React.FC = () => {
         <View style={styles.quickClaimButtonsRow}>
           {/* Button 1: Cashless Claim */}
           <TouchableOpacity 
-            style={[styles.quickClaimBtnCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]} 
+            style={[styles.quickClaimBtnCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]} 
             activeOpacity={0.8}
             onPress={() => navigation.navigate('ClaimEnquiryFormScreen', { claimType: 'cashless' })}
           >
-            <View style={[styles.quickClaimIconBox, { backgroundColor: '#e5f6fd' }]}>
-              <MaterialCommunityIcons name="file-document-outline" size={24} color="#005b7f" />
+            <View style={[styles.quickClaimIconBox, { backgroundColor: '#F3F4F6' }]}>
+              <MaterialCommunityIcons name="file-document-outline" size={24} color="#111111" />
             </View>
-            <Text style={[styles.quickClaimBtnTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{translateUi('common:cashlessClaim')}</Text>
-            <Text style={[styles.quickClaimBtnSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>At network hospital</Text>
+            <Text style={[styles.quickClaimBtnTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>{translateUi('common:cashlessClaim')}</Text>
+            <Text style={[styles.quickClaimBtnSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>At network hospital</Text>
           </TouchableOpacity>
 
           {/* Button 2: Reimbursement Claim */}
           <TouchableOpacity 
-            style={[styles.quickClaimBtnCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]} 
+            style={[styles.quickClaimBtnCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]} 
             activeOpacity={0.8}
             onPress={() => navigation.navigate('ClaimEnquiryFormScreen', { claimType: 'reimbursement' })}
           >
-            <View style={[styles.quickClaimIconBox, { backgroundColor: '#FDF2F8' }]}>
-              <MaterialCommunityIcons name="credit-card-outline" size={24} color="#DB2777" />
+            <View style={[styles.quickClaimIconBox, { backgroundColor: '#F3F4F6' }]}>
+              <MaterialCommunityIcons name="credit-card-outline" size={24} color="#111111" />
             </View>
-            <Text style={[styles.quickClaimBtnTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{translateUi('common:reimbursementClaim')}</Text>
-            <Text style={[styles.quickClaimBtnSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Submit bills post treatment</Text>
+            <Text style={[styles.quickClaimBtnTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>{translateUi('common:reimbursementClaim')}</Text>
+            <Text style={[styles.quickClaimBtnSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Submit bills post treatment</Text>
           </TouchableOpacity>
         </View>
 
         {/* How Claim Works Header */}
         <View style={{ marginTop: rs(24) }}>
-          <Text style={[styles.headerTitle, { fontSize: fs(14), color: isDark ? '#FFFFFF' : '#0F172A', marginBottom: rs(6) }]}>
+          <Text style={[styles.headerTitle, { fontSize: fs(15.5), color: isDark ? '#FFFFFF' : '#111111', marginBottom: rs(6) }]}>
             How Claim Works
           </Text>
         </View>
@@ -163,7 +159,7 @@ const HealthClaimsScreen: React.FC = () => {
 
         {/* Enquiry History Header */}
         <View style={{ marginTop: rs(24), marginBottom: rs(6) }}>
-          <Text style={[styles.headerTitle, { fontSize: fs(14), color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+          <Text style={[styles.headerTitle, { fontSize: fs(15.5), color: isDark ? '#FFFFFF' : '#111111' }]}>
             Enquiry History
           </Text>
         </View>
@@ -171,11 +167,11 @@ const HealthClaimsScreen: React.FC = () => {
         {/* ────── CLAIMS LIST ────── */}
         <View style={styles.claimsList}>
           {loading ? (
-            <ActivityIndicator size="large" color="#005b7f" style={{ marginVertical: rs(20) }} />
+            <ActivityIndicator size="large" color="#111111" style={{ marginVertical: rs(20) }} />
           ) : enquiries.length === 0 ? (
             <View style={{ alignItems: 'center', paddingVertical: rs(40) }}>
-              <MaterialCommunityIcons name="file-document-outline" size={48} color={isDark ? '#3F3F46' : '#CBD5E1'} />
-              <Text style={{ marginTop: rs(12), color: isDark ? '#A1A1AA' : '#64748B', fontSize: fs(12), fontWeight: '600' }}>
+              <MaterialCommunityIcons name="file-document-outline" size={48} color={isDark ? '#3F3F46' : '#D1D5DB'} />
+              <Text style={{ marginTop: rs(12), color: isDark ? '#A1A1AA' : '#6B7280', fontSize: fs(13.5), fontFamily: 'Manrope', fontWeight: '600' }}>
                 No claim enquiries found
               </Text>
             </View>
@@ -194,8 +190,8 @@ const HealthClaimsScreen: React.FC = () => {
                 statusBg = '#FEE2E2';
                 statusText = '#EF4444';
               } else if (item.status === 'Submitted') {
-                statusBg = '#E0F2FE';
-                statusText = '#0284C7';
+                statusBg = '#F3F4F6';
+                statusText = '#111111';
               }
 
               // Build timeline steps based on status
@@ -219,11 +215,11 @@ const HealthClaimsScreen: React.FC = () => {
               ];
 
               return (
-                <View key={item.id} style={[styles.claimItemCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
+                <View key={item.id} style={[styles.claimItemCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
                   <View style={styles.cardHeaderRow}>
                     {/* Type pill */}
-                    <View style={[styles.typeBadge, { backgroundColor: isItemCashless ? '#ECFDF5' : '#F3E8FF' }]}>
-                      <Text style={[styles.typeText, { color: isItemCashless ? '#047857' : '#6D28D9' }]}>
+                    <View style={[styles.typeBadge, { backgroundColor: isItemCashless ? '#ECFDF5' : '#F3F4F6' }]}>
+                      <Text style={[styles.typeText, { color: isItemCashless ? '#047857' : '#111111' }]}>
                         {isItemCashless ? 'Cashless Claim' : 'Reimbursement Claim'}
                       </Text>
                     </View>
@@ -232,7 +228,7 @@ const HealthClaimsScreen: React.FC = () => {
                       <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
                         <Text style={[styles.statusText, { color: statusText }]}>{item.status}</Text>
                       </View>
-                      <MaterialCommunityIcons name="chevron-right" size={16} color={isDark ? '#71717A' : '#94A3B8'} style={{ marginLeft: 4 }} />
+                      <MaterialCommunityIcons name="chevron-right" size={16} color={isDark ? '#71717A' : '#9CA3AF'} style={{ marginLeft: 4 }} />
                     </View>
                   </View>
 
@@ -240,28 +236,28 @@ const HealthClaimsScreen: React.FC = () => {
                   <View style={styles.cardDetailsRow}>
                     <View style={styles.cardDetailsLeft}>
                       {/* Green hospital icon */}
-                      <View style={[styles.cardIconBox, { backgroundColor: isItemCashless ? '#d0f0fd' : '#F3E8FF' }]}>
+                      <View style={[styles.cardIconBox, { backgroundColor: isItemCashless ? '#E5E7EB' : '#F3F4F6' }]}>
                         <MaterialCommunityIcons 
                           name={isItemCashless ? "hospital-building" : "wallet-outline"} 
                           size={22} 
-                          color={isItemCashless ? "#007ca5" : "#7C3AED"} 
+                          color={isItemCashless ? "#1F1F1F" : "#111111"} 
                         />
                       </View>
                       <View style={styles.cardTextInfo}>
-                        <Text style={[styles.claimIdText, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                        <Text style={[styles.claimIdText, { color: isDark ? '#FFFFFF' : '#111111' }]}>
                           CLM{String(item.id).padStart(8, '0')}
                         </Text>
-                        <Text style={[styles.claimantText, { color: isDark ? '#A1A1AA' : '#64748B' }]}>
+                        <Text style={[styles.claimantText, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>
                           {isItemCashless ? (item.doctor_name || 'Assigned Assessor') : 'Self Reimbursement'}
                         </Text>
-                        <Text style={[styles.hospitalText, { color: isDark ? '#71717A' : '#64748B' }]} numberOfLines={1}>
+                        <Text style={[styles.hospitalText, { color: isDark ? '#71717A' : '#6B7280' }]} numberOfLines={1}>
                           {item.hospital_name} ({item.diagnosis})
                         </Text>
                       </View>
                     </View>
                     <View style={styles.cardDetailsRight}>
-                      <Text style={[styles.amtLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>{translateUi('common:amount')}</Text>
-                      <Text style={[styles.amtVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                      <Text style={[styles.amtLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{translateUi('common:amount')}</Text>
+                      <Text style={[styles.amtVal, { color: isDark ? '#FFFFFF' : '#111111' }]}>
                         ₹{displayAmt ? Number(displayAmt).toLocaleString('en-IN') : '—'}
                       </Text>
                     </View>
@@ -278,22 +274,7 @@ const HealthClaimsScreen: React.FC = () => {
       </ScrollView>
 
       {/* Custom Bottom Tab Bar (Highlighting Claims tab) */}
-      <View style={[styles.tabBar, { backgroundColor: isDark ? '#18181B' : '#FFFFFF', borderTopColor: isDark ? '#27272A' : '#E4E4E7' }]}>
-        <TouchableOpacity style={styles.tabItem} activeOpacity={0.6} onPress={() => navigation.navigate('HealthDashboard')}>
-          <MaterialCommunityIcons name="home-outline" size={24} color={isDark ? '#A1A1AA' : '#64748B'} />
-          <Text style={[styles.tabLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>{translateUi('common:home')}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.tabItem} activeOpacity={0.6}>
-          <MaterialCommunityIcons name="file-document" size={24} color="#005b7f" />
-          <Text style={[styles.tabLabel, { color: '#005b7f', fontWeight: '700' }]}>{translateUi('common:claims')}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.tabItem} activeOpacity={0.6} onPress={() => navigation.navigate('Profile')}>
-          <MaterialCommunityIcons name="account-outline" size={24} color={isDark ? '#A1A1AA' : '#64748B'} />
-          <Text style={[styles.tabLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>{translateUi('common:profile')}</Text>
-        </TouchableOpacity>
-      </View>
+      <InsuranceTabBar active="claims" />
     </SafeAreaView>
   );
 };
@@ -322,15 +303,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 4,
     elevation: 1,
   },
   headerTitle: {
-    fontSize: fs(17),
-    fontWeight: '700',
+    fontSize: fs(18),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   scrollContainer: {
     paddingHorizontal: rs(16),
@@ -350,17 +331,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: rs(14),
     paddingVertical: rs(7),
-    borderRadius: rs(18),
-    borderWidth: 1,
+    borderRadius: rs(20),
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
   chipText: {
-    fontSize: fs(12),
+    fontSize: fs(13.5),
   },
   subTabsContainer: {
     flexDirection: 'row',
     marginTop: rs(18),
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E5E7EB',
   },
   subTab: {
     flex: 1,
@@ -369,10 +355,10 @@ const styles = StyleSheet.create({
   },
   subTabActive: {
     borderBottomWidth: 2,
-    borderBottomColor: '#005b7f',
+    borderBottomColor: '#111111',
   },
   subTabText: {
-    fontSize: fs(13),
+    fontSize: fs(14.5),
   },
   statsRow: {
     flexDirection: 'row',
@@ -382,11 +368,11 @@ const styles = StyleSheet.create({
   },
   statsCard: {
     flex: 1,
-    borderRadius: rs(14),
+    borderRadius: rs(20),
     padding: rs(12),
     alignItems: 'center',
-    borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
     shadowRadius: 4,
@@ -401,36 +387,36 @@ const styles = StyleSheet.create({
     marginBottom: rs(6),
   },
   statsLabel: {
-    fontSize: fs(10),
-    fontWeight: '600',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '600',
     textAlign: 'center',
     marginBottom: rs(2),
   },
   statsCount: {
     fontSize: fs(18),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   statsAmt: {
-    fontSize: fs(10),
-    fontWeight: '700',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#10B981',
     marginTop: rs(2),
   },
   statsAmtMuted: {
-    fontSize: fs(10),
-    fontWeight: '700',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#EA580C',
     marginTop: rs(2),
   },
   newClaimBtn: {
-    backgroundColor: '#005b7f',
+    backgroundColor: '#111111',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: rs(12),
     borderRadius: rs(10),
     marginTop: rs(18),
-    shadowColor: '#005b7f',
+    shadowColor: '#111111',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 6,
@@ -438,18 +424,18 @@ const styles = StyleSheet.create({
   },
   newClaimBtnText: {
     color: '#FFFFFF',
-    fontSize: fs(13),
-    fontWeight: '700',
+    fontSize: fs(14.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   claimsList: {
     marginTop: rs(16),
     gap: rs(12),
   },
   claimItemCard: {
-    borderRadius: rs(14),
+    borderRadius: rs(20),
     padding: rs(14),
-    borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.03,
     shadowRadius: 6,
@@ -466,8 +452,8 @@ const styles = StyleSheet.create({
     borderRadius: rs(6),
   },
   typeText: {
-    fontSize: fs(10),
-    fontWeight: '700',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   statusCol: {
     flexDirection: 'row',
@@ -479,8 +465,8 @@ const styles = StyleSheet.create({
     borderRadius: rs(6),
   },
   statusText: {
-    fontSize: fs(10),
-    fontWeight: '700',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   cardDetailsRow: {
     flexDirection: 'row',
@@ -505,17 +491,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   claimIdText: {
-    fontSize: fs(13),
-    fontWeight: '700',
+    fontSize: fs(14.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   claimantText: {
-    fontSize: fs(11),
-    fontWeight: '600',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
     marginTop: rs(1),
   },
   hospitalText: {
-    fontSize: fs(11),
-    fontWeight: '500',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '500',
     marginTop: rs(1.5),
   },
   cardDetailsRight: {
@@ -523,12 +509,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   amtLabel: {
-    fontSize: fs(10),
-    fontWeight: '600',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   amtVal: {
-    fontSize: fs(14.5),
-    fontWeight: '700',
+    fontSize: fs(15.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginTop: rs(1),
   },
 
@@ -582,16 +568,16 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   stepLabel: {
-    fontSize: fs(9),
+    fontSize: fs(11.5),
     textAlign: 'center',
     marginTop: rs(6),
     lineHeight: fs(11),
   },
   stepSub: {
-    fontSize: fs(10),
+    fontSize: fs(12),
     textAlign: 'center',
     marginTop: rs(2),
-    fontWeight: '600',
+    fontFamily: 'Manrope', fontWeight: '600',
   },
 
   // Settled Box layout styles
@@ -610,12 +596,12 @@ const styles = StyleSheet.create({
     borderRadius: rs(10),
   },
   settledLabel: {
-    fontSize: fs(9),
-    fontWeight: '600',
+    fontSize: fs(11.5),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   settledVal: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginTop: rs(1),
   },
 
@@ -642,9 +628,9 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   tabLabel: {
-    fontSize: fs(11),
+    fontSize: fs(13),
     marginTop: rs(2),
-    fontWeight: '600',
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   quickClaimButtonsRow: {
     flexDirection: 'row',
@@ -654,10 +640,10 @@ const styles = StyleSheet.create({
   },
   quickClaimBtnCard: {
     flex: 1,
-    borderRadius: rs(14),
+    borderRadius: rs(20),
     padding: rs(12),
-    borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.05)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.05)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.02,
     shadowRadius: 6,
@@ -673,13 +659,13 @@ const styles = StyleSheet.create({
     marginBottom: rs(8),
   },
   quickClaimBtnTitle: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginBottom: rs(2),
   },
   quickClaimBtnSub: {
-    fontSize: fs(9.5),
-    fontWeight: '500',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '500',
     lineHeight: fs(12),
   },
 });

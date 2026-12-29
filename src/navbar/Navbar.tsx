@@ -3,6 +3,7 @@ import type { TranslationKey } from '../i18n/resources';
 import BusBookingIcon from '../assets/sampleImages/Bus_Booking.svg';
 import React from "react";
 import {
+  DeviceEventEmitter,
   View,
   Text,
   StyleSheet,
@@ -27,22 +28,20 @@ import { useQuery } from "@tanstack/react-query";
 
 import { fetchUserInfo } from "../modules/common/auth/api/AuthAPI";
 import { fetchWalletBalance } from "../modules/ecommerce/api/WalleteAPI";
+import { getTrendingProducts } from "../modules/ecommerce/api/PromotionalApi";
 import { getNotificationBadge } from "../modules/dashboard/notification/NotificationAPI";
 import { useAuth } from "../modules/common/auth/context/AuthContext";
 import { handleNavigateWithPrefetch } from "../modules/ecommerce/navigation/navigationPerformance";
 
-import Navbar_Background, {
-  NAVBAR_SCROLLED_BACKGROUND_OFFSET,
-  NAVBAR_COLLAPSE_DISTANCE,
-} from "./Navbar_Background";
+import { CMS_IMAGE_ASPECT_RATIOS } from "../modules/common/cms/cmsImageLayout";
+import Navbar_Background from "./Navbar_Background";
 import { useNavbarBanners } from "./hooks/useNavbarBanners";
 import { TAB_MODULE_MAP, TopTab, isTopTab } from "./navbarConstants";
 import { useModuleIcons } from "./hooks/useModuleIcons";
 import type { ApiModuleIcon } from "./api/ModuleIconsApi";
-import { useNavbarScroll } from "./NavbarScrollContext";
+import { useNavbarLayout } from "./NavbarScrollContext";
 
-import WalletSvg from "../assets/homepage/navwallet.svg";
-import Reward from "../assets/product/rewards.svg";
+import ModuleHeaderRow from "./ModuleHeaderRow";
 import { useAppTheme } from "../theme/ThemeContext";
 import { hitSlop, rs } from "../utils/responsive";
 
@@ -54,6 +53,7 @@ export type { TopTab } from "./navbarConstants";
 type NavbarProps = {
   activeModule?: TopTab;
   onModuleChange?: (tab: TopTab) => void;
+  topTabsVariant?: "default" | "health";
 };
 
 type NavStateLike = {
@@ -255,6 +255,8 @@ const STANDARD_MODULE_LABELS = new Map<string, `dashboard:${TranslationKey<'dash
   ['Bus Booking', 'common:busBooking'],
 ]);
 
+const PLACEHOLDER_FALLBACK_PRODUCTS = ["Collagen", "Vitamin C Serum", "Multivitamin", "Fish Oil", "Magnesium"];
+
 function RotatingSearchPlaceholder({
   moduleKey,
   color,
@@ -263,37 +265,99 @@ function RotatingSearchPlaceholder({
   color: string;
 }) {
   const { t } = useTranslation('dashboard');
-  const placeholders = SEARCH_PLACEHOLDERS[moduleKey as keyof typeof SEARCH_PLACEHOLDERS] ?? SEARCH_PLACEHOLDERS.product;
-  const [index, setIndex] = React.useState(0);
-  const opacity = React.useRef(new Animated.Value(1)).current;
+  const isProduct = !(moduleKey in SEARCH_PLACEHOLDERS) || moduleKey === "product";
 
+  // Real catalogue names for the product module (shared, cached query).
+  const { data: catalogNames } = useQuery({
+    queryKey: ["navbar", "placeholder-products"],
+    enabled: isProduct,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const res: any = await getTrendingProducts();
+      const raw =
+        (Array.isArray(res?.products) && res.products) ||
+        (Array.isArray(res?.data?.products) && res.data.products) ||
+        (Array.isArray(res?.data) && res.data) ||
+        [];
+      return raw
+        .map((item: any) => String(item?.product_name || item?.title || item?.name || "").trim())
+        .filter(Boolean)
+        .slice(0, 8) as string[];
+    },
+  });
+
+  const phrases = React.useMemo(() => {
+    if (isProduct) {
+      const names = catalogNames && catalogNames.length > 0 ? catalogNames : PLACEHOLDER_FALLBACK_PRODUCTS;
+      return names.map((name) => `Search for e.g. ${name}`);
+    }
+    const keys = SEARCH_PLACEHOLDERS[moduleKey as keyof typeof SEARCH_PLACEHOLDERS] ?? SEARCH_PLACEHOLDERS.product;
+    return keys.map((key) => t(`dashboard:${key}`));
+  }, [isProduct, catalogNames, moduleKey, t]);
+
+  const [text, setText] = React.useState("");
+
+  // Typing animation: type -> hold -> erase -> next phrase.
   React.useEffect(() => {
-    setIndex(0);
-    opacity.setValue(1);
-    const interval = setInterval(() => {
-      Animated.timing(opacity, { toValue: 0, duration: 180, useNativeDriver: true })
-        .start(({ finished }) => {
-          if (!finished) return;
-          setIndex((current) => (current + 1) % placeholders.length);
-          Animated.timing(opacity, { toValue: 1, duration: 240, useNativeDriver: true }).start();
-        });
-    }, 3200);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let phraseIndex = 0;
+    let charCount = 0;
+    let deleting = false;
 
-    return () => {
-      clearInterval(interval);
-      opacity.stopAnimation();
+    const tick = () => {
+      if (cancelled) return;
+      const phrase = phrases[phraseIndex % phrases.length] ?? "";
+      if (!deleting) {
+        charCount += 1;
+        setText(phrase.slice(0, charCount));
+        if (charCount >= phrase.length) {
+          deleting = true;
+          timer = setTimeout(tick, 1600);
+          return;
+        }
+        timer = setTimeout(tick, 70);
+      } else {
+        charCount -= 1;
+        setText(phrase.slice(0, Math.max(charCount, 0)));
+        if (charCount <= 0) {
+          deleting = false;
+          phraseIndex += 1;
+          timer = setTimeout(tick, 350);
+          return;
+        }
+        timer = setTimeout(tick, 32);
+      }
     };
-  }, [moduleKey, opacity, placeholders]);
+
+    setText("");
+    timer = setTimeout(tick, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [phrases]);
 
   return (
-    <Animated.Text
-      style={[styles.searchPlaceholder, { color, opacity }]}
-      numberOfLines={1}
-    >
-      {t(`dashboard:${placeholders[index]}`)}
-    </Animated.Text>
+    <Text style={[styles.searchPlaceholder, { color, opacity: 0.55 }]} numberOfLines={1}>
+      {text}
+      <Text style={{ opacity: 0.6 }}>|</Text>
+    </Text>
   );
 }
+
+// Keep a local icon if the CMS image is missing or fails to load.
+const MODULE_LINE_ICONS: Record<string, string> = {
+  product: 'shopping-outline',
+  ecommerce: 'shopping-outline',
+  services: 'briefcase-outline',
+  service: 'briefcase-outline',
+  payments: 'credit-card-outline',
+  payment: 'credit-card-outline',
+  bbps: 'credit-card-outline',
+  dineout: 'bus',
+  bus: 'bus',
+};
 
 // --- Sub-component (icon-forward, no card background — dot indicator marks active) ---
 const TopIconWithLabel = React.memo(
@@ -389,7 +453,15 @@ const TopIconWithLabel = React.memo(
         style={[styles.tabItem, { width: itemWidth, transform: [{ scale }] }]}
         hitSlop={hitSlop(8)}
       >
-        {imageUrl ? (
+        {!imageUrl && MODULE_LINE_ICONS[moduleKey] ? (
+          <View style={{ width: iconSize, height: iconSize, alignItems: 'center', justifyContent: 'center' }}>
+            <MaterialCommunityIcons
+              name={active ? MODULE_LINE_ICONS[moduleKey].replace('-outline', '') : MODULE_LINE_ICONS[moduleKey]}
+              size={Math.min(iconSize, rs(active ? 33 : 30))}
+              color={tint}
+            />
+          </View>
+        ) : imageUrl ? (
           hasGradient ? (
             <LinearGradient
               colors={[gradientStart as string, gradientEnd as string]}
@@ -454,19 +526,24 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
   const { isAuthenticated } = useAuth();
   const { isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const { scrollY } = useNavbarScroll();
-
-  // Once the page scrolls past the offset, the navbar switches to a solid
-  // white surface (light mode) so content underneath never bleeds through.
-  const [isScrolled, setIsScrolled] = React.useState(false);
-  React.useEffect(() => {
-    const listener = scrollY.addListener(({ value }) => {
-      const next = value >= NAVBAR_SCROLLED_BACKGROUND_OFFSET;
-      setIsScrolled((current) => (current === next ? current : next));
-    });
-    return () => scrollY.removeListener(listener);
-  }, [scrollY]);
-  const isScrolledWhite = isScrolled && !isDark;
+  const { activeScroll, headerHeight, setHeaderHeight } = useNavbarLayout();
+  // Move exactly as far as the spacer scrolled. The list viewport stays fixed.
+  const translateY = activeScroll?.y.interpolate({
+    inputRange: [0, headerHeight],
+    outputRange: [0, -headerHeight],
+    extrapolate: "clamp",
+  }) ?? 0;
+  const headerOpacity = activeScroll?.y.interpolate({
+    inputRange: [0, headerHeight * 0.8],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  }) ?? 1;
+  const surfaceOpacity = activeScroll?.y.interpolate({
+    inputRange: [headerHeight * 0.3, headerHeight],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  }) ?? 0;
+  const onWhite = !isDark && activeScroll?.lightSurface;
 
   const [rewardPoints, setRewardPoints] = React.useState(0);
   const [customerName, setCustomerName] = React.useState("Guest");
@@ -506,7 +583,7 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
   // API failure/empty response just yields an empty list — no hardcoded
   // Product/Services/Payments/etc. fallback, per the CMS-only requirement.
   const { modules } = useModuleIcons();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   // Evenly size tab items so the module row fills the navbar width instead
   // of a fixed minWidth left-packing 4 icons into less than half the bar —
@@ -539,79 +616,18 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
     },
     [activeTab, banners, selectedModule?.active_color],
   );
-  const walletBadgeColor = activeThemeColor;
-  const walletBadgeTextColor = React.useMemo(
-    () => getReadableTextColor(walletBadgeColor),
-    [walletBadgeColor]
-  );
-
-  // Search bar + wallet button float over the campaign banner, so they read
-  // as translucent glass cards rather than solid boxes on top of it.
-  const frostedSurface = isScrolledWhite
-    ? "#FFFFFF"
-    : isDark
-      ? "rgba(20,20,20,0.55)"
-      : "rgba(255,255,255,0.88)";
-  const navbarBorder = isScrolledWhite
-    ? "rgba(0,0,0,0.08)"
-    : isDark
-      ? "rgba(255,255,255,0.14)"
-      : "rgba(0,0,0,0.08)";
+  const navbarBorder = isDark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)";
   const activeBanner = banners[activeTab];
-  const navbarIconColor = isScrolledWhite
-    ? (isDark ? "#FFFFFF" : "#111827")
-    : activeBanner?.textColor || (isDark || activeBanner?.imageUrl
-      ? "#FFFFFF"
-      : activeBanner?.bgColor
-        ? getReadableTextColor(activeBanner.bgColor)
-        : "#111827");
-  const navbarMutedColor = isScrolledWhite
-    ? "#6B7280"
-    : isDark
-      ? "#D4D4D8"
-      : navbarIconColor;
-  const searchSurface = isScrolledWhite
-    ? "#F8FAFC"
-    : isDark
-      ? "rgba(24,24,27,0.94)"
-      : "rgba(255,255,255,0.94)";
-  const searchContentColor = isScrolledWhite
-    ? "#111827"
-    : isDark
-      ? "#F4F4F5"
-      : "#111827";
-  const searchBorderColor = isScrolledWhite
-    ? "rgba(0,0,0,0.08)"
-    : isDark
-      ? "rgba(255,255,255,0.14)"
-      : "rgba(0,0,0,0.08)";
+  const navbarIconColor = isDark ? "#FFFFFF" : activeBanner?.textColor ||
+    (activeBanner?.imageUrl ? "#FFFFFF" : activeBanner?.bgColor
+      ? getReadableTextColor(activeBanner.bgColor)
+      : "#111827");
+  const searchSurface = isDark ? "#27272A" : "rgba(255,255,255,0.94)";
+  const searchContentColor = isDark ? "#F4F4F5" : "#111827";
+  const searchBorderColor = isDark ? "rgba(255,255,255,0.18)" : navbarBorder;
   const isNavigatingRef = React.useRef(false);
 
-  // The search/address header collapses as the page scrolls; its natural
-  // height is measured on layout so the collapse works on any font scale.
-  const [measuredHeaderHeight, setMeasuredHeaderHeight] = React.useState(rs(78));
-  const headerOpacity = scrollY.interpolate({
-    inputRange: [0, NAVBAR_COLLAPSE_DISTANCE],
-    outputRange: [1, 0],
-    extrapolate: "clamp",
-  });
-  const headerHeight = scrollY.interpolate({
-    inputRange: [0, NAVBAR_COLLAPSE_DISTANCE],
-    outputRange: [measuredHeaderHeight, 0],
-    extrapolate: "clamp",
-  });
-  const headerMarginTop = 0;
-  const headerPaddingBottom = rs(2);
-  const searchHeight = rs(34);
-  const compactScale = 1;
-  const modulesTranslateY = 0;
-  const modulesAnimatedStyle = React.useMemo(
-    () => ({
-      transform: [{ translateY: modulesTranslateY }, { scale: compactScale }] as any,
-    }),
-    [compactScale, modulesTranslateY],
-  );
-
+  const searchHeight = rs(44);
   const { data: notificationBadge } = useQuery({
     queryKey: ["notification", "badge"],
     queryFn: getNotificationBadge,
@@ -661,7 +677,9 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
   );
 
   const handleSearchPress = React.useCallback(() => {
-    if (activeTab === "Services") {
+    if (activeTab === "DineOut") {
+      DeviceEventEmitter.emit("busBooking:openCitySearch");
+    } else if (activeTab === "Services") {
       navigateToScreen("ServiceSearch");
     } else if (activeTab === "Payments") {
       (navigation as any).navigate("Home", {
@@ -822,9 +840,16 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
   }, [loadNavbarUser]);
 
   return (
-    <View style={[styles.wrapper, { paddingTop: insets.top }]}>
+    <Animated.View style={{
+      paddingTop: insets.top,
+      minHeight: activeBanner?.imageUrl
+        ? Math.min(screenWidth, screenHeight, rs(480)) / CMS_IMAGE_ASPECT_RATIOS.navbarBackground + insets.top
+        : undefined,
+      justifyContent: "space-between",
+      transform: [{ translateY }],
+    }}>
       <StatusBar
-        barStyle={isScrolledWhite ? "dark-content" : isDark ? "light-content" : "dark-content"}
+        barStyle={isDark || (!onWhite && activeBanner?.imageUrl) ? "light-content" : "dark-content"}
         translucent
         backgroundColor="transparent"
       />
@@ -833,81 +858,35 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
       <Navbar_Background
         activeTab={activeTab}
         banners={banners}
-        insetsTop={insets.top}
         isDark={isDark}
-        scrollY={scrollY}
+      />
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, {
+          opacity: surfaceOpacity,
+          backgroundColor: isDark ? "#09090B" : "#FFFFFF",
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: isDark ? "#27272A" : "#E5E7EB",
+        }]}
       />
 
-      <Animated.View style={{ height: headerHeight, opacity: headerOpacity, overflow: "hidden" }}>
-        <View
-          onLayout={(event) => setMeasuredHeaderHeight(event.nativeEvent.layout.height)}
-          style={[
-            styles.searchActionsRow,
-            {
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              marginTop: headerMarginTop,
-              paddingBottom: headerPaddingBottom,
-            },
-          ]}
-        >
-          <View style={styles.topRow}>
-            <AnimatedTouchableOpacity
-              activeOpacity={0.9}
-              style={styles.deliveryContainer}
-              onPress={handleAddressPress}
-            >
-              <MaterialCommunityIcons
-                name="map-marker"
-                size={21}
-                color={navbarIconColor}
-                style={styles.deliveryPin}
-              />
-              <View style={styles.deliveryTextBlock}>
-                <View style={styles.deliveryTitleRow}>
-                  <Text style={[styles.deliveryPrefix, { color: navbarMutedColor }]} numberOfLines={1}>
-                    {translateUi('common:deliverTo')}
-                  </Text>
-                  <Text style={[styles.deliveryTitle, { color: navbarIconColor }]} numberOfLines={1}>
-                    {customerName}
-                  </Text>
-                  <MaterialCommunityIcons
-                    name="chevron-down"
-                    size={18}
-                    color={navbarIconColor}
-                    style={styles.deliveryChevron}
-                  />
-                </View>
-                <Text style={[styles.deliveryAddress, { color: navbarMutedColor }]} numberOfLines={1}>
-                  {customerLocation}
-                </Text>
-              </View>
-            </AnimatedTouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={[styles.walletBox, { backgroundColor: frostedSurface, borderColor: navbarBorder }]}
-              onPress={() => navigateToScreen("WalletHistory")}
-              hitSlop={hitSlop(8)}
-            >
-              <WalletSvg width={19} height={19} />
-              <View style={[styles.walletTag, { backgroundColor: walletBadgeColor }]}>
-                <View style={styles.walletTagInner}>
-                  <Reward width={11} height={11} />
-                  <Text
-                    style={[styles.walletTagText, { color: walletBadgeTextColor }]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.78}
-                  >
-                    {rewardPointsLabel}
-                  </Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          </View>
+      <Animated.View
+        onLayout={({ nativeEvent }) => {
+          if (nativeEvent.layout.height > 0) setHeaderHeight(nativeEvent.layout.height);
+        }}
+        style={{ opacity: headerOpacity }}
+      >
+        <View style={styles.searchActionsRow}>
+          <ModuleHeaderRow
+            color={navbarIconColor}
+            unread={hasUnreadNotifications}
+            onAddress={handleAddressPress}
+            addressLabel={`Reward Planners, ${translateUi("deliverTo")} ${customerName}, ${customerLocation}`}
+            onHelp={() => navigateToScreen("HelpForm")}
+            onWallet={() => navigateToScreen("WalletHistory")}
+            walletLabel={`Wallet, ${rewardPointsLabel} points`}
+            onNotifications={() => navigateToScreen("Notification")}
+          />
 
           <View style={styles.searchRow}>
             <AnimatedTouchableOpacity
@@ -922,21 +901,12 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
               <MaterialCommunityIcons name="magnify" size={20} color={searchContentColor} />
               <RotatingSearchPlaceholder moduleKey={selectedModuleKey} color={searchContentColor} />
             </AnimatedTouchableOpacity>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={[styles.bellBtn, { backgroundColor: searchSurface, borderColor: searchBorderColor }]}
-              onPress={() => navigateToScreen("Notification")}
-              hitSlop={hitSlop(8)}
-            >
-              <MaterialCommunityIcons name="bell-outline" size={19} color={searchContentColor} />
-              {hasUnreadNotifications ? <View style={styles.bellDot} /> : null}
-            </TouchableOpacity>
           </View>
         </View>
       </Animated.View>
 
       {/* MODULE TABS */}
-      <Animated.View style={modulesAnimatedStyle}>
+      <View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -958,18 +928,8 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
                 fallbackIconUrl={module.icon_url}
                 moduleKey={module.module_key}
                 label={labelKey ? translateUi(labelKey) : module.label}
-                activeTint={
-                  isScrolledWhite
-                    ? module.active_color || "#B77900"
-                    : module.active_color || activeThemeColor
-                }
-                inactiveTint={
-                  isScrolledWhite
-                    ? "#111827"
-                    : isDark
-                      ? "#FFFFFF"
-                      : module.normal_color || navbarIconColor
-                }
+                activeTint={onWhite ? "#92400E" : module.active_color || activeThemeColor}
+                inactiveTint={onWhite ? "#111827" : isDark || activeBanner?.imageUrl ? navbarIconColor : module.normal_color || navbarIconColor}
                 gradientStart={module.gradient_start_color}
                 gradientEnd={module.gradient_end_color}
                 itemWidth={tabItemWidth}
@@ -980,31 +940,20 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
             );
           })}
         </ScrollView>
-      </Animated.View>
-    </View>
+      </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    // The safe-area inset is applied inline because the status bar is
-    // translucent. The background fills this content-sized wrapper; the
-    // promotional banner below does not receive another top inset.
-  },
-
   searchActionsRow: {
+    paddingTop: rs(6),
+    paddingBottom: rs(10),
     flexDirection: "column",
     alignItems: "stretch",
     paddingHorizontal: rs(14),
     gap: rs(6),
     overflow: "visible",
-  },
-
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: rs(8),
-    minWidth: 0,
   },
 
   searchRow: {
@@ -1014,45 +963,14 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
 
-  bellBtn: {
-    position: "relative",
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 999,
-    width: rs(34),
-    height: rs(34),
-    borderWidth: 0,
-  },
-
-  bellDot: {
-    position: "absolute",
-    top: rs(8),
-    right: rs(9),
-    width: rs(8),
-    height: rs(8),
-    borderRadius: rs(4),
-    backgroundColor: "#EF4444",
-    borderWidth: 1.5,
-    borderColor: "#fff",
-  },
-
-  deliveryContainer: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: rs(32),
-    paddingRight: rs(2),
-  },
-
   searchBar: {
     flex: 1,
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: rs(16),
+    borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: rs(12),
+    paddingHorizontal: rs(14),
     gap: rs(8),
   },
 
@@ -1062,98 +980,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: "600",
     includeFontPadding: false,
-  },
-
-  deliveryPin: {
-    marginRight: rs(5),
-    flexShrink: 0,
-  },
-
-  deliveryTextBlock: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: "center",
-  },
-
-  deliveryTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    minWidth: 0,
-  },
-
-  deliveryPrefix: {
-    flexShrink: 0,
-    fontSize: 12,
-    lineHeight: 15,
-    fontWeight: "500",
-    includeFontPadding: false,
-    marginRight: rs(3),
-  },
-
-  deliveryTitle: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 14,
-    lineHeight: 17,
-    fontWeight: "900",
-    includeFontPadding: false,
-  },
-
-  deliveryChevron: {
-    marginLeft: rs(4),
-    flexShrink: 0,
-  },
-
-  deliveryAddress: {
-    marginTop: rs(1),
-    fontSize: 11,
-    lineHeight: 13,
-    fontWeight: "600",
-    includeFontPadding: false,
-  },
-
-  walletBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 999,
-    minWidth: rs(82),
-    height: rs(34),
-    borderWidth: 0,
-    paddingLeft: rs(7),
-    paddingRight: rs(5),
-    gap: rs(4),
-  },
-
-  walletTag: {
-    height: rs(22),
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.72)",
-    paddingHorizontal: rs(6),
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#111827",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-
-  walletTagInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: rs(4),
-  },
-
-  walletTagText: {
-    fontWeight: "900",
-    fontSize: 10.5,
-    lineHeight: 12,
-    includeFontPadding: false,
-    textAlignVertical: "center",
-    textAlign: "center",
   },
 
   // --- Module tabs: no box, icon-forward, bottom of navbar ---

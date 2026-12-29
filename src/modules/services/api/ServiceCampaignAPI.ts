@@ -2,7 +2,19 @@ import api from '../../common/auth/api/axios';
 import { normalizeLocalCmsImageUrl } from '../../../config/apiConfig';
 import type { ServiceItem } from '../navigation/type';
 
-type ContentOfferService = {
+type CampaignPricing = Pick<ServiceItem, 'customer_pricing' | 'display_price' | 'mrp_excl_gst' | 'pricing'> & {
+  enquiry_only?: boolean;
+};
+
+const campaignPricing = (row: CampaignPricing) => ({
+  customer_pricing: row.customer_pricing,
+  display_price: row.display_price,
+  mrp_excl_gst: row.mrp_excl_gst,
+  pricing: row.pricing,
+  enquiry: row.enquiry_only,
+});
+
+type ContentOfferService = CampaignPricing & {
   id: number | string;
   name: string;
   service_image: string | null;
@@ -22,6 +34,7 @@ export async function getContentOfferServices(contentId: number, imageId?: numbe
     const price = Number(row.offer_price ?? row.original_price);
     const mrp = Number(row.regular_price ?? row.original_price);
     return {
+      ...campaignPricing(row),
       service_id: Number(row.id),
       variant_id: 0,
       name: row.name,
@@ -39,6 +52,7 @@ export async function getCampaignServices(campaignId: number): Promise<ServiceIt
   const { data: response } = await api.get(`/v1/service-campaign/${campaignId}/services`);
   if (response.show_section === false) return [];
   return (response.data ?? []).map((row: any) => ({
+    ...campaignPricing(row),
     service_id: Number(row.service_id),
     variant_id: Number(row.variant_id) || 0,
     name: row.name,

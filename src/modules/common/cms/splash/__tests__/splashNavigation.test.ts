@@ -53,6 +53,19 @@ describe('resolveSplashAction', () => {
     });
   });
 
+  it('opens the by-ID offer list for several products and details for one', () => {
+    expect(resolveSplashAction(campaign({ navigation: { destination: 'product_offer', targetIds: [62, 41, 62, 77], contentId: 21 } }))).toMatchObject({
+      route: 'Home',
+      params: { screen: 'ProductModule', params: { screen: 'ProductOffer', params: { productIds: [62, 41, 77] } } },
+    });
+    expect(resolveSplashAction(campaign({ navigation: { destination: 'product_offer', targetIds: [41] } }))).toMatchObject({
+      route: 'ProductDetails', params: { productId: 41 },
+    });
+    expect(resolveSplashAction(campaign({ navigation: { destination: 'service_bundle_details', targetId: 5 } }))).toMatchObject({
+      route: 'Home', params: { screen: 'ServicesModule', params: { screen: 'PackScreen', params: { bundleId: 5 } } },
+    });
+  });
+
   it('ignores unknown destinations, missing ids and arbitrary route names', () => {
     expect(resolveSplashAction(campaign({ navigation: { destination: 'Checkout' } }))).toBeNull();
     expect(resolveSplashAction(campaign({ navigation: { destination: 'product_details', targetId: -3 } }))).toBeNull();

@@ -12,6 +12,7 @@ export type ProductCollectionSource =
 
 export type HomeStackParamList = {
   Home: undefined;
+  Department: { section: 'men' | 'women' | 'kids'; title: string };
   BrandProducts: { brandName: string };
   Category: {
     categoryId: number | string;
@@ -33,9 +34,11 @@ export type HomeStackParamList = {
   CategoriesScreen: undefined;
   OrderReceipt:  undefined;
   Explore : undefined;
-  ProductScreen: { source: ProductCollectionSource; title?: string } | undefined;
+  ProductScreen: { source: ProductCollectionSource; title?: string; search?: string } | undefined;
   CampaignProducts: { campaignId?: number | string; contentId?: number | string; imageId?: number; title: string };
   FeaturedCampaignProducts: { campaignId: number | string; title: string };
+  /** Admin-picked products by ID (banner / splash with 2+ products), shown in that order. */
+  ProductOffer: { productIds: number[]; title: string };
   ReviewScreen: {
     product_id: number;
     variant_id: number;
@@ -47,6 +50,8 @@ export type HomeStackParamList = {
   SearchScreen: undefined;
     WishList: undefined;
   OrderStepUI: {
+    cart_item_ids?: number[];
+    use_rewards?: boolean;
     mode?: 'cart' | 'buy_now';
     product_id?: number;
     variant_id?: number;

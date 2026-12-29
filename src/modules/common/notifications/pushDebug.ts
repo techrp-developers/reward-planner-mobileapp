@@ -1,5 +1,5 @@
 import notifee from "@notifee/react-native";
-import { NOTIFICATION_ACCENT_COLOR, NOTIFICATION_LARGE_ICON, NOTIFICATION_SMALL_ICON } from "./pushConfig";
+import { NOTIFICATION_ACCENT_COLOR, NOTIFICATION_LARGE_ICON, NOTIFICATION_PRESS_ACTION, NOTIFICATION_SMALL_ICON } from "./pushConfig";
 import { NOTIFICATION_CHANNELS } from "./pushDisplay";
 
 // Debug builds only (callers gate on __DEV__): one explicitly triggered local
@@ -23,7 +23,7 @@ export const showDebugTestNotification = async (channelId: string) => {
       smallIcon: NOTIFICATION_SMALL_ICON,
       largeIcon: NOTIFICATION_LARGE_ICON,
       color: NOTIFICATION_ACCENT_COLOR,
-      pressAction: { id: "default" },
+      pressAction: { ...NOTIFICATION_PRESS_ACTION },
     },
   });
 };

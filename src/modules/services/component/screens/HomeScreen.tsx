@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  AppState,
-  FlatList,
+  Animated,
   InteractionManager,
   StyleSheet,
   Text,
@@ -9,7 +8,6 @@ import {
   View,
   ViewToken,
 } from 'react-native';
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 
 import Banner from '../constant/Banner';
@@ -31,6 +29,7 @@ import { HOME_COLORS, HOME_SECTION_GAP } from '../home/HomeSectionHeader';
 import { TAB_BAR_HEIGHT } from '../../../../bottombar/BottomTabs';
 import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import { SERVICE_HOME_QUERY_KEY, useServiceHomeLayout } from '../../hooks/useServiceHome';
+import { useServiceAutoRefresh, type ServiceRefreshReason } from '../../hooks/useServiceAutoRefresh';
 
 type ServiceSectionKey =
   | 'offersBanner'
@@ -104,7 +103,7 @@ ServicePromotionalBanner.displayName = 'ServicePromotionalBanner';
 /** Figma: one white canvas; colour lives inside tiles, cards and illustrations. */
 const useHomeCanvas = () => {
   const { colors, isDark } = useServicesTheme();
-  return isDark ? colors.surface : HOME_COLORS.canvas;
+  return isDark ? colors.background : HOME_COLORS.canvas;
 };
 
 /** The original hard-coded screen, used whenever no valid layout is available. */
@@ -113,11 +112,10 @@ function LegacyServiceHome() {
   // Last bundle price and CTA scroll fully clear of the floating tab bar and its RP button.
   const tabsInset = useBottomTabsInset();
   const listContent = useMemo(() => ({ paddingBottom: Math.max(tabsInset, TAB_BAR_HEIGHT) + 24 }), [tabsInset]);
-  const { onScroll } = useNavbarScroll();
+  const { onScroll, headerHeight } = useNavbarScroll();
   const { refetch: refetchModuleContent } = useModuleContent('service');
-  useFocusEffect(useCallback(() => {
-    void refetchModuleContent();
-  }, [refetchModuleContent]));
+  // CMS banners of the legacy screen follow the same focus, foreground, reconnect and polling rules.
+  useServiceAutoRefresh(useCallback(() => refetchModuleContent(), [refetchModuleContent]), { refreshOnMount: true });
   const [readySections, setReadySections] = useState<Set<ServiceSectionKey>>(
     () => new Set(READY_SERVICE_SECTIONS),
   );
@@ -161,12 +159,12 @@ function LegacyServiceHome() {
 
   return (
     <View style={[styles.root, { backgroundColor: canvas }]}>
-      <FlatList
+      <Animated.FlatList
         data={SERVICE_SECTIONS}
         renderItem={renderItem}
         keyExtractor={(item) => item.key}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={listContent}
+        contentContainerStyle={[listContent, { paddingTop: headerHeight }]}
         ListHeaderComponent={ServicePromotionalBanner}
         initialNumToRender={3}
         maxToRenderPerBatch={2}
@@ -183,30 +181,20 @@ function LegacyServiceHome() {
 }
 
 /**
- * Refetches the home payload when it is stale and the screen regains focus or
- * the app returns to the foreground. Only this screen triggers refetches;
- * sections read the shared cache, so each refresh is a single request.
+ * Keeps the home payload in step with the dashboard. Focus, foreground and
+ * reconnect refetch only stale data (one request per refresh: sections read
+ * the shared cache); while the screen is visible a poll refetches every 30 s
+ * so a manager's publish appears without leaving the screen. The server clears
+ * its own home cache on every dashboard write.
  */
 function useServiceHomeAutoRefresh() {
   const queryClient = useQueryClient();
-  const isFocused = useIsFocused();
-  const refreshIfStale = useCallback(() => {
+  const refresh = useCallback((reason: ServiceRefreshReason) => {
     // Never cancel-and-restart a request that is already in flight.
-    if (queryClient.isFetching({ queryKey: SERVICE_HOME_QUERY_KEY }) > 0) return;
-    queryClient.refetchQueries({ queryKey: SERVICE_HOME_QUERY_KEY, stale: true, type: 'active' }).catch(() => undefined);
+    if (queryClient.isFetching({ queryKey: SERVICE_HOME_QUERY_KEY }) > 0) return undefined;
+    return queryClient.refetchQueries({ queryKey: SERVICE_HOME_QUERY_KEY, type: 'active', stale: reason !== 'poll' ? true : undefined });
   }, [queryClient]);
-
-  useFocusEffect(refreshIfStale);
-
-  useEffect(() => {
-    if (!isFocused) return;
-    let previous = AppState.currentState;
-    const subscription = AppState.addEventListener('change', (next) => {
-      if (previous.match(/inactive|background/) && next === 'active') refreshIfStale();
-      previous = next;
-    });
-    return () => subscription.remove();
-  }, [isFocused, refreshIfStale]);
+  useServiceAutoRefresh(refresh, { refreshOnMount: true });
 }
 
 function HomeSkeleton() {
@@ -228,7 +216,7 @@ function HomeRetry({ onRetry }: { onRetry: () => void }) {
         We couldn't load services. Check your connection and try again.
       </Text>
       <TouchableOpacity
-        style={[styles.retryButton, { backgroundColor: colors.primary }]}
+        style={[styles.retryButton, { backgroundColor: colors.button }]}
         onPress={onRetry}
         accessibilityRole="button"
       >
@@ -245,7 +233,6 @@ function HomeRetry({ onRetry }: { onRetry: () => void }) {
  */
 function HomeScreen() {
   const canvas = useHomeCanvas();
-  const { onScroll } = useNavbarScroll();
   const { data, layout, isLoading, isError, refetch } = useServiceHomeLayout();
   const [pulling, setPulling] = useState(false);
   useServiceHomeAutoRefresh();
@@ -258,7 +245,7 @@ function HomeScreen() {
   if (layout) {
     return (
       <View style={[styles.root, { backgroundColor: canvas }]}>
-        <DynamicServiceHome layout={layout} refreshing={pulling} onRefresh={onRefresh} onScroll={onScroll} />
+        <DynamicServiceHome layout={layout} refreshing={pulling} onRefresh={onRefresh} />
       </View>
     );
   }

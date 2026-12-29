@@ -70,6 +70,7 @@ interface HeaderProps {
 
 const HeaderComponent: React.FC<HeaderProps> = ({
   userName = 'User',
+  userImageUri,
   companyLogoUri,
   statusContent,
   collapsed = false,
@@ -100,6 +101,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
   const [searchQuery,  setSearchQuery]  = useState('');
   const [headerHeight, setHeaderHeight] = useState(0);
   const [companyLogoFailed, setCompanyLogoFailed] = useState(false);
+  const [userImageFailed, setUserImageFailed] = useState(false);
   const searchExpansion = useRef(new Animated.Value(0)).current;
   const headerCollapse = useRef(new Animated.Value(collapsed ? 1 : 0)).current;
   const lastDismissSignal = useRef(dismissSignal);
@@ -114,11 +116,19 @@ const HeaderComponent: React.FC<HeaderProps> = ({
     () => normalizeLocalCmsImageUrl(companyLogoUri),
     [companyLogoUri],
   );
+  const normalizedUserImageUri = useMemo(
+    () => normalizeLocalCmsImageUrl(userImageUri),
+    [userImageUri],
+  );
   const firstName = useMemo(() => userName.trim().split(/\s+/)[0] || 'User', [userName]);
 
   useEffect(() => {
     setCompanyLogoFailed(false);
   }, [normalizedCompanyLogoUri]);
+
+  useEffect(() => {
+    setUserImageFailed(false);
+  }, [normalizedUserImageUri]);
 
   useEffect(() => {
     Animated.timing(headerCollapse, {
@@ -248,18 +258,15 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             ) : (
               <View style={styles.logoPill}><MaterialCommunityIcons name="domain" size={rs(23)} color="#6A00FF" /></View>
             )}
-            {onProfilePress && (
-              <TouchableOpacity
-                onPress={onProfilePress}
-                style={[styles.actionButton, { backgroundColor: tk.searchBg }]}
-                accessibilityRole="button"
-                accessibilityLabel={t('profile')}
-                activeOpacity={0.75}
-                hitSlop={6}
-              >
-                <MaterialCommunityIcons name="account-outline" size={rs(21)} color={tk.searchTextColor} />
+            {onProfilePress ? (
+              <TouchableOpacity onPress={onProfilePress} style={[styles.actionButton, { backgroundColor: tk.searchBg }]} accessibilityRole="button" accessibilityLabel={t('profile')} hitSlop={6} activeOpacity={0.75}>
+                {normalizedUserImageUri && !userImageFailed ? (
+                  <Image source={{ uri: normalizedUserImageUri }} style={styles.avatarImage} resizeMode="cover" onError={() => setUserImageFailed(true)} />
+                ) : (
+                  <MaterialCommunityIcons name="account-outline" size={rs(23)} color={tk.searchTextColor} />
+                )}
               </TouchableOpacity>
-            )}
+            ) : null}
             <TouchableOpacity onPress={onNotificationPress} style={[styles.actionButton, { backgroundColor: tk.searchBg }]} accessibilityRole="button" accessibilityLabel={unreadNotifications > 0 ? `Notifications, ${unreadNotifications} unread` : 'Notifications'} activeOpacity={0.75}>
               <MaterialCommunityIcons name="bell-outline" size={rs(21)} color={tk.searchTextColor} />
               {unreadNotifications > 0 ? (
@@ -331,6 +338,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  avatarImage: {
+    width: rs(40),
+    height: rs(40),
+    borderRadius: rs(20),
   },
   bellBadge: {
     position: 'absolute',

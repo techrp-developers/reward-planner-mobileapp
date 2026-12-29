@@ -2,13 +2,11 @@ import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../utils/formatMoney';
 import React, { useEffect, useMemo } from 'react'
 import { View, Text, StyleSheet, Switch } from 'react-native'
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
 import { useAppTheme } from '../../../../theme/ThemeContext'
 
 type Props = {
   cartTotal?: number
   finalPayable?: number
-  totalRewardEarn?: number
   totalRedeemed?: number
   useRewards?: boolean
   onUseRewardsChange?: (value: boolean) => void
@@ -30,7 +28,6 @@ const formatAmount = formatMoney
 export default function BillDetailsCard({
   cartTotal,
   finalPayable,
-  totalRewardEarn,
   totalRedeemed,
   useRewards = true,
   onUseRewardsChange,
@@ -49,7 +46,6 @@ export default function BillDetailsCard({
   const { isDark, theme } = useAppTheme()
   const safeCartTotal = useMemo(() => Math.max(0, Number(cartTotal ?? subtotal ?? 0)), [cartTotal, subtotal])
   const safeFinalPayable = useMemo(() => Math.max(0, Number(finalPayable ?? finalTotal ?? 0)), [finalPayable, finalTotal])
-  const safeRewardEarn = useMemo(() => Math.max(0, Number(totalRewardEarn || 0)), [totalRewardEarn])
   const safeRedeemed = useMemo(() => Math.max(0, Number(totalRedeemed || 0)), [totalRedeemed])
   const safeShipping = useMemo(() => Math.max(0, Number(shippingCharges || 0)), [shippingCharges])
   const safeHandlingFees = useMemo(() => Math.max(0, Number(handlingFees || 0)), [handlingFees])
@@ -121,21 +117,6 @@ export default function BillDetailsCard({
         <Text style={[styles.totalLabel, { color: theme.text }]}>{translateUi('common:orderTotal')}</Text>
         <Text style={[styles.totalValue, { color: theme.text }]}>{formatAmount(payableAmount)}</Text>
       </View>
-
-      {rewardDiscount > 0 && (
-        <Text style={styles.savedText}>
-          You saved <Text style={styles.savedBold}>{formatAmount(rewardDiscount)}</Text> using rewards
-        </Text>
-      )}
-
-      {safeRewardEarn > 0 && (
-        <View style={[styles.rewardBanner, { backgroundColor: isDark ? '#2D2148' : '#F5F3FF' }]}>
-          <MaterialIcons name="auto-awesome" size={18} color={theme.primary} />
-          <Text style={[styles.rewardText, { color: theme.primary }]}>
-            You will earn <Text style={styles.rewardBold}>{formatAmount(safeRewardEarn)}</Text> coins
-          </Text>
-        </View>
-      )}
     </View>
   )
 }
@@ -205,15 +186,6 @@ const styles = StyleSheet.create({
     color: '#16A34A',
     fontWeight: '700',
   },
-  savedText: {
-    marginTop: 8,
-    fontSize: 12,
-    color: '#15803D',
-    fontWeight: '600',
-  },
-  savedBold: {
-    fontWeight: '800',
-  },
   divider: {
     height: 1,
     backgroundColor: '#E5E7EB',
@@ -244,25 +216,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#111827',
-  },
-  rewardBanner: {
-    marginTop: 12,
-    backgroundColor: '#F5F3FF',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  rewardText: {
-    flexShrink: 1,
-    fontSize: 13,
-    color: '#6D28D9',
-    textAlign: 'center',
-  },
-  rewardBold: {
-    fontWeight: '800',
   },
 })

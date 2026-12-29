@@ -7,7 +7,7 @@ import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-n
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../common/auth/context/AuthContext';
-import { useAppTheme } from '../../../theme/ThemeContext';
+import { useChatColors } from '../theme/useChatColors';
 import ChatAvatar from '../components/ChatAvatar';
 import { removeGroupImage, uploadGroupImage } from '../api/chatApi';
 import { chatSocket } from '../services/chatSocket';
@@ -23,7 +23,7 @@ export default function GroupInfoScreen() {
   const { params } = useRoute<Route>();
   const { conversation } = params;
   const { user } = useAuth();
-  const { theme } = useAppTheme();
+  const theme = useChatColors();
   const insets = useSafeAreaInsets();
   const [imageUrl, setImageUrl] = useState(conversation.image_url || null);
   const [imageSaving, setImageSaving] = useState(false);
@@ -95,7 +95,7 @@ export default function GroupInfoScreen() {
             {[item.department, item.job_role].filter(Boolean).join(' · ') || 'Group member'}
           </Text>
         </View>
-        {isAdmin ? <View style={[styles.adminBadge, { borderColor: theme.primary }]}><Text style={[styles.adminText, { color: theme.primary }]}>{translateUi('chat:groupAdmin')}</Text></View> : null}
+        {isAdmin ? <View style={[styles.adminBadge, { borderColor: theme.avatarText }]}><Text style={[styles.adminText, { color: theme.avatarText }]}>{translateUi('chat:groupAdmin')}</Text></View> : null}
       </TouchableOpacity>
     );
   };

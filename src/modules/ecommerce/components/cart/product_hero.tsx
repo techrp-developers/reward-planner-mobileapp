@@ -206,10 +206,10 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.18)",
   },
   dotActive: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: "#E84D9B",
+    width: 18,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#000000",
   },
 
   shareBtn: {

@@ -19,7 +19,8 @@ import { rs } from '../../../utils/responsive';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import BirthdayCard, { type WishStatus } from './BirthdayCard';
 import BirthdayWishModal from './BirthdayWishModal';
-import type { BirthdayEmployee } from './types';
+import AnnouncementCard from './AnnouncementCard';
+import type { BirthdayEmployee, HighlightItem } from './types';
 import { sendBirthdayWish } from './birthdayAPI';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -40,8 +41,8 @@ const PaginationDot = memo(({
   isDark: boolean;
 }) => {
   const scaleX = useRef(new Animated.Value(active ? 1 : 0.34)).current;
-  const activeColor = '#818CF8';
-  const inactiveColor = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(49,46,129,0.18)';
+  const activeColor = isDark ? '#FFFFFF' : '#111111';
+  const inactiveColor = isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.15)';
   const dotColor = active ? activeColor : inactiveColor;
 
   useEffect(() => {
@@ -77,13 +78,14 @@ const PaginationDot = memo(({
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface Props {
-  birthdays: BirthdayEmployee[];
+  /** Mixed slides: birthdays, HR announcements, notices. */
+  items: HighlightItem[];
   // Wishes the logged-in user received today (shown on their own card)
   wishesReceived?: number;
   onWishSent?: (employee: BirthdayEmployee) => void;
 }
 
-const BirthdayCarousel: React.FC<Props> = ({ birthdays, wishesReceived = 0, onWishSent }) => {
+const BirthdayCarousel: React.FC<Props> = ({ items: birthdays, wishesReceived = 0, onWishSent }) => {
   const { isDark } = useAppTheme();
   const navigation = useNavigation<any>();
   const scrollRef     = useRef<ScrollView>(null);
@@ -123,9 +125,9 @@ const BirthdayCarousel: React.FC<Props> = ({ birthdays, wishesReceived = 0, onWi
   const handleOpenChat = useCallback(() => navigation.navigate('Chat'), [navigation]);
 
   // Append clone of first item so the last → first wrap is invisible
-  const loopData = useMemo<BirthdayEmployee[]>(() => {
+  const loopData = useMemo<HighlightItem[]>(() => {
     if (birthdays.length <= 1) return birthdays;
-    return [...birthdays, { ...birthdays[0], id: `__clone_${birthdays[0].id}` }];
+    return [...birthdays, birthdays[0]];
   }, [birthdays]);
 
   // Mirror mutable values into refs so interval callbacks never close over stale state
@@ -236,12 +238,19 @@ const BirthdayCarousel: React.FC<Props> = ({ birthdays, wishesReceived = 0, onWi
         onMomentumScrollEnd={onMomentumScrollEnd}
         nestedScrollEnabled
       >
-        {loopData.map((item, index) => {
-          // The trailing loop clone represents the first real employee
-          const employee = index >= birthdays.length ? birthdays[0] : item;
+        {loopData.map((slide, index) => {
+          const key = slide.kind === 'birthday' ? `b-${slide.employee.id}` : `a-${slide.announcement.id}`;
+          if (slide.kind === 'announcement') {
+            return (
+              <View key={`${key}-${index}`} style={styles.itemWrap}>
+                <AnnouncementCard item={slide.announcement} isDark={isDark} />
+              </View>
+            );
+          }
+          const employee = slide.employee;
           const status = wishStatus[String(employee.id)] ?? (employee.wished ? 'sent' : 'idle');
           return (
-            <View key={`${item.id}-${index}`} style={styles.itemWrap}>
+            <View key={`${key}-${index}`} style={styles.itemWrap}>
               <BirthdayCard
                 employee={employee}
                 isDark={isDark}
@@ -255,7 +264,7 @@ const BirthdayCarousel: React.FC<Props> = ({ birthdays, wishesReceived = 0, onWi
         })}
       </ScrollView>
 
-      {/* Pagination dots — only shown for multiple birthdays */}
+      {/* Pagination dots — only shown for multiple slides */}
       {birthdays.length > 1 && (
         <View style={styles.pagination}>
           {birthdays.map((_, i) => (
@@ -282,7 +291,7 @@ const styles = StyleSheet.create({
   // Container matches the quote banner's outer padding exactly
   container: {
     paddingHorizontal: H_PAD,
-    paddingTop: rs(14),
+    paddingTop: rs(4),
     overflow: 'visible',
   },
 

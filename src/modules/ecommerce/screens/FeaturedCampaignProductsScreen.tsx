@@ -15,6 +15,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useBottomTabsInset } from '../../../bottombar/BottomTabsInsetContext';
 
+import { usePromotionProducts } from './usePromotionProducts';
 import ProductHeadColor from '../constants/heading/Poduct_Head_Color';
 import ProductCard from '../constants/product_cart/ProductCard';
 import SkeletonBox from '../../services/component/constant/SkeletonBox';
@@ -118,6 +119,12 @@ export default function FeaturedCampaignProductsScreen() {
     fetchNextPage();
   }, [fetchNextPage, hasNextPage, isFetching, isFetchNextPageError]);
 
+  const { results, controls, clear, toggleSearch, clearLabel, needsAllPages } = usePromotionProducts(products);
+  // A match or the lowest price may be on a page the user hasn't scrolled to yet.
+  useEffect(() => {
+    if (needsAllPages) handleLoadMore();
+  }, [needsAllPages, handleLoadMore, data?.pages.length]);
+
   const retryNextPage = useCallback(() => {
     fetchNextPage();
   }, [fetchNextPage]);
@@ -136,7 +143,8 @@ export default function FeaturedCampaignProductsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      <ProductHeadColor title={title} onBackPress={() => navigation.goBack()} />
+      <ProductHeadColor showSearch={products.length > 0} onSearchPress={toggleSearch} title={title} onBackPress={() => navigation.goBack()} />
+      {products.length > 0 && controls}
       {isLoading ? (
         <View style={styles.skeletonGrid}>
           {skeletonItems.map((_, index) => (
@@ -161,7 +169,9 @@ export default function FeaturedCampaignProductsScreen() {
         </View>
       ) : (
         <FlatList
-          data={products}
+          data={results}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           numColumns={2}
           keyExtractor={(item: any) => String(item.product_id ?? item.id)}
           columnWrapperStyle={styles.row}
@@ -173,8 +183,8 @@ export default function FeaturedCampaignProductsScreen() {
             <RefreshControl
               refreshing={isFetching && !isFetchingNextPage && !isLoading}
               onRefresh={handleRefresh}
-              tintColor={theme.primary}
-              colors={[theme.primary]}
+              tintColor={theme.text}
+              colors={[theme.text]}
             />
           }
           renderItem={({ item }) => (
@@ -185,17 +195,22 @@ export default function FeaturedCampaignProductsScreen() {
               onProductPress={handleProductPress}
             />
           )}
-          ListEmptyComponent={
+          ListEmptyComponent={hasNextPage ? null : (
             <View style={styles.emptyWrap}>
               <Text style={[styles.emptyText, { color: theme.secondaryText }]}>
-                No featured products are currently available.
+                {products.length ? 'No products match your search or filters.' : 'No featured products are currently available.'}
               </Text>
+              {products.length > 0 && (
+                <Pressable accessibilityRole="button" onPress={clear}>
+                  <Text style={[styles.emptyAction, { color: theme.text }]}>{clearLabel}</Text>
+                </Pressable>
+              )}
             </View>
-          }
+          )}
           ListFooterComponent={
             isFetchingNextPage ? (
               <View style={styles.footerLoader}>
-                <ActivityIndicator size="small" color={theme.primary} />
+                <ActivityIndicator size="small" color={theme.text} />
               </View>
             ) : isFetchNextPageError ? (
               <Pressable

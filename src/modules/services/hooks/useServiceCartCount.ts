@@ -23,11 +23,17 @@ async function fetchServiceCartCounts(): Promise<ServiceCartCounts> {
     const individualItems = Array.isArray(data?.individual_items) ? data.individual_items.length : 0;
     return { bundles, individual_items: individualItems };
   } catch {
-    const fallback = await getServiceCartItems();
-    return {
-      bundles: Array.isArray(fallback?.bundles) ? fallback.bundles.length : 0,
-      individual_items: Array.isArray(fallback?.individual_items) ? fallback.individual_items.length : 0,
-    };
+    // The badge is cosmetic: if both endpoints fail (e.g. server error) show 0
+    // instead of surfacing an error on every Services screen.
+    try {
+      const fallback = await getServiceCartItems();
+      return {
+        bundles: Array.isArray(fallback?.bundles) ? fallback.bundles.length : 0,
+        individual_items: Array.isArray(fallback?.individual_items) ? fallback.individual_items.length : 0,
+      };
+    } catch {
+      return { bundles: 0, individual_items: 0 };
+    }
   }
 }
 

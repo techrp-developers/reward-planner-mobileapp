@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import CachedImage from '../../../common/components/CachedImage';
-import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
+import { isMutualFundCategory, useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeCategoryItem, HomeDestination, SectionOf } from '../../types/ServiceHomeTypes';
 import HomeSectionHeader, { HOME_COLORS, HOME_PAGE_MARGIN, HOME_SECTION_GAP } from './HomeSectionHeader';
 import { homeTilePastel } from '../../theme/homePastels';
@@ -31,10 +31,11 @@ import {
   type CategoryDescriptor,
 } from '../../theme/serviceTheme';
 
-type ExploreProps = { section: SectionOf<'category_grid'> };
+
+type ExploreProps = { section: SectionOf<'category_grid'>; showCleaning?: boolean };
 
 /**
- * Figma Explore tile: a compact pastel rectangle holding the category's
+ * Explore tile: a compact circle holding the category's
  * illustration, with the name underneath on the white page (never inside the
  * colour). Tiles in a row share the same height whatever the name length.
  */
@@ -51,16 +52,16 @@ export function CategoryTile({ title, subtitle, image, category, tileColor, widt
 }) {
   const { colors, isDark } = useServicesTheme();
   const theme = useThemeFor(category);
-  const tileHeight = Math.round(Math.min(Math.max(width * 0.68, 70), 80));
+  const tileHeight = Math.min(width, 76);
   const art = Math.round(Math.min(Math.max(tileHeight * 0.64, 44), 52));
-  const fill = isDark ? theme.iconBg : homeTilePastel(title, theme.primary, tileColor);
+  const fill = isDark ? theme.iconBg : homeTilePastel(theme, tileColor);
   return (
     <ServiceCardPressable
       onPress={onPress}
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       style={[dynamicStyles.tileWrap, { width }]}
     >
-      <View style={[dynamicStyles.tile, { height: tileHeight, backgroundColor: fill }]}>
+      <View style={[dynamicStyles.tile, { width: tileHeight, height: tileHeight, borderRadius: tileHeight / 2, backgroundColor: fill }]}>
         <CachedImage uri={image} style={{ width: art, height: art }} resizeMode="contain" />
       </View>
       <Text style={[dynamicStyles.label, { color: isDark ? colors.text : HOME_COLORS.text }]} numberOfLines={2}>{title}</Text>
@@ -69,7 +70,7 @@ export function CategoryTile({ title, subtitle, image, category, tileColor, widt
   );
 }
 
-function DynamicExploreServices({ section }: ExploreProps) {
+function DynamicExploreServices({ section, showCleaning }: ExploreProps) {
   const { width } = useWindowDimensions();
   const openDestination = useServiceHomeNavigation();
   const columns = section.columns ?? 3;
@@ -77,6 +78,17 @@ function DynamicExploreServices({ section }: ExploreProps) {
 
   const onPress = (item: HomeCategoryItem) => openDestination(item.navigation, item.title);
   const onSeeAll = (destination: HomeDestination, title: string) => openDestination(destination, title);
+  // The same category record the category page themes itself from, so the tile matches it.
+  const { data: categories } = useQuery({
+    queryKey: SERVICE_CATEGORIES_QUERY_KEY,
+    queryFn: fetchServiceCategories,
+    staleTime: SERVICE_CATEGORIES_STALE_TIME,
+    gcTime: 30 * 60 * 1000,
+  });
+  const descriptorFor = (item: HomeCategoryItem): CategoryDescriptor => {
+    const match = item.category_id ? (categories ?? []).find((c: any) => Number(c?.id) === item.category_id) : null;
+    return match ? categoryDescriptorFrom(match) : { name: item.title };
+  };
 
   return (
     <View style={dynamicStyles.section}>
@@ -88,7 +100,7 @@ function DynamicExploreServices({ section }: ExploreProps) {
             title={item.title}
             subtitle={item.subtitle}
             image={item.icon_url}
-            category={{ name: item.title }}
+            category={descriptorFor(item)}
             tileColor={item.background_color}
             width={tileWidth}
             onPress={() => onPress(item)}
@@ -99,8 +111,10 @@ function DynamicExploreServices({ section }: ExploreProps) {
   );
 }
 
-export default function ServicesHome({ section }: Partial<ExploreProps> = {}) {
-  return section ? <DynamicExploreServices section={section} /> : <LegacyServicesHome />;
+// Cleaning & Restoration is no longer hard-coded into the grid: it is managed
+// from the dashboard like every other category.
+export default function ServicesHome({ section, showCleaning = false }: Partial<ExploreProps> = {}) {
+  return section ? <DynamicExploreServices section={section} showCleaning={showCleaning} /> : <LegacyServicesHome />;
 }
 
 /** Figma: 12 dp between tiles, 16 dp between rows. */
@@ -117,10 +131,10 @@ const dynamicStyles = StyleSheet.create({
     rowGap: 16,
   },
   tileWrap: { alignItems: 'center', borderRadius: 14 },
-  tile: { width: '100%', borderRadius: 15, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  label: { marginTop: 7, fontSize: 13.5, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
+  tile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  label: { marginTop: 7, fontSize: 13, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
   sublabel: { fontSize: 11.5, lineHeight: 15, textAlign: 'center', marginTop: 1 },
-  legacyTitle: { paddingHorizontal: HOME_PAGE_MARGIN, marginBottom: 12, fontSize: 17.5, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
+  legacyTitle: { textAlign: 'center', paddingHorizontal: HOME_PAGE_MARGIN, marginBottom: 12, fontSize: 17.5, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
 });
 
 export const prefetchServiceCategories = () => queryClient.prefetchQuery({
@@ -149,13 +163,7 @@ function LegacyServicesHome() {
       return;
     }
 
-    // Mutual Fund category → open calculator grid directly
-    const categoryName = String(category?.name || '').toLowerCase();
-    if (
-      categoryName.includes('mutual fund') ||
-      categoryName.includes('mf calculator') ||
-      categoryName.includes('mutual fund calculator')
-    ) {
+    if (isMutualFundCategory(String(category?.name || ''))) {
       navigation.navigate('MutualFundCalculators');
       return;
     }
@@ -211,7 +219,7 @@ function LegacyServicesHome() {
     <View style={dynamicStyles.section}>
       {loading ? (
         <ModuleSkeleton variant="services" height={104} />
-      ) : categories.length ? (
+      ) : (
         <>
           <Text style={[dynamicStyles.legacyTitle, { color: colors.text }]} accessibilityRole="header">Explore Categories</Text>
           <View style={dynamicStyles.grid}>
@@ -227,8 +235,7 @@ function LegacyServicesHome() {
             ))}
           </View>
         </>
-      ) : null}
+      )}
     </View>
   );
 }
-

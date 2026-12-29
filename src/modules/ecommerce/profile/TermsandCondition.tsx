@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -11,9 +10,11 @@ import {
   View,
 } from "react-native";
 
-import LinearGradient from "react-native-linear-gradient";
+import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AddressHeader from '../components/ItemCardAddress/AddressHeader';
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import { TAB_BAR_HEIGHT } from "../../../bottombar/BottomTabs";
+import { useBottomTabsInset } from "../../../bottombar/BottomTabsInsetContext";
 import { useAppTheme } from "../../../theme/ThemeContext";
 
 import {
@@ -29,21 +30,9 @@ import { useAlert } from "../components/alerts";
 // ─────────────────────────────────────────────────────────────
 
 const T = {
-  primary: "#852BAF",
-  accent: "#A654CD",
-  secondary: "#FC8BAD",
-  primaryBg: "rgba(133,43,175,0.08)",
-  success: "#16A34A",
-  successBg: "#F0FDF4",
-  successBd: "#BBF7D0",
-  text: "#1E1B2E",
-  textMuted: "#6B7280",
-  textLight: "#8A8A8A",
-  surface: "#FFFFFF",
-  surfaceBd: "#EEE7FF",
-  gradient: ["#F5F0FF", "#FFF0F7"] as const,
-  btnGradient: ["#FC8BAD", "#A654CD"] as const,
-} as const;
+  primary: '#292929', accent: '#292929', surface: '#FFFFFF',
+  surfaceBd: '#E5E5E5', textMuted: '#707070',
+};
 
 // ─────────────────────────────────────────────────────────────
 // TERM CARD
@@ -79,6 +68,9 @@ const TermCard = ({ title, content, iconText, isDark }: TermCardProps) => (
 const TermsAndConditionsScreen = () => {
   const { t: translateUi } = useTranslation('common');
   const alert = useAlert();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const bottomTabsInset = useBottomTabsInset();
   const { isDark, theme } = useAppTheme();
 
   // Whether the user has already accepted (from API)
@@ -171,32 +163,14 @@ const TermsAndConditionsScreen = () => {
     <View style={[styles.root, isDark && darkStyles.root]}>
       <StatusBar
         barStyle={isDark ? "light-content" : "dark-content"}
-        backgroundColor={isDark ? "#09090B" : "#F5F0FF"}
+        backgroundColor={isDark ? "#202020" : "#F1F1F1"}
       />
 
-      <LinearGradient
-        colors={isDark ? ["#09090B", "#18181B"] : [...T.gradient]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradient}
-      >
-        <SafeAreaView style={styles.container}>
-
-          {/* ── HEADER ───────────────────────────────────── */}
-          <View style={styles.header}>
-            <View>
-              <Text style={[styles.mainTitle, isDark && darkStyles.primaryText]}>Terms &</Text>
-              <Text style={[styles.mainTitleBold, isDark && darkStyles.primaryText]}>Conditions</Text>
-            </View>
-            <View style={[styles.dateBadge, isDark && darkStyles.badge]}>
-              <Text style={[styles.dateText, isDark && darkStyles.primaryText]}>v1.2 • MAR 2026</Text>
-            </View>
-          </View>
-
-          {/* ── BODY ─────────────────────────────────────── */}
+      <View style={styles.container}>
+          <AddressHeader title={translateUi('common:terms')} onBack={() => navigation.goBack()} />
           {loading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={theme.primary} />
+              <ActivityIndicator size="large" color={theme.text} />
               <Text style={[styles.loadingText, isDark && darkStyles.mutedText]}>Loading…</Text>
             </View>
           ) : (
@@ -204,7 +178,7 @@ const TermsAndConditionsScreen = () => {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={[
                 styles.scrollContent,
-                { paddingBottom: TAB_BAR_HEIGHT + 30 },
+                { paddingBottom: Math.max(insets.bottom, bottomTabsInset) + 24 },
               ]}
             >
               {/* INTRO */}
@@ -244,6 +218,8 @@ const TermsAndConditionsScreen = () => {
 
                   {/* CHECKBOX ROW */}
                   <TouchableOpacity
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked, disabled: saving }}
                     style={styles.checkboxRow}
                     activeOpacity={0.8}
                     disabled={saving}
@@ -272,34 +248,29 @@ const TermsAndConditionsScreen = () => {
 
                   {/* PRIMARY CTA — disabled until checkbox ticked */}
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: !checked || saving, busy: saving }}
                     disabled={!checked || saving}
                     activeOpacity={0.85}
                     onPress={handleAccept}
                     style={!checked || saving ? styles.buttonDisabled : undefined}
                   >
-                    <LinearGradient
-                      colors={[...T.btnGradient]}
-                      start={{ x: 1, y: 0 }}
-                      end={{ x: 0, y: 0 }}
-                      style={styles.acceptButton}
-                    >
+                    <View style={[styles.acceptButton, { backgroundColor: isDark ? '#FFFFFF' : '#292929' }]}>
                       {saving ? (
-                        <ActivityIndicator color="#FFF" size="small" />
+                        <ActivityIndicator color={isDark ? "#292929" : "#FFFFFF"} size="small" />
                       ) : (
-                        <Text style={styles.acceptButtonText}>
+                        <Text style={[styles.acceptButtonText, { color: isDark ? "#292929" : "#FFFFFF" }]}>
                           I Understand & Agree
                         </Text>
                       )}
-                    </LinearGradient>
+                    </View>
                   </TouchableOpacity>
                 </View>
               )}
 
-              <View style={styles.bottomSpacer} />
             </ScrollView>
           )}
-        </SafeAreaView>
-      </LinearGradient>
+      </View>
     </View>
   );
 };
@@ -309,42 +280,8 @@ const TermsAndConditionsScreen = () => {
 // ─────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#F5F0FF" },
-  gradient: { flex: 1 },
+  root: { flex: 1, backgroundColor: "#F5F5F5" },
   container: { flex: 1 },
-
-  // ── Header ───────────────────────────────────────────────
-
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 18,
-  },
-  mainTitle: {
-    fontSize: 30,
-    fontWeight: "300",
-    color: T.primary,
-  },
-  mainTitleBold: {
-    fontSize: 30,
-    fontWeight: "900",
-    color: T.primary,
-    marginTop: -5,
-  },
-  dateBadge: {
-    backgroundColor: "#F8E9FF",
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-  },
-  dateText: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: T.primary,
-  },
 
   // ── Loading placeholder ───────────────────────────────────
 
@@ -363,7 +300,8 @@ const styles = StyleSheet.create({
   // ── Scroll content ────────────────────────────────────────
 
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
+    paddingTop: 20,
   },
 
   introBox: {
@@ -371,9 +309,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   introText: {
-    fontSize: 15,
-    color: "#666",
-    lineHeight: 23,
+    fontSize: 13,
+    color: "#707070",
+    lineHeight: 20,
     fontWeight: "500",
   },
 
@@ -381,16 +319,16 @@ const styles = StyleSheet.create({
 
   card: {
     backgroundColor: T.surface,
-    borderRadius: 22,
-    padding: 20,
+    borderRadius: 16,
+    padding: 18,
     marginBottom: 16,
     borderWidth: 1,
     borderColor: T.surfaceBd,
     shadowColor: T.accent,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0,
     shadowRadius: 14,
-    elevation: 4,
+    elevation: 0,
   },
   cardHeader: {
     flexDirection: "row",
@@ -412,12 +350,13 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: "800",
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "700",
     color: T.primary,
   },
   sectionContent: {
-    fontSize: 14,
+    fontSize: 13,
     color: "#555",
     lineHeight: 22,
   },
@@ -433,22 +372,22 @@ const styles = StyleSheet.create({
 
     alignSelf: "center",
 
-    backgroundColor: "#F0FDF4",
+    backgroundColor: "#FFFFFF",
 
     borderWidth: 1,
-    borderColor: "#BBF7D0",
+    borderColor: "#DDDDDD",
 
     borderRadius: 999,
 
     paddingVertical: 12,
     paddingHorizontal: 18,
 
-    shadowColor: "#16A34A",
+    shadowColor: "#292929",
     shadowOffset: {
       width: 0,
       height: 4,
     },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0,
     shadowRadius: 10,
 
     elevation: 2,
@@ -460,7 +399,7 @@ const styles = StyleSheet.create({
 
     borderRadius: 14,
 
-    backgroundColor: "#16A34A",
+    backgroundColor: "#292929",
 
     justifyContent: "center",
     alignItems: "center",
@@ -469,7 +408,7 @@ const styles = StyleSheet.create({
   },
 
   acceptedPillText: {
-    color: "#15803D",
+    color: "#292929",
     fontSize: 14,
     fontWeight: "700",
     letterSpacing: 0.2,
@@ -521,8 +460,9 @@ const styles = StyleSheet.create({
 
   acceptButton: {
     width: "100%",
-    paddingVertical: 18,
-    borderRadius: 16,
+    minHeight: 50,
+    paddingVertical: 14,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
@@ -536,8 +476,6 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     opacity: 0.45,
   },
-
-  bottomSpacer: { height: 80 },
 });
 
 const darkStyles = StyleSheet.create({
@@ -547,16 +485,15 @@ const darkStyles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.20)",
     shadowColor: "#000000",
   },
-  primaryText: { color: "#C4B5FD" },
+  primaryText: { color: "#FFFFFF" },
   bodyText: { color: "#E4E4E7" },
   mutedText: { color: "#A1A1AA" },
-  badge: { backgroundColor: "#27233A" },
   acceptedPill: {
-    backgroundColor: "#052E16",
-    borderColor: "#166534",
+    backgroundColor: "#242424",
+    borderColor: "#444444",
   },
-  acceptedPillText: { color: "#86EFAC" },
-  checkbox: { backgroundColor: "#18181B" },
+  acceptedPillText: { color: "#FFFFFF" },
+  checkbox: { backgroundColor: "#18181B", borderColor: "#B0B0B0" },
 });
 
 export default TermsAndConditionsScreen;

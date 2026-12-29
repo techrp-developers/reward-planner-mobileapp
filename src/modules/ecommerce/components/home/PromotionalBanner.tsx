@@ -22,9 +22,17 @@ type Props = {
    * even as null, the component renders it and skips its own CMS fetch.
    */
   content?: CmsZoneEntry | null;
+  /**
+   * Carousel only: show one rounded slide with the next one peeking in from
+   * the right (Service home). Default is the full-bleed one-per-page slider.
+   */
+  peek?: boolean;
 };
 
-function PromotionalBanner({ module = 'product', zone = 'promotional_banner', content }: Props) {
+const PEEK_GAP = 12;
+const PEEK_EDGE = 16;
+
+function PromotionalBanner({ module = 'product', zone = 'promotional_banner', content, peek = false }: Props) {
   const controlled = content !== undefined;
   const { moduleContent } = useModuleContent(module, { enabled: !controlled });
   const banner = controlled ? content : moduleContent?.[zone] ?? null;
@@ -60,6 +68,10 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
   }, [banner?.display_mode, images, failedImages]);
   const columns = banner?.display_mode === 'grid_2' ? 2 : banner?.display_mode === 'grid_3' ? 3 : 1;
   const isCarousel = columns === 1 && slides.length > 1;
+  const peeking = peek && isCarousel;
+  // Peek: card + gap per step; about 14% of the screen shows the next slide.
+  const slideWidth = peeking ? Math.round(width - PEEK_EDGE - PEEK_GAP - width * 0.14) : width / columns;
+  const step = peeking ? slideWidth + PEEK_GAP : width;
   const galleryKey = JSON.stringify(images.map(({ id, url }) => [id, url]));
   const slidesKey = JSON.stringify(slides.map(({ id, url }) => [id, url]));
 
@@ -83,16 +95,16 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
     if (!isCarousel || !isFocused || !appActive || dragging) return;
     const timer = setInterval(() => {
       const next = (activeIndex + 1) % slides.length;
-      scrollRef.current?.scrollTo({ x: next * width, animated: true });
+      scrollRef.current?.scrollTo({ x: next * step, animated: true });
       setActiveIndex(next);
     }, AUTOPLAY_MS);
     return () => clearInterval(timer);
-  }, [activeIndex, isCarousel, slides.length, width, isFocused, appActive, dragging]);
+  }, [activeIndex, isCarousel, slides.length, step, isFocused, appActive, dragging]);
 
   const handleImageLoad = (url: string, event: ImageLoadEvent) => {
     const source = event.nativeEvent.source;
     if (source.width && source.height) {
-      setRatios(current => ({ ...current, [url]: clamp(source.width / source.height, 0.45, 2.2) }));
+      setRatios(current => ({ ...current, [url]: clamp(source.width / source.height, 0.45, 5) }));
     }
   };
 
@@ -103,6 +115,8 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
   const fallbackRatio = zone === 'brand_promotional_banner'
     ? CMS_IMAGE_ASPECT_RATIOS.brandPromotionalBanner
     : CMS_IMAGE_ASPECT_RATIOS.promotionalBanner;
+  // Width always fills the card; height follows the uploaded image's own
+  // ratio so the full artwork shows (never cropped at the sides).
   const aspectRatio = slides[0] ? ratios[slides[0].url] ?? fallbackRatio : fallbackRatio;
   const label = banner.title || 'Promotional banner';
 
@@ -122,7 +136,9 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
       </TouchableOpacity>
     ) : <View key={key} style={style}>{children}{copy}</View>;
   };
-  const renderImage = (slide: Slide) => renderSlide(slide.id, { width: width / columns, aspectRatio }, (
+  const renderImage = (slide: Slide, index = 0) => renderSlide(slide.id, peeking
+    ? [styles.peekSlide, { width: slideWidth, aspectRatio, marginRight: index === slides.length - 1 ? PEEK_EDGE : PEEK_GAP }]
+    : { width: slideWidth, aspectRatio }, (
     <Animated.Image
       accessibilityLabel={label}
       source={{ uri: slide.url }}
@@ -134,27 +150,39 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
   ), slide.image);
 
   return (
-    <View style={styles.wrapper} onLayout={event => {
-      if (event.nativeEvent.layout.width > 0) setWidth(event.nativeEvent.layout.width);
-    }}>
-      <View style={[styles.bannerBox, columns > 1 && !showColor ? styles.grid : { aspectRatio }]}>
+    <View style={styles.wrapper}>
+      <View
+        onLayout={event => {
+          if (event.nativeEvent.layout.width > 0) setWidth(event.nativeEvent.layout.width);
+        }}
+        style={[
+          styles.bannerBox,
+          columns > 1 && !showColor ? styles.grid : peeking ? styles.peekBox : { aspectRatio },
+        ]}
+      >
         {showColor ? (
           renderSlide('color', StyleSheet.absoluteFill)
         ) : !isCarousel ? slides.map(renderImage) : (
-          <ScrollView ref={scrollRef} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+          <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false}
+            pagingEnabled={!peeking}
+            snapToInterval={peeking ? step : undefined}
+            snapToAlignment="start"
+            decelerationRate={peeking ? 'fast' : 'normal'}
+            disableIntervalMomentum={peeking}
+            contentContainerStyle={peeking ? styles.peekRow : undefined}
             onScrollBeginDrag={() => setDragging(true)}
             onScrollEndDrag={() => setDragging(false)}
             onMomentumScrollEnd={event => {
               setDragging(false);
-              setActiveIndex(clamp(Math.round(event.nativeEvent.contentOffset.x / width), 0, slides.length - 1));
+              setActiveIndex(clamp(Math.round(event.nativeEvent.contentOffset.x / step), 0, slides.length - 1));
             }}>
             {slides.map(renderImage)}
           </ScrollView>
         )}
         {isCarousel ? (
-          <View style={styles.dots} pointerEvents="none">
+          <View style={[styles.dots, peeking && styles.peekDots]} pointerEvents="none">
             {slides.map((image, index) => (
-              <View key={image.id} style={[styles.dot, index === activeIndex ? styles.activeDot : null]} />
+              <View key={image.id} style={[styles.dot, peeking && styles.peekDot, index === activeIndex ? [styles.activeDot, peeking && styles.peekActiveDot] : null]} />
             ))}
           </View>
         ) : null}
@@ -169,11 +197,15 @@ export const prefetchPromotionalBanner = (module: CmsModuleKey = 'product') =>
   queryClient.prefetchQuery(moduleContentQueryOptions(module));
 
 const styles = StyleSheet.create({
+  // Full-bleed: edge to edge, flush under the navbar, no card chrome.
   wrapper: { paddingBottom: 8 },
-  bannerBox: {
-    width: '100%', overflow: 'hidden', elevation: 4, shadowColor: '#000',
-    shadowOpacity: 0.2, shadowRadius: 5, shadowOffset: { width: 0, height: 3 },
-  },
+  bannerBox: { width: '100%', overflow: 'hidden', backgroundColor: '#F1F1F4' },
+  peekBox: { backgroundColor: 'transparent', paddingBottom: 18 },
+  peekRow: { paddingLeft: PEEK_EDGE },
+  peekSlide: { borderRadius: 16, overflow: 'hidden', backgroundColor: '#F1F1F4' },
+  peekDots: { bottom: 4 },
+  peekDot: { backgroundColor: '#D0D5DD' },
+  peekActiveDot: { backgroundColor: '#344054' },
   imageLoading: { opacity: 0.85 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   dots: { position: 'absolute', bottom: 12, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },

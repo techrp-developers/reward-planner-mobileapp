@@ -3,8 +3,9 @@ import { Linking } from 'react-native';
 import type { CmsContentTarget, CmsModuleKey, CmsOfferImage, CmsZoneEntry } from '../../common/cms/cmsContentApi';
 import type { HomeStackParamList as ServiceHomeStackParamList } from '../../services/navigation/type';
 import type { HomeStackParamList } from '../navigation/types';
+import { guardTap, resolveProductTarget, type ProductTargetRoute } from './productTargetRoute';
 
-type ProductPromotionRoutes = Pick<HomeStackParamList, 'CampaignProducts'>;
+type ProductPromotionRoutes = Pick<HomeStackParamList, 'CampaignProducts' | 'ProductOffer' | 'ProductDescription' | 'Category'>;
 type ServicePromotionRoutes = Pick<
   ServiceHomeStackParamList,
   'ServiceCampaign' | 'PackScreen'
@@ -17,16 +18,6 @@ type PromotionRoutes = ProductPromotionRoutes & {
 };
 export type CmsPromotionNavigation = NavigationProp<PromotionRoutes, keyof PromotionRoutes, string>;
 
-function getProductPromotion(banner: CmsZoneEntry, image?: CmsOfferImage): HomeStackParamList['CampaignProducts'] | undefined {
-  const targetType = image?.target_type || banner.target_type;
-  if (targetType !== 'product' && targetType !== 'category' && targetType !== 'subcategory') return;
-  return {
-    contentId: banner.content_id,
-    imageId: image?.image_id ?? undefined,
-    title: banner.title || 'Promotional Products',
-  };
-}
-
 const positiveId = (value: unknown) => {
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : undefined;
@@ -35,14 +26,14 @@ const positiveId = (value: unknown) => {
 function openProductPromotion(
   navigation: CmsPromotionNavigation,
   module: CmsModuleKey,
-  params: ProductPromotionRoutes['CampaignProducts'],
+  route: ProductTargetRoute,
 ) {
   if (module === 'product') {
-    navigation.navigate('CampaignProducts', params);
+    (navigation as any).navigate(route.screen, route.params);
     return;
   }
   (navigation.getParent<CmsPromotionNavigation>('AppStack') ?? navigation).navigate('Home', {
-    screen: 'ProductModule', params: { screen: 'CampaignProducts', params },
+    screen: 'ProductModule', params: { screen: route.screen, params: route.params } as any,
   });
 }
 
@@ -86,7 +77,7 @@ function getBannerLinkPress(navigation: CmsPromotionNavigation, module: CmsModul
     if (/^(offers\/services|service)/i.test(match[1])) {
       return () => openServicePromotion(navigation, module, { screen: 'ServiceCampaign', params });
     }
-    return () => openProductPromotion(navigation, module, { ...params, title: title || 'Promotional Products' });
+    return () => openProductPromotion(navigation, module, { screen: 'CampaignProducts', params: { ...params, title: title || 'Promotional Products' } });
   } catch {
     return undefined;
   }
@@ -114,10 +105,18 @@ export function getCmsPromotionPress(
   banner: CmsZoneEntry,
   image?: CmsOfferImage,
 ): (() => void) | undefined {
-  const params = getProductPromotion(banner, image);
-  if (params) return () => openProductPromotion(navigation, module, params);
-
+  // An image with its own destination overrides the campaign-level one.
   const target = image?.target_type ? image : banner;
+  const productRoute = resolveProductTarget({
+    targetType: target.target_type,
+    targetId: target.target_id,
+    targetIds: target.target_ids,
+    title: banner.title,
+    contentId: banner.content_id,
+    imageId: image?.image_id,
+  });
+  if (productRoute) return guardTap(() => openProductPromotion(navigation, module, productRoute), JSON.stringify(productRoute));
+
   if (target.target_type !== 'service' && target.target_type !== 'service_category' && target.target_type !== 'service_bundle') {
     return getBannerLinkPress(navigation, module, banner);
   }
@@ -128,5 +127,5 @@ export function getCmsPromotionPress(
   const destination: NavigatorScreenParams<ServicePromotionRoutes> = target.target_type === 'service_bundle'
     ? { screen: 'PackScreen', params: { bundleId: id, title } }
     : { screen: 'ServiceCampaign', params: { contentId: banner.content_id, imageId: image?.image_id ?? undefined, title } };
-  return () => openServicePromotion(navigation, module, destination);
+  return guardTap(() => openServicePromotion(navigation, module, destination), JSON.stringify(destination));
 }

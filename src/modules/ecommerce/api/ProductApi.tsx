@@ -35,9 +35,12 @@ const appendImageOptimizationParams = (
 };
 
 export type FetchAllProductsParams = {
+  section?: string;
   page?: number;
   pageSize?: number;
   search?: string;
+  sortBy?: 'created_at' | 'product_name';
+  sortOrder?: 'ASC' | 'DESC';
 };
 
 export type FeaturedCampaign = {
@@ -130,7 +133,7 @@ export const fetchProductsByBrand = async (brand: string, page = 1, search = '')
 export const fetchAllProducts = async (params?: FetchAllProductsParams) => {
   const res = await api.get(`/v1/product/all-products`, {
     params: params?.page
-      ? { page: params.page, limit: params.pageSize, search: params.search }
+      ? { page: params.page, limit: params.pageSize, search: params.search, section: params.section, sortBy: params.sortBy, sortOrder: params.sortOrder }
       : undefined,
   });
   return res.data;
@@ -273,9 +276,10 @@ export const fetchCategoriesBySubCategories = async (
   return res.data;
 };
 
-export const fetchCategoriesScreenAll = async () => {
+export const fetchCategoriesScreenAll = async (section?: string) => {
   const res = await axios.get(
     `${API_BASE_URL}/v1/product/categories-with-subcategories`,
+    { params: section ? { section } : undefined },
   );
   return res.data;
 };

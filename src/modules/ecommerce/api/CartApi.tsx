@@ -161,9 +161,9 @@ export const deleteCartItem = async (cart_item_id: number) => {
 
 
 
-export const fetchCartSummary = async (useRewards = true) => {
+export const fetchCartSummary = async (useRewards = true, ids?: number[]) => {
   const res = await api.get(`/v1/cart/cart-summary`, {
-    params: { use_rewards: useRewards },
+    params: { use_rewards: useRewards, cart_item_ids: ids?.join(",") },
   });
   return res.data?.data;
 };

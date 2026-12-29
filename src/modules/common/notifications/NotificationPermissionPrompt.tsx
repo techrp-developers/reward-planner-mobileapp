@@ -1,18 +1,15 @@
 import { useTranslation } from 'react-i18next';
 import type { TranslationKey } from '../../../i18n/resources';
 import React, { useState } from "react";
-import { Image, Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
+import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useAppTheme } from "../../../theme/ThemeContext";
-import Logo from "../../../assets/menu/logo.png";
 import {
   declinePermissionPrompt,
   requestNotificationPermission,
   type NotificationPermissionState,
 } from "./pushPermission";
 
-const BRAND_GRADIENT = ["#FC8BAD", "#A654CD"];
 
 const BENEFITS: Array<{ icon: string; text: TranslationKey<'notifications'> }> = [
   { icon: "package-variant-closed", text: "orderBenefits" },
@@ -30,7 +27,8 @@ type Props = {
 // Android, and offers stay off until the user opts in from Notification settings.
 export function NotificationPermissionPrompt({ visible, onDone }: Props) {
   const { t: translateUi } = useTranslation('common');
-  const { isDark, theme } = useAppTheme();
+  const { isDark } = useAppTheme();
+  const colors = isDark ? dark : light;
   const [busy, setBusy] = useState(false);
 
   const finish = async (action: () => Promise<NotificationPermissionState>) => {
@@ -57,25 +55,28 @@ export function NotificationPermissionPrompt({ visible, onDone }: Props) {
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={notNow}>
       <View style={styles.overlay}>
-        <View style={[styles.card, isDark ? styles.cardDark : styles.cardLight]}>
-          <Image source={Logo} style={styles.logo} resizeMode="contain" accessibilityIgnoresInvertColors />
-
-          <LinearGradient colors={BRAND_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.bell}>
-            <MaterialCommunityIcons name="bell-ring-outline" size={38} color="#FFFFFF" />
-          </LinearGradient>
-
-          <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+        <ScrollView
+          style={[styles.card, { backgroundColor: colors.surface }]}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={[styles.halo, { backgroundColor: colors.panel }]}>
+            <View style={[styles.bell, { backgroundColor: colors.ink }]}>
+              <MaterialCommunityIcons name="bell-ring-outline" size={30} color={colors.surface} />
+            </View>
+          </View>
+          <Text style={[styles.title, { color: colors.ink }]} accessibilityRole="header">
             {translateUi('notifications:stayUpdated')}
           </Text>
-          <Text style={[styles.description, { color: theme.secondaryText }]}>
+          <Text style={[styles.description, { color: colors.muted }]}>
             {translateUi('notifications:promptDescription')}
           </Text>
 
-          <View style={styles.benefits}>
+          <View style={[styles.benefits, { backgroundColor: colors.panel }]}>
             {BENEFITS.map(benefit => (
               <View key={benefit.text} style={styles.benefitRow}>
-                <MaterialCommunityIcons name={benefit.icon} size={18} color="#A654CD" />
-                <Text style={[styles.benefitText, { color: theme.text }]}>{translateUi(`notifications:${benefit.text}`)}</Text>
+                <MaterialCommunityIcons name={benefit.icon} size={20} color={colors.ink} />
+                <Text style={[styles.benefitText, { color: colors.ink }]}>{translateUi(`notifications:${benefit.text}`)}</Text>
               </View>
             ))}
           </View>
@@ -85,61 +86,65 @@ export function NotificationPermissionPrompt({ visible, onDone }: Props) {
             disabled={busy}
             onPress={enable}
             activeOpacity={0.85}
-            style={styles.primaryWrap}
+            style={[styles.primary, { backgroundColor: colors.ink }]}
           >
-            <LinearGradient colors={BRAND_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.primary}>
-              <Text style={styles.primaryText}>{translateUi('notifications:enable')}</Text>
-            </LinearGradient>
+            <Text style={[styles.primaryText, { color: colors.surface }]}>
+              {translateUi('notifications:enable')}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={notNow} style={styles.secondary}>
-            <Text style={[styles.secondaryText, { color: theme.secondaryText }]}>{translateUi('notifications:notNow')}</Text>
+            <Text style={[styles.secondaryText, { color: colors.muted }]}>{translateUi('notifications:notNow')}</Text>
           </TouchableOpacity>
 
-          <Text style={[styles.footnote, { color: theme.secondaryText }]}>
+          <Text style={[styles.footnote, { color: colors.muted }]}>
             {translateUi('notifications:offersOptIn')}
           </Text>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );
 }
 
+const light = { surface: "#FFFFFF", ink: "#101010", muted: "#595959", panel: "#F5F5F5" };
+const dark = { surface: "#161616", ink: "#FFFFFF", muted: "#BDBDBD", panel: "#252525" };
+
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(0,0,0,0.58)",
     justifyContent: "center",
-    paddingHorizontal: 22,
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 36,
   },
   card: {
-    borderRadius: 24,
-    paddingHorizontal: 22,
-    paddingTop: 20,
-    paddingBottom: 16,
+    width: "100%",
+    maxWidth: 400,
+    flexGrow: 0,
+    borderRadius: 28,
+    overflow: "hidden",
+  },
+  content: {
     alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 22,
   },
-  cardLight: {
-    backgroundColor: "#FFFFFF",
-  },
-  cardDark: {
-    backgroundColor: "#18181B",
-  },
-  logo: {
-    width: 44,
-    height: 44,
+  halo: {
+    padding: 7,
+    borderRadius: 40,
     marginBottom: 14,
   },
   bell: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 16,
   },
   title: {
-    fontSize: 20,
+    fontSize: 22,
+    lineHeight: 27,
     fontWeight: "800",
     textAlign: "center",
     marginBottom: 8,
@@ -148,49 +153,50 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     textAlign: "center",
-    marginBottom: 16,
   },
   benefits: {
     alignSelf: "stretch",
-    gap: 10,
-    marginBottom: 20,
+    borderRadius: 18,
+    padding: 16,
+    gap: 14,
+    marginVertical: 20,
   },
   benefitRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
   },
   benefitText: {
     flex: 1,
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: "600",
   },
-  primaryWrap: {
-    alignSelf: "stretch",
-  },
   primary: {
-    borderRadius: 14,
-    paddingVertical: 14,
+    alignSelf: "stretch",
+    borderRadius: 30,
+    paddingVertical: 15,
+    paddingHorizontal: 16,
     alignItems: "center",
   },
   primaryText: {
-    color: "#FFFFFF",
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
+    textAlign: "center",
   },
   secondary: {
-    paddingVertical: 12,
+    minHeight: 48,
+    justifyContent: "center",
     paddingHorizontal: 24,
-    marginTop: 4,
   },
   secondaryText: {
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   footnote: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 17,
     textAlign: "center",
-    marginTop: 2,
+    marginTop: 4,
   },
 });

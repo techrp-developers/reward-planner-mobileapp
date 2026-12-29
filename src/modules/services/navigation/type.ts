@@ -1,8 +1,9 @@
+import type { CleaningRestorationParamList } from '../../essential/cleaning-restoration/navigation';
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { NormalizedServiceData } from '../types/ServiceTypes';
 import type { BundleEnquiryField } from '../api/BundleAPI';
 
-export type HomeStackParamList = {
+export type HomeStackParamList = CleaningRestorationParamList & {
   Home: undefined;
   ServiceCampaign: (
     { campaignId: number; contentId?: never; imageId?: never } |
@@ -11,8 +12,10 @@ export type HomeStackParamList = {
   ServiceSearch: undefined;
   /** See All for a dynamic home section, or a manager-picked list of services. */
   ServiceHomeSection:
-    | { sectionKey: string; serviceIds?: never; title?: string }
-    | { sectionKey?: never; serviceIds: number[]; title?: string };
+    | { sectionKey: string; serviceIds?: never; legacySectionKey?: never; title?: string }
+    | { sectionKey?: never; serviceIds: number[]; legacySectionKey?: never; title?: string }
+    /** No published layout: every item of a section from the legacy `/service/home` payload. */
+    | { sectionKey?: never; serviceIds?: never; legacySectionKey: string; title?: string };
   MutualFundCalculators: undefined;
   CommonQuestions: undefined;
   FAQListing: { categoryId: string; categoryTitle: string };
@@ -112,6 +115,22 @@ export type HomeStackParamList = {
   ArticleDetails: { articleId: number; sectionId: number };
   MFInvestorsDetail: { categoryId: number };
   MFSectionArticles: { sectionId: number; sectionTitle: string };
+  // Mutual fund investing (/v1/mf)
+  MFInvestHome: undefined;
+  MFKyc: undefined;
+  MFAccountForm: { pan?: string; mode?: 'modify' } | undefined;
+  MFFatca: undefined;
+  MFConsent: undefined;
+  MFSchemes: undefined;
+  MFFund: {code: string};
+  MFPortfolio: undefined;
+  MFActivity: undefined;
+  MFBuy: { scheme: import('../api/MutualFundInvestAPI').MFScheme; frequencies?: string[] };
+  MFPaymentStatus: { paymentId: number; orderId?: number };
+  MFOrders: undefined;
+  MFOrderDetail: { orderId: number };
+  MFPlans: undefined;
+  MFBanks: undefined;
   AddressSelect: { fromCart?: boolean; manageOnly?: boolean } | undefined;
   AddressDetails:
     | undefined
@@ -135,6 +154,7 @@ export type HomeStackParamList = {
       };
 
   ServiceCheckoutScreen: {
+    cart_item_ids?: number[];
     mode?: 'buy_now' | 'cart';
     service_id?: number;
     variant_id?: number;
@@ -150,7 +170,7 @@ export type HomeStackParamList = {
   /** Booking Details: who the service is for + the published booking form, per line. */
   BookingDetails:
     | { mode: 'buy_now'; serviceId: number; variantId: number; title?: string; editLineId?: string }
-    | { mode: 'cart'; editLineId?: string }
+    | { mode: 'cart'; cart_item_ids?: number[]; editLineId?: string }
     | { mode: 'bundle'; bundleId: number; selectedItems: number[]; editLineId?: string };
   /** Shown only after the server has verified payment. */
   BookingSuccess: {
@@ -190,6 +210,9 @@ export type MainTabParamList = {
 export type ServiceItem = {
   /** customer_pricing.v1 (raw); parsed by listingPriceFromCustomerPricing. */
   customer_pricing?: unknown;
+  display_price?: string | number | null;
+  mrp_excl_gst?: string | number | null;
+  pricing?: { display_price?: string | number | null } | null;
   service_id: number;
   variant_id: number;
   name: string;

@@ -1,3 +1,4 @@
+import { createBusStyles } from "../busTheme";
 import { useTranslation } from 'react-i18next';
 import React from "react";
 import {
@@ -12,7 +13,6 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import LinearGradient from "react-native-linear-gradient";
 import type { BusBookingStackParamList } from "../../navigation/BusBookingStack";
 import type {
   BusListingFacetOption,
@@ -86,9 +86,10 @@ const formatBusCount = (count: number) =>
   `${count} ${count === 1 ? "bus" : "buses"} available`;
 
 function FilterCheckbox({ selected }: { selected: boolean }) {
+  const { styles, palette } = useStyles();
   return (
     <View style={[styles.checkbox, selected ? styles.checkboxSelected : null]}>
-      {selected ? <MaterialCommunityIcons name="check" size={13} color="#FFFFFF" /> : null}
+      {selected ? <MaterialCommunityIcons name="check" size={13} color={palette.onAction} /> : null}
     </View>
   );
 }
@@ -102,6 +103,7 @@ function FilterOptionRow({
   selected: boolean;
   onPress: () => void;
 }) {
+  const { styles } = useStyles();
   const Icon = OPTION_ICONS[item.id];
 
   return (
@@ -121,10 +123,12 @@ function FilterOptionRow({
 }
 
 function SectionHeader({ title }: { title: string }) {
+  const { styles } = useStyles();
   return <Text style={styles.sectionTitle}>{title}</Text>;
 }
 
 export default function AllFilterScreen() {
+  const { styles, palette } = useStyles();
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
   const route = useRoute<RouteProp<BusBookingStackParamList, "AllFilterScreen">>();
@@ -268,7 +272,7 @@ export default function AllFilterScreen() {
               {Icon ? (
                 <Icon width={38} height={38} />
               ) : (
-                <MaterialCommunityIcons name="check-decagram-outline" size={34} color="#D7192D" />
+                <MaterialCommunityIcons name="check-decagram-outline" size={34} color={palette.action} />
               )}
 
               <Text style={styles.amenityLabel}>{item.label}</Text>
@@ -288,12 +292,12 @@ export default function AllFilterScreen() {
         <Text style={styles.operatorsTitle}>Bus{"\n"}Operators</Text>
 
         <View style={styles.searchPill}>
-          <MaterialCommunityIcons name="magnify" size={16} color="#8A848A" />
+          <MaterialCommunityIcons name="magnify" size={16} color={palette.secondary} />
           <TextInput
             value={operatorSearch}
             onChangeText={setOperatorSearch}
             placeholder={translateUi('common:search')}
-            placeholderTextColor="#7F7D83"
+            placeholderTextColor={palette.secondary}
             style={styles.searchPillInput}
           />
         </View>
@@ -337,12 +341,12 @@ export default function AllFilterScreen() {
     return (
       <View>
       <View style={styles.searchInputWrap}>
-        <MaterialCommunityIcons name="magnify" size={18} color="#8F797A" />
+        <MaterialCommunityIcons name="magnify" size={18} color={palette.secondary} />
         <TextInput
           value={searchValue}
           onChangeText={onChangeSearch}
           placeholder={placeholder}
-          placeholderTextColor="#C8B7BA"
+          placeholderTextColor={palette.muted}
           style={styles.searchInput}
         />
       </View>
@@ -451,7 +455,7 @@ export default function AllFilterScreen() {
           onPress={() => navigation.goBack()}
           style={styles.backButton}
         >
-          <MaterialCommunityIcons name="chevron-left" size={28} color="#7A747D" />
+          <MaterialCommunityIcons name="chevron-left" size={28} color={palette.secondary} />
         </TouchableOpacity>
 
         <Text style={styles.headerTitle}>Filter buses</Text>
@@ -504,32 +508,27 @@ export default function AllFilterScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity activeOpacity={0.9} onPress={handleApply} style={styles.applyButtonWrap}>
-          <LinearGradient
-            colors={["#D7192D", "#B81525"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.applyButton}
-          >
+          <View style={styles.applyButton}>
             <Text style={styles.applyButtonText}>View buses</Text>
-            <MaterialCommunityIcons name="chevron-right" size={18} color="#FFFFFF" />
-          </LinearGradient>
+            <MaterialCommunityIcons name="chevron-right" size={18} color={palette.onAction} />
+          </View>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   header: {
     height: 64,
     paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   backButton: {
     width: 40,
@@ -540,8 +539,8 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     flex: 1,
-    color: "#302B31",
-    fontSize: 17,
+    color: palette.ink,
+    fontSize: 16,
     fontWeight: "700",
   },
   headerActions: {
@@ -559,34 +558,34 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 20,
-    backgroundColor: "#5F7280",
+    backgroundColor: palette.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
   divider: {
     height: 1,
-    backgroundColor: "#E9E6E2",
+    backgroundColor: palette.line,
   },
   body: {
     flex: 1,
     flexDirection: "row",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   sidebar: {
     width: 138,
-    backgroundColor: "#F4F4F4",
+    backgroundColor: palette.soft,
     borderRightWidth: 1,
-    borderRightColor: "#EEE9E4",
+    borderRightColor: palette.line,
   },
   sidebarTitle: {
-    color: "#1F1B21",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "700",
     paddingLeft: 20,
     paddingRight: 10,
     paddingTop: 16,
     paddingBottom: 16,
-    backgroundColor: "#F1F1F1",
+    backgroundColor: palette.soft,
   },
   sidebarItem: {
     height: 80,
@@ -594,11 +593,11 @@ const styles = StyleSheet.create({
     paddingLeft: 20,
     paddingRight: 10,
     borderTopWidth: 1,
-    borderTopColor: "#E9E3DE",
-    backgroundColor: "#F7F7F7",
+    borderTopColor: palette.line,
+    backgroundColor: palette.soft,
   },
   sidebarItemSelected: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   sidebarIndicator: {
     position: "absolute",
@@ -606,23 +605,23 @@ const styles = StyleSheet.create({
     top: 6,
     bottom: 6,
     width: 5,
-    backgroundColor: "#D7192D",
+    backgroundColor: palette.actionFill,
   },
   sidebarItemText: {
-    color: "#554C52",
+    color: palette.secondary,
     fontSize: 14.5,
     fontWeight: "600",
     lineHeight: 19,
   },
   sidebarItemTextSelected: {
-    color: "#D7192D",
+    color: palette.action,
     fontSize: 14.5,
     fontWeight: "600",
     lineHeight: 19,
   },
   contentPane: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   contentPaneInner: {
     paddingLeft: 20,
@@ -631,7 +630,7 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   sectionTitle: {
-    color: "#2A252B",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "600",
     letterSpacing: 0.9,
@@ -662,13 +661,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   optionLabel: {
-    color: "#171319",
+    color: palette.ink,
     fontSize: 14.5,
     fontWeight: "600",
   },
   optionAvailability: {
     marginTop: 1,
-    color: "#8D878E",
+    color: palette.secondary,
     fontSize: 14.5,
     fontWeight: "600",
   },
@@ -677,21 +676,21 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: "#CDA5AA",
+    borderColor: palette.muted,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   checkboxSelected: {
-    backgroundColor: "#D7192D",
-    borderColor: "#D7192D",
+    backgroundColor: palette.actionFill,
+    borderColor: palette.action,
   },
   timeCard: {
     minHeight: 80,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: "#F3DED8",
-    backgroundColor: "#FFFDFB",
+    borderColor: palette.line,
+    backgroundColor: palette.canvas,
     paddingHorizontal: 12,
     paddingVertical: 12,
     marginBottom: 12,
@@ -699,38 +698,38 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   timeCardSelected: {
-    backgroundColor: "#FFF7F7",
-    borderColor: "#F0B0B6",
+    backgroundColor: palette.soft,
+    borderColor: palette.line,
   },
   timeIconCircle: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#F5F0EE",
+    backgroundColor: palette.soft,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 11,
   },
   timeIconCircleSelected: {
-    backgroundColor: "#FDEBEC",
+    backgroundColor: palette.soft,
   },
   timeTextWrap: {
     flex: 1,
     paddingRight: 6,
   },
   timeTitle: {
-    color: "#262128",
+    color: palette.ink,
     fontSize: 12,
     fontWeight: "500",
     lineHeight: 16,
   },
   timeSubtitle: {
-    color: "#918488",
-    fontSize: 11,
+    color: palette.secondary,
+    fontSize: 12,
     marginTop: 2,
   },
   timeCount: {
-    color: "#6E676A",
+    color: palette.secondary,
     fontSize: 12,
     marginRight: 10,
   },
@@ -747,7 +746,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   amenitiesTitle: {
-    color: "#262128",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "500",
     lineHeight: 18,
@@ -756,10 +755,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 13,
-    backgroundColor: "#F3EFEE",
+    backgroundColor: palette.soft,
   },
   multiSelectText: {
-    color: "#81787E",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -773,8 +772,8 @@ const styles = StyleSheet.create({
     minHeight: 115,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#F1DDD8",
-    backgroundColor: "#FFFFFF",
+    borderColor: palette.line,
+    backgroundColor: palette.surface,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 8,
@@ -782,8 +781,8 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   amenityCardSelected: {
-    backgroundColor: "#FFF7F7",
-    borderColor: "#F0B0B6",
+    backgroundColor: palette.soft,
+    borderColor: palette.line,
   },
   amenityCheckboxWrap: {
     position: "absolute",
@@ -791,7 +790,7 @@ const styles = StyleSheet.create({
     right: 9,
   },
   amenityLabel: {
-    color: "#231F25",
+    color: palette.ink,
     fontSize: 12,
     fontWeight: "500",
     textAlign: "center",
@@ -806,7 +805,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   operatorsTitle: {
-    color: "#262128",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "500",
     lineHeight: 18,
@@ -815,7 +814,7 @@ const styles = StyleSheet.create({
     height: 40,
     minWidth: 118,
     borderRadius: 15,
-    backgroundColor: "#F3F3F5",
+    backgroundColor: palette.soft,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -824,7 +823,7 @@ const styles = StyleSheet.create({
   },
   searchPillInput: {
     flex: 1,
-    color: "#7F7D83",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
     paddingVertical: 0,
@@ -842,38 +841,38 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginRight: 12,
     borderWidth: 1,
-    borderColor: "#E9E8EE",
+    borderColor: palette.line,
     overflow: "hidden",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
   },
   operatorInitialsCard: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FDECEF",
+    backgroundColor: palette.soft,
   },
   operatorInitials: {
-    color: "#B81525",
-    fontSize: 16,
-    fontWeight: "800",
+    color: palette.action,
+    fontSize: 15,
+    fontWeight: "700",
   },
   operatorTextWrap: {
     flex: 1,
     paddingRight: 10,
   },
   operatorTitle: {
-    color: "#221E24",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "500",
   },
   operatorSubtitle: {
-    color: "#8A7F83",
+    color: palette.secondary,
     fontSize: 13,
     marginTop: 2,
   },
   searchInputWrap: {
     height: 48,
     borderRadius: 10,
-    backgroundColor: "#F5F2F2",
+    backgroundColor: palette.soft,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 12,
@@ -881,14 +880,14 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    color: "#857A7E",
+    color: palette.secondary,
     fontSize: 15,
     paddingVertical: 0,
     marginLeft: 8,
   },
   listSectionLabel: {
-    color: "#A48386",
-    fontSize: 16,
+    color: palette.secondary,
+    fontSize: 15,
     fontWeight: "700",
     marginBottom: 10,
   },
@@ -902,25 +901,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   locationRowSelected: {
-    backgroundColor: "#FDEDED",
+    backgroundColor: palette.soft,
   },
   locationTextWrap: {
     flex: 1,
     paddingRight: 8,
   },
   locationTitle: {
-    color: "#231E23",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "500",
   },
   locationSubtitle: {
-    color: "#82777B",
+    color: palette.secondary,
     fontSize: 13,
     marginTop: 2,
     lineHeight: 14,
   },
   locationCount: {
-    color: "#7E6D70",
+    color: palette.secondary,
     fontSize: 12,
     marginRight: 10,
   },
@@ -936,7 +935,7 @@ const styles = StyleSheet.create({
   },
   otherLocationTitle: {
     flex: 1,
-    color: "#231E23",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "500",
   },
@@ -946,23 +945,23 @@ const styles = StyleSheet.create({
     paddingBottom: 29,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderTopWidth: 1,
-    borderTopColor: "#ECE8E3",
+    borderTopColor: palette.line,
   },
   clearButton: {
     flex: 1,
     height: 44,
     borderRadius: 22,
     borderWidth: 1.3,
-    borderColor: "#1E1A20",
-    backgroundColor: "#FFFFFF",
+    borderColor: palette.ink,
+    backgroundColor: palette.surface,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 8,
   },
   clearButtonText: {
-    color: "#1E1A20",
+    color: palette.ink,
     fontSize: 15,
     fontWeight: "600",
   },
@@ -970,16 +969,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   applyButton: {
+    backgroundColor: palette.actionFill,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 28,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 1,
   },
   applyButtonText: {
-    color: "#FFFFFF",
+    color: palette.onAction,
     fontSize: 15,
     fontWeight: "600",
   },
-});
+}));

@@ -38,7 +38,7 @@ const RecommendedServicesCarousel = ({
           <Text style={[styles.heading, { color: servicesTheme.colors.textStrong }]}>{title}</Text>
           <Text style={[styles.subheading, { color: servicesTheme.colors.muted }]}>{subtitle}</Text>
         </View>
-        <ActivityIndicator size="small" color="#8665FF" style={styles.loader} />
+        <ActivityIndicator size="small" color="#6026B5" style={styles.loader} />
       </View>
     );
   }
@@ -62,7 +62,7 @@ const RecommendedServicesCarousel = ({
           const imageSource = imageUri ? { uri: imageUri } : fallbackImg;
           // customer_pricing decides strike-through, discount and RP Price; older rows
           // keep their plain listing price with no unconfirmed claims.
-          const listing = listingPriceFromCustomerPricing(item.customer_pricing);
+          const listing = listingPriceFromCustomerPricing(item.customer_pricing, item);
 
           return (
             <Card

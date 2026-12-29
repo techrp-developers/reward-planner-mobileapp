@@ -479,6 +479,7 @@ export const fetchOrderHistory = async (
   }
 };
 
+
 export const TERMINAL_TRANSACTION_STATUSES = [
   "SUCCESS",
   "FAILED",

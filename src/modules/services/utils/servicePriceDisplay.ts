@@ -23,7 +23,7 @@ export type ServicePriceDisplay =
   | { kind: 'enquiry'; feeNotice: string | null }
   | {
       kind: 'price';
-      /** What the customer pays before coins, GST included. */
+      /** Formatted base price or legacy GST-inclusive price. */
       payable: string;
       /** Struck-through MRP, only when the backend confirms a live, comparable offer. */
       regular: string | null;
@@ -62,47 +62,37 @@ export function discountPercentLabel(percent: number, payable: string | null): n
 }
 
 export function getServicePriceDisplay(pricing: ServicePricing): ServicePriceDisplay | null {
-  const feeNotice = pricing.has_additional_fees ? pricing.additional_fee_notice : null;
-  if (pricing.enquiry_only) return { kind: 'enquiry', feeNotice };
+  if (pricing.enquiry_only) return { kind: 'enquiry', feeNotice: null };
 
-  const payable = formatInr(pricing.payable);
+  // Base service price only (MRP excl. GST): GST, fees and RP redemption appear in Bill
+  // Details. Legacy payloads without a display price keep their GST-inclusive payable.
+  const baseAmount = pricing.display_price ?? pricing.payable;
+  const payable = formatInr(baseAmount);
   // Never fall back to ₹0 or "Free" for a bookable service with no price.
   if (!payable) return null;
 
+  // The comparison amounts are GST-inclusive, so a struck price is only comparable with
+  // the legacy payable; an exclusive display price keeps the offer as its % badge.
+  const exclusive = pricing.display_price != null && payable !== formatInr(pricing.payable);
   const compare = formatInr(pricing.compare_at_price ?? (pricing.discount_percent !== null ? pricing.regular_payable : null));
-  const showOffer = compare !== null && compare !== payable;
-  const percentLabel = showOffer && pricing.discount_percent !== null
+  const hasOffer = compare !== null && compare !== formatInr(pricing.payable);
+  const percentLabel = hasOffer && pricing.discount_percent !== null
     ? discountPercentLabel(pricing.discount_percent, pricing.payable)
-    : null;
-
-  // RP Price only when redemption is live for services and it is actually lower.
-  const rpAmount = pricing.can_redeem ? formatInr(pricing.payable_with_max_redemption) : null;
-  const rp = rpAmount && rpAmount !== payable
-    && Number(pricing.payable_with_max_redemption) < Number(pricing.payable)
-    ? {
-        amount: rpAmount,
-        coins: pricing.max_redeem_coins,
-        benefit: formatInr(pricing.rp_benefit),
-        conditional: true,
-      }
-    : null;
-
-  const gst = pricing.gst_rate && Number(pricing.gst_rate) > 0
-    ? `${pricing.tax_inclusive ? 'Inclusive of' : 'Plus'} ${pricing.gst_rate.replace(/\.0+$/, '')}% GST`
     : null;
 
   return {
     kind: 'price',
     payable,
     // The struck price stays even without a whole-number badge (e.g. a 0.4% offer).
-    regular: showOffer ? compare : null,
-    payableAsMrp: !showOffer && rp !== null,
+    regular: hasOffer && !exclusive ? compare : null,
+    payableAsMrp: false,
     discountLabel: percentLabel ? `${percentLabel}% OFF` : null,
-    rp,
-    coinsLabel: rp ? `RP ${rp.amount} with eligible RP coins` : null,
+    // Reward-adjusted prices, GST and fees are Bill Details only.
+    rp: null,
+    coinsLabel: null,
     earnCoins: pricing.can_earn && pricing.earn_coins > 0 ? pricing.earn_coins : null,
-    taxNote: gst,
-    feeNotice,
+    taxNote: null,
+    feeNotice: null,
     unavailableReason: pricing.purchasable ? null : pricing.unavailable_reason,
   };
 }
@@ -144,8 +134,8 @@ export type ListingPrice =
  * Returns null when the row has no valid customer_pricing (older servers): the caller
  * then keeps its plain listing price without strike-throughs or coin claims.
  */
-export function listingPriceFromCustomerPricing(raw: unknown): ListingPrice | null {
-  const pricing = parseCustomerPricing(raw);
+export function listingPriceFromCustomerPricing(raw: unknown, item?: unknown): ListingPrice | null {
+  const pricing = parseCustomerPricing(raw, item);
   if (!pricing) return null;
   const display = getServicePriceDisplay(pricing);
   if (!display) return null;

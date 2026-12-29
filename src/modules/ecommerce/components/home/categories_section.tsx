@@ -13,8 +13,8 @@ import {
   InteractionManager,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import { useNavigation } from "@react-navigation/native";
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HomeStackParamList } from "../../navigation/types";
 import { fetchAllCategories, getProductImageUrl } from "../../api/ProductApi";
@@ -28,7 +28,8 @@ const CATEGORIES_STALE_TIME = 10 * 60 * 1000;
 
 const HORIZONTAL_PADDING = rs(16);
 const CARD_GAP = rs(10);
-const VISIBLE_CATEGORY_COUNT = 5;
+// Tiles visible at once; the fractional part hints that the row scrolls.
+const VISIBLE_TILES = 4.4;
 
 type Category = {
   id: number;
@@ -51,6 +52,13 @@ const getCategoryList = (payload: any): Category[] => {
 const fetchCategoriesData = async (): Promise<Category[]> => {
   const response = await fetchAllCategories();
   return getCategoryList(response);
+};
+
+export const categoriesSectionQueryOptions = {
+  queryKey: CATEGORIES_QUERY_KEY,
+  queryFn: fetchCategoriesData,
+  staleTime: CATEGORIES_STALE_TIME,
+  gcTime: 30 * 60 * 1000,
 };
 
 export const prefetchCategoriesSection = () =>
@@ -160,19 +168,14 @@ export default function CategoriesSection() {
   const { isDark, theme } = useAppTheme();
 
   const { data: categories = [], isLoading: loading } = useQuery<Category[]>({
-    queryKey: CATEGORIES_QUERY_KEY,
-    queryFn: fetchCategoriesData,
-    staleTime: CATEGORIES_STALE_TIME,
-    gcTime: 30 * 60 * 1000,
+    ...categoriesSectionQueryOptions,
     placeholderData: (previousData) => previousData,
   });
 
   const layout = React.useMemo(() => {
-    // Keep exactly five category tiles visible so the row feels balanced
-    // across small and large phones.
     const cardWidth =
-      (width - HORIZONTAL_PADDING * 2 - CARD_GAP * (VISIBLE_CATEGORY_COUNT - 1)) /
-      VISIBLE_CATEGORY_COUNT;
+      (width - HORIZONTAL_PADDING * 2 - CARD_GAP * Math.floor(VISIBLE_TILES)) /
+      VISIBLE_TILES;
 
     return {
       cardWidth,
@@ -196,7 +199,7 @@ export default function CategoriesSection() {
 
     const visibleCount = Math.ceil(width / layout.snapInterval) + 1;
     const task = InteractionManager.runAfterInteractions(() => {
-      categories.slice(0, visibleCount).forEach((item) => {
+      categories.slice(0, Math.min(visibleCount, 6)).forEach((item) => {
         const imageUrl = getProductImageUrl(item.image, "thumbnail", 45);
         if (imageUrl) {
           Image.prefetch(imageUrl).catch(() => {});
@@ -214,20 +217,17 @@ export default function CategoriesSection() {
         cardWidth={layout.cardWidth}
         imageHeight={layout.imageHeight}
         labelColor={theme.text}
-        cardBackgroundColor={theme.card}
+        cardBackgroundColor="transparent"
         shadowColor={isDark ? "#000000" : "#94A3B8"}
         onPress={onPressCategory}
       />
     ),
-    [isDark, layout.cardWidth, layout.imageHeight, onPressCategory, theme.card, theme.text]
+    [isDark, layout.cardWidth, layout.imageHeight, onPressCategory, theme.text]
   );
 
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <View style={styles.headerRow}>
-          <Text style={[styles.heading, { color: theme.text }]}>{translateUi('common:categories')}</Text>
-        </View>
         <ModuleSkeleton variant="categories" height={layout.imageHeight + 64} />
       </View>
     );
@@ -237,21 +237,8 @@ export default function CategoriesSection() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.headerRow}>
-        <Text style={[styles.heading, { color: theme.text }]}>{translateUi('common:categories')}</Text>
-
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => navigation.navigate("CategoriesScreen")}
-          style={styles.exploreBtn}
-        >
-          <Text style={[styles.exploreText, { color: theme.text }]}>{translateUi('common:viewAll')}</Text>
-          <MaterialIcons name="chevron-right" size={18} color={theme.text} />
-        </TouchableOpacity>
-      </View>
-
       <FlatList
-        data={categories}
+        data={categories.slice(0, 6)}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
         horizontal
@@ -261,6 +248,24 @@ export default function CategoriesSection() {
         snapToAlignment="start"
         contentContainerStyle={styles.listContent}
         ItemSeparatorComponent={CategoryItemSeparator}
+        ListFooterComponent={
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={translateUi('common:categories')}
+            onPress={() => navigation.navigate('CategoriesScreen')}
+            style={[
+              styles.viewAllButton,
+              {
+                marginTop: Math.max(0, (layout.imageHeight - 44) / 2),
+                borderColor: isDark ? '#FFFFFF' : '#000000',
+                backgroundColor: isDark ? '#FFFFFF' : '#000000',
+              },
+            ]}
+          >
+            <Text style={[styles.exploreText, { color: isDark ? '#000000' : '#FFFFFF' }]}>{translateUi('common:viewAll')}</Text>
+            <MaterialCommunityIcons name="arrow-right" size={18} color={isDark ? '#000000' : '#FFFFFF'} />
+          </TouchableOpacity>
+        }
         removeClippedSubviews
         initialNumToRender={6}
         maxToRenderPerBatch={4}
@@ -272,8 +277,8 @@ export default function CategoriesSection() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: rs(12),
-    paddingBottom: rs(14),
+    paddingTop: rs(10),
+    paddingBottom: rs(12),
   },
   headerRow: {
     paddingHorizontal: HORIZONTAL_PADDING,
@@ -301,6 +306,19 @@ const styles = StyleSheet.create({
   itemSeparator: {
     width: CARD_GAP,
   },
+  viewAllButton: {
+    minWidth: 72,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    marginLeft: CARD_GAP,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   categoryTile: {
     alignItems: "center",
   },
@@ -309,10 +327,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
     borderRadius: rs(15),
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 1,
   },
   image: {
     width: "84%",

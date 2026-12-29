@@ -25,12 +25,12 @@ test('Android sends its platform and passes the key to native', async () => {
   expect(androidSwitch).toHaveBeenCalledWith('independence_day');
 });
 
-test('Navratri and Dasera reach Android native switching but restore default on unregistered iOS', async () => {
-  for (const key of ['navratri', 'dasera']) await applyAppIcon(key);
-  expect(androidSwitch.mock.calls).toEqual([['navratri'], ['dasera']]);
+test('Navratri, Dasera and New Year reach Android native switching but restore default on unregistered iOS', async () => {
+  for (const key of ['navratri', 'dasera', 'new_year']) await applyAppIcon(key);
+  expect(androidSwitch.mock.calls).toEqual([['navratri'], ['dasera'], ['new_year']]);
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
-  for (const key of ['navratri', 'dasera']) await applyAppIcon(key);
-  expect(iosSwitch.mock.calls).toEqual([[null], [null]]);
+  for (const key of ['navratri', 'dasera', 'new_year']) await applyAppIcon(key);
+  expect(iosSwitch.mock.calls).toEqual([[null], [null], [null]]);
 });
 
 test('unknown and prototype-like keys restore default', async () => {

@@ -20,6 +20,9 @@ import { chatSocket } from "../../../chat/services/chatSocket";
 import { getPushTokenForLogout } from "../../notifications/pushRegistration";
 import { resetPushSession } from "../../notifications/pushSession";
 import { clearBookingSession } from "../../../services/utils/bookingSession";
+import { SERVICE_PRIVATE_QUERY_ROOTS } from "../../../services/constant/queryKeys";
+import { queryClient } from "../../../../query/queryClient";
+import { setActiveAuthUserId } from "../utils/activeUserId";
 
 const REFRESH_TOKEN_KEY = "@rewardsplanners_refresh_token";
 const DEVICE_ID_KEY = "@rewardsplanners_device_id";
@@ -126,6 +129,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   // Presence follows the signed-in app session, including screens outside chat.
   useEffect(() => {
+    setActiveAuthUserId(user?.user_id ?? null);
     if (user && accessToken) chatSocket.connect(accessToken);
     else chatSocket.disconnect();
   }, [user, accessToken]);
@@ -142,6 +146,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     chatSocket.disconnect();
     // Drop service booking references so the next account can't reach them.
     clearBookingSession();
+    // …and every cached Service query that belongs to this account.
+    SERVICE_PRIVATE_QUERY_ROOTS.forEach(queryKey => queryClient.removeQueries({ queryKey }));
     updateAccessToken(null);
     setUser(null);
     setTermsAccepted(null); // reset so next login re-checks
@@ -336,6 +342,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setIsInitializing(false);
       } catch (error: any) {
         const status = Number(error?.response?.status || 0);
+
+        // Maintenance blocks user-info even after token refresh succeeds.
+        // Keep restoring the saved session until that endpoint is available;
+        // otherwise exhausting the normal retry limit reveals the login screen.
+        if (status === 503 && error?.response?.data?.maintenance === true) {
+          restoreAttempts -= 1;
+          setIsInitializing(true);
+          restoreRetryRef.current = setTimeout(attemptRestore, 5000);
+          return;
+        }
 
         if (status === 401 || status === 403) {
           // The stored refresh session is definitively invalid/revoked.

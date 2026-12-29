@@ -2,6 +2,7 @@ import { Linking } from "react-native";
 import type { AppStackParamList } from "../../../../navigation/RootNavigator";
 import { isAppStackMounted, navigationRef } from "../../../../navigation/navigationRef";
 import type { SplashCampaign } from "./splashTypes";
+import { resolveProductTarget } from "../../../ecommerce/utils/productTargetRoute";
 
 export type SplashAction =
   | { kind: "route"; destination: string; route: keyof AppStackParamList; params: Record<string, unknown> }
@@ -16,6 +17,11 @@ const positiveId = (value: unknown) => {
 // keeps the module's home screen underneath so Back lands somewhere sensible.
 const productModule = (screen: string, params: Record<string, unknown>) => ({
   screen: "ProductModule",
+  params: { screen, params, initial: false },
+});
+
+const servicesModule = (screen: string, params: Record<string, unknown>) => ({
+  screen: "ServicesModule",
   params: { screen, params, initial: false },
 });
 
@@ -35,10 +41,36 @@ export const resolveSplashAction = (campaign: SplashCampaign): SplashAction | nu
     switch (nav.destination) {
       case "product_details":
         return targetId ? route(nav.destination, "ProductDetails", { productId: targetId }) : null;
+      // Same shared resolver as CMS banners: 2+ products open the by-ID offer
+      // list in admin order; without targetIds fall back to the
+      // server-resolved campaign list.
       case "product_offer":
-        return contentId ? route(nav.destination, "Home", productModule("CampaignProducts", { contentId, title })) : null;
       case "category":
-        return targetId ? route(nav.destination, "Home", productModule("Category", { categoryId: targetId, title })) : null;
+      case "subcategory": {
+        const target = resolveProductTarget({
+          targetType: nav.destination === "product_offer" ? "product" : nav.destination,
+          targetId: nav.destination === "product_offer" ? undefined : targetId,
+          targetIds: nav.destination === "product_offer" ? raw.targetIds ?? raw.target_ids : undefined,
+          title,
+          contentId,
+        });
+        // category / subcategory splashes must name a valid target.
+        if (!target || (nav.destination !== "product_offer" && !targetId)) return null;
+        // A product_offer that resolved to a single product still opens its details.
+        if (target.screen === "ProductDescription") {
+          return route(nav.destination, "ProductDetails", { productId: target.params.productId });
+        }
+        return route(nav.destination, "Home", productModule(target.screen, target.params as Record<string, unknown>));
+      }
+      case "service_offer":
+      case "service_category":
+        return contentId
+          ? route(nav.destination, "Home", servicesModule("ServiceCampaign", { contentId, title }))
+          : null;
+      case "service_bundle_details":
+        return targetId
+          ? route(nav.destination, "Home", servicesModule("PackScreen", { bundleId: targetId, title }))
+          : null;
       case "service_details":
         return targetId
           ? route(nav.destination, "ServiceStack", { screen: "ServiceDescription", params: { serviceId: targetId, title }, initial: false })

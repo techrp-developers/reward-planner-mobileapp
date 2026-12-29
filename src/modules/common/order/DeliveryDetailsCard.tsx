@@ -30,7 +30,7 @@ export default function DeliveryDetailsCard({
           <MaterialCommunityIcons
             name="map-marker"
             size={20}
-            color={theme.primary}
+            color={theme.text}
             style={styles.icon}
           />
           <Text style={[styles.addressText, { color: theme.secondaryText }]}>
@@ -44,7 +44,7 @@ export default function DeliveryDetailsCard({
           <MaterialCommunityIcons
             name="account-circle"
             size={20}
-            color={theme.primary}
+            color={theme.text}
             style={styles.icon}
           />
           <Text style={[styles.userText, { color: theme.secondaryText }]}>{name}</Text>
@@ -55,7 +55,7 @@ export default function DeliveryDetailsCard({
           <MaterialCommunityIcons
             name="phone-outline"
             size={20}
-            color={theme.primary}
+            color={theme.text}
             style={styles.icon}
           />
           <Text style={[styles.userText, { color: theme.secondaryText }]}>{phone}</Text>

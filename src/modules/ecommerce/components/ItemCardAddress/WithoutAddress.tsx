@@ -1,3 +1,5 @@
+import { CartCheck, SelectAll, useCartSelection } from '../../../common/CartSelection'
+import { orderSavings } from '../../utils/orderSavings'
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../utils/formatMoney';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -29,7 +31,6 @@ import { getProductImageUrl } from '../../api/ProductApi'
 import EmptyCart from '../cart/EmptyCart'
 import { useAuth } from '../../../common/auth/context/AuthContext'
 import RecommendedProducts from '../Promotion/RecommendedProducts'
-import RecentProduct from '../Promotion/RecentProduct'
 import SkeletonBox from '../../../services/component/constant/SkeletonBox'
 import {
   cartItemsQueryKey,
@@ -62,6 +63,7 @@ const getCartItems = (cartData: any) => {
 // ]
 
 type CartRowProps = {
+  checkbox: React.ReactNode
   item: any
   navigation: Nav
   goToCheckout: (params?: HomeStackParamList['OrderStepUI']) => void
@@ -71,6 +73,7 @@ type CartRowProps = {
 }
 
 const CartRow = React.memo(function CartRow({
+  checkbox,
   item,
   navigation,
   goToCheckout,
@@ -84,6 +87,7 @@ const CartRow = React.memo(function CartRow({
 
   return (
     <CartItemCard
+      checkbox={checkbox}
       offerLine={item}
       title={item.product_name}
       image={getProductImageUrl(item.image)}
@@ -172,26 +176,33 @@ export default function WithoutAddress() {
     return getCartItems(cartData)
   }, [cartData])
 
+  const selection = useCartSelection(items.map((item: any) => String(item.cart_item_id)), true)
+  const selectedItems = items.filter((item: any) => selection.checked(String(item.cart_item_id)))
+  const ids = selectedItems.map((item: any) => Number(item.cart_item_id))
+  const validSelection = ids.length > 0 && ids.length <= 100 && ids.every((id: number) => Number.isSafeInteger(id) && id > 0)
+  const selectionHeader = <SelectAll selection={selection} total={items.length} />
+
   const rewardSummaryQuery = useQuery({
-    queryKey: cartSummaryQueryKey(true),
-    queryFn: () => fetchCartSummary(true),
-    enabled: isAuthenticated && items.length > 0,
+    queryKey: [...cartSummaryQueryKey(true), ids],
+    queryFn: () => fetchCartSummary(true, ids),
+    enabled: isAuthenticated && validSelection,
     staleTime: THIRTY_SECONDS,
     gcTime: THIRTY_MINUTES,
-    refetchOnMount: false,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
   })
 
   const noRewardSummaryQuery = useQuery({
-    queryKey: cartSummaryQueryKey(false),
-    queryFn: () => fetchCartSummary(false),
-    enabled: isAuthenticated && items.length > 0 && !useRewards,
+    queryKey: [...cartSummaryQueryKey(false), ids],
+    queryFn: () => fetchCartSummary(false, ids),
+    enabled: isAuthenticated && validSelection && !useRewards,
     staleTime: THIRTY_SECONDS,
     gcTime: THIRTY_MINUTES,
-    refetchOnMount: false,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
   })
 
+  const activeSummary = useRewards ? rewardSummaryQuery : noRewardSummaryQuery
   const cartSummaryData = useMemo(() => {
     if (useRewards) return rewardSummaryQuery.data
     if (noRewardSummaryQuery.data) return noRewardSummaryQuery.data
@@ -347,6 +358,14 @@ export default function WithoutAddress() {
   const renderItem = useCallback(({ item }: { item: any }) => {
     return (
       <CartRow
+        checkbox={
+          <CartCheck
+            iconOnly
+            label={'Select ' + item.product_name}
+            checked={selection.checked(String(item.cart_item_id))}
+            onPress={() => selection.toggle(String(item.cart_item_id))}
+          />
+        }
         item={item}
         navigation={navigation}
         goToCheckout={goToCheckout}
@@ -355,7 +374,7 @@ export default function WithoutAddress() {
         onRemove={removeItem}
       />
     )
-  }, [decreaseQty, goToCheckout, increaseQty, navigation, removeItem])
+  }, [selection, decreaseQty, goToCheckout, increaseQty, navigation, removeItem])
 
   const keyExtractor = useCallback((item: any, index: number) => {
     return String(item?.cart_item_id ?? item?.id ?? index)
@@ -377,7 +396,6 @@ export default function WithoutAddress() {
         <BillDetailsCard
           cartTotal={cartSummary.cartTotal}
           finalPayable={cartSummary.finalPayable}
-          totalRewardEarn={cartSummary.totalRewardEarn}
           totalRedeemed={cartSummary.totalRedeemed}
           useRewards={rewardsEnabled}
           onUseRewardsChange={setUseRewards}
@@ -386,7 +404,6 @@ export default function WithoutAddress() {
         />
 
         <RecommendedProducts />
-        <RecentProduct />
 
         <View style={styles.listBottomSpace} />
       </>
@@ -395,15 +412,22 @@ export default function WithoutAddress() {
     cartSummary.cartTotal,
     cartSummary.finalPayable,
     cartSummary.totalRedeemed,
-    cartSummary.totalRewardEarn,
     rewardCoinsAvailable,
     rewardsEnabled,
   ])
 
+  const totalSavings = orderSavings(selectedItems, rewardsEnabled ? cartSummary.totalRedeemed : 0)
+
+  const savedPill = totalSavings > 0 ? (
+    <View style={styles.savedPill}>
+      <Text style={styles.savedText}>You saved {formatMoney(totalSavings)}</Text>
+    </View>
+  ) : null
+
   if (!loading && items.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
+        <ProductHeadColor title="Review Order" showSearch={false} onBackPress={() => navigation.goBack()} />
         <EmptyCart onBrowse={() => navigation.navigate('Home')} />
       </View>
     )
@@ -412,7 +436,7 @@ export default function WithoutAddress() {
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
+        <ProductHeadColor title="Review Order" showSearch={false} onBackPress={() => navigation.goBack()} />
         <ScrollView contentContainerStyle={[styles.skeletonScrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom, backgroundColor: theme.background }]}>
           <SkeletonBox pulse={pulse} width="100%" height={118} borderRadius={14} />
           <SkeletonBox pulse={pulse} width="100%" height={118} borderRadius={14} style={styles.skeletonGap} />
@@ -425,13 +449,18 @@ export default function WithoutAddress() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
+      <ProductHeadColor title="Review Order" showSearch={false} rightContent={savedPill} onBackPress={() => navigation.goBack()} />
 
       <FlatList
         data={items}
+        ListHeaderComponent={selectionHeader}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        ListFooterComponent={footer}
+        ListFooterComponent={validSelection && activeSummary.isError ? (
+          <TouchableOpacity onPress={() => activeSummary.refetch()}>
+            <Text style={{ color: theme.text, padding: 16 }}>Could not load totals. Tap to retry.</Text>
+          </TouchableOpacity>
+        ) : validSelection && activeSummary.data ? footer : null}
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom, backgroundColor: theme.background }]}
         removeClippedSubviews={true}
@@ -443,8 +472,13 @@ export default function WithoutAddress() {
       />
 
       <StickyBottomCTA bottomOffset={0} onLayout={stickyCTA.onCtaLayout}>
+        {cartSummary.totalRewardEarn > 0 && (
+          <Text style={{ color: theme.text, backgroundColor: theme.card, fontSize: 13, textAlign: 'center', paddingVertical: 6 }}>
+            You'll earn {cartSummary.totalRewardEarn} Reward Points (1 RP = ₹1)
+          </Text>
+        )}
       <View style={[styles.bottomBar, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
-        <TouchableOpacity onPress={() => navigation.navigate('AddressSelect')}>
+        <TouchableOpacity disabled={!validSelection} style={{ opacity: validSelection ? 1 : 0.5 }} onPress={() => navigation.navigate('AddressSelect')}>
           <LinearGradient colors={['#8665FF', '#5B47A3']} style={styles.button}>
             <Text style={styles.buttonText}>{translateUi('common:selectAddress')}</Text>
           </LinearGradient>
@@ -470,6 +504,8 @@ export default function WithoutAddress() {
 }
 
 const styles = StyleSheet.create({
+  savedPill: { backgroundColor: '#D7F5DE', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 },
+  savedText: { color: '#15803D', fontSize: 11, fontWeight: '800' },
   container: {
     flex: 1, backgroundColor: '#F9FAFB',
   },

@@ -24,7 +24,13 @@ export type NotificationItem = {
   priority: "low" | "normal" | "high" | string;
   is_read: number | boolean;
   created_at: string;
+  // Notification Center tab, set by the backend (absent on older backends).
+  inbox_category?: InboxCategory;
 };
+
+export type InboxCategory = "offers" | "orders" | "rewards" | "activity";
+export type InboxTab = "all" | InboxCategory;
+export const INBOX_TABS: InboxTab[] = ["all", "offers", "orders", "rewards", "activity"];
 
 export type NotificationResponse = {
   success: boolean;
@@ -35,13 +41,15 @@ export type NotificationResponse = {
 export type NotificationBadgeResponse = {
   success: boolean;
   count: number;
+  // Unread per tab; only when requested with byCategory and the backend supports it.
+  byCategory?: Partial<Record<InboxCategory, number>>;
   message?: string;
 };
 
 export const NOTIFICATION_PAGE_SIZE = 20;
 
 export const getMyNotifications = async (
-  page: { limit?: number; beforeId?: number } = {},
+  page: { limit?: number; beforeId?: number; category?: InboxTab } = {},
 ): Promise<NotificationResponse> => {
   try {
     const headers = await getAuthHeaders();
@@ -51,6 +59,7 @@ export const getMyNotifications = async (
       params: {
         limit: page.limit ?? NOTIFICATION_PAGE_SIZE,
         ...(page.beforeId ? { before_id: page.beforeId } : {}),
+        ...(page.category && page.category !== "all" ? { category: page.category } : {}),
       },
     });
 
@@ -69,17 +78,29 @@ export const getMyNotifications = async (
   }
 };
 
-export const getNotificationBadge = async (): Promise<NotificationBadgeResponse> => {
+// Used directly as a React Query queryFn (navbar/header bell), which passes
+// its own context argument, so it takes no options: the plain, cheaper count.
+export const getNotificationBadge = (): Promise<NotificationBadgeResponse> => fetchNotificationBadge(false);
+
+// Inbox screen: also unread counts per Notification Center tab.
+export const getNotificationBadgeByCategory = (): Promise<NotificationBadgeResponse> => fetchNotificationBadge(true);
+
+const fetchNotificationBadge = async (byCategory: boolean): Promise<NotificationBadgeResponse> => {
   try {
     const headers = await getAuthHeaders();
 
     const res = await axios.get(`${BASE_API_URL}/notification/notification-badge`, {
       headers,
+      ...(byCategory ? { params: { by_category: 1 } } : {}),
     });
 
+    const counts = res.data?.by_category && typeof res.data.by_category === "object"
+      ? Object.fromEntries(Object.entries(res.data.by_category).map(([key, value]) => [key, Number(value) || 0]))
+      : undefined;
     return {
       success: Boolean(res.data?.success),
       count: Number(res.data?.count || 0),
+      ...(counts ? { byCategory: counts } : {}),
       message: res.data?.message,
     };
   } catch (error: any) {
@@ -177,7 +198,20 @@ export type NotificationPreferences = {
   quiet_hours_end: string | null;
   // false = backend defaults are being shown; that is NOT an opt-in.
   stored: boolean;
+  // not_configured = the employee never chose; the boolean is what applies.
+  // Older backends do not send these; they are derived from `stored`.
+  marketing_state: ConsentState;
+  engagement_state: ConsentState;
+  // true = the server's default quiet hours are shown (none saved by the employee).
+  quiet_hours_default: boolean;
 };
+
+export type ConsentState = "on" | "off" | "not_configured";
+
+// Version of the consent wording shown next to the switches. Sent with every
+// consent change and stored in the server's consent audit; bump it whenever
+// the wording in notifications.json (consentDisclosure) changes.
+export const CONSENT_DISCLOSURE_VERSION = "notif-consent-2026-12";
 
 export type NotificationPreferencesUpdate = Partial<
   Pick<NotificationPreferences, "language" | "marketing_enabled" | "engagement_enabled">
@@ -185,6 +219,7 @@ export type NotificationPreferencesUpdate = Partial<
   // The backend requires both quiet-hour bounds together.
   quiet_hours_start?: string | null;
   quiet_hours_end?: string | null;
+  consent_disclosure_version?: string;
 };
 
 const QUIET_HOUR_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -213,7 +248,17 @@ const normalizePreferences = (data: any): NotificationPreferences => ({
   quiet_hours_start: toHourMinute(data?.quiet_hours_start),
   quiet_hours_end: toHourMinute(data?.quiet_hours_end),
   stored: data?.stored === true,
+  marketing_state: consentState(data, "marketing"),
+  engagement_state: consentState(data, "engagement"),
+  quiet_hours_default: data?.quiet_hours_default === true,
 });
+
+function consentState(data: any, kind: "marketing" | "engagement"): ConsentState {
+  const state = data?.[`${kind}_state`];
+  if (state === "on" || state === "off" || state === "not_configured") return state;
+  if (data?.stored !== true) return "not_configured";
+  return data?.[`${kind}_enabled`] === true ? "on" : "off";
+}
 
 // A 2xx body that says success:false, or carries no preference object, is a
 // rejection. Normalizing it would show both switches OFF (on load) or report a

@@ -1,4 +1,7 @@
 {
+  "messagesHeading": "Messages ({{count}})",
+  "directChats": "Direct",
+  "composeChat": "New chat",
   "groupChat": "Group chat",
   "online": "online",
   "presenceUnavailable": "status unavailable",

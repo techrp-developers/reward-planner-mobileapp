@@ -1,3 +1,4 @@
+import { createBusStyles } from "../busTheme";
 import { useTranslation } from 'react-i18next';
 import React from "react";
 import { getVerifiedAvailableSeats, formatAvailableSeats, isSeatAvailable as toBoolean } from "../../utils/busSeatAvailability";
@@ -13,7 +14,6 @@ import type { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import LinearGradient from "react-native-linear-gradient";
 import type { BusBookingStackParamList } from "../../navigation/BusBookingStack";
 import ButtonAseat from "../../assets/icons/ButtonAseat.svg";
 import ButtonBseat from "../../assets/icons/ButtonBseat.svg";
@@ -70,7 +70,7 @@ type SeatItem = {
 
 
 const getFareValue = (price: string) => Number(price.replace(/[^\d]/g, "")) || 0;
-const formatSeatFareLabel = (fare?: number) => `Rs ${Number(fare || 0).toFixed(0)}/-`;
+const formatSeatFareLabel = (fare?: number) => `\u20B9${Number(fare || 0).toFixed(0)}`;
 
 const getApiSeatFare = (
   seat: SeatLayoutSeat
@@ -551,6 +551,7 @@ const buildSeatRows = (
 };
 
 export default function SeatSelectionScreen() {
+  const { styles, palette } = useStyles();
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation<NativeStackNavigationProp<BusBookingStackParamList>>();
   const route = useRoute<RouteProp<BusBookingStackParamList, "SeatSelectionScreen">>();
@@ -1190,7 +1191,7 @@ switch (seat.status) {
       default:
         return <ButtonAseat width={48} height={88} />;
     }
-  }, [isSeatRenderedAsSeater]);
+  }, [isSeatRenderedAsSeater, styles]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -1200,7 +1201,7 @@ switch (seat.status) {
           onPress={() => navigation.goBack()}
           style={styles.backButton}
         >
-          <MaterialCommunityIcons name="chevron-left" size={28} color="#77737B" />
+          <MaterialCommunityIcons name="chevron-left" size={28} color={palette.secondary} />
         </TouchableOpacity>
 
         <View style={styles.headerTextWrap}>
@@ -1217,7 +1218,7 @@ switch (seat.status) {
       >
         {isWomenBooking && (
           <View style={styles.womenBookingBanner}>
-            <MaterialCommunityIcons name="gender-female" size={16} color="#CE1538" />
+            <MaterialCommunityIcons name="gender-female" size={16} color={palette.action} />
             <Text style={styles.womenBookingBannerText}>
               Ladies Booking preference active (female passenger details default)
             </Text>
@@ -1228,7 +1229,7 @@ switch (seat.status) {
           <Text style={styles.routeLabel}>Route</Text>
           <View style={styles.routeRow}>
             <Text style={styles.routePointText}>{bus.from}</Text>
-            <MaterialCommunityIcons name="arrow-right" size={18} color="#D31637" />
+            <MaterialCommunityIcons name="arrow-right" size={18} color={palette.action} />
             <Text style={styles.routePointText}>{bus.to}</Text>
           </View>
         </View>
@@ -1241,14 +1242,9 @@ switch (seat.status) {
               style={styles.deckTab}
             >
               {selectedDeck === "lower" ? (
-                <LinearGradient
-                  colors={["#D31637", "#B20C28"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.deckTabActive}
-                >
+                <View style={styles.deckTabActive}>
                   <Text style={styles.deckTabTextActive}>Lower Deck</Text>
-                </LinearGradient>
+                </View>
               ) : (
                 <View style={styles.deckTabInactive}>
                   <Text style={styles.deckTabTextInactive}>Lower Deck</Text>
@@ -1262,14 +1258,9 @@ switch (seat.status) {
               style={styles.deckTab}
             >
               {selectedDeck === "upper" ? (
-                <LinearGradient
-                  colors={["#D31637", "#B20C28"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.deckTabActive}
-                >
+                <View style={styles.deckTabActive}>
                   <Text style={styles.deckTabTextActive}>Upper Deck</Text>
-                </LinearGradient>
+                </View>
               ) : (
                 <View style={styles.deckTabInactive}>
                   <Text style={styles.deckTabTextInactive}>Upper Deck</Text>
@@ -1280,7 +1271,7 @@ switch (seat.status) {
       ) : null}
 
         <View style={styles.summaryRow}>
-          <View>
+          <View style={styles.fareColumn}>
             <Text style={styles.summaryTitle}>{bus.departure} - {bus.arrival}</Text>
             <Text style={styles.summaryMeta}>{bus.duration} - {bus.price}</Text>
           </View>
@@ -1311,7 +1302,7 @@ switch (seat.status) {
               <MaterialCommunityIcons
                 name="steering"
                 size={46}
-                color="#B4B0B5"
+                color={palette.muted}
               />
             </View>
           </View>
@@ -1370,13 +1361,13 @@ switch (seat.status) {
                                   seat,
                                   selectedSeats.includes(seat.label)
                                 )}
-                                {!seat.spacer ? (
-                                  <Text
-                                    style={styles.seatFareText}
-                                  >
-                                      {formatSeatFareLabel(seat.fare || startingFare)}
-                                    </Text>
-                                  ) : null}
+                                <Text
+                                  style={styles.seatFareText}
+                                  numberOfLines={1}
+                                  adjustsFontSizeToFit
+                                >
+                                  {formatSeatFareLabel(seat.fare || startingFare)}
+                                </Text>
                                 </TouchableOpacity>
                               )}
                             </React.Fragment>
@@ -1473,9 +1464,9 @@ switch (seat.status) {
       </ScrollView>
 
       <View style={styles.bottomBar}>
-        <View>
+        <View style={styles.fareColumn}>
           <Text style={styles.bottomLabel}>TOTAL FARE</Text>
-          <Text style={styles.bottomFare}>
+          <Text style={styles.bottomFare} numberOfLines={1} adjustsFontSizeToFit>
           Rs {
   selectedSeats.length === 0
 
@@ -1502,25 +1493,20 @@ switch (seat.status) {
           onPress={handleContinue}
           style={styles.continueButtonWrap}
         >
-          <LinearGradient
-            colors={selectedSeats.length === 0 ? ["#E8A8B3", "#D28A97"] : ["#D31637", "#B20C28"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.continueButton}
-          >
+          <View style={[styles.continueButton, { backgroundColor: selectedSeats.length ? palette.actionFill : palette.disabled }]}>
             <Text style={styles.continueButtonText}>{translateUi('common:continue')}</Text>
-            <MaterialCommunityIcons name="arrow-right" size={18} color="#FFFFFF" />
-          </LinearGradient>
+            <MaterialCommunityIcons name="arrow-right" size={18} color={palette.onAction} />
+          </View>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#F3F2F8",
+    backgroundColor: palette.soft,
   },
   scroll: {
     flex: 1,
@@ -1546,20 +1532,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   operatorText: {
-    color: "#343038",
-    fontSize: 17,
+    color: palette.ink,
+    fontSize: 16,
     fontWeight: "700",
   },
   subtitleText: {
     marginTop: 2,
-    color: "#8A8490",
+    color: palette.secondary,
     fontSize: 13,
     fontWeight: "500",
   },
   routeCard: {
     marginTop: 14,
     marginHorizontal: 12,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 12,
@@ -1567,10 +1553,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    elevation: 1,
   },
   routeLabel: {
-    color: "#9D97A1",
+    color: palette.muted,
     fontSize: 13,
     fontWeight: "500",
     marginBottom: 8,
@@ -1583,7 +1569,7 @@ const styles = StyleSheet.create({
   },
   routePointText: {
     flex: 1,
-    color: "#423E45",
+    color: palette.ink,
     fontSize: 14,
     fontWeight: "700",
     lineHeight: 20,
@@ -1592,7 +1578,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     marginHorizontal: 12,
     borderRadius: 12,
-    backgroundColor: "#F8EAEA",
+    backgroundColor: palette.soft,
     padding: 4,
     flexDirection: "row",
   },
@@ -1600,6 +1586,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   deckTabActive: {
+    backgroundColor: palette.actionFill,
     minHeight: 34,
     borderRadius: 8,
     alignItems: "center",
@@ -1612,12 +1599,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   deckTabTextActive: {
-    color: "#FFFFFF",
+    color: palette.onAction,
     fontSize: 13,
     fontWeight: "700",
   },
   deckTabTextInactive: {
-    color: "#C61D36",
+    color: palette.action,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -1629,39 +1616,39 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   summaryTitle: {
-    color: "#38333B",
-    fontSize: 16,
+    color: palette.ink,
+    fontSize: 15,
     fontWeight: "700",
   },
   summaryMeta: {
     marginTop: 4,
-    color: "#8B8691",
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: "500",
   },
   seatLeftBadge: {
-    backgroundColor: "#FFE5E9",
+    backgroundColor: palette.soft,
     borderRadius: 16,
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
   seatLeftText: {
-    color: "#CB1733",
-    fontSize: 10,
-    fontWeight: "800",
+    color: palette.action,
+    fontSize: 12,
+    fontWeight: "700",
   },
   womenBookingBanner: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FCE7EA",
+    backgroundColor: palette.soft,
     borderRadius: 8,
     padding: 12,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: "#FCA5A5",
+    borderColor: palette.line,
   },
   womenBookingBannerText: {
-    color: "#CE1538",
+    color: palette.action,
     fontSize: 12,
     fontWeight: "600",
     marginLeft: 8,
@@ -1688,12 +1675,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   legendSwatchAvailable: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#9D9A9A",
+    backgroundColor: palette.surface,
+    borderColor: palette.muted,
   },
   legendSwatchSelected: {
-    backgroundColor: "#575151",
-    borderColor: "#575151",
+    backgroundColor: palette.secondary,
+    borderColor: palette.secondary,
   },
   legendSwatchMale: {
     backgroundColor: "#0F4B97",
@@ -1704,32 +1691,34 @@ const styles = StyleSheet.create({
     borderColor: "#E83BA1",
   },
   legendSwatchMaleOutline: {
-    backgroundColor: "#FCEEEE",
+    backgroundColor: palette.soft,
     borderColor: "#4B78D1",
   },
   legendSwatchFemaleOutline: {
-    backgroundColor: "#FCEEEE",
+    backgroundColor: palette.soft,
     borderColor: "#FF6AB7",
   },
   legendText: {
-    color: "#554F57",
-    fontSize: 10,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "500",
   },
   seatPanel: {
     alignSelf: "center",
-    width: 330,
+    width: "100%",
+    maxWidth: 330,
     marginTop: 12,
     borderRadius: 22,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderWidth: 1,
-    borderColor: "#E8E3DE",
+    borderColor: palette.line,
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 24,
   },
   seatPanelSeater: {
-    width: 330,
+    width: "100%",
+    maxWidth: 330,
     marginTop: 12,
     paddingHorizontal: 16,
     paddingTop: 16,
@@ -1790,13 +1779,15 @@ const styles = StyleSheet.create({
   },
   seatItem: {
     width: 52,
-    height: 90,
+    minHeight: 114,
+    paddingBottom: 8,
     alignItems: "center",
     justifyContent: "flex-start",
   },
   seatItemEmpty: {
     width: 52,
-    height: 90,
+    minHeight: 114,
+    paddingBottom: 8,
   },
   seatItemSeater: {
     width: 48,
@@ -1812,18 +1803,18 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 6,
     right: 8,
-    color: "#6A6670",
-    fontSize: 8,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "700",
   },
   seatLabelSeater: {
     marginTop: 4,
-    color: "#6A6670",
-    fontSize: 8,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "700",
   },
   seatLabelBooked: {
-    color: "#B55C68",
+    color: palette.action,
   },
   bookedSeatFaded: {
     opacity: 0.3,
@@ -1832,28 +1823,30 @@ const styles = StyleSheet.create({
     width: 29,
     height: 38,
     borderRadius: 8,
-    backgroundColor: "#5F5960",
+    backgroundColor: palette.secondary,
   },
   bookedSeatBlockSleeper: {
     width: 40,
     height: 76,
     borderRadius: 10,
-    backgroundColor: "#D98A99",
+    backgroundColor: palette.actionFill,
   },
   seatLabelSelected: {
-    color: "#2F2B31",
+    color: palette.ink,
   },
   seatLabelSelectedSleeper: {
-    color: "#FFFFFF",
+    color: palette.onAction,
   },
   seatFareText: {
-    marginTop: 1,
-    color: "#6C666E",
-    fontSize: 9,
+    width: "100%",
+    textAlign: "center",
+    marginTop: 3,
+    color: palette.secondary,
+    fontSize: 12,
     fontWeight: "500",
   },
   seatFareTextSelected: {
-    color: "#6C666E",
+    color: palette.secondary,
   },
   seatGuideSection: {
     marginTop: 18,
@@ -1861,16 +1854,16 @@ const styles = StyleSheet.create({
   },
   seatGuideTitle: {
     textAlign: "center",
-    color: "#343038",
-    fontSize: 17,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: "700",
     marginBottom: 12,
   },
   seatGuideCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#E9E0DB",
+    borderColor: palette.line,
     overflow: "hidden",
   },
   seatGuideHeaderRow: {
@@ -1879,14 +1872,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#FFFDFC",
+    backgroundColor: palette.canvas,
     borderBottomWidth: 1,
-    borderBottomColor: "#EFE6E1",
+    borderBottomColor: palette.line,
   },
   seatGuideHeaderText: {
-    color: "#302B33",
+    color: palette.ink,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   seatGuideItemRow: {
     minHeight: 84,
@@ -1895,7 +1888,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     borderBottomWidth: 1,
-    borderBottomColor: "#F2EBE6",
+    borderBottomColor: palette.line,
   },
   seatGuideItemRowLast: {
     minHeight: 84,
@@ -1907,15 +1900,15 @@ const styles = StyleSheet.create({
   seatGuideLabel: {
     flex: 1,
     paddingRight: 16,
-    color: "#4A4550",
+    color: palette.ink,
     fontSize: 14,
     fontWeight: "500",
     lineHeight: 20,
   },
   bottomBar: {
     borderTopWidth: 1,
-    borderTopColor: "#EEE7E2",
-    backgroundColor: "#FFFFFF",
+    borderTopColor: palette.line,
+    backgroundColor: palette.surface,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 18,
@@ -1923,23 +1916,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  fareColumn: {
+    flex: 1,
+    marginRight: 8,
+  },
   bottomLabel: {
-    color: "#A29CA6",
-    fontSize: 10,
+    color: palette.muted,
+    fontSize: 12,
     fontWeight: "600",
   },
   bottomFare: {
     marginTop: 4,
-    color: "#3C3740",
-    fontSize: 28 / 1.5,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 16,
+    fontWeight: "700",
   },
   continueButtonWrap: {
-    minWidth: 170,
+    width: "54%",
+    maxWidth: 190,
   },
   continueButton: {
     height: 48,
-    borderRadius: 9,
+    borderRadius: 28,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1947,8 +1945,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   continueButtonText: {
-    color: "#FFFFFF",
+    color: palette.onAction,
     fontSize: 15,
     fontWeight: "700",
   },
-});
+}));

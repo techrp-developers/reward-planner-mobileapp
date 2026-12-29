@@ -1,21 +1,23 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useAppTheme } from '../../../theme/ThemeContext';
 import type { ChatPoll } from '../types';
 
 export default function PollBubble({ poll, mine, textColor, onVote }: { poll: ChatPoll; mine: boolean; textColor: string; onVote: (optionId: number) => Promise<void> }) {
   const [voting, setVoting] = useState<number | null>(null);
+  const { isDark } = useAppTheme();
   const total = poll.options.reduce((sum, option) => sum + option.vote_count, 0);
   const closed = Boolean(poll.closes_at && new Date(poll.closes_at).getTime() <= Date.now());
   return <View style={styles.wrap}>
-    <View style={styles.titleRow}><MaterialCommunityIcons name="poll" size={20} color={mine ? '#FFF' : '#7C3AED'} /><Text style={[styles.question, { color: textColor }]}>{poll.question}</Text></View>
+    <View style={styles.titleRow}><MaterialCommunityIcons name="poll" size={20} color={mine || isDark ? '#FFF' : '#7C3AED'} /><Text style={[styles.question, { color: textColor }]}>{poll.question}</Text></View>
     {poll.options.map(option => {
       const percent = total ? Math.round(option.vote_count * 100 / total) : 0;
-      return <TouchableOpacity key={option.option_id} disabled={closed || voting !== null} style={[styles.option, { borderColor: mine ? 'rgba(255,255,255,.35)' : '#DDD6FE' }]} onPress={async () => { setVoting(option.option_id); try { await onVote(option.option_id); } finally { setVoting(null); } }}>
-        <View style={[styles.progress, { width: `${percent}%`, backgroundColor: mine ? 'rgba(255,255,255,.16)' : '#EDE9FE' }]} />
-        <MaterialCommunityIcons name={option.selected_by_me ? 'radiobox-marked' : 'radiobox-blank'} size={18} color={mine ? '#FFF' : '#7C3AED'} />
+      return <TouchableOpacity key={option.option_id} disabled={closed || voting !== null} style={[styles.option, { borderColor: mine ? 'rgba(255,255,255,.35)' : isDark ? '#494949' : '#DDD6FE' }]} onPress={async () => { setVoting(option.option_id); try { await onVote(option.option_id); } finally { setVoting(null); } }}>
+        <View style={[styles.progress, { width: `${percent}%`, backgroundColor: mine ? 'rgba(255,255,255,.16)' : isDark ? '#383838' : '#EDE9FE' }]} />
+        <MaterialCommunityIcons name={option.selected_by_me ? 'radiobox-marked' : 'radiobox-blank'} size={18} color={mine || isDark ? '#FFF' : '#7C3AED'} />
         <Text style={[styles.optionText, { color: textColor }]}>{option.text}</Text>
-        {voting === option.option_id ? <ActivityIndicator size="small" color={mine ? '#FFF' : '#7C3AED'} /> : <Text style={[styles.count, { color: textColor }]}>{option.vote_count}</Text>}
+        {voting === option.option_id ? <ActivityIndicator size="small" color={mine || isDark ? '#FFF' : '#7C3AED'} /> : <Text style={[styles.count, { color: textColor }]}>{option.vote_count}</Text>}
       </TouchableOpacity>;
     })}
     <Text style={[styles.total, { color: textColor }]}>{total} vote{total === 1 ? '' : 's'}{closed ? ' • Closed' : ''}</Text>

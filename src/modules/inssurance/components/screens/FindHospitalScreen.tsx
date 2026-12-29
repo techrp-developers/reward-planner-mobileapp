@@ -14,6 +14,7 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useNavigation } from '@react-navigation/native';
 import { useAppTheme } from '../../../../theme/ThemeContext';
 import { rs, fs } from '../../../../utils/responsive';
+import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
 
 const FindHospitalScreen: React.FC = () => {
   const { t: translateUi } = useTranslation('common');
@@ -50,61 +51,51 @@ const FindHospitalScreen: React.FC = () => {
   ];
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#09090B' : '#F8FAFC' }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#000000' : '#F9FAFB' }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Header bar */}
-      <View style={styles.topHeader}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={[styles.backBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="arrow-left" size={20} color={isDark ? '#FFFFFF' : '#0F172A'} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{translateUi('common:cashlessClaim')}</Text>
-        </View>
-
-        <TouchableOpacity style={[styles.backBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]} activeOpacity={0.7}>
-          <MaterialCommunityIcons name="bell-outline" size={20} color={isDark ? '#FFFFFF' : '#0F172A'} />
-        </TouchableOpacity>
-      </View>
+      <OrderHeading
+        title={translateUi('common:cashlessClaim')}
+        isDark={isDark}
+        fallbackRouteNames={['HealthDashboard', 'Home', 'Dashboard']}
+        onHelpPress={() => (navigation as any).navigate('HelpForm', { context: 'dashboard' })}
+      />
 
       {/* Step Stepper Indicator */}
-      <View style={[styles.stepperContainer, { borderBottomColor: isDark ? '#27272A' : '#E2E8F0' }]}>
+      <View style={[styles.stepperContainer, { borderBottomColor: isDark ? '#27272A' : '#E5E7EB' }]}>
         <View style={styles.stepItem}>
           <View style={[styles.stepCircleDone, { backgroundColor: '#10B981' }]}>
             <MaterialCommunityIcons name="check" size={10} color="#FFFFFF" />
           </View>
-          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>{translateUi('common:member')}</Text>
+          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{translateUi('common:member')}</Text>
         </View>
 
         <View style={[styles.stepLine, { backgroundColor: '#10B981' }]} />
 
         <View style={styles.stepItem}>
-          <View style={[styles.stepCircleActive, { borderColor: '#005b7f', backgroundColor: '#005b7f' }]}>
+          <View style={[styles.stepCircleActive, { borderColor: '#111111', backgroundColor: '#111111' }]}>
             <Text style={styles.stepCircleActiveText}>2</Text>
           </View>
-          <Text style={[styles.stepLabel, { color: '#005b7f', fontWeight: '700' }]}>{translateUi('common:hospital')}</Text>
+          <Text style={[styles.stepLabel, { color: '#111111', fontFamily: 'Manrope', fontWeight: '700' }]}>{translateUi('common:hospital')}</Text>
         </View>
 
-        <View style={[styles.stepLine, { backgroundColor: isDark ? '#27272A' : '#E2E8F0' }]} />
+        <View style={[styles.stepLine, { backgroundColor: isDark ? '#27272A' : '#E5E7EB' }]} />
 
         <View style={styles.stepItem}>
-          <View style={[styles.stepCirclePending, { borderColor: isDark ? '#52525B' : '#CBD5E1' }]}>
-            <Text style={[styles.stepCirclePendingText, { color: isDark ? '#A1A1AA' : '#64748B' }]}>3</Text>
+          <View style={[styles.stepCirclePending, { borderColor: isDark ? '#52525B' : '#D1D5DB' }]}>
+            <Text style={[styles.stepCirclePendingText, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>3</Text>
           </View>
-          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>{translateUi('common:documents')}</Text>
+          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{translateUi('common:documents')}</Text>
         </View>
 
-        <View style={[styles.stepLine, { backgroundColor: isDark ? '#27272A' : '#E2E8F0' }]} />
+        <View style={[styles.stepLine, { backgroundColor: isDark ? '#27272A' : '#E5E7EB' }]} />
 
         <View style={styles.stepItem}>
-          <View style={[styles.stepCirclePending, { borderColor: isDark ? '#52525B' : '#CBD5E1' }]}>
-            <Text style={[styles.stepCirclePendingText, { color: isDark ? '#A1A1AA' : '#64748B' }]}>4</Text>
+          <View style={[styles.stepCirclePending, { borderColor: isDark ? '#52525B' : '#D1D5DB' }]}>
+            <Text style={[styles.stepCirclePendingText, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>4</Text>
           </View>
-          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>{translateUi('common:review')}</Text>
+          <Text style={[styles.stepLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{translateUi('common:review')}</Text>
         </View>
       </View>
 
@@ -112,22 +103,22 @@ const FindHospitalScreen: React.FC = () => {
         
         {/* Find Network Hospital Section */}
         <View style={styles.searchBlock}>
-          <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Find Network Hospital</Text>
+          <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>Find Network Hospital</Text>
           <View style={styles.inputsRow}>
             {/* Search Input */}
-            <View style={[styles.searchBox, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E2E8F0' }]}>
-              <MaterialCommunityIcons name="magnify" size={18} color={isDark ? '#71717A' : '#94A3B8'} style={{ marginRight: 6 }} />
+            <View style={[styles.searchBox, { backgroundColor: isDark ? '#151517' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E5E7EB' }]}>
+              <MaterialCommunityIcons name="magnify" size={18} color={isDark ? '#71717A' : '#9CA3AF'} style={{ marginRight: 6 }} />
               <TextInput 
                 placeholder="Search hospital name, city or locality" 
-                placeholderTextColor={isDark ? '#52525B' : '#94A3B8'}
-                style={[styles.searchInput, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                placeholderTextColor={isDark ? '#52525B' : '#9CA3AF'}
+                style={[styles.searchInput, { color: isDark ? '#FFFFFF' : '#111111' }]}
               />
             </View>
             {/* Location selector */}
-            <TouchableOpacity style={[styles.locationBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E2E8F0' }]} activeOpacity={0.7}>
-              <MaterialCommunityIcons name="map-marker-outline" size={16} color="#005b7f" style={{ marginRight: 4 }} />
-              <Text style={[styles.locationText, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>Bengaluru, KA</Text>
-              <MaterialCommunityIcons name="chevron-down" size={14} color={isDark ? '#71717A' : '#94A3B8'} />
+            <TouchableOpacity style={[styles.locationBtn, { backgroundColor: isDark ? '#151517' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E5E7EB' }]} activeOpacity={0.7}>
+              <MaterialCommunityIcons name="map-marker-outline" size={16} color="#111111" style={{ marginRight: 4 }} />
+              <Text style={[styles.locationText, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>Bengaluru, KA</Text>
+              <MaterialCommunityIcons name="chevron-down" size={14} color={isDark ? '#71717A' : '#9CA3AF'} />
             </TouchableOpacity>
           </View>
 
@@ -137,17 +128,17 @@ const FindHospitalScreen: React.FC = () => {
               <MaterialCommunityIcons name="compass-outline" size={12} color="#FFFFFF" style={{ marginRight: 4 }} />
               <Text style={styles.chipActiveText}>Nearby</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.chip, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E2E8F0' }]}>
-              <Text style={[styles.chipText, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Specialty</Text>
+            <TouchableOpacity style={[styles.chip, { backgroundColor: isDark ? '#151517' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E5E7EB' }]}>
+              <Text style={[styles.chipText, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Specialty</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.chip, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E2E8F0' }]}>
-              <Text style={[styles.chipText, { color: isDark ? '#A1A1AA' : '#64748B' }]}>24x7</Text>
+            <TouchableOpacity style={[styles.chip, { backgroundColor: isDark ? '#151517' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E5E7EB' }]}>
+              <Text style={[styles.chipText, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>24x7</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.chip, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E2E8F0' }]}>
-              <Text style={[styles.chipText, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Network</Text>
+            <TouchableOpacity style={[styles.chip, { backgroundColor: isDark ? '#151517' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E5E7EB' }]}>
+              <Text style={[styles.chipText, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Network</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.chip, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E2E8F0' }]}>
-              <Text style={[styles.chipText, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Cashless</Text>
+            <TouchableOpacity style={[styles.chip, { backgroundColor: isDark ? '#151517' : '#FFFFFF', borderColor: isDark ? '#27272A' : '#E5E7EB' }]}>
+              <Text style={[styles.chipText, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Cashless</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -162,18 +153,18 @@ const FindHospitalScreen: React.FC = () => {
                 style={[
                   styles.hospitalCard, 
                   { 
-                    backgroundColor: isDark ? '#1E1E24' : '#FFFFFF', 
-                    borderColor: isSelected ? '#005b7f' : isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.08)' 
+                    backgroundColor: isDark ? '#151517' : '#FFFFFF', 
+                    borderColor: isSelected ? '#111111' : isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)' 
                   }
                 ]}
               >
                 <View style={styles.hospDetailsRow}>
-                  <View style={[styles.hospIconCircle, { backgroundColor: isDark ? '#27272A' : '#F1F5F9' }]}>
+                  <View style={[styles.hospIconCircle, { backgroundColor: isDark ? '#27272A' : '#F3F4F6' }]}>
                     <MaterialCommunityIcons name={hospital.logo} size={20} color="#EA580C" />
                   </View>
                   <View style={styles.hospTextCol}>
-                    <Text style={[styles.hospName, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>{hospital.name}</Text>
-                    <Text style={[styles.hospAddress, { color: isDark ? '#A1A1AA' : '#64748B' }]}>{hospital.address}</Text>
+                    <Text style={[styles.hospName, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>{hospital.name}</Text>
+                    <Text style={[styles.hospAddress, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>{hospital.address}</Text>
                     <View style={styles.hospMetaRow}>
                       <MaterialCommunityIcons name="navigation-variant" size={11} color="#EA580C" style={{ marginRight: 3 }} />
                       <Text style={[styles.hospDistance, { color: '#EA580C' }]}>{hospital.distance}</Text>
@@ -187,7 +178,7 @@ const FindHospitalScreen: React.FC = () => {
                     <TouchableOpacity 
                       style={[
                         styles.selectBtn, 
-                        { backgroundColor: isSelected ? '#10B981' : '#005b7f' }
+                        { backgroundColor: isSelected ? '#10B981' : '#111111' }
                       ]} 
                       activeOpacity={0.8}
                       onPress={() => setSelectedHospital(hospital.id)}
@@ -203,73 +194,73 @@ const FindHospitalScreen: React.FC = () => {
 
         {/* How Cashless Works Timeline */}
         <View style={styles.howWorksBlock}>
-          <Text style={[styles.howWorksTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>How Cashless Claim Works</Text>
-          <View style={[styles.howWorksCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
+          <Text style={[styles.howWorksTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>How Cashless Claim Works</Text>
+          <View style={[styles.howWorksCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
             <View style={styles.worksGrid}>
               <View style={styles.worksCol}>
-                <View style={[styles.worksIconBox, { backgroundColor: '#e5f6fd' }]}>
-                  <MaterialCommunityIcons name="hospital-building" size={20} color="#005b7f" />
+                <View style={[styles.worksIconBox, { backgroundColor: '#F3F4F6' }]}>
+                  <MaterialCommunityIcons name="hospital-building" size={20} color="#111111" />
                 </View>
-                <Text style={[styles.worksLabel, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>1. Select Hospital</Text>
-                <Text style={[styles.worksSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Choose network hospital</Text>
+                <Text style={[styles.worksLabel, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>1. Select Hospital</Text>
+                <Text style={[styles.worksSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Choose network hospital</Text>
               </View>
-              <MaterialCommunityIcons name="chevron-right" size={14} color="#CBD5E1" style={{ alignSelf: 'center' }} />
+              <MaterialCommunityIcons name="chevron-right" size={14} color="#D1D5DB" style={{ alignSelf: 'center' }} />
               
               <View style={styles.worksCol}>
-                <View style={[styles.worksIconBox, { backgroundColor: '#F3E8FF' }]}>
-                  <MaterialCommunityIcons name="file-document-edit" size={20} color="#7C3AED" />
+                <View style={[styles.worksIconBox, { backgroundColor: '#F3F4F6' }]}>
+                  <MaterialCommunityIcons name="file-document-edit" size={20} color="#111111" />
                 </View>
-                <Text style={[styles.worksLabel, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>2. Raise Pre-auth</Text>
-                <Text style={[styles.worksSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Submit requests & details</Text>
+                <Text style={[styles.worksLabel, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>2. Raise Pre-auth</Text>
+                <Text style={[styles.worksSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Submit requests & details</Text>
               </View>
-              <MaterialCommunityIcons name="chevron-right" size={14} color="#CBD5E1" style={{ alignSelf: 'center' }} />
+              <MaterialCommunityIcons name="chevron-right" size={14} color="#D1D5DB" style={{ alignSelf: 'center' }} />
 
               <View style={styles.worksCol}>
                 <View style={[styles.worksIconBox, { backgroundColor: '#ECFDF5' }]}>
                   <MaterialCommunityIcons name="check-decagram" size={20} color="#10B981" />
                 </View>
-                <Text style={[styles.worksLabel, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>3. Approval</Text>
-                <Text style={[styles.worksSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Insurer reviews request</Text>
+                <Text style={[styles.worksLabel, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>3. Approval</Text>
+                <Text style={[styles.worksSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Insurer reviews request</Text>
               </View>
-              <MaterialCommunityIcons name="chevron-right" size={14} color="#CBD5E1" style={{ alignSelf: 'center' }} />
+              <MaterialCommunityIcons name="chevron-right" size={14} color="#D1D5DB" style={{ alignSelf: 'center' }} />
 
               <View style={styles.worksCol}>
-                <View style={[styles.worksIconBox, { backgroundColor: '#d0f0fd' }]}>
-                  <MaterialCommunityIcons name="account-heart" size={20} color="#007ca5" />
+                <View style={[styles.worksIconBox, { backgroundColor: '#E5E7EB' }]}>
+                  <MaterialCommunityIcons name="account-heart" size={20} color="#1F1F1F" />
                 </View>
-                <Text style={[styles.worksLabel, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>4. Treatment</Text>
-                <Text style={[styles.worksSub, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Get cashless treatment</Text>
+                <Text style={[styles.worksLabel, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>4. Treatment</Text>
+                <Text style={[styles.worksSub, { color: isDark ? '#A1A1AA' : '#6B7280' }]}>Get cashless treatment</Text>
               </View>
             </View>
           </View>
         </View>
 
         {/* Required Documents Bar */}
-        <View style={[styles.reqDocsBlock, { backgroundColor: isDark ? '#1E1E24' : '#e5f6fd' }]}>
-          <Text style={[styles.reqDocsTitle, { color: '#005b7f' }]}>{translateUi('common:requiredDocuments')}</Text>
+        <View style={[styles.reqDocsBlock, { backgroundColor: isDark ? '#151517' : '#F3F4F6' }]}>
+          <Text style={[styles.reqDocsTitle, { color: '#111111' }]}>{translateUi('common:requiredDocuments')}</Text>
           <View style={styles.reqDocsRow}>
             <View style={styles.reqDocItem}>
-              <MaterialCommunityIcons name="card-bulleted" size={18} color="#005b7f" />
-              <Text style={[styles.reqDocText, { color: isDark ? '#A1A1AA' : '#475569' }]}>{translateUi('common:healthECard')}</Text>
+              <MaterialCommunityIcons name="card-bulleted" size={18} color="#111111" />
+              <Text style={[styles.reqDocText, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>{translateUi('common:healthECard')}</Text>
             </View>
             <View style={styles.reqDocItem}>
               <MaterialCommunityIcons name="account-box" size={18} color="#10B981" />
-              <Text style={[styles.reqDocText, { color: isDark ? '#A1A1AA' : '#475569' }]}>{translateUi('common:idProof')}</Text>
+              <Text style={[styles.reqDocText, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>{translateUi('common:idProof')}</Text>
             </View>
             <View style={styles.reqDocItem}>
               <MaterialCommunityIcons name="file-document-outline" size={18} color="#EA580C" />
-              <Text style={[styles.reqDocText, { color: isDark ? '#A1A1AA' : '#475569' }]}>{translateUi('common:prescription')}</Text>
+              <Text style={[styles.reqDocText, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>{translateUi('common:prescription')}</Text>
             </View>
             <View style={styles.reqDocItem}>
-              <MaterialCommunityIcons name="hospital-marker" size={18} color="#7C3AED" />
-              <Text style={[styles.reqDocText, { color: isDark ? '#A1A1AA' : '#475569' }]}>{translateUi('common:admissionAdvice')}</Text>
+              <MaterialCommunityIcons name="hospital-marker" size={18} color="#111111" />
+              <Text style={[styles.reqDocText, { color: isDark ? '#A1A1AA' : '#4B5563' }]}>{translateUi('common:admissionAdvice')}</Text>
             </View>
           </View>
         </View>
 
         {/* Continue trigger */}
         <TouchableOpacity 
-          style={[styles.continueBtn, { backgroundColor: selectedHospital ? '#005b7f' : '#94A3B8' }]}
+          style={[styles.continueBtn, { backgroundColor: selectedHospital ? '#111111' : '#9CA3AF' }]}
           disabled={!selectedHospital}
           activeOpacity={0.85}
           onPress={() => navigation.navigate('CashlessReviewScreen')}
@@ -306,15 +297,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 4,
     elevation: 1,
   },
   headerTitle: {
-    fontSize: fs(17),
-    fontWeight: '700',
+    fontSize: fs(18),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   stepperContainer: {
     flexDirection: 'row',
@@ -344,8 +335,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   stepCircleActiveText: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
   },
   stepCirclePending: {
@@ -357,11 +348,11 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   stepCirclePendingText: {
-    fontSize: fs(12),
-    fontWeight: '600',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   stepLabel: {
-    fontSize: fs(9.5),
+    fontSize: fs(12),
   },
   stepLine: {
     height: 1.5,
@@ -376,8 +367,8 @@ const styles = StyleSheet.create({
     marginTop: rs(12),
   },
   sectionTitle: {
-    fontSize: fs(14),
-    fontWeight: '700',
+    fontSize: fs(15.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   inputsRow: {
     flexDirection: 'row',
@@ -394,7 +385,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: fs(12),
+    fontSize: fs(13.5),
     paddingVertical: rs(8),
   },
   locationBtn: {
@@ -407,8 +398,8 @@ const styles = StyleSheet.create({
     minWidth: rs(120),
   },
   locationText: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   chipsRow: {
     flexDirection: 'row',
@@ -418,34 +409,49 @@ const styles = StyleSheet.create({
   chipActive: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#005b7f',
+    backgroundColor: '#111111',
     paddingHorizontal: rs(12),
     paddingVertical: rs(6),
-    borderRadius: rs(16),
+    borderRadius: rs(20),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
   chipActiveText: {
-    fontSize: fs(11),
+    fontSize: fs(13),
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   chip: {
     paddingHorizontal: rs(12),
     paddingVertical: rs(6),
-    borderRadius: rs(16),
-    borderWidth: 1,
+    borderRadius: rs(20),
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
   chipText: {
-    fontSize: fs(11),
-    fontWeight: '600',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   hospitalsList: {
     marginTop: rs(16),
     gap: rs(10),
   },
   hospitalCard: {
-    borderRadius: rs(14),
+    borderRadius: rs(20),
     padding: rs(14),
-    borderWidth: 1.5,
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
   hospDetailsRow: {
     flexDirection: 'row',
@@ -463,13 +469,13 @@ const styles = StyleSheet.create({
     flex: 1.8,
   },
   hospName: {
-    fontSize: fs(13),
-    fontWeight: '700',
+    fontSize: fs(14.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   hospAddress: {
-    fontSize: fs(10),
+    fontSize: fs(12),
     lineHeight: fs(12.5),
-    fontWeight: '500',
+    fontFamily: 'Manrope', fontWeight: '500',
     marginTop: rs(2),
   },
   hospMetaRow: {
@@ -478,8 +484,8 @@ const styles = StyleSheet.create({
     marginTop: rs(3),
   },
   hospDistance: {
-    fontSize: fs(10),
-    fontWeight: '700',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   hospActionCol: {
     flex: 1.1,
@@ -496,9 +502,9 @@ const styles = StyleSheet.create({
     borderRadius: rs(4),
   },
   hospBadgeText: {
-    fontSize: fs(9),
+    fontSize: fs(11.5),
     color: '#047857',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   selectBtn: {
     paddingHorizontal: rs(16),
@@ -507,22 +513,27 @@ const styles = StyleSheet.create({
   },
   selectBtnText: {
     color: '#FFFFFF',
-    fontSize: fs(11),
-    fontWeight: '700',
+    fontSize: fs(13),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   howWorksBlock: {
     marginTop: rs(20),
   },
   howWorksTitle: {
-    fontSize: fs(14),
-    fontWeight: '700',
+    fontSize: fs(15.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginBottom: rs(10),
   },
   howWorksCard: {
-    borderRadius: rs(16),
+    borderRadius: rs(20),
     padding: rs(14),
-    borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.06)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
   worksGrid: {
     flexDirection: 'row',
@@ -541,25 +552,30 @@ const styles = StyleSheet.create({
     marginBottom: rs(6),
   },
   worksLabel: {
-    fontSize: fs(9.5),
-    fontWeight: '700',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '700',
     textAlign: 'center',
   },
   worksSub: {
-    fontSize: fs(8),
-    fontWeight: '500',
+    fontSize: fs(11),
+    fontFamily: 'Manrope', fontWeight: '500',
     textAlign: 'center',
     marginTop: rs(1.5),
     lineHeight: fs(8.5),
   },
   reqDocsBlock: {
-    borderRadius: rs(12),
+    borderRadius: rs(20),
     padding: rs(12),
     marginTop: rs(20),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
   reqDocsTitle: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(13.5),
+    fontFamily: 'Manrope', fontWeight: '700',
     marginBottom: rs(6),
   },
   reqDocsRow: {
@@ -572,8 +588,8 @@ const styles = StyleSheet.create({
     gap: rs(3),
   },
   reqDocText: {
-    fontSize: fs(9.5),
-    fontWeight: '600',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '600',
   },
   continueBtn: {
     paddingVertical: rs(12),
@@ -583,8 +599,8 @@ const styles = StyleSheet.create({
   },
   continueBtnText: {
     color: '#FFFFFF',
-    fontSize: fs(13),
-    fontWeight: '700',
+    fontSize: fs(14.5),
+    fontFamily: 'Manrope', fontWeight: '700',
   },
 });
 

@@ -1,3 +1,4 @@
+import { formatInr } from '../../utils/formatInr';
 import React, { useMemo } from 'react';
 import {
   View,
@@ -40,7 +41,7 @@ export default function LimitedOffer() {
           end={{ x: 1, y: 1 }}
           style={[styles.container, styles.loadingBox]}
         >
-          <ActivityIndicator size="large" color="#5B47A3" />
+          <ActivityIndicator size="large" color="#6026B5" />
         </LinearGradient>
       </View>
     );
@@ -82,9 +83,9 @@ export default function LimitedOffer() {
             style={styles.right}
           >
             {services.map(item => {
-              const listing = listingPriceFromCustomerPricing(item.customer_pricing);
+              const listing = listingPriceFromCustomerPricing(item.customer_pricing, item);
               const priced = listing?.kind === 'price' ? listing : null;
-              const legacyPrice = Number(item.price) > 0 ? `₹${item.price}` : 'Get Quote';
+              const legacyPrice = Number(item.price) > 0 ? formatInr(String(item.price)) : 'Get Quote';
               const price = listing?.kind === 'enquiry' ? 'Enquire Now' : priced?.price ?? legacyPrice;
               const legacyDiscount = Number(item.discount_percent) > 0 ? `${item.discount_percent}%` : undefined;
               const discount = listing ? priced?.discount ?? undefined : legacyDiscount;

@@ -1,14 +1,13 @@
-import React, { memo, useCallback, useMemo } from 'react';
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
-  FlatList,
+  Animated,
   RefreshControl,
   StyleSheet,
   Text,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from 'react-native';
 
+import { useNavbarScroll } from '../../../../navbar/NavbarScrollContext';
 import { TAB_BAR_HEIGHT } from '../../../../bottombar/BottomTabs';
 import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import PromotionalBanner from '../../../ecommerce/components/home/PromotionalBanner';
@@ -22,10 +21,11 @@ import { HOME_SECTION_GAP } from './HomeSectionHeader';
 import MostBookedServices from './MostBookedServices';
 import QuickServices from './QuickServices';
 import ServicesHome from './ServicesHome';
+import StickyCategoryBar from './StickyCategoryBar';
 
 const PromotionalPlacement = ({ section }: { section: SectionOf<'promotional_banner'> }) => (
   <View style={styles.cmsPlacement}>
-    <PromotionalBanner module="service" zone="promotional_banner" content={section.content} />
+    <PromotionalBanner module="service" zone="promotional_banner" content={section.content} peek />
   </View>
 );
 
@@ -88,12 +88,14 @@ class SectionBoundary extends React.Component<BoundaryProps, BoundaryState> {
   }
 }
 
-export const HomeSectionView = memo(function HomeSectionView({ section }: { section: HomeSection }) {
+export const HomeSectionView = memo(function HomeSectionView({ section, showCleaning = false }: { section: HomeSection; showCleaning?: boolean }) {
   const Renderer = SECTION_RENDERERS[section.renderer] as React.ComponentType<{ section: HomeSection }> | undefined;
   if (!Renderer) return null;
   return (
     <SectionBoundary sectionKey={section.section_key} section={section}>
-      <Renderer section={section} />
+      {section.renderer === 'category_grid'
+        ? <ServicesHome section={section} showCleaning={showCleaning} />
+        : <Renderer section={section} />}
     </SectionBoundary>
   );
 });
@@ -102,26 +104,53 @@ type Props = {
   layout: ServiceHomeLayout;
   refreshing: boolean;
   onRefresh: () => void;
-  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
 
 /** Renders the published sections in exactly the order the server returned. */
-function DynamicServiceHome({ layout, refreshing, onRefresh, onScroll }: Props) {
+function DynamicServiceHome({ layout, refreshing, onRefresh }: Props) {
   const { colors } = useServicesTheme();
   // The floating tab bar (with its RP button) plus the device's bottom inset, measured once.
   const tabsInset = useBottomTabsInset();
   const contentStyle = useMemo(() => ({ paddingBottom: Math.max(tabsInset, TAB_BAR_HEIGHT) + 24 }), [tabsInset]);
-  const renderItem = useCallback(({ item }: { item: HomeSection }) => <HomeSectionView section={item} />, []);
+  const firstGrid = layout.sections.find(section => section.renderer === 'category_grid');
+  const { scrollY, onScroll, headerHeight } = useNavbarScroll();
+  const [gridBottom, setGridBottom] = useState(0);
+  // Each section reports its height; the grid's bottom edge is the sum of
+  // every section up to and including it (row onLayout y is row-relative).
+  const gridIndex = firstGrid ? layout.sections.indexOf(firstGrid) : -1;
+  const heights = useRef<Record<string, number>>({});
+  const onSectionLayout = useCallback((key: string, height: number) => {
+    heights.current[key] = height;
+    if (gridIndex < 0) return;
+    let total = 0;
+    for (let i = 0; i <= gridIndex; i += 1) {
+      const h = heights.current[layout.sections[i].section_key];
+      if (h === undefined) return;
+      total += h;
+    }
+    setGridBottom(total);
+  }, [gridIndex, layout.sections]);
+  const stickyItems = useMemo(
+    () => (firstGrid && firstGrid.renderer === 'category_grid' ? firstGrid.items : []),
+    [firstGrid],
+  );
+
+  const renderItem = useCallback(({ item }: { item: HomeSection }) => (
+    <View onLayout={(e) => onSectionLayout(item.section_key, e.nativeEvent.layout.height)}>
+      <HomeSectionView section={item} />
+    </View>
+  ), [firstGrid, onSectionLayout]);
 
   return (
-    <FlatList
+    <View style={styles.root}>
+    <Animated.FlatList
       testID="service-home-dynamic"
       style={styles.list}
       data={layout.sections}
       renderItem={renderItem}
       keyExtractor={(section) => section.section_key}
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={contentStyle}
+      contentContainerStyle={[contentStyle, { paddingTop: headerHeight }]}
       initialNumToRender={3}
       maxToRenderPerBatch={2}
       windowSize={7}
@@ -129,12 +158,16 @@ function DynamicServiceHome({ layout, refreshing, onRefresh, onScroll }: Props) 
       onScroll={onScroll}
       scrollEventThrottle={16}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
+        <RefreshControl progressViewOffset={headerHeight} refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
       }
       ListEmptyComponent={
         <Text style={[styles.empty, { color: colors.muted }]}>No services to show right now. Pull down to refresh.</Text>
       }
     />
+    {gridBottom > 0 ? (
+      <StickyCategoryBar items={stickyItems} scrollY={scrollY} showAt={headerHeight + gridBottom - 60} />
+    ) : null}
+    </View>
   );
 }
 
@@ -142,6 +175,7 @@ export default memo(DynamicServiceHome);
 
 const styles = StyleSheet.create({
   // Transparent: the screen supplies the white canvas.
+  root: { flex: 1 },
   list: { backgroundColor: 'transparent' },
   cmsPlacement: { marginTop: HOME_SECTION_GAP },
   empty: { textAlign: 'center', marginTop: 64, paddingHorizontal: 32, fontSize: 14 },

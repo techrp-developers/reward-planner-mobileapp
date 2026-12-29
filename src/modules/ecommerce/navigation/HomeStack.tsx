@@ -20,6 +20,7 @@ export default function HomeStack() {
       }}
     >
       <Stack.Screen name="Home" getComponent={() => require("../screens/homescreen").default} />
+      <Stack.Screen name="Department" getComponent={() => require("../screens/DepartmentScreen").default} />
       <Stack.Screen
         name="Category"
         getComponent={() => require("../components/product/product_section/Categories_Product").default}
@@ -87,6 +88,11 @@ export default function HomeStack() {
         options={{ animation: "slide_from_right" }}
       />
       <Stack.Screen
+        name="ProductOffer"
+        getComponent={() => require("../screens/ProductOfferScreen").default}
+        options={{ animation: "slide_from_right" }}
+      />
+      <Stack.Screen
         name="FeaturedCampaignProducts"
         getComponent={() => require("../screens/FeaturedCampaignProductsScreen").default}
         options={{ animation: "slide_from_right" }}
@@ -116,7 +122,7 @@ export default function HomeStack() {
       <Stack.Screen
         name="AddressDetails"
         getComponent={() => require("../components/ItemCardAddress/NewAddressForm").default}
-        options={{ presentation: "modal" }}
+        options={{ presentation: "card" }}
       />
       <Stack.Screen name="SelectItemCancellationReason" getComponent={() => require("../components/order/SelectItemCancellationReason").default} />
       <Stack.Screen name="ItemCancellationDetails" getComponent={() => require("../screens/ItemCancellationDetailsScreen").default} />

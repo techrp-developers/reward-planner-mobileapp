@@ -279,15 +279,15 @@ describe('service price display', () => {
       .toMatchObject({ payable: '₹250.60' });
   });
 
-  it('labels the coins price as conditional', () => {
-    expect(getServicePriceDisplay(parsedPricing({}))).toMatchObject({ coinsLabel: 'RP ₹850 with eligible RP coins' });
+  it('keeps conditional reward pricing off cards', () => {
+    expect(getServicePriceDisplay(parsedPricing({}))).toMatchObject({ coinsLabel: null, rp: null });
     expect(getServicePriceDisplay(parsedPricing({ can_redeem: false }))).toMatchObject({ coinsLabel: null });
   });
 
-  it('shows the additional fee notice from the backend', () => {
+  it('keeps fee notices off cards', () => {
     expect(getServicePriceDisplay(parsedPricing({
       has_additional_fees: true, additional_fee_notice: 'Government fees at actuals',
-    }))).toMatchObject({ feeNotice: 'Government fees at actuals' });
+    }))).toMatchObject({ feeNotice: null });
   });
 
   it('never shows an amount for enquiry-only services', () => {
@@ -362,6 +362,12 @@ describe('navigation', () => {
     expect(n.navigate).toHaveBeenLastCalledWith('ServiceDescription', expect.objectContaining({ serviceId: 3, variantId: undefined }));
     navigateToDestination(n, { type: 'variant', service_id: 2, variant_id: 12 }, 'T', { displayed: { service_id: 2, variant_id: 11 } });
     expect(n.navigate).toHaveBeenLastCalledWith('ServiceDescription', expect.objectContaining({ variantId: 12 }));
+  });
+
+  it.each(['MF Planner', 'MF Calculator', 'Mutual Fund'])('opens %s in MF Planner', async title => {
+    const n = nav();
+    await openServiceCategory(n, { categoryId: 7, displayType: 'list', title });
+    expect(n.navigate).toHaveBeenCalledWith('MutualFundCalculators');
   });
 
   it('opens a list category on the listing screen', async () => {

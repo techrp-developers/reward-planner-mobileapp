@@ -164,7 +164,7 @@ export const runBusCheckout = async ({
       description,
       prefill,
       theme: {
-        color: "#D31637",
+        color: "#800020",
       },
     });
   } catch (error: any) {

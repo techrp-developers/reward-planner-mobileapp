@@ -15,6 +15,7 @@ class AppIconSwitcherModule(context: ReactApplicationContext) : ReactContextBase
     "diwali" to ".icons.DiwaliIconAlias",
     "eid" to ".icons.EidIconAlias",
     "christmas" to ".icons.ChristmasIconAlias",
+    "new_year" to ".icons.NewYearIconAlias",
     "holi" to ".icons.HoliIconAlias",
     "independence_day" to ".icons.IndependenceDayIconAlias",
     "navratri" to ".icons.NavratriIconAlias",

@@ -1,3 +1,4 @@
+import { createBusStyles } from "./busTheme";
 import React from "react";
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
@@ -21,32 +22,27 @@ const variantConfig: Record<
     icon: string;
     iconColor: string;
     iconBg: string;
-    buttonColors: [string, string];
   }
 > = {
   success: {
     icon: "check-circle",
     iconColor: "#0F8A4B",
     iconBg: "#E8F8EF",
-    buttonColors: ["#17A45A", "#0F8A4B"],
   },
   error: {
     icon: "close-circle",
     iconColor: "#C81E3A",
     iconBg: "#FDECEF",
-    buttonColors: ["#D61A33", "#AF1027"],
   },
   warning: {
     icon: "alert-circle",
     iconColor: "#C77900",
     iconBg: "#FFF3E0",
-    buttonColors: ["#E39A1D", "#C77900"],
   },
   info: {
     icon: "information",
     iconColor: "#2E6EF3",
     iconBg: "#EEF4FF",
-    buttonColors: ["#3D7BFF", "#2E6EF3"],
   },
 };
 
@@ -58,6 +54,7 @@ export default function BusBookingStatusPopup({
   buttonText = "OK",
   onClose,
 }: Props) {
+  const { styles, palette } = useStyles();
   const config = variantConfig[variant];
 
   return (
@@ -84,7 +81,7 @@ export default function BusBookingStatusPopup({
             <View
               style={[
                 styles.button,
-                { backgroundColor: config.buttonColors[0], borderColor: config.buttonColors[1] },
+                { backgroundColor: palette.actionFill, borderColor: palette.action },
               ]}
             >
               <Text style={styles.buttonText}>{buttonText}</Text>
@@ -138,7 +135,7 @@ export const useBusBookingPopup = () => {
   };
 };
 
-const styles = StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.42)",
@@ -150,7 +147,7 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 360,
     borderRadius: 24,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: palette.surface,
     paddingHorizontal: 22,
     paddingTop: 24,
     paddingBottom: 18,
@@ -165,14 +162,14 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
-    color: "#25222A",
-    fontSize: 20,
-    fontWeight: "800",
+    color: palette.ink,
+    fontSize: 18,
+    fontWeight: "700",
     textAlign: "center",
   },
   message: {
     marginTop: 10,
-    color: "#66616D",
+    color: palette.secondary,
     fontSize: 14,
     fontWeight: "500",
     lineHeight: 21,
@@ -184,15 +181,15 @@ const styles = StyleSheet.create({
   },
   button: {
     minHeight: 46,
-    borderRadius: 23,
+    borderRadius: 28,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
   },
   buttonText: {
-    color: "#FFFFFF",
+    color: palette.onAction,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
   },
-});
+}));

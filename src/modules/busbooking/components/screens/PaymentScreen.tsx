@@ -1,3 +1,4 @@
+import { createBusStyles } from "../busTheme";
 import React from "react";
 
 import {
@@ -28,7 +29,6 @@ import {
 
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 
-import LinearGradient from "react-native-linear-gradient";
 import BusBookingStatusPopup, {
   useBusBookingPopup,
 } from "../BusBookingStatusPopup";
@@ -58,6 +58,7 @@ import {
 */
 
 export default function PaymentScreen() {
+  const { styles, palette } = useStyles();
   const {
     popup,
     showPopup,
@@ -635,7 +636,7 @@ export default function PaymentScreen() {
           <MaterialCommunityIcons
             name="chevron-left"
             size={30}
-            color="#484249"
+            color={palette.ink}
           />
 
         </TouchableOpacity>
@@ -659,7 +660,7 @@ export default function PaymentScreen() {
           <MaterialCommunityIcons
             name="shield-check"
             size={23}
-            color="#139B73"
+            color={palette.success}
           />
 
         </View>
@@ -730,7 +731,7 @@ export default function PaymentScreen() {
             <MaterialCommunityIcons
               name="bus"
               size={20}
-              color="#D31637"
+              color={palette.action}
             />
 
 
@@ -819,7 +820,7 @@ export default function PaymentScreen() {
               <MaterialCommunityIcons
                 name="map-marker-outline"
                 size={20}
-                color="#D31637"
+                color={palette.action}
               />
 
             </View>
@@ -875,7 +876,7 @@ export default function PaymentScreen() {
               <MaterialCommunityIcons
                 name="map-marker-check-outline"
                 size={20}
-                color="#D31637"
+                color={palette.action}
               />
 
             </View>
@@ -931,7 +932,7 @@ export default function PaymentScreen() {
               <MaterialCommunityIcons
                 name="account-multiple-outline"
                 size={20}
-                color="#D31637"
+                color={palette.action}
               />
 
             </View>
@@ -1009,7 +1010,7 @@ export default function PaymentScreen() {
               <MaterialCommunityIcons
                 name="cellphone"
                 size={22}
-                color="#D31637"
+                color={palette.action}
               />
 
             </View>
@@ -1065,7 +1066,7 @@ export default function PaymentScreen() {
               <MaterialCommunityIcons
                 name="credit-card-outline"
                 size={22}
-                color="#D31637"
+                color={palette.action}
               />
 
             </View>
@@ -1121,7 +1122,7 @@ export default function PaymentScreen() {
               <MaterialCommunityIcons
                 name="bank-outline"
                 size={22}
-                color="#D31637"
+                color={palette.action}
               />
 
             </View>
@@ -1172,7 +1173,7 @@ export default function PaymentScreen() {
           <MaterialCommunityIcons
             name="shield-lock-outline"
             size={28}
-            color="#139B73"
+            color={palette.success}
           />
 
 
@@ -1225,7 +1226,7 @@ export default function PaymentScreen() {
             <MaterialCommunityIcons
               name="check-circle"
               size={34}
-              color="#139B73"
+              color={palette.success}
             />
 
 
@@ -1340,23 +1341,7 @@ export default function PaymentScreen() {
           ]}
         >
 
-          <LinearGradient
-            colors={[
-              "#D31637",
-              "#B20C28",
-            ]}
-            start={{
-              x: 0,
-              y: 0,
-            }}
-            end={{
-              x: 1,
-              y: 0,
-            }}
-            style={
-              styles.payButton
-            }
-          >
+          <View style={styles.payButton}>
 
             {creatingPaymentOrder ||
             processingPayment ? (
@@ -1364,7 +1349,7 @@ export default function PaymentScreen() {
               <>
                 <ActivityIndicator
                   size="small"
-                  color="#FFFFFF"
+                  color={palette.onAction}
                 />
 
 
@@ -1386,7 +1371,7 @@ export default function PaymentScreen() {
                 <MaterialCommunityIcons
                   name="check-circle-outline"
                   size={20}
-                  color="#FFFFFF"
+                  color={palette.onAction}
                 />
 
 
@@ -1420,13 +1405,13 @@ export default function PaymentScreen() {
                 <MaterialCommunityIcons
                   name="arrow-right"
                   size={20}
-                  color="#FFFFFF"
+                  color={palette.onAction}
                 />
               </>
 
             )}
 
-          </LinearGradient>
+          </View>
 
         </TouchableOpacity>
 
@@ -1440,7 +1425,7 @@ export default function PaymentScreen() {
           <MaterialCommunityIcons
             name="lock-outline"
             size={13}
-            color="#8D8790"
+            color={palette.secondary}
           />
 
 
@@ -1476,8 +1461,7 @@ export default function PaymentScreen() {
 |--------------------------------------------------------------------------
 */
 
-const styles =
-  StyleSheet.create({
+const useStyles = createBusStyles(palette => StyleSheet.create({
 
     safeArea: {
 
@@ -1485,7 +1469,7 @@ const styles =
         1,
 
       backgroundColor:
-        "#FBF8F5",
+        palette.canvas,
     },
 
 
@@ -1504,7 +1488,7 @@ const styles =
         "center",
 
       backgroundColor:
-        "#FBF8F5",
+        palette.canvas,
     },
 
 
@@ -1539,7 +1523,7 @@ const styles =
         "700",
 
       color:
-        "#312C34",
+        palette.ink,
     },
 
 
@@ -1585,7 +1569,7 @@ const styles =
         20,
 
       backgroundColor:
-        "#FFFFFF",
+        palette.onAction,
 
       borderRadius:
         18,
@@ -1594,7 +1578,7 @@ const styles =
         1,
 
       borderColor:
-        "#EBE2DE",
+        palette.line,
     },
 
 
@@ -1610,7 +1594,7 @@ const styles =
         1.1,
 
       color:
-        "#9A939B",
+        palette.secondary,
     },
 
 
@@ -1626,7 +1610,7 @@ const styles =
         "800",
 
       color:
-        "#29242C",
+        palette.ink,
     },
 
 
@@ -1655,7 +1639,7 @@ const styles =
         "700",
 
       color:
-        "#403A43",
+        palette.ink,
     },
 
 
@@ -1671,7 +1655,7 @@ const styles =
         13,
 
       color:
-        "#8E8791",
+        palette.secondary,
     },
 
 
@@ -1684,7 +1668,7 @@ const styles =
         18,
 
       backgroundColor:
-        "#FFFFFF",
+        palette.onAction,
 
       borderRadius:
         18,
@@ -1693,7 +1677,7 @@ const styles =
         1,
 
       borderColor:
-        "#EBE2DE",
+        palette.line,
     },
 
 
@@ -1709,7 +1693,7 @@ const styles =
         "700",
 
       color:
-        "#353039",
+        palette.ink,
     },
 
 
@@ -1738,7 +1722,7 @@ const styles =
         12,
 
       backgroundColor:
-        "#FFF0F2",
+        palette.soft,
 
       alignItems:
         "center",
@@ -1764,7 +1748,7 @@ const styles =
         11,
 
       color:
-        "#A29BA4",
+        palette.muted,
     },
 
 
@@ -1780,7 +1764,7 @@ const styles =
         "700",
 
       color:
-        "#3D3740",
+        palette.ink,
     },
 
 
@@ -1793,7 +1777,7 @@ const styles =
         55,
 
       backgroundColor:
-        "#F1EBE8",
+        palette.soft,
     },
 
 
@@ -1812,14 +1796,14 @@ const styles =
         "700",
 
       color:
-        "#353039",
+        palette.ink,
     },
 
 
     paymentMethodsCard: {
 
       backgroundColor:
-        "#FFFFFF",
+        palette.onAction,
 
       borderRadius:
         18,
@@ -1828,7 +1812,7 @@ const styles =
         1,
 
       borderColor:
-        "#EBE2DE",
+        palette.line,
 
       overflow:
         "hidden",
@@ -1863,7 +1847,7 @@ const styles =
         12,
 
       backgroundColor:
-        "#FFF0F2",
+        palette.soft,
 
       alignItems:
         "center",
@@ -1892,7 +1876,7 @@ const styles =
         "700",
 
       color:
-        "#3A343D",
+        palette.ink,
     },
 
 
@@ -1908,7 +1892,7 @@ const styles =
         17,
 
       color:
-        "#96909A",
+        palette.secondary,
     },
 
 
@@ -1921,7 +1905,7 @@ const styles =
         74,
 
       backgroundColor:
-        "#F0E9E6",
+        palette.soft,
     },
 
 
@@ -1943,13 +1927,13 @@ const styles =
         16,
 
       backgroundColor:
-        "#EEFBF7",
+        palette.successSoft,
 
       borderWidth:
         1,
 
       borderColor:
-        "#CBEDE2",
+        palette.successSoft,
     },
 
 
@@ -1972,7 +1956,7 @@ const styles =
         "700",
 
       color:
-        "#08745E",
+        palette.success,
     },
 
 
@@ -1988,7 +1972,7 @@ const styles =
         17,
 
       color:
-        "#60887F",
+        palette.success,
     },
 
 
@@ -2010,13 +1994,13 @@ const styles =
         16,
 
       backgroundColor:
-        "#EDFFF8",
+        palette.successSoft,
 
       borderWidth:
         1,
 
       borderColor:
-        "#C6EBDD",
+        palette.successSoft,
     },
 
 
@@ -2039,7 +2023,7 @@ const styles =
         "700",
 
       color:
-        "#08745E",
+        palette.success,
     },
 
 
@@ -2052,7 +2036,7 @@ const styles =
         12,
 
       color:
-        "#58766F",
+        palette.success,
     },
 
 
@@ -2068,7 +2052,7 @@ const styles =
         "600",
 
       color:
-        "#58766F",
+        palette.success,
     },
 
 
@@ -2093,7 +2077,7 @@ const styles =
         14,
 
       backgroundColor:
-        "#F3EEEE",
+        palette.soft,
     },
 
 
@@ -2103,7 +2087,7 @@ const styles =
         12,
 
       color:
-        "#8D858D",
+        palette.secondary,
     },
 
 
@@ -2116,7 +2100,7 @@ const styles =
         "700",
 
       color:
-        "#4E464E",
+        palette.ink,
     },
 
 
@@ -2132,13 +2116,13 @@ const styles =
         14,
 
       backgroundColor:
-        "#FFFFFF",
+        palette.onAction,
 
       borderTopWidth:
         1,
 
       borderTopColor:
-        "#EEE6E2",
+        palette.line,
     },
 
 
@@ -2160,6 +2144,7 @@ const styles =
 
 
     payButton: {
+      backgroundColor: palette.actionFill,
 
       minHeight:
         56,
@@ -2190,7 +2175,7 @@ const styles =
         "700",
 
       color:
-        "#FFFFFF",
+        palette.onAction,
     },
 
 
@@ -2219,6 +2204,6 @@ const styles =
         11,
 
       color:
-        "#8D8790",
+        palette.secondary,
     },
-  });
+  }));

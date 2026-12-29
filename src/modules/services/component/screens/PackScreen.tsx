@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View, StyleSheet, Text, Image, ActivityIndicator, Alert } from 'react-native';
+import { ScrollView, View, StyleSheet, Text, ActivityIndicator, Alert } from 'react-native';
 
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
-import Banner from '../constant/Banner';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import PriceTypeToggle from '../pack/home_pack/PriceTypeToggle';
 import PackFooterCTA from '../pack/home_pack/PackFooterCTA';
 import PackItemCard from '../pack/home_pack/PackItemCard';
@@ -16,7 +16,7 @@ import { getServiceByCategory } from '../../api/ServiceAPI';
 import { addBundleToCart, getBundleDetail, type BundleDetail, type BundleEnquiryField } from '../../api/BundleAPI';
 import { useQueryClient } from '@tanstack/react-query';
 import { SERVICE_CART_QUERY_KEY, SERVICE_CHECKOUT_QUERY_KEY } from '../../constant/queryKeys';
-import PackBanner from '../../assete/service/PackBanner.png';
+import { formatInr } from '../../utils/formatInr';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 type NavProp = NativeStackNavigationProp<HomeStackParamList>;
 type PackRouteProp = RouteProp<HomeStackParamList, 'PackScreen'>;
@@ -42,7 +42,6 @@ type DisplayPackItem = {
   price: number;
   bundlePrice: number;
   individualPrice: number;
-  image: any;
 };
 
 type StatItem = {
@@ -141,8 +140,9 @@ function PackScreen() {
     useState<'bundle' | 'individual'>('bundle');
   const [dynamicItems, setDynamicItems] = useState<DisplayPackItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [dynamicTitle, setDynamicTitle] = useState('New Home Set Up Pack');
-  const [dynamicBannerUrl, setDynamicBannerUrl] = useState<string | null>(null);
+  const [dynamicTitle, setDynamicTitle] = useState('Bundle Services');
+  const [description, setDescription] = useState('');
+  const tabsInset = useBottomTabsInset();
   const [dynamicStats, setDynamicStats] = useState<StatItem[]>(noStats);
   const [bundleEnquiryFields, setBundleEnquiryFields] = useState<BundleEnquiryField[]>([]);
   const [safetyInfo, setSafetyInfo] = useState({
@@ -202,7 +202,6 @@ function PackScreen() {
             price: bundlePrice,
             bundlePrice,
             individualPrice,
-            image: item.image_url ? { uri: item.image_url } : PackBanner,
           };
         });
 
@@ -222,7 +221,7 @@ function PackScreen() {
 
         if (isMounted) {
           setDynamicTitle(response.bundle.name || 'Bundle Services');
-          setDynamicBannerUrl(response.bundle.banner_image || null);
+          setDescription(response.bundle.description?.trim() || '');
           setDynamicItems(mappedItems);
           setSelectedItemIds(
             mappedItems
@@ -255,7 +254,6 @@ function PackScreen() {
       try {
         const response = await getServiceByCategory(categoryId);
         const variants = Array.isArray(response?.variants) ? response.variants : [];
-        const serviceImage = response?.service?.service_image || response?.category?.icon || '';
 
         const items: DisplayPackItem[] = variants.map((variant: any, index: number) => ({
           id: String(variant?.id || index + 1),
@@ -270,7 +268,6 @@ function PackScreen() {
           price: Number(variant?.price || 0),
           bundlePrice: Number(variant?.price || 0),
           individualPrice: Number(variant?.mrp || variant?.price || 0),
-          image: serviceImage ? { uri: serviceImage } : PackBanner,
         }));
 
         if (isMounted) {
@@ -278,7 +275,7 @@ function PackScreen() {
           const discounted = items.reduce((s, i) => s + i.price, 0);
 
           setDynamicTitle(route?.params?.title || response?.service?.name || 'Bundle Services');
-          setDynamicBannerUrl(serviceImage || null);
+          setDescription('');
           setDynamicItems(items);
           setSelectedItemIds(
             items
@@ -473,29 +470,20 @@ function PackScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={{ paddingBottom: tabsInset + 24 }}
       >
-        {/* BANNER */}
-        <Banner />
-
-        {/* PRICE TOGGLE */}
-        <PriceTypeToggle
-          value={priceType}
-          onChange={setPriceType}
-        />
-
-        <Image
-          source={dynamicBannerUrl ? { uri: dynamicBannerUrl } : PackBanner}
-          style={styles.packBannerImage}
-          resizeMode="contain"
-        />
-
-        {/* SELECTED COUNT */}
-        <Text style={[styles.selectedText, { color: servicesTheme.colors.muted }]}>
-          Selected {selectedItemIds.length} items
-        </Text>
-
-        {/* PACK ITEMS */}
+        {description ? (
+          <Text style={[styles.description, { color: servicesTheme.colors.muted }]}>{description}</Text>
+        ) : null}
+        <PriceTypeToggle value={priceType} onChange={setPriceType} />
+        <View style={styles.heading}>
+          <Text style={[styles.title, { color: servicesTheme.colors.text }]}>
+            {priceType === 'bundle' ? 'Included services' : 'Select services'}
+          </Text>
+          <Text style={{ color: servicesTheme.colors.muted }}>
+            {priceType === 'bundle' ? items.length : `${selectedItemIds.length} of ${items.length}`}
+          </Text>
+        </View>
         {items.map(item => (
           <PackItemCard
             key={item.id}
@@ -511,13 +499,12 @@ function PackScreen() {
                 ? `Save ${Math.round(((item.individualPrice - item.bundlePrice) / item.individualPrice) * 100)}%`
                 : undefined
             }
-            disableSelection={priceType === 'bundle'} // ✅ IMPORTANT
-            image={item.image}
+            disableSelection={priceType === 'bundle'}
           />
         ))}
 
         {priceType === 'bundle' && totals.savings > 0 && (
-          <Text style={[styles.savingsText, { color: servicesTheme.colors.success }]}>You save ₹{totals.savings}</Text>
+          <Text style={[styles.savingsText, { color: servicesTheme.colors.success }]}>You save {formatInr(totals.savings.toFixed(2))}</Text>
         )}
 
         <PackFooterCTA
@@ -534,7 +521,6 @@ function PackScreen() {
               safetyText: safetyInfo.text,
             })
           }
-          showBottomBar
           onAddToCart={handleAddBundleToCart}
           isAddingToCart={isAddingToCart}
         />
@@ -560,23 +546,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
 
-  scrollContent: {
-    paddingBottom: 24,
-  },
-
-  packBannerImage: {
-    width: '98%',
-    // height: 100,
-    alignSelf: 'center',
-    marginVertical: 12,
-  },
-
-  selectedText: {
-    marginHorizontal: 16,
-    marginTop: 14,
-    fontSize: 12,
-    color: '#6B7280',
-  },
+  description: { marginHorizontal: 16, marginTop: 16, fontSize: 14, lineHeight: 21 },
+  heading: { marginHorizontal: 16, marginTop: 22, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1, fontSize: 16, fontWeight: '700' },
 
   savingsText: {
     marginTop: 10,

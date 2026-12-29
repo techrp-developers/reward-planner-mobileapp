@@ -1,3 +1,4 @@
+import {ProductSelectionProvider} from '../../common/CartSelection';
 import React, { createContext, useContext, useMemo, useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchCartItems, addToCart, deleteCartItem, updateCartQty } from "../api/CartApi";
@@ -79,7 +80,7 @@ const toCartItems = (rawItems: any[]): CartItem[] => {
 };
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const queryClient = useQueryClient();
 
   // ✅ PRODUCT CART (API)
@@ -228,7 +229,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         clearCart,
       }}
     >
-      {children}
+      <ProductSelectionProvider key={user?.user_id}>{children}</ProductSelectionProvider>
     </CartContext.Provider>
   );
 }

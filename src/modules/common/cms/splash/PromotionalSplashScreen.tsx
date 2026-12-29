@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, BackHandler, Image, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import { Animated, BackHandler, Image, type ImageLoadEvent, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getServerNow } from "./splashFrequency";
 import { splashLog } from "./splashLog";
@@ -26,6 +26,9 @@ type Props = {
 function PromotionalSplashScreen({ campaign, actionable, onShown, onFinish }: Props) {
   const { t: translateUi } = useTranslation('common');
   const insets = useSafeAreaInsets();
+  const screen = useWindowDimensions();
+  // Width / height of the uploaded artwork, read once it loads.
+  const [imageRatio, setImageRatio] = useState<number | null>(null);
   const opacity = useRef(new Animated.Value(0)).current;
   const [visible, setVisible] = useState(false);
   const finishedRef = useRef(false);
@@ -76,7 +79,9 @@ function PromotionalSplashScreen({ campaign, actionable, onShown, onFinish }: Pr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleLoad = () => {
+  const handleLoad = (event?: ImageLoadEvent) => {
+    const { width, height } = event?.nativeEvent?.source ?? ({} as { width?: number; height?: number });
+    if (width && height) setImageRatio(width / height);
     if (loadedRef.current || finishedRef.current) return;
     loadedRef.current = true;
     splashLog("IMAGE_LOADED", { contentId: campaign.content_id });
@@ -95,15 +100,21 @@ function PromotionalSplashScreen({ campaign, actionable, onShown, onFinish }: Pr
   };
 
   const source = { uri: campaign.image_url };
+  // Dynamic fit. Standard artwork is 1080x2400 (9:20). Artwork taller than
+  // the screen fills it and loses only a little top/bottom (safe zone); any
+  // artwork wider than the screen would lose its sides, so beyond ~8% it is
+  // shown whole instead of cutting logos and text at the edges.
+  const screenRatio = screen.width / Math.max(screen.height, 1);
+  const fit: "cover" | "contain" =
+    imageRatio == null || imageRatio <= screenRatio * 1.08 ? "cover" : "contain";
 
   return (
     <Animated.View style={[styles.root, { opacity }]} testID="promo-splash">
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-      {/* Blurred, dimmed copy fills whatever the contained artwork leaves empty. */}
-      <Image source={source} style={StyleSheet.absoluteFill} resizeMode="cover" resizeMethod="resize" blurRadius={24} accessible={false} />
-      <View style={styles.scrim} />
+      {/* The uploaded artwork fills the whole screen edge to edge (behind the
+          status bar too) exactly as published: no blur, no dimming, no bands. */}
       <Pressable
-        style={[styles.artworkArea, { top: insets.top, bottom: insets.bottom, left: insets.left, right: insets.right }]}
+        style={StyleSheet.absoluteFill}
         disabled={!actionable}
         onPress={() => finish("cta")}
         accessibilityRole={actionable ? "button" : "image"}
@@ -112,8 +123,8 @@ function PromotionalSplashScreen({ campaign, actionable, onShown, onFinish }: Pr
       >
         <Image
           source={source}
-          style={styles.artwork}
-          resizeMode="contain"
+          style={StyleSheet.absoluteFill}
+          resizeMode={fit}
           resizeMethod="resize"
           onLoad={handleLoad}
           onError={() => finish("image_error")}
@@ -140,9 +151,6 @@ export default React.memo(PromotionalSplashScreen);
 
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFillObject, backgroundColor: "#0B0B12" },
-  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.35)" },
-  artworkArea: { position: "absolute" },
-  artwork: { width: "100%", height: "100%" },
   skip: {
     position: "absolute",
     paddingHorizontal: 16,

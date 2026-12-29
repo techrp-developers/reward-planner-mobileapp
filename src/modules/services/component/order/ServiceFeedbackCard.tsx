@@ -12,7 +12,8 @@ type Props = {
 export default function ServiceFeedbackCard({ feedback, onSubmitFeedback }: Props) {
   const servicesTheme = useServicesTheme();
 
-  if (!feedback.can_submit || feedback.submitted) return null;
+  if (!feedback.can_submit && !feedback.submitted) return null;
+  const submitted = Boolean(feedback.submitted);
 
   return (
     <View style={[styles.container, { borderTopColor: servicesTheme.colors.divider }]}>
@@ -22,12 +23,20 @@ export default function ServiceFeedbackCard({ feedback, onSubmitFeedback }: Prop
       </View>
 
       <TouchableOpacity
-        style={[styles.ctaBtn, { backgroundColor: servicesTheme.isDark ? '#18112A' : '#EDE9FE' }]}
+        style={[styles.ctaBtn, { backgroundColor: servicesTheme.colors.surfaceAlt }, submitted && styles.ctaDone]}
         onPress={onSubmitFeedback}
+        disabled={submitted}
         activeOpacity={0.8}
+        accessibilityState={{ disabled: submitted }}
       >
-        <MaterialCommunityIcons name="star-plus-outline" size={16} color={servicesTheme.colors.primary} />
-        <Text style={[styles.ctaText, { color: servicesTheme.colors.primary }]}>Rate this service</Text>
+        <MaterialCommunityIcons
+          name={submitted ? 'check-circle' : 'star-plus-outline'}
+          size={16}
+          color={submitted ? '#16A34A' : servicesTheme.colors.text}
+        />
+        <Text style={[styles.ctaText, { color: submitted ? servicesTheme.colors.muted : servicesTheme.colors.text }]}>
+          {submitted ? 'Feedback submitted' : 'Rate this service'}
+        </Text>
       </TouchableOpacity>
     </View>
   );
@@ -53,11 +62,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#EDE9FE',
-    paddingHorizontal: 14,
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 22,
     alignSelf: 'flex-start',
   },
-  ctaText: { fontSize: 13, fontWeight: '700', color: '#7C3AED' },
+  ctaDone: { opacity: 0.75 },
+  ctaText: { fontSize: 13, fontWeight: '700', color: '#111111' },
 });

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
-  Image,
+  TextInput,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,7 +14,10 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 
 import { HomeStackParamList } from '../../navigation/type';
 import SkeletonBox from '../constant/SkeletonBox';
-import ServiceHead from '../header/ServiceHead';
+import { useTranslation } from 'react-i18next';
+import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
+import { useServiceHomeLayout } from '../../hooks/useServiceHome';
+import type { ServiceItem } from '../../navigation/type';
 import {
   getSearchSuggestions,
   getSearchHistory,
@@ -27,7 +30,22 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 type Props = NativeStackScreenProps<HomeStackParamList, 'ServiceSearch'>;
 
 export default function ServiceSearchScreen({ navigation }: Props) {
-  const servicesTheme = useServicesTheme();
+  const { colors, isDark } = useServicesTheme();
+  const { t } = useTranslation('common');
+  const inset = useBottomTabsInset();
+  const { data, layout } = useServiceHomeLayout();
+  const input = useRef<TextInput>(null);
+  const tile = isDark ? '#232831' : '#F3F4F6';
+  const featured = React.useMemo(() => {
+    const popular = data?.data?.find(section => section.section_key === 'popular_services');
+    const names = layout
+      ? layout.sections.flatMap(section =>
+          section.renderer === 'service_offer_cards' || section.renderer === 'service_carousel' || section.renderer === 'quick_picks_grid'
+            ? section.items.map(item => item.title)
+            : [])
+      : ((popular?.items ?? []) as ServiceItem[]).map(item => item.title || item.name);
+    return [...new Set(names.map(name => name?.trim()).filter(name => name && name.length >= 2))].slice(0, 6);
+  }, [data, layout]);
   const [search, setSearch]               = useState('');
   const [loading, setLoading]             = useState(false);
   const [suggestions, setSuggestions]     = useState<SearchSuggestion[]>([]);
@@ -36,7 +54,6 @@ export default function ServiceSearchScreen({ navigation }: Props) {
 
   const pulse = useRef(new Animated.Value(0)).current;
 
-  // ── skeleton pulse ─────────────────────────────────────────────────────────
   useEffect(() => {
     const anim = Animated.loop(
       Animated.sequence([
@@ -48,7 +65,6 @@ export default function ServiceSearchScreen({ navigation }: Props) {
     return () => anim.stop();
   }, [pulse]);
 
-  // ── load history on mount ──────────────────────────────────────────────────
   useEffect(() => {
     const load = async () => {
       setHistoryLoading(true);
@@ -59,7 +75,6 @@ export default function ServiceSearchScreen({ navigation }: Props) {
     load();
   }, []);
 
-  // ── debounced suggestions — 300 ms ────────────────────────────────────────
   useEffect(() => {
     if (search.trim().length < 2) {
       setSuggestions([]);
@@ -67,15 +82,16 @@ export default function ServiceSearchScreen({ navigation }: Props) {
       return;
     }
     setLoading(true);
+    let active = true;
     const timer = setTimeout(async () => {
       const data = await getSearchSuggestions(search.trim());
+      if (!active) return;
       setSuggestions(data);
       setLoading(false);
     }, 300);
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [search]);
 
-  // ── tap suggestion → save + navigate ──────────────────────────────────────
   const handleSuggestionPress = useCallback(
     async (item: SearchSuggestion) => {
       await saveSearchHistory(item.title);
@@ -90,12 +106,11 @@ export default function ServiceSearchScreen({ navigation }: Props) {
     [navigation],
   );
 
-  // ── tap history chip → prefill search ─────────────────────────────────────
   const handleHistoryPress = useCallback((keyword: string) => {
     setSearch(keyword);
+    input.current?.focus();
   }, []);
 
-  // ── clear all history ──────────────────────────────────────────────────────
   const handleClearHistory = useCallback(async () => {
     setHistory([]);
     await clearSearchHistory();
@@ -103,106 +118,103 @@ export default function ServiceSearchScreen({ navigation }: Props) {
 
   const isSearchActive = search.trim().length >= 2;
 
+  const renderChips = (items: string[], icon: string) => (
+    <View style={styles.chipWrap}>
+      {items.map(keyword => (
+        <TouchableOpacity
+          key={keyword}
+          accessibilityRole="button"
+          onPress={() => handleHistoryPress(keyword)}
+          style={[styles.chip, { borderColor: colors.divider }]}
+        >
+          <MaterialCommunityIcons name={icon} size={16} color={colors.muted} />
+          <Text numberOfLines={1} style={[styles.chipText, { color: colors.text }]}>{keyword}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: servicesTheme.colors.background }]} edges={[ 'left', 'right', 'bottom']}>
-
-      <ServiceHead
-        showSearch
-        search={search}
-        onChangeSearch={setSearch}
-        onBackPress={() => navigation.goBack()}
-        autoFocus
-      />
-
+    <SafeAreaView style={[styles.root, { backgroundColor: isDark ? colors.background : colors.surface }]} edges={['top', 'left', 'right']}>
+      <View style={styles.header}>
+        <TouchableOpacity accessibilityLabel={t('back')} onPress={() => navigation.goBack()} hitSlop={10} style={styles.backBtn}>
+          <MaterialCommunityIcons name="chevron-left" size={30} color={colors.text} />
+        </TouchableOpacity>
+        <View style={[styles.searchPill, { backgroundColor: isDark ? tile : '#EEEEEE' }]}>
+          <MaterialCommunityIcons name="magnify" size={22} color={colors.muted} />
+          <TextInput
+            ref={input}
+            autoFocus
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search by service name"
+            placeholderTextColor={colors.muted}
+            style={[styles.searchInput, { color: colors.text }]}
+            returnKeyType="search"
+            autoCorrect={false}
+          />
+          {search.length > 0 && (
+            <TouchableOpacity accessibilityLabel="Clear search" onPress={() => handleHistoryPress('')} hitSlop={10}>
+              <MaterialCommunityIcons name="close" size={20} color={colors.muted} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
       <ScrollView
-        style={styles.list}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: inset + 40 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* ── History (idle state) ── */}
         {!isSearchActive && (
           <>
-            {historyLoading && (
-              <View style={styles.chipsRow}>
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <SkeletonBox key={i} pulse={pulse} width={100} height={34} borderRadius={20} />
-                ))}
-              </View>
-            )}
-
-            {!historyLoading && history.length > 0 && (
-              <View style={styles.historySection}>
-                <View style={styles.historyHeader}>
-                  <Text style={[styles.historyTitle, { color: servicesTheme.colors.textStrong }]}>Recent searches</Text>
-                  <TouchableOpacity onPress={handleClearHistory}>
-                    <Text style={[styles.clearText, { color: servicesTheme.colors.primary }]}>Clear all</Text>
+            {historyLoading && <SkeletonBox pulse={pulse} width="52%" height={34} borderRadius={17} />}
+            {history.length > 0 && (
+              <>
+                <View style={styles.sectionHeader}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>Recent Searches</Text>
+                  <TouchableOpacity onPress={handleClearHistory} hitSlop={8}>
+                    <Text style={[styles.clear, { color: colors.primary }]}>{t('clearAll')}</Text>
                   </TouchableOpacity>
                 </View>
-                <View style={styles.chipsRow}>
-                  {history.map((keyword, idx) => (
-                    <TouchableOpacity
-                      key={`${keyword}-${idx}`}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: servicesTheme.isDark ? '#18112A' : '#F3EEFF',
-                          borderColor: servicesTheme.colors.border,
-                        },
-                      ]}
-                      activeOpacity={0.7}
-                      onPress={() => handleHistoryPress(keyword)}
-                    >
-                      <MaterialCommunityIcons name="history" size={13} color={servicesTheme.colors.primary} style={styles.chipIcon} />
-                      <Text style={[styles.chipText, { color: servicesTheme.colors.primary }]} numberOfLines={1}>{keyword}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
+                {renderChips(history, 'history')}
+              </>
             )}
-
-            {!historyLoading && history.length === 0 && (
-              <Text style={[styles.hint, { color: servicesTheme.colors.subtle }]}>Type at least 2 characters to search services</Text>
+            {featured.length > 0 && (
+              <>
+                <Text style={[styles.sectionTitle, styles.sectionGap, { color: colors.text }]}>Explore Services</Text>
+                {renderChips(featured, 'trending-up')}
+              </>
+            )}
+            {!historyLoading && ((!history.length && !featured.length) || search.trim().length === 1) && (
+              <Text style={[styles.hint, { color: colors.muted }]}>Type at least 2 characters to search services</Text>
             )}
           </>
         )}
-
-        {/* ── Suggestion loading skeleton ── */}
-        {isSearchActive && loading && (
-          <View style={styles.skeletonWrap}>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <View key={i} style={styles.skeletonRow}>
-                <SkeletonBox pulse={pulse} width={50} height={50} borderRadius={10} />
-                <View style={styles.skeletonText}>
-                  <SkeletonBox pulse={pulse} width="72%" height={13} borderRadius={999} />
-                  <SkeletonBox pulse={pulse} width="44%" height={10} borderRadius={999} style={styles.skeletonGap} />
-                </View>
-              </View>
-            ))}
+        {isSearchActive && loading && Array.from({ length: 4 }, (_, i) => (
+          <View key={i} style={styles.suggestRow}>
+            <SkeletonBox pulse={pulse} width={34} height={34} borderRadius={8} />
+            <SkeletonBox pulse={pulse} width="60%" height={13} borderRadius={7} />
+          </View>
+        ))}
+        {isSearchActive && !loading && !suggestions.length && (
+          <View style={styles.empty}>
+            <MaterialCommunityIcons name="magnify-close" size={36} color={colors.primary} />
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>No services found</Text>
+            <Text style={{ color: colors.muted }}>{t('differentKeyword')}</Text>
           </View>
         )}
-
-        {/* ── No results ── */}
-        {isSearchActive && !loading && suggestions.length === 0 && (
-          <Text style={[styles.noResult, { color: servicesTheme.colors.muted }]}>No services found for "{search}"</Text>
-        )}
-
-        {/* ── Results ── */}
-        {isSearchActive && !loading && suggestions.map((item) => (
-          <TouchableOpacity
-            key={item.id}
-            activeOpacity={0.8}
-            style={[styles.row, { borderBottomColor: servicesTheme.colors.divider }]}
-            onPress={() => handleSuggestionPress(item)}
-          >
-            <View style={[styles.imgWrap, { backgroundColor: servicesTheme.colors.surfaceAlt, borderColor: servicesTheme.colors.borderSoft }]}>
-              <Image source={{ uri: item.image }} style={styles.img} resizeMode="contain" />
-            </View>
-            <View style={styles.mid}>
-              <Text style={[styles.rowName, { color: servicesTheme.colors.text }]} numberOfLines={1}>{item.title}</Text>
-              <Text style={[styles.rowType, { color: servicesTheme.colors.subtle }]}>{item.type}</Text>
-            </View>
-            <MaterialCommunityIcons name="arrow-top-left" size={20} color={servicesTheme.colors.subtle} />
-          </TouchableOpacity>
+        {isSearchActive && !loading && suggestions.map(item => (
+          <View key={item.id} style={styles.suggestRow}>
+            <TouchableOpacity style={styles.result} onPress={() => handleSuggestionPress(item)}>
+              <View style={[styles.suggestIcon, { backgroundColor: tile }]}>
+                <MaterialCommunityIcons name="magnify" size={18} color={colors.muted} />
+              </View>
+              <Text numberOfLines={1} style={[styles.suggestText, { color: colors.text }]}>{item.title}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity hitSlop={10} accessibilityLabel={`Fill search with ${item.title}`} onPress={() => handleHistoryPress(item.title)}>
+              <MaterialCommunityIcons name="arrow-top-left" size={18} color={colors.muted} />
+            </TouchableOpacity>
+          </View>
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -210,163 +222,23 @@ export default function ServiceSearchScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-
-  // ── compact header ────────────────────────────────────────────────────────
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 0.5,
-    borderBottomColor: '#F0F0F0',
-    gap: 10,
-  },
-  backBtn: {
-    padding: 4,
-  },
-  searchBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F6F0FF',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 8,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    color: '#333',
-    paddingVertical: 0,
-  },
-
-  list: {
-    flex: 1,
-    marginTop: 4,
-  },
-
-  hint: {
-    paddingHorizontal: 20,
-    paddingTop: 28,
-    fontSize: 14,
-    color: '#999',
-    textAlign: 'center',
-  },
-  noResult: {
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    fontSize: 14,
-    color: '#7A7A7A',
-  },
-
-  // ── history ───────────────────────────────────────────────────────────────
-  historySection: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  historyHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  historyTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#111',
-  },
-  clearText: {
-    fontSize: 13,
-    color: '#7C3AED',
-    fontWeight: '500',
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F3EEFF',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderWidth: 1,
-    borderColor: '#EDE9FE',
-  },
-  chipIcon: {
-    marginRight: 5,
-  },
-  chipText: {
-    fontSize: 13,
-    color: '#7C3AED',
-    fontWeight: '500',
-    maxWidth: 130,
-  },
-
-  // ── result row ────────────────────────────────────────────────────────────
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 0.5,
-    borderBottomColor: '#F0F0F0',
-  },
-  imgWrap: {
-    width: 50,
-    height: 50,
-    borderRadius: 10,
-    backgroundColor: '#F7F7F7',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#EEE',
-  },
-  img: {
-    width: 38,
-    height: 38,
-  },
-  mid: {
-    flex: 1,
-    marginLeft: 14,
-  },
-  rowName: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#1A1A1A',
-  },
-  rowType: {
-    fontSize: 11,
-    color: '#999',
-    marginTop: 2,
-    textTransform: 'capitalize',
-  },
-
-  // ── skeleton ──────────────────────────────────────────────────────────────
-  skeletonWrap: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
-  skeletonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  skeletonText: {
-    flex: 1,
-    marginLeft: 14,
-  },
-  skeletonGap: {
-    marginTop: 8,
-  },
+  root: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
+  backBtn: { width: 32, alignItems: 'center', justifyContent: 'center' },
+  searchPill: { flex: 1, minHeight: 42, borderRadius: 999, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 8 },
+  searchInput: { flex: 1, fontSize: 14.5, fontWeight: '700', paddingVertical: 0 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 14 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, marginTop: 8 },
+  sectionTitle: { fontSize: 15, fontWeight: '800', letterSpacing: -0.2, marginBottom: 2 },
+  sectionGap: { marginTop: 22, marginBottom: 14 },
+  clear: { fontSize: 12.5, fontWeight: '700' },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 11, minHeight: 34, maxWidth: '100%', borderRadius: 999, borderWidth: 1, gap: 6 },
+  chipText: { flexShrink: 1, fontSize: 12.5, fontWeight: '600' },
+  suggestRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  result: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 5 },
+  suggestIcon: { width: 34, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  suggestText: { flex: 1, fontSize: 14, fontWeight: '500' },
+  hint: { marginTop: 24, fontSize: 13, textAlign: 'center' },
+  empty: { marginTop: 64, alignItems: 'center', gap: 8 },
 });

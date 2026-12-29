@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import ScreenHeader from './navbar/ScreenHeaderColor';
 import SkeletonBox from './SkeletonBox';
 import { useServicesTheme } from '../../utils/useServicesTheme';
-import { SERVICE_RADIUS, SERVICE_SPACE, useCategoryTheme } from '../../theme/serviceTheme';
+import { SERVICE_RADIUS, SERVICE_SPACE } from '../../theme/serviceTheme';
 
 /**
  * Placeholder for Service Details while it loads. Mirrors the real layout
@@ -14,8 +14,7 @@ import { SERVICE_RADIUS, SERVICE_SPACE, useCategoryTheme } from '../../theme/ser
  */
 export default function ServiceDetailSkeleton() {
   const navigation = useNavigation<any>();
-  const { colors, isDark } = useServicesTheme();
-  const theme = useCategoryTheme();
+  const { colors } = useServicesTheme();
   const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -29,7 +28,7 @@ export default function ServiceDetailSkeleton() {
     return () => anim.stop();
   }, [pulse]);
 
-  const border = isDark ? colors.border : theme.border;
+  const border = colors.borderSoft;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]} accessibilityLabel="Loading service details">
@@ -37,14 +36,16 @@ export default function ServiceDetailSkeleton() {
 
       <View style={styles.scroll}>
         {/* Hero */}
-        <View style={[styles.hero, { backgroundColor: theme.background, borderColor: border }]}>
-          <View style={styles.heroCopy}>
-            <SkeletonBox pulse={pulse} width="80%" height={18} />
-            <SkeletonBox pulse={pulse} width="95%" height={12} style={styles.mt8} />
-            <SkeletonBox pulse={pulse} width="70%" height={12} style={styles.mt6} />
-            <SkeletonBox pulse={pulse} width={110} height={20} borderRadius={10} style={styles.mt10} />
+        <View style={[styles.hero, { backgroundColor: colors.surface }]}>
+          <View style={styles.heroHeading}>
+            <SkeletonBox pulse={pulse} width={72} height={72} borderRadius={16} />
+            <View style={styles.heroCopy}>
+              <SkeletonBox pulse={pulse} width="80%" height={18} />
+              <SkeletonBox pulse={pulse} width="60%" height={14} style={styles.mt8} />
+            </View>
           </View>
-          <SkeletonBox pulse={pulse} width={96} height={96} borderRadius={18} />
+          <SkeletonBox pulse={pulse} width="95%" height={12} style={styles.mt10} />
+          <SkeletonBox pulse={pulse} width="70%" height={12} style={styles.mt6} />
         </View>
 
         {/* Variants */}
@@ -62,7 +63,7 @@ export default function ServiceDetailSkeleton() {
         </View>
 
         {/* Summary panel */}
-        <View style={[styles.panel, { backgroundColor: theme.highlight, borderColor: border }]}>
+        <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: border }]}>
           <SkeletonBox pulse={pulse} width="35%" height={22} />
           <SkeletonBox pulse={pulse} width="90%" height={12} style={styles.mt10} />
           <SkeletonBox pulse={pulse} width="75%" height={12} style={styles.mt6} />
@@ -88,16 +89,8 @@ export default function ServiceDetailSkeleton() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flex: 1, overflow: 'hidden' },
-  hero: {
-    marginHorizontal: SERVICE_SPACE.page,
-    marginTop: 8,
-    borderRadius: SERVICE_RADIUS.card,
-    borderWidth: 1,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  hero: { paddingHorizontal: SERVICE_SPACE.page, paddingTop: 12, paddingBottom: 18 },
+  heroHeading: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   heroCopy: { flex: 1 },
   section: { marginHorizontal: SERVICE_SPACE.page, marginTop: 14 },
   variantRow: { flexDirection: 'row', gap: 8, marginTop: 8 },

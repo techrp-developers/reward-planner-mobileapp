@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, memo } from "react";
 import { Modal, View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 
 type LogoutConfirmationModalProps = {
@@ -37,24 +36,24 @@ const LogoutConfirmationModalComponent = ({
 }: LogoutConfirmationModalProps) => {
   const { t: translateUi } = useTranslation(['profile', 'common']);
   const handleConfirm = useCallback(() => {
-    onConfirm();
-  }, [onConfirm]);
+    if (!isLoading) onConfirm();
+  }, [isLoading, onConfirm]);
 
   const handleCancel = useCallback(() => {
-    onCancel();
-  }, [onCancel]);
+    if (!isLoading) onCancel();
+  }, [isLoading, onCancel]);
 
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleCancel}>
       <View style={styles.overlay}>
         <View
           style={[
             styles.container,
             {
               backgroundColor: isDark ? "#111113" : "#FFFFFF",
-              borderColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(166,84,205,0.12)",
+              borderColor: isDark ? "rgba(255,255,255,0.10)" : "#E5E5E5",
             },
           ]}
         >
@@ -63,73 +62,66 @@ const LogoutConfirmationModalComponent = ({
             style={[
               styles.iconCircle,
               {
-                backgroundColor: danger
-                  ? isDark ? "rgba(248,113,113,0.14)" : "rgba(239,68,68,0.10)"
-                  : isDark ? "rgba(166,84,205,0.18)" : "rgba(132,84,205,0.10)",
+                backgroundColor: isDark ? "#292929" : "#F2F2F2",
               },
             ]}
           >
             <MaterialCommunityIcons
               name={icon}
-              size={50}
-              color={danger ? "#EF4444" : isDark ? "#F472B6" : "#852BAF"}
+              size={30}
+              color={isDark ? "#FFFFFF" : "#292929"}
             />
           </View>
 
           {/* Text Content */}
-          <Text style={[styles.title, { color: danger ? "#EF4444" : isDark ? "#FFFFFF" : "#852BAF" }]}>
+          <Text style={[styles.title, { color: isDark ? "#FFFFFF" : "#292929" }]}>
             {title ?? translateUi('profile:logoutTitle')}
           </Text>
           <Text style={[styles.description, { color: isDark ? "#D4D4D8" : "#666666" }]}>
             {description ?? translateUi('profile:logoutDescription')}
           </Text>
-          <Text style={[styles.subText, { color: isDark ? "#A1A1AA" : "#999999" }]}>
+          <Text style={[styles.subText, { color: isDark ? "#A1A1AA" : "#737373" }]}>
             {subText ?? translateUi('profile:logoutHelp')}
           </Text>
 
           {/* Button Row */}
-          <View style={styles.buttonRow}>
+          <View style={[styles.buttonRow, danger && styles.stackedButtons]}>
             {/* Cancel Button */}
             {showCancel ? (
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={handleCancel}
                 disabled={isLoading}
-                style={styles.cancelButtonContainer}
+                style={[styles.cancelButtonContainer, danger && styles.fullWidthButton]}
               >
                 <View
                   style={[
                     styles.cancelBtn,
                     {
-                      backgroundColor: isDark ? "#18181B" : "#F9F9F9",
-                      borderColor: isDark ? "rgba(255,255,255,0.10)" : "#E5E5E5",
+                      backgroundColor: isDark ? "#111113" : "#FFFFFF",
+                      borderColor: isDark ? "#737373" : "#292929",
                     },
                   ]}
                 >
-                  <Text style={[styles.cancelBtnText, { color: isDark ? "#E5E7EB" : "#666666" }]}>{translateUi('common:cancel')}</Text>
+                  <Text style={[styles.cancelBtnText, { color: isDark ? "#F5F5F5" : "#292929" }]}>{translateUi('common:cancel')}</Text>
                 </View>
               </TouchableOpacity>
             ) : null}
 
-            {/* Confirm Button with Gradient */}
+            {/* Confirm Button */}
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={handleConfirm}
               disabled={isLoading}
-              style={styles.confirmButtonContainer}
+              style={[styles.confirmButtonContainer, danger && styles.fullWidthButton]}
             >
-              <LinearGradient
-                colors={danger ? ["#F87171", "#DC2626"] : ["#FC8BAD", "#A654CD"]}
-                start={{ x: 1, y: 0 }}
-                end={{ x: 0, y: 0 }}
-                style={styles.gradientBtn}
-              >
-                <Text style={styles.confirmBtnText}>
+              <View style={[styles.confirmBtn, { backgroundColor: isDark ? "#F5F5F5" : "#292929" }, isLoading && styles.disabledButton]}>
+                <Text style={[styles.confirmBtnText, { color: isDark ? "#18181B" : "#FFFFFF" }]}>
                   {isLoading
                     ? loadingText ?? translateUi('profile:loggingOut')
                     : confirmText ?? translateUi('profile:logoutConfirm')}
                 </Text>
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
           </View>
         </View>
@@ -150,6 +142,7 @@ const styles = StyleSheet.create({
   },
   container: {
     width: "100%",
+    maxWidth: 420,
     borderRadius: 24,
     padding: 24,
     alignItems: "center",
@@ -161,29 +154,30 @@ const styles = StyleSheet.create({
     elevation: 18,
   },
   iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 20,
   },
   title: {
-    fontSize: 22,
+    fontSize: 17,
+    textAlign: "center",
     fontWeight: "800",
     marginBottom: 12,
   },
   description: {
-    fontSize: 15,
+    fontSize: 13,
     textAlign: "center",
-    lineHeight: 24,
+    lineHeight: 20,
     marginBottom: 6,
   },
   subText: {
     fontWeight: "400",
-    fontSize: 14,
+    fontSize: 13,
     textAlign: "center",
-    lineHeight: 22,
+    lineHeight: 20,
     marginBottom: 28,
   },
   buttonRow: {
@@ -194,29 +188,43 @@ const styles = StyleSheet.create({
   cancelButtonContainer: {
     flex: 1,
   },
+  stackedButtons: {
+    flexDirection: "column",
+  },
+  fullWidthButton: {
+    flex: 0,
+    width: "100%",
+  },
   cancelBtn: {
-    paddingVertical: 14,
-    borderRadius: 12,
+    minHeight: 48,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
   },
   cancelBtnText: {
-    fontSize: 15,
+    textAlign: "center",
+    fontSize: 13,
     fontWeight: "700",
   },
   confirmButtonContainer: {
     flex: 1,
   },
-  gradientBtn: {
-    paddingVertical: 14,
-    borderRadius: 12,
+  disabledButton: { opacity: 0.6 },
+  confirmBtn: {
+    minHeight: 48,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
   },
   confirmBtnText: {
-    color: "white",
-    fontSize: 15,
+    alignSelf: "stretch",
+    textAlign: "center",
+    fontSize: 13,
     fontWeight: "700",
   },
 });

@@ -5,7 +5,6 @@ import React, {
 
 import {
   ActivityIndicator,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -13,9 +12,12 @@ import {
   View,
 } from "react-native";
 
-import LinearGradient from "react-native-linear-gradient";
+import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AddressHeader from '../components/ItemCardAddress/AddressHeader';
 
-import { TAB_BAR_HEIGHT } from "../../../bottombar/BottomTabs";
+import { useBottomTabsInset } from "../../../bottombar/BottomTabsInsetContext";
 import { useAppTheme } from "../../../theme/ThemeContext";
 
 import {
@@ -28,15 +30,6 @@ import { useAlert } from "../components/alerts";
 // ─────────────────────────────────────────────────────────────
 // THEME
 // ─────────────────────────────────────────────────────────────
-
-const T = {
-  primary: "#852BAF",
-
-  gradient: [
-    "#F5F0FF",
-    "#FFF0F7",
-  ] as const,
-};
 
 // ─────────────────────────────────────────────────────────────
 // POLICY CARD
@@ -80,6 +73,10 @@ const PolicyCard = ({
 
 const PrivacyPolicyScreen = () => {
   const alert = useAlert();
+  const navigation = useNavigation();
+  const { t } = useTranslation('common');
+  const insets = useSafeAreaInsets();
+  const bottomTabsInset = useBottomTabsInset();
   const { isDark, theme } = useAppTheme();
 
   const [loading, setLoading] =
@@ -145,48 +142,11 @@ const PrivacyPolicyScreen = () => {
     <View style={[styles.root, isDark && darkStyles.root]}>
       <StatusBar
         barStyle={isDark ? "light-content" : "dark-content"}
-        backgroundColor={isDark ? "#09090B" : "#F5F0FF"}
+        backgroundColor={isDark ? "#202020" : "#F1F1F1"}
       />
 
-      <LinearGradient
-        colors={isDark ? ["#09090B", "#18181B"] : [...T.gradient]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradient}
-      >
-        <SafeAreaView
-          style={styles.container}
-        >
-          {/* HEADER */}
-
-          <View style={styles.header}>
-            <View>
-              <Text
-                style={[styles.mainTitle, isDark && darkStyles.primaryText]}
-              >
-                Privacy
-              </Text>
-
-              <Text
-                style={[styles.mainTitleBold, isDark && darkStyles.primaryText]}
-              >
-                Policy
-              </Text>
-            </View>
-
-            <View
-              style={[styles.dateBadge, isDark && darkStyles.badge]}
-            >
-              <Text
-                style={[styles.dateText, isDark && darkStyles.primaryText]}
-              >
-                v1.2 • MAR 2026
-              </Text>
-            </View>
-          </View>
-
-          {/* CONTENT */}
-
+      <View style={styles.container}>
+          <AddressHeader title={t('privacyPolicy')} onBack={() => navigation.goBack()} />
           <ScrollView
             showsVerticalScrollIndicator={
               false
@@ -195,7 +155,7 @@ const PrivacyPolicyScreen = () => {
               styles.scrollContent,
               {
                 paddingBottom:
-                  TAB_BAR_HEIGHT + 24,
+                  Math.max(insets.bottom, bottomTabsInset) + 24,
               },
             ]}
           >
@@ -226,7 +186,7 @@ const PrivacyPolicyScreen = () => {
               >
                 <ActivityIndicator
                   size="large"
-                  color={theme.primary}
+                  color={theme.text}
                 />
               </View>
             ) : (
@@ -249,12 +209,8 @@ const PrivacyPolicyScreen = () => {
               </>
             )}
 
-            <View
-              style={styles.bottomSpacer}
-            />
           </ScrollView>
-        </SafeAreaView>
-      </LinearGradient>
+      </View>
     </View>
   );
 };
@@ -264,157 +220,24 @@ const PrivacyPolicyScreen = () => {
 // ─────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: "#F5F0FF",
-  },
-
-  gradient: {
-    flex: 1,
-  },
-
-  container: {
-    flex: 1,
-  },
-
-  header: {
-    flexDirection: "row",
-    justifyContent:
-      "space-between",
-    alignItems: "center",
-
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 18,
-  },
-
-  mainTitle: {
-    fontSize: 30,
-    fontWeight: "300",
-    color: "#852BAF",
-  },
-
-  mainTitleBold: {
-    fontSize: 30,
-    fontWeight: "900",
-    color: "#852BAF",
-    marginTop: -5,
-  },
-
-  dateBadge: {
-    backgroundColor: "#F8E9FF",
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-  },
-
-  dateText: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#852BAF",
-  },
-
-  scrollContent: {
-    paddingHorizontal: 20,
-  },
-
-  introBox: {
-    marginBottom: 24,
-    paddingHorizontal: 4,
-  },
-
-  introText: {
-    fontSize: 15,
-    color: "#666",
-    lineHeight: 23,
-    fontWeight: "500",
-  },
-
-  loadingWrap: {
-    marginTop: 50,
-    alignItems: "center",
-  },
-
-  // CARD
-
-  card: {
-    backgroundColor: "#FFFFFF",
-
-    borderRadius: 22,
-
-    padding: 20,
-
-    marginBottom: 16,
-
-    borderWidth: 1,
-    borderColor: "#EEE7FF",
-
-    shadowColor: "#A654CD",
-
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-
-    elevation: 4,
-  },
-
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-
-  numberBadge: {
-    backgroundColor: "#A654CD",
-
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-
-    justifyContent: "center",
-    alignItems: "center",
-
-    marginRight: 12,
-  },
-
-  numberText: {
-    color: "#FFF",
-    fontSize: 12,
-    fontWeight: "900",
-  },
-
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#852BAF",
-  },
-
-  sectionContent: {
-    fontSize: 14,
-    color: "#555",
-    lineHeight: 22,
-  },
-
-  bottomSpacer: {
-    height: 80,
-  },
+  root: { flex: 1, backgroundColor: '#F5F5F5' },
+  container: { flex: 1 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 20 },
+  introBox: { marginBottom: 24, paddingHorizontal: 4 },
+  introText: { fontSize: 13, color: '#707070', lineHeight: 20, fontWeight: '500' },
+  loadingWrap: { marginTop: 50, alignItems: 'center' },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 18, marginBottom: 16, borderWidth: 1, borderColor: '#E5E5E5' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  numberBadge: { backgroundColor: '#292929', width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+  numberText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  sectionTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: '#292929' },
+  sectionContent: { fontSize: 13, color: '#555555', lineHeight: 22 },
 });
-
 const darkStyles = StyleSheet.create({
-  root: { backgroundColor: "#09090B" },
-  card: {
-    backgroundColor: "#18181B",
-    borderColor: "rgba(255,255,255,0.20)",
-    shadowColor: "#000000",
-  },
-  primaryText: { color: "#C4B5FD" },
-  bodyText: { color: "#E4E4E7" },
-  mutedText: { color: "#A1A1AA" },
-  badge: { backgroundColor: "#27233A" },
+  root: { backgroundColor: '#09090B' },
+  card: { backgroundColor: '#18181B', borderColor: 'rgba(255,255,255,0.20)' },
+  primaryText: { color: '#FFFFFF' },
+  bodyText: { color: '#E4E4E7' },
+  mutedText: { color: '#A1A1AA' },
 });
-
 export default PrivacyPolicyScreen;

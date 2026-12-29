@@ -97,7 +97,7 @@ function RecommendedProducts() {
                     activeOpacity={0.85}
                     onPress={handleExplore}
                 >
-                    <Text style={[styles.exploreText, { color: isDark ? "#FFFFFF" : "#111827" }]}>{translateUi('common:exploreMore')}</Text>
+                    <Text style={[styles.exploreText, { color: isDark ? "#FFFFFF" : "#111827" }]}>{translateUi('common:viewAll')}</Text>
                     <MaterialIcons name="arrow-forward-ios" size={14} color={isDark ? "#FFFFFF" : "#111827"} />
                 </TouchableOpacity>
             </View>
@@ -142,13 +142,14 @@ const styles = StyleSheet.create({
         paddingBottom: 8,
     },
     headerRow: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        paddingHorizontal: 16,
-        marginBottom: 10,
-    },
+    flexDirection: "column",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    marginBottom: 16,
+    gap: 6,
+  },
  heading: {
+    textAlign: "center",
     fontSize: 18,
     fontWeight: "700",
     color: "#1A1A1A",
@@ -160,6 +161,7 @@ const styles = StyleSheet.create({
         backgroundColor: "#FFFFFF",
     },
     exploreBtn: {
+    alignSelf: "flex-end",
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",

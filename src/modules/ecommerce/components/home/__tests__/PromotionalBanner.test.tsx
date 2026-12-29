@@ -63,7 +63,7 @@ describe('promotional carousel', () => {
     });
   };
 
-  it('opens the product grid scoped to the image pressed, including inherited selections', () => {
+  it('opens the image\'s own products (offer list) or the inherited single product (details)', () => {
     mockBanner.title = 'Summer offers';
     mockBanner.target_type = 'product';
     mockBanner.target_ids = [12];
@@ -75,12 +75,10 @@ describe('promotional carousel', () => {
     const [firstSlide, secondSlide] = renderer.root.findAllByType(TouchableOpacity);
     firstSlide.props.onPress();
     secondSlide.props.onPress();
-    expect(mockNavigate).toHaveBeenNthCalledWith(1, 'CampaignProducts', {
-      contentId: 15, imageId: 1, title: 'Summer offers',
+    expect(mockNavigate).toHaveBeenNthCalledWith(1, 'ProductOffer', {
+      productIds: [21, 22], title: 'Summer offers',
     });
-    expect(mockNavigate).toHaveBeenNthCalledWith(2, 'CampaignProducts', {
-      contentId: 15, imageId: 2, title: 'Summer offers',
-    });
+    expect(mockNavigate).toHaveBeenNthCalledWith(2, 'ProductDescription', { productId: 12 });
   });
 
   it('supports a legacy standalone banner with a banner-level selection', () => {
@@ -89,9 +87,7 @@ describe('promotional carousel', () => {
     mockBanner.images = [{ image_id: null, image_url: mockBanner.image_url, is_active: 1, sort_order: 0 }];
     render(<HomeBanner />);
     renderer.root.findByType(TouchableOpacity).props.onPress();
-    expect(mockNavigate).toHaveBeenCalledWith('CampaignProducts', {
-      contentId: 15, imageId: undefined, title: 'Promotional Products',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('ProductDescription', { productId: 21 });
   });
 
   it('opens each dashboard slide in its configured module', () => {
@@ -106,7 +102,7 @@ describe('promotional carousel', () => {
     service.props.onPress();
     expect(mockNavigate).toHaveBeenNthCalledWith(1, 'Home', {
       screen: 'ProductModule',
-      params: { screen: 'CampaignProducts', params: { contentId: 15, imageId: 5, title: 'Weekend deals' } },
+      params: { screen: 'ProductDescription', params: { productId: 12 } },
     });
     expect(mockNavigate).toHaveBeenNthCalledWith(2, 'Home', {
       screen: 'ServicesModule',
@@ -161,7 +157,7 @@ describe('promotional carousel', () => {
     }
   });
 
-  it('renders a published brand banner and opens its configured category products', () => {
+  it('renders a published brand banner and opens its configured category listing', () => {
     mockBanner = null;
     mockBrandBanner = {
       content_id: 32, title: 'New brands', content_type: 'image', display_mode: 'grid_2',
@@ -174,7 +170,7 @@ describe('promotional carousel', () => {
     expect(renderer.root.findAllByType(ScrollView)).toHaveLength(0);
     expect(renderer.root.findAllByType(Animated.Image)).toHaveLength(2);
     renderer.root.findByType(TouchableOpacity).props.onPress();
-    expect(mockNavigate).toHaveBeenCalledWith('CampaignProducts', { contentId: 32, imageId: 7, title: 'New brands' });
+    expect(mockNavigate).toHaveBeenCalledWith('Category', { categoryId: 12, title: 'New brands' });
   });
 
   it('renders the CMS gradient, title, CTA and text color for a color promotion', () => {

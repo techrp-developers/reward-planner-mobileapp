@@ -22,6 +22,7 @@ import { generatePDF } from 'react-native-html-to-pdf';
 import { useAppTheme } from '../../../../theme/ThemeContext';
 import { rs, fs } from '../../../../utils/responsive';
 import { fetchGmcDetails, fetchClaimHistory, INSURANCE_BASE_URL } from '../../services/inssuranceApi';
+import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
 
 const isValidMemberName = (name: any) => {
   if (!name) return false;
@@ -101,10 +102,10 @@ const MyECardScreen: React.FC = () => {
   const members: any[] = [];
   if (gmcDetails) {
     if (isValidMemberName(gmcDetails.name)) {
-      members.push({ name: gmcDetails.name, relation: 'Self', clientId: gmcDetails.client_id || '—', dob: gmcDetails.dob || '—', avatar: gmcDetails.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(), color: '#007ca5' });
+      members.push({ name: gmcDetails.name, relation: 'Self', clientId: gmcDetails.client_id || '—', dob: gmcDetails.dob || '—', avatar: gmcDetails.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(), color: '#1F1F1F' });
     }
     if (isValidMemberName(gmcDetails.member_1_name)) {
-      members.push({ name: gmcDetails.member_1_name, relation: gmcDetails.member_1_relation || 'Dependent', clientId: gmcDetails.member_1_client_id || '—', dob: gmcDetails.member_1_dob || '—', avatar: gmcDetails.member_1_name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(), color: '#EC4899' });
+      members.push({ name: gmcDetails.member_1_name, relation: gmcDetails.member_1_relation || 'Dependent', clientId: gmcDetails.member_1_client_id || '—', dob: gmcDetails.member_1_dob || '—', avatar: gmcDetails.member_1_name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(), color: '#111111' });
     }
     if (isValidMemberName(gmcDetails.member_2_name)) {
       members.push({ name: gmcDetails.member_2_name, relation: gmcDetails.member_2_relation || 'Dependent', clientId: gmcDetails.member_2_client_id || '—', dob: gmcDetails.member_2_dob || '—', avatar: gmcDetails.member_2_name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(), color: '#10B981' });
@@ -113,10 +114,10 @@ const MyECardScreen: React.FC = () => {
       members.push({ name: gmcDetails.member_3_name, relation: gmcDetails.member_3_relation || 'Dependent', clientId: gmcDetails.member_3_client_id || '—', dob: gmcDetails.member_3_dob || '—', avatar: gmcDetails.member_3_name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(), color: '#F59E0B' });
     }
     if (isValidMemberName(gmcDetails.member_4_name)) {
-      members.push({ name: gmcDetails.member_4_name, relation: gmcDetails.member_4_relation || 'Dependent', clientId: gmcDetails.member_4_client_id || '—', dob: gmcDetails.member_4_dob || '—', avatar: gmcDetails.member_4_name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(), color: '#8B5CF6' });
+      members.push({ name: gmcDetails.member_4_name, relation: gmcDetails.member_4_relation || 'Dependent', clientId: gmcDetails.member_4_client_id || '—', dob: gmcDetails.member_4_dob || '—', avatar: gmcDetails.member_4_name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(), color: '#111111' });
     }
     if (isValidMemberName(gmcDetails.member_5_name)) {
-      members.push({ name: gmcDetails.member_5_name, relation: gmcDetails.member_5_relation || 'Dependent', clientId: gmcDetails.member_5_client_id || '—', dob: gmcDetails.member_5_dob || '—', avatar: gmcDetails.member_5_name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(), color: '#3B82F6' });
+      members.push({ name: gmcDetails.member_5_name, relation: gmcDetails.member_5_relation || 'Dependent', clientId: gmcDetails.member_5_client_id || '—', dob: gmcDetails.member_5_dob || '—', avatar: gmcDetails.member_5_name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(), color: '#333333' });
     }
   }
 
@@ -176,13 +177,13 @@ const MyECardScreen: React.FC = () => {
             flex-direction: column;
             align-items: center;
             background-color: #ffffff;
-            color: #334155;
+            color: #374151;
           }
           .page-title {
             font-size: 20px;
             font-weight: bold;
             margin-bottom: 25px;
-            color: #0f172a;
+            color: #111111;
             letter-spacing: 0.5px;
           }
           .cards-container {
@@ -194,7 +195,7 @@ const MyECardScreen: React.FC = () => {
           .ecard {
             width: 500px;
             min-height: 280px;
-            background: linear-gradient(135deg, #0284c7 0%, #0369a1 50%, #075985 100%);
+            background: linear-gradient(135deg, #111111 0%, #111111 50%, #111111 100%);
             border-radius: 14px;
             padding: 14px 18px;
             box-sizing: border-box;
@@ -223,7 +224,7 @@ const MyECardScreen: React.FC = () => {
           .care-logo-text {
             font-size: 16px;
             font-weight: 900;
-            color: #0f172a;
+            color: #111111;
             margin: 0;
           }
           .care-logo-sub-box {
@@ -323,7 +324,7 @@ const MyECardScreen: React.FC = () => {
             background-color: #ffffff;
             padding: 5px 0;
             text-align: center;
-            color: #005b7f;
+            color: #111111;
             font-size: 9px;
             font-weight: 800;
           }
@@ -541,27 +542,16 @@ const MyECardScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#09090B' : '#F8FAFC' }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#000000' : '#F9FAFB' }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Header bar */}
-      <View style={styles.topHeader}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={[styles.backBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="arrow-left" size={20} color={isDark ? '#FFFFFF' : '#0F172A'} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>My E-Card</Text>
-        </View>
-
-        <TouchableOpacity style={styles.helpBtn} activeOpacity={0.7}>
-          <MaterialCommunityIcons name="help-circle-outline" size={14} color="#005b7f" style={{ marginRight: 3 }} />
-          <Text style={styles.helpText}>{translateUi('common:help')}</Text>
-        </TouchableOpacity>
-      </View>
+      <OrderHeading
+        title="My E-Card"
+        isDark={isDark}
+        fallbackRouteNames={['HealthDashboard', 'Home', 'Dashboard']}
+        onHelpPress={() => (navigation as any).navigate('HelpForm', { context: 'dashboard' })}
+      />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContainer}>
         
@@ -758,44 +748,44 @@ const MyECardScreen: React.FC = () => {
             )}
           </View>
         ) : (
-          <View style={[styles.eCard, { justifyContent: 'center', alignItems: 'center', minHeight: rs(140), backgroundColor: '#E2E8F0' }]}>
-            <Text style={{ color: '#64748B' }}>{translateUi('common:noHealthCard')}</Text>
+          <View style={[styles.eCard, { justifyContent: 'center', alignItems: 'center', minHeight: rs(140), backgroundColor: '#E5E7EB' }]}>
+            <Text style={{ color: '#6B7280' }}>{translateUi('common:noHealthCard')}</Text>
           </View>
         )}
 
         {/* Action buttons row */}
         <View style={styles.actionsRow}>
           <TouchableOpacity 
-            style={[styles.actionBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]} 
+            style={[styles.actionBtn, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]} 
             activeOpacity={0.7}
             onPress={handleDownloadPdf}
           >
-            <MaterialCommunityIcons name="download" size={16} color="#005b7f" />
-            <Text style={[styles.actionBtnText, { color: isDark ? '#E4E4E7' : '#334155' }]}>Download PDF</Text>
+            <MaterialCommunityIcons name="download-outline" size={18} color={isDark ? '#FFFFFF' : '#111111'} />
+            <Text style={[styles.actionBtnText, { color: isDark ? '#E4E4E7' : '#374151' }]}>Download PDF</Text>
           </TouchableOpacity>
           <TouchableOpacity 
-            style={[styles.actionBtn, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]} 
+            style={[styles.actionBtn, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]} 
             activeOpacity={0.7}
             onPress={handleShareCard}
           >
-            <MaterialCommunityIcons name="share-variant" size={15} color="#005b7f" />
-            <Text style={[styles.actionBtnText, { color: isDark ? '#E4E4E7' : '#334155' }]}>Share Card</Text>
+            <MaterialCommunityIcons name="share-variant-outline" size={18} color={isDark ? '#FFFFFF' : '#111111'} />
+            <Text style={[styles.actionBtnText, { color: isDark ? '#E4E4E7' : '#374151' }]}>Share Card</Text>
           </TouchableOpacity>
         </View>
 
         {/* Covered Members List */}
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{translateUi('common:coveredMembers')}</Text>
+            <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>{translateUi('common:coveredMembers')}</Text>
           </View>
  
-          <View style={[styles.listContainer, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
+          <View style={[styles.listContainer, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
             {members.map((member, idx) => (
               <View 
                 key={idx} 
                 style={[
                   styles.listItemRow, 
-                  idx > 0 && { borderTopWidth: 0.5, borderTopColor: isDark ? '#27272A' : '#E2E8F0' }
+                  idx > 0 && { borderTopWidth: 0.5, borderTopColor: isDark ? '#27272A' : '#E5E7EB' }
                 ]}
               >
                 <View style={[styles.listItemLeft, { flex: 1 }]}>
@@ -803,14 +793,14 @@ const MyECardScreen: React.FC = () => {
                     <Text style={[styles.avatarText, { color: member.color }]}>{member.avatar}</Text>
                   </View>
                   <View style={{ marginLeft: rs(10), flex: 1 }}>
-                    <Text style={[styles.memberNameText, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>{member.name}</Text>
-                    <Text style={[styles.memberRelationText, { color: isDark ? '#A1A1AA' : '#64748B' }]} numberOfLines={2}>
+                    <Text style={[styles.memberNameText, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>{member.name}</Text>
+                    <Text style={[styles.memberRelationText, { color: isDark ? '#A1A1AA' : '#6B7280' }]} numberOfLines={2}>
                       {member.relation} • Client ID: {member.clientId} • DOB: {member.dob}
                     </Text>
                   </View>
                 </View>
                 <View style={styles.listItemRight}>
-                  <MaterialCommunityIcons name="account-outline" size={16} color="#005b7f" />
+                  <MaterialCommunityIcons name="account-outline" size={16} color={isDark ? '#FFFFFF' : '#111111'} />
                 </View>
               </View>
             ))}
@@ -820,7 +810,7 @@ const MyECardScreen: React.FC = () => {
         {/* Recent Claim Status list */}
         <View style={[styles.sectionBlock, { marginTop: rs(16) }]}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Recent Claim Status</Text>
+            <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>Recent Claim Status</Text>
             {claims.length > 0 && (
               <TouchableOpacity activeOpacity={0.6}>
                 <Text style={styles.viewAllText}>{translateUi('common:viewAll')}</Text>
@@ -828,10 +818,10 @@ const MyECardScreen: React.FC = () => {
             )}
           </View>
 
-          <View style={[styles.listContainer, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
+          <View style={[styles.listContainer, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
             {claims.length === 0 ? (
               <View style={{ padding: rs(20), alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: isDark ? '#A1A1AA' : '#64748B', fontSize: fs(11) }}>No recent claims found</Text>
+                <Text style={{ color: isDark ? '#A1A1AA' : '#6B7280', fontSize: fs(11) }}>No recent claims found</Text>
               </View>
             ) : (
               claims.map((claim, index) => {
@@ -855,25 +845,25 @@ const MyECardScreen: React.FC = () => {
                     key={claim.id || index} 
                     style={[
                       styles.listItemRow,
-                      index > 0 && { borderTopWidth: 0.5, borderTopColor: isDark ? '#27272A' : '#E2E8F0' }
+                      index > 0 && { borderTopWidth: 0.5, borderTopColor: isDark ? '#27272A' : '#E5E7EB' }
                     ]}
                   >
                     <View style={styles.listItemLeft}>
                       <View style={[
                         styles.cardIconCircle, 
-                        { backgroundColor: isReimbursement ? '#F3E8FF' : '#ECFDF5' }
+                        { backgroundColor: isReimbursement ? '#F3F4F6' : '#ECFDF5' }
                       ]}>
                         <MaterialCommunityIcons 
                           name={isReimbursement ? 'wallet-outline' : 'plus'} 
                           size={20} 
-                          color={isReimbursement ? '#7C3AED' : '#10B981'} 
+                          color={isReimbursement ? '#111111' : '#10B981'} 
                         />
                       </View>
                       <View style={{ marginLeft: rs(10) }}>
-                        <Text style={[styles.claimIdLabel, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>
+                        <Text style={[styles.claimIdLabel, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>
                           {claim.claim_type || 'Claim'}
                         </Text>
-                        <Text style={[styles.claimIdSub, { color: isDark ? '#71717A' : '#94A3B8' }]}>
+                        <Text style={[styles.claimIdSub, { color: isDark ? '#71717A' : '#9CA3AF' }]}>
                           {isReimbursement ? `Amount Settled: ₹${claim.actual_cost || claim.estimated_cost || 0}` : `Claim ID: CLM${claim.id}`}
                         </Text>
                       </View>
@@ -884,7 +874,7 @@ const MyECardScreen: React.FC = () => {
                           {claim.status || 'Under Review'}
                         </Text>
                       </View>
-                      <MaterialCommunityIcons name="chevron-right" size={16} color={isDark ? '#71717A' : '#94A3B8'} style={{ marginLeft: 4 }} />
+                      <MaterialCommunityIcons name="chevron-right" size={16} color={isDark ? '#71717A' : '#9CA3AF'} style={{ marginLeft: 4 }} />
                     </View>
                   </View>
                 );
@@ -894,54 +884,52 @@ const MyECardScreen: React.FC = () => {
         </View>
 
         {/* Need Help link buttons */}
-        <View style={[styles.needHelpBox, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
-          <Text style={[styles.helpSectionTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Need Help?</Text>
+        <View style={[styles.needHelpBox, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
+          <Text style={[styles.helpSectionTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>Need Help?</Text>
           <View style={styles.helpButtonsGrid}>
-            <TouchableOpacity style={styles.helpButton} activeOpacity={0.7}>
-              <View style={[styles.helpIconCircle, { backgroundColor: '#e5f6fd' }]}>
-                <MaterialCommunityIcons name="help-circle-outline" size={20} color="#005b7f" />
+            <TouchableOpacity style={styles.helpButton} activeOpacity={0.7} onPress={() => (navigation as any).navigate('HelpForm', { context: 'dashboard' })}>
+              <View style={[styles.helpIconCircle, { backgroundColor: '#F3F4F6' }]}>
+                <MaterialCommunityIcons name="help-circle-outline" size={20} color="#111111" />
               </View>
-              <Text style={[styles.helpBtnTitle, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>FAQ</Text>
-              <Text style={[styles.helpBtnSub, { color: isDark ? '#71717A' : '#94A3B8' }]}>View answers</Text>
+              <Text style={[styles.helpBtnTitle, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>FAQ</Text>
+              <Text style={[styles.helpBtnSub, { color: isDark ? '#71717A' : '#9CA3AF' }]}>View answers</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.helpButton} activeOpacity={0.7}>
-              <View style={[styles.helpIconCircle, { backgroundColor: '#d0f0fd' }]}>
-                <MaterialCommunityIcons name="phone-outline" size={20} color="#007ca5" />
+            <TouchableOpacity style={styles.helpButton} activeOpacity={0.7} onPress={() => (navigation as any).navigate('HelpForm', { context: 'dashboard' })}>
+              <View style={[styles.helpIconCircle, { backgroundColor: '#E5E7EB' }]}>
+                <MaterialCommunityIcons name="phone-outline" size={20} color="#1F1F1F" />
               </View>
-              <Text style={[styles.helpBtnTitle, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>Call Support</Text>
-              <Text style={[styles.helpBtnSub, { color: isDark ? '#71717A' : '#94A3B8' }]}>Talk to our team</Text>
+              <Text style={[styles.helpBtnTitle, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>Call Support</Text>
+              <Text style={[styles.helpBtnSub, { color: isDark ? '#71717A' : '#9CA3AF' }]}>Talk to our team</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.helpButton} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.helpButton} activeOpacity={0.7} onPress={() => (navigation as any).navigate('HelpForm', { context: 'dashboard' })}>
               <View style={[styles.helpIconCircle, { backgroundColor: '#ECFDF5' }]}>
                 <MaterialCommunityIcons name="whatsapp" size={20} color="#10B981" />
               </View>
-              <Text style={[styles.helpBtnTitle, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>WhatsApp</Text>
-              <Text style={[styles.helpBtnSub, { color: isDark ? '#71717A' : '#94A3B8' }]}>Chat with us</Text>
+              <Text style={[styles.helpBtnTitle, { color: isDark ? '#FFFFFF' : '#1F1F1F' }]}>WhatsApp</Text>
+              <Text style={[styles.helpBtnSub, { color: isDark ? '#71717A' : '#9CA3AF' }]}>Chat with us</Text>
             </TouchableOpacity>
           </View>
         </View>
 
         {/* Benefits horizontal row */}
         <View style={[styles.sectionBlock, { marginTop: rs(16), marginBottom: rs(10) }]}>
-          <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Benefits at a glance</Text>
+          <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#111111' }]}>Benefits at a glance</Text>
           <View style={styles.benefitsContainer}>
-            <View style={[styles.benefitCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
-              <MaterialCommunityIcons name="shield-outline" size={22} color="#005b7f" style={styles.benefitIcon} />
-              <Text style={[styles.benefitLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>{translateUi('insurance:sumInsured')}</Text>
-              <Text style={[styles.benefitVal, { color: '#005b7f' }]}>₹10,00,000</Text>
-            </View>
-            <View style={[styles.benefitCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
-              <MaterialCommunityIcons name="hospital-building" size={22} color="#10B981" style={styles.benefitIcon} />
-              <Text style={[styles.benefitLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Network Hospitals</Text>
-              <Text style={[styles.benefitVal, { color: '#10B981' }]}>6200+</Text>
-            </View>
-            <View style={[styles.benefitCard, { backgroundColor: isDark ? '#1E1E24' : '#FFFFFF' }]}>
-              <MaterialCommunityIcons name="account-group-outline" size={22} color="#7C3AED" style={styles.benefitIcon} />
-              <Text style={[styles.benefitLabel, { color: isDark ? '#A1A1AA' : '#64748B' }]}>Family Members</Text>
-              <Text style={[styles.benefitVal, { color: '#7C3AED' }]}>{translateUi('common:fourMembers')}</Text>
-            </View>
+            {[
+              { icon: 'shield-outline', label: translateUi('insurance:sumInsured'), value: '₹10,00,000' },
+              { icon: 'hospital-building', label: 'Network hospitals', value: '6200+' },
+              { icon: 'account-group-outline', label: 'Family members', value: translateUi('common:fourMembers') },
+            ].map(item => (
+              <View key={item.label} style={[styles.benefitCard, { backgroundColor: isDark ? '#151517' : '#FFFFFF' }]}>
+                <View style={[styles.benefitIconTile, { backgroundColor: isDark ? '#2A2A2E' : '#F3F4F6' }]}>
+                  <MaterialCommunityIcons name={item.icon} size={18} color={isDark ? '#FFFFFF' : '#111111'} />
+                </View>
+                <Text style={[styles.benefitVal, { color: isDark ? '#FFFFFF' : '#111111' }]} numberOfLines={1} adjustsFontSizeToFit>{item.value}</Text>
+                <Text style={[styles.benefitLabel, { color: isDark ? '#A1A1AA' : '#6B7280' }]} numberOfLines={2}>{item.label}</Text>
+              </View>
+            ))}
           </View>
         </View>
 
@@ -974,7 +962,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 4,
@@ -982,7 +970,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: fs(17),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   helpBtn: {
     flexDirection: 'row',
@@ -995,8 +983,8 @@ const styles = StyleSheet.create({
   },
   helpText: {
     fontSize: fs(11),
-    fontWeight: '700',
-    color: '#005b7f',
+    fontFamily: 'Manrope', fontWeight: '700',
+    color: '#111111',
   },
   scrollContainer: {
     paddingHorizontal: rs(16),
@@ -1034,21 +1022,21 @@ const styles = StyleSheet.create({
   },
   careLogoText: {
     fontSize: fs(14),
-    fontWeight: '700',
-    color: '#0F172A',
+    fontFamily: 'Manrope', fontWeight: '700',
+    color: '#111111',
   },
   careLogoSubBox: {
     justifyContent: 'center',
   },
   careLogoSubText: {
     fontSize: fs(10),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FBBF24',
     lineHeight: fs(9.5),
   },
   careLogoSubTextMin: {
     fontSize: fs(6.5),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
     lineHeight: fs(8),
   },
@@ -1062,7 +1050,7 @@ const styles = StyleSheet.create({
   },
   activeText: {
     fontSize: fs(10),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
   },
   cardInfoGrid: {
@@ -1075,13 +1063,13 @@ const styles = StyleSheet.create({
   cardLabel: {
     fontSize: fs(10),
     color: 'rgba(255,255,255,0.7)',
-    fontWeight: '600',
+    fontFamily: 'Manrope', fontWeight: '600',
     textTransform: 'uppercase',
   },
   cardValue: {
     fontSize: fs(11),
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     marginTop: rs(1),
   },
   dateRow: {
@@ -1099,7 +1087,7 @@ const styles = StyleSheet.create({
   },
   cardFamilyText: {
     fontSize: fs(9.5),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
   },
   actionsRow: {
@@ -1116,7 +1104,7 @@ const styles = StyleSheet.create({
     paddingVertical: rs(10),
     borderRadius: rs(10),
     borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.02,
     shadowRadius: 4,
@@ -1125,7 +1113,7 @@ const styles = StyleSheet.create({
   },
   actionBtnText: {
     fontSize: fs(10),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   sectionBlock: {
     marginTop: rs(20),
@@ -1138,17 +1126,17 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: fs(14),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   viewAllText: {
     fontSize: fs(11),
-    fontWeight: '700',
-    color: '#005b7f',
+    fontFamily: 'Manrope', fontWeight: '700',
+    color: '#111111',
   },
   listContainer: {
     borderRadius: rs(14),
     borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.02,
     shadowRadius: 6,
@@ -1174,15 +1162,15 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     fontSize: fs(12),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   memberNameText: {
     fontSize: fs(13),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   memberRelationText: {
     fontSize: fs(11),
-    fontWeight: '600',
+    fontFamily: 'Manrope', fontWeight: '600',
     marginTop: rs(1),
   },
   listItemRight: {
@@ -1198,11 +1186,11 @@ const styles = StyleSheet.create({
   },
   claimIdLabel: {
     fontSize: fs(13),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   claimIdSub: {
     fontSize: fs(11),
-    fontWeight: '600',
+    fontFamily: 'Manrope', fontWeight: '600',
     marginTop: rs(1),
   },
   statusBadge: {
@@ -1212,14 +1200,14 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: fs(10),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   needHelpBox: {
     marginTop: rs(20),
     borderRadius: rs(16),
     padding: rs(14),
     borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(0,0,0,0.06)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.02,
     shadowRadius: 6,
@@ -1227,7 +1215,7 @@ const styles = StyleSheet.create({
   },
   helpSectionTitle: {
     fontSize: fs(14),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     marginBottom: rs(10),
   },
   helpButtonsGrid: {
@@ -1249,11 +1237,11 @@ const styles = StyleSheet.create({
   },
   helpBtnTitle: {
     fontSize: fs(11),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   helpBtnSub: {
     fontSize: fs(9),
-    fontWeight: '500',
+    fontFamily: 'Manrope', fontWeight: '500',
     marginTop: rs(1),
   },
   benefitsContainer: {
@@ -1263,21 +1251,27 @@ const styles = StyleSheet.create({
   },
   benefitCard: {
     flex: 1,
-    borderRadius: rs(10),
+    borderRadius: rs(20),
     padding: rs(12),
-    borderWidth: 0.5,
-    borderColor: 'rgba(15,23,42,0.06)',
+    alignItems: 'flex-start',
+    minHeight: rs(112),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  benefitIcon: {
-    marginBottom: rs(6),
-  },
+  benefitIconTile: { width: rs(34), height: rs(34), borderRadius: rs(17), alignItems: 'center', justifyContent: 'center', marginBottom: rs(8) },
   benefitLabel: {
-    fontSize: fs(9.5),
-    fontWeight: '600',
+    fontSize: fs(12),
+    fontFamily: 'Manrope', fontWeight: '600',
+    marginTop: rs(2),
+    alignSelf: 'stretch',
   },
   benefitVal: {
-    fontSize: fs(12),
-    fontWeight: '700',
+    fontSize: fs(16),
+    alignSelf: 'stretch',
+    fontFamily: 'Manrope', fontWeight: '800',
     marginTop: rs(2),
   },
   // Group Card Styles
@@ -1292,7 +1286,7 @@ const styles = StyleSheet.create({
   },
   groupHeaderRightText: {
     fontSize: fs(9.5),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
     textTransform: 'uppercase',
   },
@@ -1303,12 +1297,12 @@ const styles = StyleSheet.create({
   },
   groupPolicyText: {
     fontSize: fs(9),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
   },
   groupCompanyText: {
     fontSize: fs(8),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: 'rgba(255, 255, 255, 0.75)',
     marginTop: rs(1),
   },
@@ -1325,7 +1319,7 @@ const styles = StyleSheet.create({
   groupColHeader: {
     fontSize: fs(9.5),
     color: 'rgba(255, 255, 255, 0.6)',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     textTransform: 'uppercase',
   },
   groupTableRow: {
@@ -1335,7 +1329,7 @@ const styles = StyleSheet.create({
   groupColVal: {
     fontSize: fs(8),
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
   },
   groupValidCol: {
     flex: 1,
@@ -1346,13 +1340,13 @@ const styles = StyleSheet.create({
   groupValidLabel: {
     fontSize: fs(9.5),
     color: 'rgba(255, 255, 255, 0.6)',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     textTransform: 'uppercase',
   },
   groupValidValue: {
     fontSize: fs(9),
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     marginTop: rs(2),
   },
   // Back Card Specific Styles
@@ -1364,7 +1358,7 @@ const styles = StyleSheet.create({
   },
   backCardUrl: {
     fontSize: fs(11),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
     textTransform: 'lowercase',
   },
@@ -1389,13 +1383,13 @@ const styles = StyleSheet.create({
   backMiddleColLabel: {
     fontSize: fs(7),
     color: 'rgba(255, 255, 255, 0.8)',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     marginTop: rs(2),
   },
   backMiddleColVal: {
     fontSize: fs(9.5),
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     marginTop: rs(1),
   },
   backMiddleDivider: {
@@ -1405,7 +1399,7 @@ const styles = StyleSheet.create({
   },
   backSelfHelpLabel: {
     fontSize: fs(8),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#EAB308',
     marginTop: rs(2),
   },
@@ -1417,8 +1411,8 @@ const styles = StyleSheet.create({
   },
   backMiddleBottomText: {
     fontSize: fs(9.5),
-    fontWeight: '700',
-    color: '#005b7f',
+    fontFamily: 'Manrope', fontWeight: '700',
+    color: '#111111',
   },
   backFooterRow: {
     flexDirection: 'row',
@@ -1427,14 +1421,14 @@ const styles = StyleSheet.create({
   },
   backDisclaimerHeader: {
     fontSize: fs(8),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
     marginBottom: rs(1),
   },
   backDisclaimerText: {
     fontSize: fs(5.8),
     color: 'rgba(255, 255, 255, 0.85)',
-    fontWeight: '600',
+    fontFamily: 'Manrope', fontWeight: '600',
     lineHeight: fs(7),
   },
   backIrdaCol: {
@@ -1444,7 +1438,7 @@ const styles = StyleSheet.create({
   },
   backIrdaText: {
     fontSize: fs(6.8),
-    fontWeight: '700',
+    fontFamily: 'Manrope', fontWeight: '700',
     color: '#FFFFFF',
   },
 });

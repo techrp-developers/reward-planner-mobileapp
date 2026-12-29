@@ -53,6 +53,11 @@ export interface ServicePricing {
   variant_id: number | null;
   /** What the customer pays before coins, GST included. Absent for enquiry-only. */
   payable: string | null;
+  /**
+   * Base service price for display only (MRP excl. GST, before fees and rewards), from
+   * resolveDisplayPrice. Null on legacy payloads. Never sent as a payment amount.
+   */
+  display_price: string | null;
   regular_payable: string | null;
   offer_payable: string | null;
   /**

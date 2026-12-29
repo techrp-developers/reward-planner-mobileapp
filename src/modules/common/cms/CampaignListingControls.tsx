@@ -59,11 +59,11 @@ function FilterGroup<T extends number | string>({
           return (
             <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked }}
               onPress={() => onChange(option.value)} style={[
-                styles.chip, { borderColor: checked ? theme.primary : theme.border },
-                checked && { backgroundColor: theme.card },
+                styles.chip, { borderColor: checked ? theme.text : theme.border },
+                checked && { backgroundColor: theme.text },
               ]}>
-              {checked && <MaterialIcons name="check" size={16} color={theme.primary} />}
-              <Text style={[styles.optionLabel, { color: theme.text }]}>{option.label}</Text>
+              {checked && <MaterialIcons name="check" size={16} color={theme.background} />}
+              <Text style={[styles.optionLabel, { color: checked ? theme.background : theme.text }]}>{option.label}</Text>
             </Pressable>
           );
         })}
@@ -95,15 +95,15 @@ export default function CampaignListingControls({ count, label, filters, setFilt
       <View style={inHeader ? styles.headerButtons : [styles.toolbar, { borderColor: theme.border, backgroundColor: theme.card }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Sort offers" style={buttonStyle}
           onPress={() => open('sort')}>
-          <MaterialIcons name="sort" size={inHeader ? 17 : 20} color={theme.primary} />
+          <MaterialIcons name="sort" size={inHeader ? 17 : 20} color={theme.text} />
           <Text style={[styles.toolbarLabel, { color: theme.text }]}>Sort</Text>
         </Pressable>
         {!inHeader && <View style={[styles.divider, { backgroundColor: theme.border }]} />}
         <Pressable accessibilityRole="button" accessibilityLabel={activeCount ? `Filter offers, ${activeCount} active` : 'Filter offers'}
           style={buttonStyle} onPress={() => open('filter')}>
-          <MaterialIcons name="tune" size={inHeader ? 17 : 20} color={theme.primary} />
+          <MaterialIcons name="tune" size={inHeader ? 17 : 20} color={theme.text} />
           <Text style={[styles.toolbarLabel, { color: theme.text }]}>Filter</Text>
-          {activeCount > 0 && <Text style={styles.badge}>{activeCount}</Text>}
+          {activeCount > 0 && <Text style={[styles.badge, { backgroundColor: theme.text, color: theme.background }]}>{activeCount}</Text>}
         </Pressable>
       </View>
   );
@@ -145,7 +145,7 @@ export default function CampaignListingControls({ count, label, filters, setFilt
                   style={[styles.sortOption, { borderColor: theme.border }]} onPress={() => { setSort(option.value); close(); }}>
                   <Text style={[styles.optionLabel, { color: theme.text }]}>{option.label}</Text>
                   <MaterialIcons name={sort === option.value ? 'radio-button-checked' : 'radio-button-unchecked'}
-                    size={22} color={sort === option.value ? theme.primary : theme.secondaryText} />
+                    size={22} color={sort === option.value ? theme.text : theme.secondaryText} />
                 </Pressable>
               )) : (
                 <>
@@ -164,8 +164,8 @@ export default function CampaignListingControls({ count, label, filters, setFilt
             </ScrollView>
             {panel === 'filter' && (
               <View style={[styles.sheetFooter, { borderColor: theme.border }]}>
-                <Pressable accessibilityRole="button" style={styles.apply} onPress={() => { setFilters(draft); close(); }}>
-                  <Text style={styles.applyLabel}>Apply filters</Text>
+                <Pressable accessibilityRole="button" style={[styles.apply, { backgroundColor: theme.text }]} onPress={() => { setFilters(draft); close(); }}>
+                  <Text style={[styles.applyLabel, { color: theme.background }]}>Apply filters</Text>
                 </Pressable>
               </View>
             )}
@@ -182,27 +182,27 @@ const styles = StyleSheet.create({
   toolbarLabel: { fontSize: 14, fontWeight: '700' },
   headerToolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 9, gap: 6 },
   headerButtons: { flexDirection: 'row', flexWrap: 'wrap', marginLeft: 'auto', gap: 6 },
-  headerButton: { flex: 0, minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, gap: 5 },
+  headerButton: { flex: 0, minHeight: 44, borderWidth: 1, borderRadius: 22, paddingHorizontal: 10, gap: 5 },
   headerSummary: { flexShrink: 1, paddingVertical: 4, gap: 4 },
   divider: { width: StyleSheet.hairlineWidth, height: 23 },
-  badge: { minWidth: 20, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 5, paddingVertical: 2, backgroundColor: '#5B47A3', color: '#FFF', textAlign: 'center', fontSize: 11, fontWeight: '700' },
+  badge: { minWidth: 20, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 5, paddingVertical: 2, textAlign: 'center', fontSize: 11, fontWeight: '700' },
   summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2, gap: 12 },
   resultCount: { fontSize: 13, fontWeight: '600' },
   link: { fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
   modal: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: { maxHeight: '85%', borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  sheetTitle: { flex: 1, fontSize: 18, fontWeight: '700' },
+  sheetTitle: { flex: 1, fontSize: 17, fontWeight: '700' },
   resetButton: { minHeight: 48, paddingHorizontal: 10, justifyContent: 'center' },
   closeButton: { width: 48, height: 52, justifyContent: 'center', alignItems: 'center' },
   sheetContent: { paddingHorizontal: 20, paddingVertical: 12 },
   sortOption: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  optionLabel: { flexShrink: 1, fontSize: 14, fontWeight: '500' },
+  optionLabel: { flexShrink: 1, fontSize: 13, fontWeight: '600' },
   group: { marginBottom: 16, gap: 8 },
   groupTitle: { fontSize: 14, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  chip: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 24, paddingHorizontal: 10, paddingVertical: 6 },
   sheetFooter: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  apply: { minHeight: 48, borderRadius: 8, backgroundColor: '#5B47A3', justifyContent: 'center', alignItems: 'center' },
-  applyLabel: { fontSize: 15, fontWeight: '700', color: '#FFF' },
+  apply: { minHeight: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
+  applyLabel: { fontSize: 15, fontWeight: '700' },
 });

@@ -17,14 +17,14 @@ export const NAVIGATION_LOCK_MS = 800;
 /** External links follow the app's approved-host policy (https, rewardplanners.com hosts). */
 export const isAllowedExternalUrl = (url: string): boolean => isApprovedHttpsUrl(url);
 
-const isMutualFundCategory = (title: string) => {
+export const isMutualFundCategory = (title: string) => {
   const name = title.toLowerCase();
-  return name.includes('mutual fund') || name.includes('mf calculator');
+  return name.includes('mutual fund') || /\bmf[\s_-]*(planner|calculator)/.test(name);
 };
 
 /**
  * Opens a category the same way the Explore Services grid always has:
- * Mutual Fund opens the calculators, `direct` categories open their single
+ * Mutual Fund opens MF Planner, `direct` categories open their single
  * service, everything else opens the category listing.
  */
 export async function openServiceCategory(

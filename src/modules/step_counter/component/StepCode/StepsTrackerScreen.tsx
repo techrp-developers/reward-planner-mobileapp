@@ -120,24 +120,14 @@ export default function StepsTrackerScreen() {
             <PlatformSelectionCard
               label={t('select.android')}
               hint={CURRENT_PLATFORM === 'android' ? t('select.thisPhone') : undefined}
-              iconBg="#E9F8EE"
-              icon={
-                A.androidLogo
-                  ? <SvgAsset asset={A.androidLogo} width={38} height={38} />
-                  : <MaterialCommunityIcons name="android" size={38} color="#3DDC84" />
-              }
+              icon={<MaterialCommunityIcons name="android" size={26} color={OB.text} />}
               selected={flow.selected === 'android'}
               onPress={() => flow.setSelected('android')}
             />
             <PlatformSelectionCard
               label={t('select.iphone')}
               hint={CURRENT_PLATFORM === 'ios' ? t('select.thisPhone') : undefined}
-              iconBg="#F1F2F5"
-              icon={
-                A.appleLogo
-                  ? <SvgAsset asset={A.appleLogo} width={34} height={34} />
-                  : <MaterialCommunityIcons name="apple" size={38} color="#111111" />
-              }
+              icon={<MaterialCommunityIcons name="apple" size={26} color={OB.text} />}
               selected={flow.selected === 'ios'}
               disabled={CURRENT_PLATFORM === 'android'}
               onPress={() => flow.setSelected('ios')}
@@ -181,7 +171,7 @@ export default function StepsTrackerScreen() {
                 leftIcon={
                   A.googlePlayIcon
                     ? <SvgAsset asset={A.googlePlayIcon} width={22} height={22} />
-                    : <MaterialCommunityIcons name="google-play" size={22} color={OB.white} />
+                    : <MaterialCommunityIcons name="google-play" size={22} color={OB.bg} />
                 }
               />
               <SecondaryLink
@@ -403,12 +393,11 @@ export default function StepsTrackerScreen() {
           }
         >
           <OnboardingSuccess
-            hero={A.successCheck}
             title={t('success.title')}
             body={t('success.body')}
             rows={[
-              { icon: 'trending-up', color: OB.success, bg: OB.successBg, label: t('success.sync') },
-              { icon: 'star-circle', color: OB.coin, bg: OB.coinBg, label: t('success.coins') },
+              { icon: 'sync', label: t('success.sync') },
+              { icon: 'hand-coin-outline', label: t('success.coins') },
             ]}
           />
         </StepOnboardingScreen>

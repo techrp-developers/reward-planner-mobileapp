@@ -11,7 +11,7 @@ import { listingPriceFromCustomerPricing } from '../../utils/servicePriceDisplay
 
 /** Campaign rows carry customer_pricing (live offer, RP gates); older rows fall back to the card's own price. */
 const campaignPriceOverride = (item: ServiceItem) => {
-  const listing = listingPriceFromCustomerPricing(item.customer_pricing);
+  const listing = listingPriceFromCustomerPricing(item.customer_pricing, item);
   if (!listing) return undefined;
   return listing.kind === 'price'
     ? { price: listing.price, oldPrice: listing.oldPrice, discount: listing.discount ? `${listing.discount} OFF` : null, emptyLabel: '', rpPrice: listing.rpPrice }

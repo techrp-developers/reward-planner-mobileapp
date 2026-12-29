@@ -82,6 +82,42 @@ export async function prefetchServiceDetails(
   return request;
 }
 
+export type ServiceRevalidation =
+  | { status: 'ok'; data: NormalizedServiceData }
+  | { status: 'unavailable' }
+  | { status: 'error' };
+
+const freshInFlight = new Map<number, Promise<ServiceRevalidation>>();
+
+/**
+ * Fetch the latest published details, ignoring the TTL (screen refresh). The
+ * cache is updated so other screens read the new data. A 404/410 means the
+ * service was unpublished or removed; any other failure keeps the cached data.
+ * Concurrent calls for one service share a single request.
+ */
+export function revalidateServiceDetails(serviceId: number): Promise<ServiceRevalidation> {
+  const running = freshInFlight.get(serviceId);
+  if (running) return running;
+  const request = getServiceDetails(serviceId)
+    .then((res): ServiceRevalidation => {
+      const normalized = normalizeServiceData(res);
+      if (!normalized) return { status: 'error' };
+      setCachedService(serviceId, normalized);
+      return { status: 'ok', data: normalized };
+    })
+    .catch((error: any): ServiceRevalidation => {
+      const code = Number(error?.response?.status ?? error?.status ?? 0);
+      if (code === 404 || code === 410) {
+        invalidateCachedService(serviceId);
+        return { status: 'unavailable' };
+      }
+      return { status: 'error' };
+    })
+    .finally(() => { freshInFlight.delete(serviceId); });
+  freshInFlight.set(serviceId, request);
+  return request;
+}
+
 /**
  * Fire-and-forget prefetch.
  * Call this BEFORE navigating so CartScreen finds data in the cache.

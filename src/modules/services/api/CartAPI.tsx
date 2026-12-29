@@ -142,7 +142,7 @@ export const getServiceCartItems = async () => {
         continue;
       }
 
-      console.error('❌ Get Service Cart Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
+      console.warn('❌ Get Service Cart Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
       throw error?.response?.data || error;
     }
   }
@@ -170,7 +170,7 @@ export const getServiceCartItems = async () => {
       console.error('🚨 404 ERROR - Check BASE_API_URL or endpoint path');
       return EMPTY_SERVICE_CART;
     }
-    console.error('❌ Get Service Cart Fallback Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
+    console.warn('❌ Get Service Cart Fallback Error:', error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
@@ -284,7 +284,7 @@ export const getBuyNowPreview = async ({
 
 
 // get checkout cart items (Cart Buy now Checkout)
-export const getCheckoutPreview = async (redeem_coins = 0) => {
+export const getCheckoutPreview = async (redeem_coins = 0, ids?: number[]) => {
   try {
     const headers = await getAuthHeaders();
     const url = `${SERVICE_API_BASE}/service-checkout/checkout-preview`;
@@ -296,7 +296,7 @@ export const getCheckoutPreview = async (redeem_coins = 0) => {
 
     const res = await getWithRetry(
       url,
-      { headers, params: { redeem_coins } }
+      { headers, params: { redeem_coins, cart_item_ids: ids?.join(",") } }
     );
 
     return res.data;
@@ -327,17 +327,19 @@ export const getCheckoutPreview = async (redeem_coins = 0) => {
       };
     }
 
-    console.error("❌ Checkout Preview Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
+    console.warn("❌ Checkout Preview Error:", error?.response?.status ?? error?.status ?? 'network', error?.response?.data?.code ?? error?.code ?? '');
     throw error?.response?.data || error;
   }
 };
 
 // place Order
 export const placeCartOrder = async ({
+  cart_item_ids,
   address_id,
   redeem_coins = 0,
   expected_payable,
 }: {
+  cart_item_ids?: number[];
   address_id: number;
   redeem_coins?: number;
   /** final_payable_amount the customer accepted on Review & Pay. */
@@ -354,7 +356,7 @@ export const placeCartOrder = async ({
 
     const res = await axios.post(
       url,
-      { address_id, redeem_coins, ...(expected_payable !== undefined ? { expected_payable } : {}) },
+      { address_id, redeem_coins, cart_item_ids, ...(expected_payable !== undefined ? { expected_payable } : {}) },
       { headers }
     );
 

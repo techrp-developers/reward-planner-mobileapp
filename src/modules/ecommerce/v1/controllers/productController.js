@@ -1,3 +1,5 @@
+const { discoverySeed } = require("../utils/productDiscovery");
+const { addSectionFilter } = require("../../../../utils/storeSections");
 const ProductModel = require("../models/productModel");
 const RewardModel = require("../../../../models/rewardModel");
 const db = require("../../../../config/database");
@@ -16,6 +18,7 @@ const {
   resolveRedemption,
   calculateRedeemableCoins,
 } = require("../utils/rewardCalculate");
+const { applyActiveOffers } = require("../utils/activeOffers");
 
 function positiveInt(value, fallback, max = 100) {
   const parsed = Number.parseInt(value, 10);
@@ -122,8 +125,20 @@ async function addWishlistStatus(products, userId) {
 }
 
 class ProductController {
+  async getProductsByBrand(req, res) {
+    const brandName = req.query.brand;
+    if (typeof brandName !== "string" || !brandName.trim() || brandName.trim().length > 255) {
+      return res.status(400).json({ success: false, message: "A brand name of 1–255 characters is required" });
+    }
+    return ProductController.prototype.listProducts(req, res, brandName.trim());
+  }
+
   // all the products
   async getAllProducts(req, res) {
+    return ProductController.prototype.listProducts(req, res);
+  }
+
+  async listProducts(req, res, brandName) {
     try {
       const page = positiveInt(req.query.page, 1, 10000);
       const limit = positiveInt(req.query.limit, 10, 50);
@@ -135,6 +150,8 @@ class ProductController {
         req.query.sortOrder?.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
       const { products, totalItems } = await ProductModel.getAllProducts({
+        section: req.query.section,
+        brandName,
         search,
         sortBy,
         sortOrder,
@@ -143,6 +160,8 @@ class ProductController {
       });
 
       const rewardCache = {};
+
+      await applyActiveOffers(products);
 
       const processedProducts = await Promise.all(
         products.map(async (product) => {
@@ -191,11 +210,11 @@ class ProductController {
           /* ===============================
               REDEMPTION (rule-based)
             =============================== */
-          const redemption = resolveRedemption(salePrice, rules);
+          const redemption = resolveRedemption(salePrice, product.is_offer_price ? [] : rules);
           const redeem_coins = calculateRedeemableCoins(salePrice, redemption);
           const canRedeem = rules.some((r) => r.can_redeem_reward);
           const redemptionEnabled = canRedeem && redeem_coins > 0;
-          const rp_price = salePrice - redeem_coins;
+          const rp_price = (salePrice - redeem_coins).toFixed(2);
 
           const mrpDiscountPercent =
             mrp > 0 ? Math.round(((mrp - salePrice) / mrp) * 100) : 0;
@@ -210,8 +229,10 @@ class ProductController {
             sub_subcategory: product.sub_subcategory_name,
             short_description: product.short_description,
             image: mainImage,
-            price: salePrice ? `₹${salePrice}` : null,
-            originalPrice: product.mrp ? `₹${Number(product.mrp)}` : null,
+            price: salePrice ? `₹${salePrice.toFixed(2)}` : null,
+            originalPrice: product.mrp
+              ? `₹${Number(product.mrp).toFixed(2)}`
+              : null,
 
             rp_price: redemptionEnabled ? `₹${rp_price}` : null,
             redeem_coins: redemptionEnabled ? redeem_coins : 0,
@@ -284,6 +305,7 @@ class ProductController {
 
       const { products, category_name, totalItems } =
         await ProductModel.getProductsByCategory({
+        section: req.query.section,
           search,
           sortBy,
           sortOrder,
@@ -296,6 +318,8 @@ class ProductController {
         });
 
       const rewardCache = {};
+
+      await applyActiveOffers(products);
 
       const processedProducts = await Promise.all(
         products.map(async (product) => {
@@ -341,14 +365,14 @@ class ProductController {
           /* ===============================
                 REDEMPTION (rule-based)
               =============================== */
-          const redemption = resolveRedemption(salePrice, rules);
+          const redemption = resolveRedemption(salePrice, product.is_offer_price ? [] : rules);
           const redeem_coins = calculateRedeemableCoins(salePrice, redemption);
 
           const canRedeem = rules.some((r) => r.can_redeem_reward);
 
           const redemptionEnabled = canRedeem && redeem_coins > 0;
 
-          const rp_price = salePrice - redeem_coins;
+          const rp_price = (salePrice - redeem_coins).toFixed(2);
 
           const mrpDiscountPercent =
             mrp > 0 ? Math.round(((mrp - salePrice) / mrp) * 100) : 0;
@@ -363,8 +387,8 @@ class ProductController {
             sub_subcategory: product.sub_subcategory_name,
             image: mainImage,
 
-            price: salePrice ? `₹${salePrice}` : null,
-            originalPrice: mrp ? `₹${mrp}` : null,
+            price: salePrice ? `₹${salePrice.toFixed(2)}` : null,
+            originalPrice: mrp ? `₹${mrp.toFixed(2)}` : null,
             discount: `${mrpDiscountPercent}%`,
             rp_price: redemptionEnabled ? `₹${rp_price}` : 0,
             redeem_coins: redemptionEnabled ? redeem_coins : 0,
@@ -434,6 +458,7 @@ class ProductController {
 
       const { products, subcategory_name, totalItems } =
         await ProductModel.getProductsBySubcategory({
+        section: req.query.section,
           search,
           sortBy,
           sortOrder,
@@ -446,6 +471,8 @@ class ProductController {
         });
 
       const rewardCache = {};
+
+      await applyActiveOffers(products);
 
       const processedProducts = await Promise.all(
         products.map(async (product) => {
@@ -491,7 +518,7 @@ class ProductController {
           /* ===============================
               REDEMPTION (rule-based)
             =============================== */
-          const redemption = resolveRedemption(salePrice, rules);
+          const redemption = resolveRedemption(salePrice, product.is_offer_price ? [] : rules);
 
           const redeem_coins = calculateRedeemableCoins(salePrice, redemption);
 
@@ -499,7 +526,7 @@ class ProductController {
 
           const redemptionEnabled = canRedeem && redeem_coins > 0;
 
-          const rp_price = salePrice - redeem_coins;
+          const rp_price = (salePrice - redeem_coins).toFixed(2);
 
           const mrpDiscountPercent =
             mrp > 0 ? Math.round(((mrp - salePrice) / mrp) * 100) : 0;
@@ -514,8 +541,8 @@ class ProductController {
             sub_subcategory: product.sub_subcategory_name,
             image: mainImage,
 
-            price: salePrice ? `₹${salePrice}` : null,
-            originalPrice: mrp ? `₹${mrp}` : null,
+            price: salePrice ? `₹${salePrice.toFixed(2)}` : null,
+            originalPrice: mrp ? `₹${mrp.toFixed(2)}` : null,
             discount: `${mrpDiscountPercent}%`,
             rp_price: redemptionEnabled ? `₹${rp_price}` : 0,
             redeem_coins: redemptionEnabled ? redeem_coins : 0,
@@ -577,6 +604,8 @@ class ProductController {
         });
       }
 
+      await applyActiveOffers(product.variants);
+
       if (req.user?.user_id) {
         await db.execute(
           `
@@ -588,21 +617,34 @@ class ProductController {
         );
       }
 
+      const isReplaceable = Number(product.is_replaceable) === 1;
+
       const processedProduct = {
         ...product,
+        // Mobile app: explicit return/replacement policy. A damaged-product
+        // video is mandatory whenever the product is replaceable.
+        return_policy: {
+          is_returnable: Number(product.is_returnable) === 1,
+          is_replaceable: isReplaceable,
+          open_box_delivery: Number(product.open_box_delivery) === 1,
+          return_window_days: Number(product.return_window_days || 0),
+          damaged_video_required: isReplaceable,
+          damaged_video_label: isReplaceable ? "Required" : "Not applicable",
+        },
         variants: await Promise.all(
           product.variants.map(async (variant) => {
+            const isOfferPrice = variant.is_offer_price;
             const salePrice = Number(variant.sale_price) || 0;
             const mrp = Number(variant.mrp) || 0;
 
             const rules = await RewardModel.getProductRewards(
-              product.product_id,
-              variant.variant_id,
-              product.category_id,
-              product.subcategory_id,
-              salePrice,
-              product.is_discount_eligible,
-            );
+                  product.product_id,
+                  variant.variant_id,
+                  product.category_id,
+                  product.subcategory_id,
+                  salePrice,
+                  product.is_discount_eligible,
+                );
 
             let rewardCoins = 0;
             let canEarn = false;
@@ -615,7 +657,7 @@ class ProductController {
             /* ===============================
                 REDEMPTION (rule-based)
               =============================== */
-            const redemption = resolveRedemption(salePrice, rules);
+            const redemption = resolveRedemption(salePrice, isOfferPrice ? [] : rules);
 
             const redeem_coins = calculateRedeemableCoins(
               salePrice,
@@ -642,8 +684,16 @@ class ProductController {
 
             return {
               ...variant,
-              price: `₹${salePrice}`,
-              finalPrice: redemptionEnabled ? `₹${finalPrice}` : null,
+              sale_price: salePrice,
+              original_sale_price: variant.original_sale_price,
+              offer_price: isOfferPrice ? salePrice : null,
+              price: `₹${salePrice.toFixed(2)}`,
+              campaign_id: variant.campaign_id,
+              content_id: variant.content_id,
+              promotional_offer_price: variant.content_id ? salePrice : null,
+              finalPrice: redemptionEnabled
+                ? `₹${finalPrice.toFixed(2)}`
+                : null,
               discount: `${mrpDiscountPercent}%`,
               redemption: {
                 enabled: redemptionEnabled,
@@ -683,7 +733,7 @@ class ProductController {
   async getCategories(req, res) {
     try {
       const [rows] = await db.execute(
-        `SELECT * FROM categories
+        `SELECT category_id, category_name, cover_image, updated_at FROM categories
         WHERE status = 1 AND is_visible_in_ui = 1
         ORDER BY category_name ASC`,
       );
@@ -691,9 +741,10 @@ class ProductController {
       const processedCategories = rows.map((category) => ({
         id: category.category_id,
         name: category.category_name,
-        image: category.cover_image
-          ? `${CDN_BASE_URL}/${category.cover_image}`
-          : null,
+        image: buildImageUrl(
+          category.cover_image,
+          category.updated_at,
+        ),
       }));
 
       res.json({
@@ -857,6 +908,9 @@ class ProductController {
       const userId = req.user?.user_id;
       // const userId = 1;
       let recentlyViewed = [];
+      const limit = positiveInt(req.query.limit, 10, 50);
+      const offset = nonNegativeInt(req.query.offset);
+      const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
       if (!userId) {
         return res.json({ success: true, data: [] });
@@ -925,13 +979,16 @@ class ProductController {
         AND p.is_deleted = 0
         AND p.is_visible = 1
         AND p.is_searchable = 1
+        AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
 
+        AND (? = '' OR p.product_name LIKE CONCAT('%', ?, '%'))
       GROUP BY rv.product_id
-      ORDER BY rv.viewed_at DESC
-      LIMIT 10
+      ORDER BY MAX(rv.viewed_at) DESC, p.product_id DESC
+      LIMIT ? OFFSET ?
     `;
 
-      const [rows] = await db.execute(query, [userId]);
+      const [rows] = await db.execute(query, [userId, search, search, limit, offset]);
+      await applyActiveOffers(rows);
 
       const rewardCache = {};
 
@@ -983,7 +1040,7 @@ class ProductController {
           /* ===============================
             REDEMPTION (rule-based)
           =============================== */
-          const redemption = resolveRedemption(salePrice, rules);
+          const redemption = resolveRedemption(salePrice, row.is_offer_price ? [] : rules);
 
           const redeem_coins = calculateRedeemableCoins(salePrice, redemption);
 
@@ -993,7 +1050,7 @@ class ProductController {
 
           const finalRedeemCoins = redemptionEnabled ? redeem_coins : 0;
 
-          const rp_price = salePrice - finalRedeemCoins;
+          const rp_price = (salePrice - finalRedeemCoins).toFixed(2);
 
           return {
             product_id: row.product_id,
@@ -1003,8 +1060,8 @@ class ProductController {
 
             image,
 
-            price: `₹${salePrice}`,
-            originalPrice: `₹${mrp}`,
+            price: `₹${salePrice.toFixed(2)}`,
+            originalPrice: `₹${mrp.toFixed(2)}`,
             discount: `${mrpDiscountPercent}%`,
             rp_price: redemptionEnabled ? `₹${rp_price}` : 0,
 
@@ -1027,6 +1084,9 @@ class ProductController {
       return res.json({
         success: true,
         data: recentlyViewed,
+        hasMore: recentlyViewed.length === limit,
+        offset,
+        nextOffset: offset + recentlyViewed.length,
       });
     } catch (error) {
       console.error("Error fetching recent products:", error);
@@ -1041,6 +1101,8 @@ class ProductController {
       // const userId = 1;
       const limit = positiveInt(req.query.limit, 10, 50);
       const offset = nonNegativeInt(req.query.offset);
+      const seed = discoverySeed(req.query.seed);
+      const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
       if (!userId) {
         return res.status(401).json({
@@ -1053,6 +1115,8 @@ class ProductController {
         userId,
         limit,
         offset,
+        search,
+        seed,
       );
 
       await addWishlistStatus(products, userId);
@@ -1061,6 +1125,7 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
+        seed,
         products,
       });
     } catch (error) {
@@ -1077,8 +1142,10 @@ class ProductController {
     try {
       const limit = positiveInt(req.query.limit, 10, 50);
       const offset = nonNegativeInt(req.query.offset);
+      const seed = discoverySeed(req.query.seed);
+      const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
-      const products = await ProductModel.getNewArrivals(limit, offset);
+      const products = await ProductModel.getNewArrivals(limit, offset, search, seed, req.query.section);
 
       await addWishlistStatus(products, req.user?.user_id);
 
@@ -1086,6 +1153,7 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
+        seed,
         products,
       });
     } catch (error) {
@@ -1172,8 +1240,9 @@ class ProductController {
       const limit = positiveInt(req.query.limit, 10, 50);
       const days = positiveInt(req.query.days, 30, 365);
       const offset = nonNegativeInt(req.query.offset);
+      const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
-      const products = await ProductModel.getBestSellers(limit, offset, days);
+      const products = await ProductModel.getBestSellers(limit, offset, days, search);
 
       await addWishlistStatus(products, req.user?.user_id);
 
@@ -1199,11 +1268,13 @@ class ProductController {
       const limit = positiveInt(req.query.limit, 10, 50);
       const days = positiveInt(req.query.days, 30, 365);
       const offset = nonNegativeInt(req.query.offset);
+      const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
       const products = await ProductModel.getMostViewedProducts(
         limit,
         offset,
         days,
+        search,
       );
 
       await addWishlistStatus(products, req.user?.user_id);
@@ -1229,8 +1300,9 @@ class ProductController {
     try {
       const limit = positiveInt(req.query.limit, 10, 50);
       const offset = nonNegativeInt(req.query.offset);
+      const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
-      const products = await ProductModel.getTopRatedProducts(limit, offset);
+      const products = await ProductModel.getTopRatedProducts(limit, offset, search);
 
       await addWishlistStatus(products, req.user?.user_id);
 
@@ -1263,16 +1335,18 @@ class ProductController {
       }
 
       const [data] = await db.execute(
-        `SELECT * FROM sub_categories WHERE category_id = ? AND status = 1`,
+        `SELECT subcategory_id, subcategory_name, cover_image, updated_at
+         FROM sub_categories WHERE category_id = ? AND status = 1`,
         [categoryId],
       );
 
       const processedSubCategories = data.map((subcategory) => ({
         id: subcategory.subcategory_id,
         name: subcategory.subcategory_name,
-        image: subcategory.cover_image
-          ? `${CDN_BASE_URL}/${subcategory.cover_image}`
-          : null,
+        image: buildImageUrl(
+          subcategory.cover_image,
+          subcategory.updated_at,
+        ),
       }));
 
       res.json({
@@ -1287,22 +1361,39 @@ class ProductController {
   // category with subcategories
   async getCategoriesWithSubcategories(req, res) {
     try {
+      const conditions = [];
+      const params = [];
+      addSectionFilter(conditions, params, req.query.section);
+      const departmentProducts = conditions.length ? `
+        AND EXISTS (SELECT 1 FROM eproducts p
+          WHERE p.category_id = c.category_id
+            AND p.status = 'approved' AND p.is_visible = 1
+            AND p.is_searchable = 1 AND p.is_deleted = 0
+            AND COALESCE(p.created_via, '') != 'flea_market_quick_create'
+            AND ${conditions.join(' AND ')})` : '';
+      const departmentSubcategories = departmentProducts.replace(
+        'p.category_id = c.category_id', 'p.subcategory_id = sc.subcategory_id',
+      );
       const [rows] = await db.execute(`
       SELECT 
         c.category_id,
         c.category_name,
         c.cover_image AS category_image,
+        c.updated_at AS category_updated_at,
         sc.subcategory_id,
         sc.subcategory_name,
-        sc.cover_image AS subcategory_image
+        sc.cover_image AS subcategory_image,
+        sc.updated_at AS subcategory_updated_at
       FROM categories c
       LEFT JOIN sub_categories sc 
         ON sc.category_id = c.category_id 
         AND sc.status = 1
+        ${departmentSubcategories}
       WHERE c.status = 1 
         AND c.is_visible_in_ui = 1
+        ${departmentProducts}
       ORDER BY c.category_name ASC, sc.subcategory_name ASC
-    `);
+    `, [...params, ...params]);
 
       const categoryMap = {};
 
@@ -1312,9 +1403,10 @@ class ProductController {
           categoryMap[row.category_id] = {
             id: row.category_id,
             name: row.category_name,
-            image: row.category_image
-              ? `${CDN_BASE_URL}/${row.category_image}`
-              : null,
+            image: buildImageUrl(
+              row.category_image,
+              row.category_updated_at,
+            ),
             subcategories: [],
           };
         }
@@ -1324,9 +1416,10 @@ class ProductController {
           categoryMap[row.category_id].subcategories.push({
             id: row.subcategory_id,
             name: row.subcategory_name,
-            image: row.subcategory_image
-              ? `${CDN_BASE_URL}/${row.subcategory_image}`
-              : null,
+            image: buildImageUrl(
+              row.subcategory_image,
+              row.subcategory_updated_at,
+            ),
           });
         }
       });
@@ -1348,6 +1441,7 @@ class ProductController {
       const productId = Number(req.params.productId);
       const limit = positiveInt(req.query.limit, 10, 50);
       const offset = nonNegativeInt(req.query.offset);
+      const seed = discoverySeed(req.query.seed);
 
       if (!productId) {
         return res.status(400).json({
@@ -1358,6 +1452,7 @@ class ProductController {
 
       const products = await ProductModel.getSimilarProducts({
         productId,
+        seed,
         limit,
         offset,
       });
@@ -1368,6 +1463,7 @@ class ProductController {
         success: true,
         total: products.length,
         hasMore: products.length === limit,
+        seed,
         products,
       });
     } catch (error) {
@@ -1412,10 +1508,13 @@ class ProductController {
       const offset = (page - 1) * limit;
 
       const { products, totalItems } = await ProductModel.loadProducts({
+        section: req.query.section,
         search: q,
         limit,
         offset,
       });
+
+      await applyActiveOffers(products);
 
       const processedProducts = await Promise.all(
         products.map(async (product) => {
@@ -1449,7 +1548,7 @@ class ProductController {
           /* ===============================
        REDEMPTION
     =============================== */
-          const redemption = resolveRedemption(salePrice, rules);
+          const redemption = resolveRedemption(salePrice, product.is_offer_price ? [] : rules);
 
           const redeem_coins = calculateRedeemableCoins(salePrice, redemption);
 
@@ -1471,12 +1570,14 @@ class ProductController {
 
             image: mainImage,
 
-            price: `₹${salePrice}`,
-            originalPrice: `₹${mrp}`,
+            price: `₹${salePrice.toFixed(2)}`,
+            originalPrice: `₹${mrp.toFixed(2)}`,
 
             discount: `${mrpDiscountPercent}%`,
 
-            pointsPrice: redemptionEnabled ? `₹${finalPrice}` : null,
+            pointsPrice: redemptionEnabled
+              ? `₹${finalPrice.toFixed(2)}`
+              : null,
 
             points: finalRedeemCoins,
           };

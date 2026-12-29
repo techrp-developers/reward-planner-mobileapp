@@ -67,12 +67,12 @@ describe('PromotionalSplashScreen', () => {
   const load = () => act(() => artwork().props.onLoad());
   const skip = () => renderer.root.findAll(n => n.props.testID === 'promo-splash-skip' && typeof n.props.onPress === 'function').slice(0, 1);
 
-  it('renders the exact CMS artwork contained over a blurred fill, without a Modal', () => {
+  it('renders the exact CMS artwork full screen with no blurred fill, without a Modal', () => {
     render();
     const images = renderer.root.findAllByType(Image);
     expect(images.every(img => img.props.source.uri === 'https://cdn.rewardplanners.com/x.webp')).toBe(true);
-    expect(artwork().props.resizeMode).toBe('contain');
-    expect(images.some(img => img.props.blurRadius > 0 && img.props.resizeMode === 'cover')).toBe(true);
+    expect(artwork().props.resizeMode).toBe('cover');
+    expect(images.some(img => img.props.blurRadius > 0)).toBe(false);
     expect(renderer.root.findAllByType(Modal)).toHaveLength(0);
   });
 

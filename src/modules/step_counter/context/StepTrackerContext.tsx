@@ -268,7 +268,9 @@ function StepTrackerSession({ children, accountId }: { children: ReactNode; acco
       // Show the celebration for either a completed daily goal OR a newly
       // unlocked lifetime achievement — these are now independent (the
       // backend checks lifetime achievements regardless of goalAchieved).
-      if (res.data?.goalAchieved || (res.data?.unlockedAchievements?.length ?? 0) > 0) {
+      // Older sync responses omit the popup flag. A no-op sync has no summary.
+      const showGoal = res.data?.showGoalPopup ?? (res.data?.goalAchieved && !!res.data.overallSummary);
+      if (showGoal || (res.data?.unlockedAchievements?.length ?? 0) > 0) {
         setCelebrationData(res.data);
       }
 

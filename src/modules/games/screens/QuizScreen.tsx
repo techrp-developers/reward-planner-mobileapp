@@ -7,6 +7,10 @@ import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { answerQuiz, getQuiz, getQuizLeaderboard, nextQuizQuestion, startQuiz, type QuizLeader, type QuizRules, type QuizSession } from '../api/quizApi';
 import { startQuizCountdown } from '../utils/quizCountdown';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../../common/auth/context/AuthContext';
+
+const quizDay = (now: number) => new Date(now + 330 * 60000).toISOString().slice(0, 10);
 
 type Page = 'leaderboard' | 'question' | 'result';
 const defaultRules: QuizRules = { questionCount: 5, secondsPerQuestion: 15, correctPoints: 2, wrongPenalty: 1, timeoutPenalty: 1 };
@@ -20,15 +24,18 @@ const quizInfoCards = [
 export default function QuizScreen() {
   const { t: translateUi } = useTranslation('common');
   const navigation = useNavigation();
+  const { user } = useAuth();
+  const completionKey = 'quiz:completed:' + user?.user_id;
+  const [playedToday, setPlayedToday] = useState(false);
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(160, (Math.min(width, 540) - 40) * 0.5);
   const heroHeight = quizInfoCards.reduce((height, card) => height + cardWidth / card.aspectRatio, 24);
   const [page, setPage] = useState<Page>('leaderboard');
   const [session, setSession] = useState<QuizSession | null>(null);
-  const [selected, setSelected] = useState<number | null>(null);
+  const selected = session?.selected ?? session?.attempts[0] ?? null;
   const [leaders, setLeaders] = useState<QuizLeader[]>([]);
   const [rules, setRules] = useState(defaultRules);
-  const [loadingLeaders, setLoadingLeaders] = useState(false);
+  const [loadingLeaders, setLoadingLeaders] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [seconds, setSeconds] = useState(15);
@@ -39,7 +46,9 @@ export default function QuizScreen() {
   const question = session?.question;
   const correct = session?.feedback === 'correct';
   const timedOut = session?.feedback === 'timeout';
-  const wrong = selected !== null && !correct && !timedOut;
+  const resolved = selected !== null || session?.feedback != null;
+  const optionsDisabled = resolved || busy || !!error || seconds === 0;
+  const advanceDisabled = busy || (!error && !resolved);
 
   useEffect(() => {
     mounted.current = true;
@@ -51,12 +60,27 @@ export default function QuizScreen() {
     setError('');
     try {
       const data = await getQuizLeaderboard();
-      if (mounted.current) { setLeaders(data.players); setRules(data.rules); }
+      // Older API versions do not include the daily completion flag.
+      const played = data.playedToday ?? (await AsyncStorage.getItem(completionKey)) === quizDay(Date.now());
+      if (mounted.current) {
+        setLeaders(data.players.slice(0, 10));
+        setRules(data.rules);
+        setPlayedToday(played);
+      }
     } catch (e) { if (mounted.current) setError(errorMessage(e)); }
     finally { if (mounted.current) setLoadingLeaders(false); }
-  }, []);
+  }, [completionKey]);
 
-  useEffect(() => { if (page === 'leaderboard') loadLeaders(); }, [page, loadLeaders]);
+  useFocusEffect(useCallback(() => {
+    if (page !== 'leaderboard') return;
+    loadLeaders();
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') loadLeaders();
+    });
+    const day = 86400000;
+    const reset = setTimeout(loadLeaders, day - ((Date.now() + 330 * 60000) % day));
+    return () => { listener.remove(); clearTimeout(reset); };
+  }, [page, loadLeaders]));
 
   const request = useCallback(async (operation: () => Promise<QuizSession>) => {
     if (requestActive.current) return;
@@ -73,14 +97,18 @@ export default function QuizScreen() {
       setSeconds(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
       setSession(data);
       setRules(data.rules);
-      setSelected(data.selected);
+      if (data.status === 'completed') {
+        setPlayedToday(true);
+        await AsyncStorage.setItem(completionKey, quizDay(data.serverNow)).catch(() => {});
+        if (!mounted.current) return;
+      }
       setPage(data.status === 'completed' ? 'result' : 'question');
     } catch (e) { if (mounted.current) setError(errorMessage(e)); }
     finally { requestActive.current = false; if (mounted.current) setBusy(false); }
-  }, []);
+  }, [completionKey]);
 
   useEffect(() => {
-    if (page !== 'question' || !session || session.feedback) return;
+    if (page !== 'question' || !session || resolved || busy || error) return;
     let stop: (() => void) | undefined;
     const onAppStateChange = (state: string) => {
       stop?.();
@@ -89,13 +117,13 @@ export default function QuizScreen() {
     onAppStateChange(AppState.currentState ?? 'active');
     const listener = AppState.addEventListener('change', onAppStateChange);
     return () => { stop?.(); listener.remove(); };
-  }, [page, session]);
+  }, [page, session, resolved, busy, error]);
 
   useEffect(() => {
-    if (page === 'question' && session && seconds === 0 && !session.feedback && !busy && !error) {
+    if (page === 'question' && session && seconds === 0 && !resolved && !busy && !error) {
       request(() => getQuiz(session.id));
     }
-  }, [page, session, seconds, busy, error, request]);
+  }, [page, session, seconds, resolved, busy, error, request]);
 
   const goBack = useCallback(() => {
     if (requestActive.current) return;
@@ -111,16 +139,14 @@ export default function QuizScreen() {
     return () => listener.remove();
   }, [goBack]));
 
-  const start = () => request(startQuiz);
+  const start = () => {
+    if (!playedToday && !loadingLeaders && !error) request(startQuiz);
+  };
 
   const advance = () => {
     if (!session || busy) return;
     if (error) { request(() => getQuiz(session.id)); return; }
-    if (wrong) {
-      setSelected(null);
-      return;
-    }
-    if (correct || timedOut) request(() => nextQuizQuestion(session.id, session.index));
+    if (resolved) request(() => nextQuizQuestion(session.id, session.index));
   };
 
   return (
@@ -129,6 +155,14 @@ export default function QuizScreen() {
       {page === 'leaderboard' ? (
         <ScrollView contentContainerStyle={styles.landing} showsVerticalScrollIndicator={false}>
           <View style={styles.brandRow}>
+            <Pressable
+              accessibilityLabel={translateUi('common:back')}
+              accessibilityRole="button"
+              onPress={goBack}
+              style={styles.homeBack}
+            >
+              <Icon name="arrow-left" color="#FFFFFF" size={25} />
+            </Pressable>
             <Text style={styles.brand}>Quivio <Text style={styles.gold}>🏆</Text></Text>
           </View>
           <View style={[styles.hero, { height: heroHeight }]}>
@@ -150,11 +184,18 @@ export default function QuizScreen() {
             <View style={styles.trophy}><Icon name="trophy" size={40} color="#FFCB42" /></View>
             <Text style={styles.playTitle}>{translateUi('games:dailyQuiz')}</Text>
             <Text style={styles.tagline}>Boost knowledge daily, win challenges,{ '\n' }become smarter every day.</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={translateUi('games:startQuiz')} disabled={busy || loadingLeaders} onPress={start} style={styles.startWrap}>
-              <LinearGradient colors={['#FFE363', '#FFB800', '#FF9C00']} style={styles.start}>
-                {busy || loadingLeaders ? <ActivityIndicator color="#121212" /> : <><Text style={styles.startText}>{session?.status === 'playing' ? 'Resume' : 'Start'}</Text><Icon name="play-outline" size={25} color="#121212" /></>}
-              </LinearGradient>
-            </Pressable>
+            {playedToday ? (
+              <View accessible accessibilityLiveRegion="polite" style={styles.completedNotice}>
+                <Text style={styles.completedTitle}>{translateUi('games:playedToday')}</Text>
+                <Text style={styles.nextQuiz}>{translateUi('games:nextQuiz')}</Text>
+              </View>
+            ) : (
+              <Pressable accessibilityRole="button" accessibilityLabel={translateUi('games:startQuiz')} disabled={busy || loadingLeaders || !!error} onPress={start} style={styles.startWrap}>
+                <LinearGradient colors={['#FFE363', '#FFB800', '#FF9C00']} style={styles.start}>
+                  {busy || loadingLeaders ? <ActivityIndicator color="#121212" /> : <><Text style={styles.startText}>{session?.status === 'playing' ? 'Resume' : 'Start'}</Text><Icon name="play-outline" size={25} color="#121212" /></>}
+                </LinearGradient>
+              </Pressable>
+            )}
             <View style={styles.leaderboard}>
               <Text accessibilityRole="header" style={styles.leaderTitle}>{translateUi('games:leaderboardTrophy')}</Text>
               <View style={styles.table}>
@@ -195,9 +236,15 @@ export default function QuizScreen() {
           </View>
           <Text style={styles.points}>{translateUi('games:runningScore', { score: session.score, penalty: rules.wrongPenalty })}</Text>
           <View style={styles.timerSpace}>
-            <View style={[styles.timer, seconds <= 5 && !correct && styles.timerUrgent]} accessibilityLabel={translateUi('games:secondsRemaining', { count: seconds })}>
-              <Text style={styles.timerValue}>00:{String(seconds).padStart(2, '0')}</Text><Text style={styles.seconds}>{translateUi('games:seconds')}</Text>
-            </View>
+            {resolved && !timedOut ? (
+              <View style={[styles.timer, correct ? styles.correct : styles.incorrect]}>
+                <Icon name={correct ? 'check' : 'close'} size={42} color={correct ? '#40D335' : '#FF343F'} />
+              </View>
+            ) : (
+              <View style={[styles.timer, seconds <= 5 && styles.timerUrgent]} accessibilityLabel={translateUi('games:secondsRemaining', { count: seconds })}>
+                <Text style={styles.timerValue}>00:{String(seconds).padStart(2, '0')}</Text><Text style={styles.seconds}>{translateUi('games:seconds')}</Text>
+              </View>
+            )}
           </View>
           <Text accessibilityRole="header" style={styles.question}>{question.question}</Text>
           <View style={styles.options}>
@@ -210,10 +257,10 @@ export default function QuizScreen() {
                   key={option}
                   accessibilityRole="button"
                   accessibilityLabel={`${String.fromCharCode(65 + index)}. ${option}${isSelected ? (correct ? ', correct' : ', incorrect') : ''}`}
-                  accessibilityState={{ selected: isSelected, disabled: selected !== null || busy || seconds === 0 || timedOut || session.attempts.includes(index) }}
-                  disabled={selected !== null || busy || seconds === 0 || timedOut || session.attempts.includes(index)}
-                  onPress={() => request(() => answerQuiz(session.id, questionIndex, index))}
-                  style={[styles.option, stateStyle, !isSelected && session.attempts.includes(index) && styles.usedOption]}
+                  accessibilityState={{ selected: isSelected, disabled: optionsDisabled }}
+                  disabled={optionsDisabled}
+                  onPress={() => !optionsDisabled && request(() => answerQuiz(session.id, questionIndex, index))}
+                  style={[styles.option, stateStyle]}
                 >
                   <View style={[styles.letterCircle, isSelected && stateStyle]}><Text style={[styles.letter, textStyle]}>{String.fromCharCode(65 + index)}</Text></View>
                   <Text style={[styles.optionText, textStyle]}>{option}</Text>
@@ -224,10 +271,10 @@ export default function QuizScreen() {
           </View>
         </ScrollView>
         <View style={styles.questionFooter}>
-          <Text accessibilityLiveRegion="polite" style={styles.feedback}>{timedOut ? `Time’s up! −${rules.timeoutPenalty} point` : selected === null ? ' ' : correct ? `Correct! +${rules.correctPoints} points` : `Incorrect. −${rules.wrongPenalty} point. Try another answer.`}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.feedback}>{timedOut ? `Time’s up! −${rules.timeoutPenalty} point` : selected === null ? ' ' : correct ? `Correct! +${rules.correctPoints} points` : `Incorrect. −${rules.wrongPenalty} point.`}</Text>
           {!!error && <Text style={styles.error}>{error}</Text>}
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || (!error && selected === null && !timedOut) }} disabled={busy || (!error && selected === null && !timedOut)} onPress={advance} style={[styles.action, styles.questionAction, !error && selected === null && !timedOut && styles.disabledAction, wrong && styles.retryAction]}>
-            {busy ? <ActivityIndicator color="#030B12" /> : <Text style={[styles.actionText, styles.questionActionText]}>{translateUi(error ? 'games:reconnect' : wrong ? 'common:tryAgain' : questionIndex === session.total - 1 ? 'games:finish' : 'common:continue')}</Text>}
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: advanceDisabled }} disabled={advanceDisabled} onPress={advance} style={[styles.action, styles.questionAction, advanceDisabled && styles.disabledAction]}>
+            {busy ? <ActivityIndicator color="#030B12" /> : <Text style={[styles.actionText, styles.questionActionText]}>{translateUi(error ? 'games:reconnect' : questionIndex === session.total - 1 ? 'games:finish' : 'common:continue')}</Text>}
           </Pressable>
         </View>
         </View>
@@ -240,12 +287,12 @@ export default function QuizScreen() {
             correct: session?.correctCount ?? 0,
             total: session?.total ?? 5,
             wrong: session?.wrongCount ?? 0,
-            unanswered: (session?.total ?? 5) - (session?.correctCount ?? 0),
+            unanswered: (session?.total ?? 5) - (session?.correctCount ?? 0) - (session?.wrongCount ?? 0),
           })}</Text>
           <Text style={styles.previewNote}>{translateUi('games:bestRound')}</Text>
+          <Text style={styles.nextQuiz}>{translateUi('games:nextQuiz')}</Text>
           {!!error && <Text style={styles.error}>{error}</Text>}
-          <Pressable accessibilityRole="button" disabled={busy} onPress={start} style={styles.action}>{busy ? <ActivityIndicator color="#030B12" /> : <Text style={styles.actionText}>{translateUi('games:playAgain')}</Text>}</Pressable>
-          <Pressable accessibilityRole="button" onPress={goBack} style={styles.touchTarget}><Text style={styles.skip}>{translateUi('games:back')}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={goBack} style={styles.action}><Text style={styles.actionText}>{translateUi('games:back')}</Text></Pressable>
         </View>
       )}
     </SafeAreaView>
@@ -255,7 +302,8 @@ export default function QuizScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#080B13' },
   landing: { paddingHorizontal: 20, paddingBottom: 20, maxWidth: 540, width: '100%', alignSelf: 'center' },
-  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brandRow: { alignItems: 'center', justifyContent: 'center', minHeight: 42, marginTop: 6, paddingHorizontal: 42 },
+  homeBack: { position: 'absolute', left: 0, width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   brand: { color: '#FFFFFF', fontSize: 23, fontWeight: '700' },
   gold: { color: '#FFCB42' },
   touchTarget: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
@@ -271,6 +319,9 @@ const styles = StyleSheet.create({
   startWrap: { alignSelf: 'center', width: '68%', marginVertical: 14, borderRadius: 26, borderWidth: 1, borderColor: '#FFEB97', overflow: 'hidden' },
   start: { minHeight: 44, flexDirection: 'row', gap: 14, alignItems: 'center', justifyContent: 'center' },
   startText: { fontSize: 19, fontWeight: '700', color: '#111111' },
+  completedNotice: { marginVertical: 14, padding: 12, backgroundColor: '#0D2C32', borderRadius: 14 },
+  completedTitle: { color: '#83E9BD', fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  nextQuiz: { color: '#E0EBFA', textAlign: 'center', fontSize: 13, lineHeight: 19, marginTop: 4 },
   leaderboard: { borderWidth: 1, borderColor: '#2476C5', borderRadius: 18, padding: 6 },
   leaderTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', textAlign: 'center', paddingVertical: 6 },
   table: { borderWidth: 1, borderColor: '#1C3049', borderRadius: 10, overflow: 'hidden' },
@@ -287,7 +338,6 @@ const styles = StyleSheet.create({
   error: { color: '#FF9DA9', fontSize: 13, textAlign: 'center', marginVertical: 8 },
   points: { color: '#9BCFF5', fontSize: 12, textAlign: 'center', marginTop: 14 },
   timerUrgent: { borderColor: '#FF5964' },
-  usedOption: { opacity: 0.4 },
   questionContainer: { flex: 1 },
   questionFooter: { paddingHorizontal: 24, paddingBottom: 24, maxWidth: 480, width: '100%', alignSelf: 'center' },
   questionPage: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16, maxWidth: 480, width: '100%', alignSelf: 'center' },
@@ -314,7 +364,6 @@ const styles = StyleSheet.create({
   feedback: { minHeight: 20, color: '#C9D3E0', fontSize: 12, textAlign: 'center', marginTop: 12 },
   action: { minHeight: 60, borderRadius: 30, backgroundColor: '#00DFED', alignItems: 'center', justifyContent: 'center', padding: 14, marginTop: 22, width: '100%' },
   disabledAction: { backgroundColor: '#E5E5E5' },
-  retryAction: { backgroundColor: '#FFD0DA', borderWidth: 1, borderColor: '#FF343F' },
   actionText: { color: '#030B12', fontSize: 21, fontWeight: '600' },
   questionAction: { minHeight: 52, borderRadius: 26, padding: 12, marginTop: 14 },
   questionActionText: { fontSize: 18 },

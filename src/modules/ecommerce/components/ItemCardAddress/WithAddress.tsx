@@ -1,13 +1,15 @@
+import { CartCheck, SelectAll, useCartSelection } from '../../../common/CartSelection'
+import { orderSavings } from '../../utils/orderSavings'
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../utils/formatMoney';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
   View,
+  Text,
+  TouchableOpacity,
   StyleSheet,
   ScrollView,
-  // Text,
-  // TouchableOpacity,
   FlatList,
 } from 'react-native'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -27,17 +29,16 @@ import { fetchAllAddress } from '../../api/AddressApi'
 import EmptyCart from '../cart/EmptyCart'
 import { useAuth } from '../../../common/auth/context/AuthContext'
 import RecommendedProducts from '../Promotion/RecommendedProducts'
-import RecentProduct from '../Promotion/RecentProduct'
 import SkeletonBox from '../../../services/component/constant/SkeletonBox'
 import {
   addressesQueryKey,
   cartItemsQueryKey,
   cartSummaryQueryKey,
   checkoutPreviewQueryKey,
-  prefetchCheckoutScreenData,
 } from '../../navigation/navigationPerformance'
 import { useStickyBottomCTA } from '../../../../bottombar/hooks/useStickyBottomCTA'
 import { useAppTheme } from '../../../../theme/ThemeContext'
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>
 
@@ -61,20 +62,30 @@ const getCartItems = (cartData: any) => {
 }
 
 type CartRowProps = {
+  checkbox: React.ReactNode
   item: any
   navigation: Nav
   goToCheckout: (params?: HomeStackParamList['OrderStepUI']) => void
   onIncrease: (item: any) => void
   onDecrease: (item: any) => void
+  onSetQuantity: (item: any, quantity: number) => void
   onRemove: (item: any) => void
 }
 
+const deliveryLabel = (item: any) => {
+  const d = item?.estimated_delivery_date ? new Date(item.estimated_delivery_date) : new Date(Date.now() + 5 * 86400000)
+  const date = isNaN(d.getTime()) ? new Date(Date.now() + 5 * 86400000) : d
+  return date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
 const CartRow = React.memo(function CartRow({
+  checkbox,
   item,
   navigation,
   goToCheckout,
   onIncrease,
   onDecrease,
+  onSetQuantity,
   onRemove,
 }: CartRowProps) {
   const mrp = Number(item.mrp)
@@ -83,10 +94,11 @@ const CartRow = React.memo(function CartRow({
 
   return (
     <CartItemCard
+      checkbox={checkbox}
       offerLine={item}
       title={item.product_name}
       image={getProductImageUrl(item.image)}
-      deliveryText="Delivery in 3–5 days"
+      deliveryText={`Delivery by ${deliveryLabel(item)}`}
       returnText="7 Days Returnable"
       mrp={mrp}
       price={price}
@@ -103,15 +115,8 @@ const CartRow = React.memo(function CartRow({
       
       onIncrease={() => onIncrease(item)}
       onDecrease={() => onDecrease(item)}
+      onSetQuantity={(qty) => onSetQuantity(item, qty)}
       onRemove={() => onRemove(item)}
-      onBuyNow={() =>
-        goToCheckout({
-          mode: 'buy_now',
-          product_id: item.product_id,
-          variant_id: item.variant_id,
-          qty: item.quantity,
-        })
-      }
     />
   )
 })
@@ -129,15 +134,6 @@ export default function WithAddress() {
 
   const goToCheckout = useCallback((params?: HomeStackParamList['OrderStepUI']) => {
     const checkoutParams = params ?? { mode: 'cart' as const }
-
-    prefetchCheckoutScreenData({
-      mode: checkoutParams.mode === 'buy_now' ? 'buy_now' : 'cart',
-      product_id: checkoutParams.product_id,
-      variant_id: checkoutParams.variant_id,
-      qty: checkoutParams.qty,
-    }).catch(() => {
-      // Ignore prefetch failures and continue navigation.
-    })
 
     navigation.navigate('OrderStepUI', checkoutParams)
   }, [navigation])
@@ -179,26 +175,33 @@ export default function WithAddress() {
     return getCartItems(cartData)
   }, [cartData])
 
+  const selection = useCartSelection(items.map((item: any) => String(item.cart_item_id)), true)
+  const selectedItems = items.filter((item: any) => selection.checked(String(item.cart_item_id)))
+  const ids = selectedItems.map((item: any) => Number(item.cart_item_id))
+  const validSelection = ids.length > 0 && ids.length <= 100 && ids.every((id: number) => Number.isSafeInteger(id) && id > 0)
+  const selectionHeader = <SelectAll selection={selection} total={items.length} />
+
   const rewardSummaryQuery = useQuery({
-    queryKey: cartSummaryQueryKey(true),
-    queryFn: () => fetchCartSummary(true),
-    enabled: isAuthenticated && items.length > 0,
+    queryKey: [...cartSummaryQueryKey(true), ids],
+    queryFn: () => fetchCartSummary(true, ids),
+    enabled: isAuthenticated && validSelection,
     staleTime: THIRTY_SECONDS,
     gcTime: THIRTY_MINUTES,
-    refetchOnMount: false,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
   })
 
   const noRewardSummaryQuery = useQuery({
-    queryKey: cartSummaryQueryKey(false),
-    queryFn: () => fetchCartSummary(false),
-    enabled: isAuthenticated && items.length > 0 && !useRewards,
+    queryKey: [...cartSummaryQueryKey(false), ids],
+    queryFn: () => fetchCartSummary(false, ids),
+    enabled: isAuthenticated && validSelection && !useRewards,
     staleTime: THIRTY_SECONDS,
     gcTime: THIRTY_MINUTES,
-    refetchOnMount: false,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
   })
 
+  const activeSummary = useRewards ? rewardSummaryQuery : noRewardSummaryQuery
   const cartSummaryData = useMemo(() => {
     if (useRewards) return rewardSummaryQuery.data
     if (noRewardSummaryQuery.data) return noRewardSummaryQuery.data
@@ -352,6 +355,13 @@ export default function WithAddress() {
     updateQtyMutation.mutate({ itemId, quantity: currentQty - 1 })
   }, [isAuthenticated, removeItemMutation, updateQtyMutation])
 
+  const setQuantity = useCallback((item: any, quantity: number) => {
+    if (!isAuthenticated) return
+    const itemId = Number(item?.cart_item_id)
+    if (!itemId || quantity <= 0) return
+    updateQtyMutation.mutate({ itemId, quantity })
+  }, [isAuthenticated, updateQtyMutation])
+
   const removeItem = useCallback((item: any) => {
     if (!isAuthenticated) return
     const itemId = Number(item?.cart_item_id)
@@ -362,19 +372,65 @@ export default function WithAddress() {
   const renderItem = useCallback(({ item }: { item: any }) => {
     return (
       <CartRow
+        checkbox={
+          <CartCheck
+            iconOnly
+            label={'Select ' + item.product_name}
+            checked={selection.checked(String(item.cart_item_id))}
+            onPress={() => selection.toggle(String(item.cart_item_id))}
+          />
+        }
         item={item}
         navigation={navigation}
         goToCheckout={goToCheckout}
         onIncrease={increaseQty}
         onDecrease={decreaseQty}
+        onSetQuantity={setQuantity}
         onRemove={removeItem}
       />
     )
-  }, [decreaseQty, goToCheckout, increaseQty, navigation, removeItem])
+  }, [selection, decreaseQty, goToCheckout, increaseQty, navigation, removeItem, setQuantity])
 
   const keyExtractor = useCallback((item: any, index: number) => {
     return String(item?.cart_item_id ?? item?.id ?? index)
   }, [])
+
+  const totalSavings = orderSavings(selectedItems, rewardsEnabled ? cartSummary.totalRedeemed : 0)
+
+  const savedPill = totalSavings > 0 ? (
+    <View style={styles.savedPill}>
+      <Text style={styles.savedText}>You saved {formatMoney(totalSavings)}</Text>
+    </View>
+  ) : null
+
+  const addressHeader = (
+    <View style={styles.addressWrap}>
+      <View style={styles.addressTop}>
+        <MaterialCommunityIcons name="map-marker-outline" size={18} color={theme.text} />
+        <Text style={[styles.addressTitle, { color: theme.text }]} numberOfLines={1}>
+          Deliver to: {address?.address_type || address?.label || 'Home'}
+        </Text>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={[styles.changeBtn, { backgroundColor: theme.card }]}
+          onPress={() => navigation.navigate('AddressSelect')}
+        >
+          <Text style={[styles.changeText, { color: theme.text }]}>Change</Text>
+        </TouchableOpacity>
+      </View>
+      {!!address && (
+        <>
+          <Text style={[styles.addressLine, { color: theme.text }]} numberOfLines={2}>
+            <Text style={styles.addressName}>{address.contact_name || 'User'}  </Text>
+            {[address.address1, address.address2, address.city, address.state].filter(Boolean).join(', ')}
+          </Text>
+          <Text style={[styles.addressLine, { color: theme.text }]} numberOfLines={1}>
+            {[address.contact_phone || address.phone, address.contact_email || address.email].filter(Boolean).join('  •  ')}
+          </Text>
+        </>
+      )}
+    </View>
+  )
 
   const footer = useMemo(() => {
     return (
@@ -392,7 +448,6 @@ export default function WithAddress() {
         <BillDetailsCard
           cartTotal={cartSummary.cartTotal}
           finalPayable={cartSummary.finalPayable}
-          totalRewardEarn={cartSummary.totalRewardEarn}
           totalRedeemed={cartSummary.totalRedeemed}
           useRewards={rewardsEnabled}
           onUseRewardsChange={setUseRewards}
@@ -401,7 +456,6 @@ export default function WithAddress() {
         />
 
         <RecommendedProducts />
-        <RecentProduct />
 
         <View style={styles.listBottomSpace} />
       </>
@@ -410,7 +464,6 @@ export default function WithAddress() {
     cartSummary.cartTotal,
     cartSummary.finalPayable,
     cartSummary.totalRedeemed,
-    cartSummary.totalRewardEarn,
     // showAllCoupons,
     rewardCoinsAvailable,
     rewardsEnabled,
@@ -419,7 +472,7 @@ export default function WithAddress() {
   if (!loading && items.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
+        <ProductHeadColor title="Review Order" showSearch={false} onBackPress={() => navigation.goBack()} />
         <EmptyCart onBrowse={() => navigation.navigate('Home')} />
       </View>
     )
@@ -428,7 +481,7 @@ export default function WithAddress() {
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
+        <ProductHeadColor title="Review Order" showSearch={false} onBackPress={() => navigation.goBack()} />
         <ScrollView contentContainerStyle={[styles.skeletonScrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom, backgroundColor: theme.background }]}>
           <SkeletonBox pulse={pulse} width="100%" height={98} borderRadius={14} />
           <SkeletonBox pulse={pulse} width="100%" height={118} borderRadius={14} style={styles.skeletonGap} />
@@ -442,13 +495,18 @@ export default function WithAddress() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ProductHeadColor title={translateUi('common:cart')} onBackPress={() => navigation.goBack()} />
+      <ProductHeadColor title="Review Order" showSearch={false} rightContent={savedPill} onBackPress={() => navigation.goBack()} />
 
       <FlatList
         data={items}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        ListFooterComponent={footer}
+        ListHeaderComponent={<View>{addressHeader}{selectionHeader}</View>}
+        ListFooterComponent={validSelection && activeSummary.isError ? (
+          <TouchableOpacity onPress={() => activeSummary.refetch()}>
+            <Text style={{ color: theme.text, padding: 16 }}>Could not load totals. Tap to retry.</Text>
+          </TouchableOpacity>
+        ) : validSelection && activeSummary.data ? footer : null}
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: stickyCTA.scrollContentPaddingBottom, backgroundColor: theme.background }]}
         removeClippedSubviews={true}
@@ -460,10 +518,10 @@ export default function WithAddress() {
       />
 
       <CheckoutSummary
-        address={address}
         total={checkoutTotal}
-        count={items.length}
-        onProceedToBuy={() => goToCheckout()}
+        earnText={cartSummary.totalRewardEarn > 0 ? `You'll earn ${cartSummary.totalRewardEarn} Reward Points (1 RP = ₹1)` : undefined}
+        disabled={!validSelection || !activeSummary.data || activeSummary.isFetching || activeSummary.isError}
+        onProceedToBuy={() => goToCheckout({ mode: 'cart', cart_item_ids: ids, use_rewards: rewardsEnabled })}
         bottomOffset={0}
         onLayout={stickyCTA.onCtaLayout}
       />
@@ -482,4 +540,13 @@ const styles = StyleSheet.create({
   headerText: { fontSize: 15, fontWeight: '600', color: '#111' },
   viewAllText: { fontSize: 14, fontWeight: '600', color: '#3585FF' },
   listBottomSpace: { height: 12 },
+  savedPill: { backgroundColor: '#D7F5DE', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 },
+  savedText: { color: '#15803D', fontSize: 11, fontWeight: '800' },
+  addressWrap: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 2, gap: 4 },
+  addressTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  addressTitle: { flex: 1, fontSize: 14, fontWeight: '800' },
+  changeBtn: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  changeText: { fontSize: 11.5, fontWeight: '700' },
+  addressLine: { fontSize: 11, fontWeight: '500' },
+  addressName: { fontWeight: '800' },
 })

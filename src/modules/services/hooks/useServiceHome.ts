@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getServiceHome } from '../api/ServiceAPI';
+import { queryClient } from '../../../query/queryClient';
 import { parseServiceHomeLayout } from '../utils/serviceHomeLayout';
 
 export const SERVICE_HOME_QUERY_KEY = ['service-home'];
@@ -12,6 +13,13 @@ export const SERVICE_HOME_QUERY_KEY = ['service-home'];
  * request per refresh however many sections are on screen.
  */
 export const SERVICE_HOME_STALE_TIME = 60 * 1000;
+
+export const prefetchServiceHome = () =>
+  queryClient.prefetchQuery({
+    queryKey: SERVICE_HOME_QUERY_KEY,
+    queryFn: getServiceHome,
+    staleTime: SERVICE_HOME_STALE_TIME,
+  });
 
 export const useServiceHome = () => {
   return useQuery({

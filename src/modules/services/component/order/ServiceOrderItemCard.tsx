@@ -21,7 +21,7 @@ const STATUS_META: Record<string, { color: string; bg: string; label: string }> 
   payment_done:         { color: '#16A34A', bg: '#F0FDF4', label: 'Booking Confirmed' },
   pending_documents:    { color: '#D97706', bg: '#FFFBEB', label: 'Documents Pending' },
   documents_pending:    { color: '#D97706', bg: '#FFFBEB', label: 'Documents Pending' },
-  documents_uploaded:   { color: '#7C3AED', bg: '#EDE9FE', label: 'Documents Uploaded' },
+  documents_uploaded:   { color: '#111111', bg: '#F3F4F6', label: 'Documents Uploaded' },
   in_progress:          { color: '#2563EB', bg: '#EFF6FF', label: 'In Progress' },
   completed:            { color: '#16A34A', bg: '#F0FDF4', label: 'Completed' },
   cancelled:            { color: '#DC2626', bg: '#FEF2F2', label: 'Cancelled' },
@@ -83,10 +83,10 @@ export default function ServiceOrderItemCard({
                 {meta.label}
               </Text>
             </View>
-            <Text style={styles.price}>₹{item.price.toLocaleString('en-IN')}</Text>
+            <Text style={[styles.price, { color: servicesTheme.colors.textStrong }]}>₹{item.price.toLocaleString('en-IN')}</Text>
           </View>
 
-          <Text style={styles.ref}>{item.order_ref}</Text>
+          <Text style={[styles.ref, { color: servicesTheme.colors.muted }]}>{item.order_ref}</Text>
           <OfferDetails item={item} />
         </View>
 
@@ -160,6 +160,7 @@ const styles = StyleSheet.create({
   },
 
   metaRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -167,6 +168,7 @@ const styles = StyleSheet.create({
   },
 
   statusPill: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
@@ -175,9 +177,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   statusDot: { width: 5, height: 5, borderRadius: 2.5 },
-  statusText: { fontSize: 11, fontWeight: '600' },
+  statusText: { flexShrink: 1, fontSize: 12, fontWeight: '600' },
 
-  price: { fontSize: 14, fontWeight: '800', color: '#111827', marginLeft: 'auto' },
+  price: { fontSize: 14, fontWeight: '700', color: '#111827', marginLeft: 'auto' },
 
   ref: { fontSize: 11, color: '#9CA3AF' },
 

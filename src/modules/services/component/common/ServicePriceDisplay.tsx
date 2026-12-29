@@ -24,6 +24,19 @@ const OFFER_BG = '#E7F7EE';
 const OFFER_BG_DARK = '#14321F';
 const OFFER_COLOR_DARK = '#86EFAC';
 
+/** Every service price is the base price before GST; cards label it so. */
+export const MRP_EXCL_GST_LABEL = 'MRP excl. GST';
+
+/** Small caption shown above a service price on every card. */
+export const MrpExclGstLabel = memo(function MrpExclGstLabel({ color, align = 'left' }: { color?: string; align?: 'left' | 'center' | 'right' }) {
+  const { colors } = useServicesTheme();
+  return (
+    <Text style={[styles.exclLabel, { color: color ?? colors.muted, textAlign: align }]} numberOfLines={1}>
+      {MRP_EXCL_GST_LABEL}
+    </Text>
+  );
+});
+
 export type ServicePriceMode =
   /** Category / related cards: price row, RP row, earn row. */
   | 'card'
@@ -86,9 +99,23 @@ export const RpPriceTag = memo(function RpPriceTag({
   );
 });
 
-/** "Earn 50 RP Coins" with the small coin, in the savings green. */
+/** Cards use a compact badge. Details keep the full credit timing. */
 export const EarnCoinsRow = memo(function EarnCoinsRow({ coins, suffix = '' }: { coins: number; suffix?: string }) {
   const { isDark } = useServicesTheme();
+  if (!suffix) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={`Earn ${coins} RP Coins`}
+        style={[styles.earnBadge, isDark ? styles.earnBadgeDark : styles.earnBadgeLight]}
+      >
+        <Text style={[styles.earnAmount, isDark ? styles.earnAmountDark : styles.earnAmountLight]}>
+          Earn {coins}
+        </Text>
+        <RewardCoin width={15} height={15} />
+      </View>
+    );
+  }
   return (
     <View style={styles.earnRow}>
       <RewardCoin width={13} height={13} />
@@ -111,6 +138,8 @@ function PriceLine({ display, size, fromPrefix, ink }: {
   const from = fromPrefix ? 'From ' : '';
 
   return (
+    <View>
+    <MrpExclGstLabel align={size === 'variant' ? 'right' : 'left'} />
     <View style={[styles.priceRow, size === 'variant' && styles.priceRowEnd]}>
       <Text
         style={[
@@ -138,6 +167,7 @@ function PriceLine({ display, size, fromPrefix, ink }: {
           <Text style={[styles.offText, { color: isDark ? OFFER_COLOR_DARK : OFFER_COLOR }]}>{display.discountLabel}</Text>
         </View>
       ) : null}
+    </View>
     </View>
   );
 }
@@ -213,6 +243,7 @@ export const FeeNotice = memo(function FeeNotice({ text, compact = false }: { te
 export default memo(ServicePriceDisplay);
 
 const styles = StyleSheet.create({
+  exclLabel: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.2, marginBottom: 1 },
   // RP pill
   rpWrap: { marginTop: 4, maxWidth: '100%' },
   rpRow: {
@@ -227,13 +258,22 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 7, rowGap: 2 },
   priceRowEnd: { justifyContent: 'flex-end' },
   payable: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  payableVariant: { fontSize: 14, fontWeight: '800' },
-  payableBig: { fontSize: 22, fontWeight: '800' },
+  payableVariant: { fontSize: 14, fontWeight: '700' },
+  payableBig: { fontSize: 22, fontWeight: '700' },
   mrp: { fontSize: 12.5, fontWeight: '500', textDecorationLine: 'line-through' },
   mrpBig: { fontSize: 14 },
   offBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  offText: { fontSize: 11.5, fontWeight: '800' },
+  offText: { fontSize: 11.5, fontWeight: '700' },
   // earn
+  earnBadge: {
+    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4,
+    marginTop: 5, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12,
+  },
+  earnBadgeLight: { backgroundColor: '#FFF6DA' },
+  earnBadgeDark: { backgroundColor: '#352B16' },
+  earnAmount: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  earnAmountLight: { color: '#614000' },
+  earnAmountDark: { color: '#FFE5A0' },
   earnRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4, alignSelf: 'flex-start' },
   earnText: { flexShrink: 1, fontSize: 12.5, fontWeight: '600' },
   // card

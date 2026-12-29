@@ -26,6 +26,7 @@ type RootStackParamList = {
 };
 
 const linking: LinkingOptions<RootStackParamList> = {
+  filter: url => !url.startsWith('rewardplanners://share/'),
   prefixes: ['rewardplanners://', 'rewardapp://'],
   config: {
     screens: {

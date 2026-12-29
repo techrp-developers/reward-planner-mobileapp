@@ -13,6 +13,7 @@ export type DeliveryChoice = {
 };
 
 export type CartOrderPayload = {
+  cart_item_ids?: number[];
   delivery_preference?: DeliveryPreference;
   address_id: number;
   expected_total: number;
@@ -47,10 +48,10 @@ export const addCartOrder = async (payload?: CartOrderPayload) => {
 /**
  * Fetch cart checkout preview
  */
-export const fetchCheckoutCart = async (useRewards = true, addressId?: number, deliveryPreference: DeliveryPreference = "cheapest") => {
+export const fetchCheckoutCart = async (useRewards = true, addressId?: number, deliveryPreference: DeliveryPreference = "cheapest", ids?: number[]) => {
   try {
     const res = await api.get("/v1/checkout/get-cart", {
-      params: { use_rewards: useRewards, address_id: addressId, delivery_preference: deliveryPreference },
+      params: { cart_item_ids: ids?.join(","), use_rewards: useRewards, address_id: addressId, delivery_preference: deliveryPreference },
     });
     return res.data;
   } catch (error: any) {

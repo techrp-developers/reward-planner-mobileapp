@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 import RechargeBill from '../component/home/ReachargeBill';
 import { useBbpsTheme } from '../utils/useBbpsTheme';
 import PromotionalBanner from '../../ecommerce/components/home/PromotionalBanner';
@@ -8,13 +8,13 @@ import BBPSSafeAreaView from '../constatnt/BBPSSafeAreaView';
 
 function HomePageComponent() {
   const { colors } = useBbpsTheme();
-  const { onScroll } = useNavbarScroll();
+  const { onScroll, headerHeight } = useNavbarScroll();
 
   return (
     <BBPSSafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingTop: headerHeight }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
@@ -22,7 +22,7 @@ function HomePageComponent() {
             components render null when their CMS entry is null/absent. */}
         <PromotionalBanner module="payment" />
         <RechargeBill />
-      </ScrollView>
+      </Animated.ScrollView>
     </BBPSSafeAreaView>
   );
 }

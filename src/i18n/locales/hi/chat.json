@@ -1,4 +1,7 @@
 {
+  "messagesHeading": "संदेश ({{count}})",
+  "directChats": "निजी",
+  "composeChat": "नई चैट",
   "groupChat": "ग्रुप चैट",
   "online": "ऑनलाइन",
   "presenceUnavailable": "ऑनलाइन स्थिति उपलब्ध नहीं है",

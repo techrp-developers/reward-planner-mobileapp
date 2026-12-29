@@ -10,7 +10,7 @@ import { useKeyboardVisibility } from "../bottombar/hooks/useKeyboardVisibility"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCart } from "../modules/ecommerce/context/CartContext";
 import { useServiceCartCount } from "../modules/services/hooks/useServiceCartCount";
-import { NavbarScrollProvider, useNavbarScroll } from "../navbar/NavbarScrollContext";
+import { NavbarScrollProvider, useNavbarLayout } from "../navbar/NavbarScrollContext";
 
 export type ModuleStackParamList = {
   ProductModule: { moduleName?: string } | undefined;
@@ -128,15 +128,25 @@ const getActiveMode = (routeChain: string[]): AppMode => {
 };
 
 const shouldShowBottomTabs = (activeMode: AppMode, routeChain: string[]): boolean => {
-  if (activeMode === "DineOut") return false;
+  if (activeMode === "DineOut") {
+    return ["DineOutModule", "BookingHomeScreen", "BusListingScreen", "BusOrdersScreen", "Profile"].includes(routeChain[routeChain.length - 1]);
+  }
 
   const leafRoute = routeChain[routeChain.length - 1];
+  if (["TodoList", "OrderConfirmedScreen", "MyOrder", "WishList", "AddressSelect", "AddressDetails"].includes(leafRoute)) return false;
   if (
     (activeMode === "Product" &&
-      (leafRoute === "Cart" || leafRoute === "OrderStepUI")) ||
+      (leafRoute === "Cart" || leafRoute === "OrderStepUI" || leafRoute === "ProductDescription" || leafRoute === "ItemReturnRequest")) ||
     (activeMode === "Services" &&
       (leafRoute === "CartScreen" ||
         leafRoute === "ServiceCheckoutScreen" ||
+        leafRoute === "CleaningRestorationCategories" ||
+        leafRoute === "CleaningRestorationComingSoon" ||
+        leafRoute === "CleaningRestorationEnquiry" ||
+        leafRoute === "CleaningRestorationConfirmation" ||
+        leafRoute === "CleaningRestorationEnquiries" ||
+        leafRoute === "CleaningRestorationEnquiryDetail" ||
+        leafRoute === "CleaningRestorationPayment" ||
         leafRoute === "DocumentUpload"))
   ) {
     return false;
@@ -158,7 +168,7 @@ function MainLayoutContent() {
   const route = useRoute<any>();
   const navigationState = useNavigationState((state) => state);
   const moduleNavigationRef = React.useRef<any>(null);
-  const { resetScroll } = useNavbarScroll();
+  const { activeScroll, headerHeight } = useNavbarLayout();
 
   const routeChain = React.useMemo(
     () => getActiveRouteChain(navigationState as unknown as RouteStateLike),
@@ -177,13 +187,6 @@ function MainLayoutContent() {
   React.useLayoutEffect(() => {
     if (requestedMode) setActiveMode(requestedMode);
   }, [requestedMode]);
-
-  // A module frozen mid-scroll (freezeOnBlur) doesn't refire onScroll on
-  // return, so the shared scrollY would otherwise keep Navbar collapsed
-  // when switching into a module screen that hasn't scrolled at all yet.
-  React.useEffect(() => {
-    resetScroll();
-  }, [activeMode, resetScroll]);
 
   const moduleScreenListeners = React.useCallback(
     ({
@@ -253,7 +256,8 @@ function MainLayoutContent() {
   const activeTabKey = React.useMemo(() => {
     const leafRoute = routeChain[routeChain.length - 1];
     if (leafRoute === "Cart") return "Cart";
-    if (leafRoute === "OrderHistory") return "History";
+    if (leafRoute === "BusListingScreen") return "Search";
+    if (leafRoute === "OrderHistory" || leafRoute === "BusOrdersScreen") return "History";
     if (leafRoute === "Profile") return "Profile";
     if (leafRoute === "Search" || leafRoute === "SearchScreen" || leafRoute === "ServiceSearch") return "Search";
     if (leafRoute === "TodoList") return "Notes";
@@ -261,15 +265,16 @@ function MainLayoutContent() {
   }, [routeChain]);
 
   const navigateWithinModule = React.useCallback(
-    (moduleRoute: keyof ModuleStackParamList, screen: string) => {
+    (moduleRoute: keyof ModuleStackParamList, screen: string, params?: Record<string, unknown>) => {
+      const target = params ? { screen, params } : { screen };
       if (moduleNavigationRef.current) {
-        moduleNavigationRef.current.navigate(moduleRoute, { screen });
+        moduleNavigationRef.current.navigate(moduleRoute, target);
         return;
       }
 
       navigation.navigate("Home", {
         screen: moduleRoute,
-        params: { screen },
+        params: target,
       });
     },
     [navigation],
@@ -277,6 +282,17 @@ function MainLayoutContent() {
 
   const handleBottomTabPress = React.useCallback(
     (tab: "Home" | "Search" | "Notes" | "Cart" | "History" | "Profile") => {
+      if (activeMode === "DineOut") {
+        if (tab === "History") navigateWithinModule("DineOutModule", "BusOrdersScreen");
+        if (tab === "Profile") navigateWithinModule("DineOutModule", "Profile", { context: "bus" });
+        if (tab === "Home" || tab === "Search") {
+          navigateWithinModule("DineOutModule", "DineOutModule", {
+            searchRequest: tab === "Search" ? Date.now() : undefined,
+          });
+        }
+        return;
+      }
+
       if (tab === "History") {
         if (activeMode === "Payments") {
           navigateWithinModule("PaymentsModule", "OrderHistory");
@@ -341,7 +357,7 @@ function MainLayoutContent() {
 
   return (
     <View style={styles.container}>
-      <View style={showNavbar ? styles.navbarSlot : styles.navbarSlotHidden}>
+      <View pointerEvents="box-none" style={showNavbar ? [styles.navbarSlot, { marginBottom: activeScroll ? -headerHeight : 0 }] : styles.navbarSlotHidden}>
         <Navbar activeModule={activeMode} onModuleChange={handleModuleChange} />
       </View>
       <View style={styles.content}>
@@ -400,6 +416,7 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
   },
   navbarSlot: {
+    zIndex: 1,
     display: "flex",
   },
   navbarSlotHidden: {

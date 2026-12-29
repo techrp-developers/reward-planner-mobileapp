@@ -9,6 +9,7 @@ import notifee, {
   TriggerType,
 } from "@notifee/react-native";
 import { fetchPendingTodos } from "../../ecommerce/api/ProfileApi";
+import { NOTIFICATION_PRESS_ACTION } from "./pushConfig";
 
 // Created natively in MainApplication.kt with the alarm ringtone on the alarm
 // audio stream (notifee can't set audio usage). Channel settings are immutable
@@ -133,7 +134,7 @@ const scheduleTodoAlarm = async (
         sound: "default",
         loopSound: true,
         autoCancel: true,
-        pressAction: { id: "default" },
+        pressAction: { ...NOTIFICATION_PRESS_ACTION },
         actions: [
           { title: "Dismiss", pressAction: { id: TODO_ALARM_DISMISS_ACTION } },
         ],

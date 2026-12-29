@@ -52,14 +52,26 @@ function DynamicBannerSlider({ section }: DynamicProps) {
   }, [firstUrl]);
   const ratio = naturalRatio ?? section.aspect_ratio ?? BANNER_FALLBACK_RATIO;
   const multiple = banners.length > 1;
+  // Several banners: one full card with the next one peeking in (about 1.2
+  // cards visible) so the row reads as swipeable. One banner stays full width.
+  const PEEK_GAP = 12;
+  const cardWidth = multiple
+    ? Math.round(pageWidth - HOME_PAGE_MARGIN * 2 - pageWidth * 0.14)
+    : pageWidth - HOME_PAGE_MARGIN * 2;
+  const snap = cardWidth + PEEK_GAP;
 
   const onMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const index = Math.round(e.nativeEvent.contentOffset.x / Math.max(pageWidth, 1));
+    const index = Math.round(e.nativeEvent.contentOffset.x / Math.max(snap, 1));
     setActiveIndex(Math.min(Math.max(index, 0), banners.length - 1));
   };
 
-  const renderBanner = (banner: HomeBannerItem) => (
-    <View key={banner.key} style={[dynamicStyles.page, { width: pageWidth }]}>
+  const renderBanner = (banner: HomeBannerItem, index = 0) => (
+    <View
+      key={banner.key}
+      style={multiple
+        ? { width: cardWidth, marginRight: index === banners.length - 1 ? 0 : PEEK_GAP }
+        : [dynamicStyles.page, { width: pageWidth }]}
+    >
       <TouchableOpacity
         activeOpacity={0.9}
         disabled={!banner.navigation}
@@ -104,8 +116,12 @@ function DynamicBannerSlider({ section }: DynamicProps) {
       {multiple ? (
         <ScrollView
           horizontal
-          pagingEnabled
           showsHorizontalScrollIndicator={false}
+          decelerationRate="fast"
+          snapToInterval={snap}
+          snapToAlignment="start"
+          disableIntervalMomentum
+          contentContainerStyle={{ paddingHorizontal: HOME_PAGE_MARGIN }}
           onMomentumScrollEnd={onMomentumEnd}
         >
           {banners.map(renderBanner)}
@@ -140,7 +156,7 @@ const dynamicStyles = StyleSheet.create({
   // No tinted wrapper behind the artwork (Figma): the image itself fills the rounded frame.
   banner: { width: '100%', borderRadius: 18, overflow: 'hidden', backgroundColor: 'transparent' },
   copy: { position: 'absolute', left: 16, top: 14, bottom: 14, width: '58%', justifyContent: 'center' },
-  copyTitle: { fontSize: 19, fontWeight: '800', color: '#1E1B4B' },
+  copyTitle: { fontSize: 19, fontWeight: '700', color: '#1E1B4B' },
   copySubtitle: { fontSize: 12.5, color: '#374151', marginTop: 4 },
   copyCta: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
   copyCtaText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
@@ -229,7 +245,7 @@ function LegacyBannerSliderManual() {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="small" color="#7045DB" />
+        <ActivityIndicator size="small" color="#6026B5" />
       </View>
     );
   }
