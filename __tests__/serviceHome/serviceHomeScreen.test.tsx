@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.setTimeout(30000);
 
+jest.mock('../../src/modules/ads/EmployeeAds', () => 'EmployeeAds');
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn(), dispatch: jest.fn(), getParent: () => undefined }),

@@ -7,7 +7,8 @@ export type AdDestination = AdRoute | { url: string };
 
 /** Plain HTTPS with no embedded credentials, whitespace or backslashes. */
 export const isSafeAdUrl = (value: unknown): value is string =>
-  typeof value === 'string' && value.length <= 2048 && /^https:\/\/[^\s\\/?#@]+(?:[/?#][^\s\\]*)?$/i.test(value);
+  typeof value === 'string' && value.length <= 2048 &&
+  /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::443)?(?:[/?#][^\s\\]*)?$/i.test(value);
 
 const NO_TARGET = {
   module: '', type: '', referenceType: '', referenceId: '', actionUrl: '', screen: '',
@@ -61,8 +62,9 @@ export function resolveRpLink(link: string): AdRoute | null {
   const match = /^rp:\/\/([a-z-]+)(?:\/(\d+))?\/?$/i.exec(link);
   if (!match) return null;
   const name = match[1].toLowerCase();
+  if (match[2] && (!Number.isSafeInteger(Number(match[2])) || Number(match[2]) <= 0)) return null;
   if (match[2]) return LINK_ENTITIES[name] ? byId(LINK_ENTITIES[name], match[2]) : null;
-  return LINK_SCREENS[name] ?? null;
+  return Object.prototype.hasOwnProperty.call(LINK_SCREENS, name) ? LINK_SCREENS[name] : null;
 }
 
 const fromCmsNavigation = (channel: LinkedChannel): AdDestination | null => {
@@ -93,7 +95,8 @@ export function resolveChannelDestination(channel: LinkedChannel): AdDestination
   const routed = channel.destination?.target_route
     ? viaNotificationRouting({ metadata: { target_route: channel.destination.target_route } })
     : null;
-  return routed ?? fromCmsNavigation(channel) ?? (isSafeAdUrl(channel.url) ? { url: channel.url } : null);
+  const deepLink = channel.destination?.deep_link;
+  return routed ?? fromCmsNavigation(channel) ?? (typeof deepLink === 'string' ? resolveRpLink(deepLink) : null) ?? resolveRpLink(channel.url) ?? (isSafeAdUrl(channel.url) ? { url: channel.url } : null);
 }
 
 export function openAdDestination(navigation: any, destination: AdDestination) {

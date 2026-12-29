@@ -1,3 +1,5 @@
+import { isPaymentVerified } from "../utils/paymentStatus";
+import EmployeeAds from '../../ads/EmployeeAds';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, TurboModuleRegistry, View } from "react-native";
@@ -787,6 +789,9 @@ ${orderData.address.phone}` : ""}
 
                 </View>
 
+                {!isCancelledOrder && isPaymentVerified({ payment_status: (orderData.order as any).payment_status }) && (
+                    <EmployeeAds placement="payment_success" viewportRef={scrollRef} />
+                )}
             </ScrollView>
             <StickyBottomCTA bottomOffset={stickyCTA.bottomOffset} onLayout={stickyCTA.onCtaLayout} style={[styles.bottomActions, { backgroundColor: isDark ? theme.background : "#F7F7F7" }]}>
                 <TouchableOpacity accessibilityRole="button" disabled={reordering || !orderData.items?.length} onPress={handleReorder} style={[styles.bottomButton, { borderColor: theme.text, backgroundColor: theme.card }]}>

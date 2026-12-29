@@ -15,6 +15,12 @@ import { __resetFrequencyForTests } from '../splashFrequency';
 import { FADE_MS } from '../PromotionalSplashScreen';
 import { savePendingFitnessSetup } from '../../../../step_counter/utils/pendingFitnessSetup';
 
+// Keep the CMS request-count assertions independent from the parallel home feed.
+jest.mock('../../../../ads/employeeOffersApi', () => ({
+  fetchEmployeeOffers: jest.fn(async () => ({ channels: [] })),
+  sendChannelEvent: jest.fn(async () => ({})),
+}));
+
 function mockScreen(label: string) {
   return () => {
     const { Text: T } = require('react-native');
@@ -42,7 +48,7 @@ jest.mock('../../../auth/context/AuthContext', () => {
     },
   };
 });
-jest.mock('../../../auth/api/axios', () => ({ __esModule: true, default: { get: jest.fn() } }));
+jest.mock('../../../auth/api/axios', () => ({ __esModule: true, default: { get: jest.fn(), interceptors: { response: { use: jest.fn(), eject: jest.fn() } } } }));
 jest.mock('../../../../../config/apiConfig', () => ({ normalizeLocalCmsImageUrl: (url: string) => url || null }));
 jest.mock('../../../versionupdate/checkAppVersion', () => ({ checkAppVersion: jest.fn() }));
 jest.mock('../../../versionupdate/AppUpdateModal', () => ({

@@ -1,3 +1,4 @@
+import EmployeeAds from '../../ads/EmployeeAds';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -223,6 +224,7 @@ export default function QuizScreen() {
             <Text style={styles.previewNote}>{translateUi('games:scoreFootnote')}</Text>
             {!!error && <Pressable accessibilityRole="button" onPress={loadLeaders}><Text style={styles.error}>{error}{' '}{translateUi('games:retry')}</Text></Pressable>}
           </LinearGradient>
+          {!busy && session?.status !== 'playing' && <EmployeeAds placement="quiz" />}
         </ScrollView>
       ) : page === 'question' && session && question ? (
         <View style={styles.questionContainer}>

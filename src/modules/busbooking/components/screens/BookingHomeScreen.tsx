@@ -1,3 +1,4 @@
+import EmployeeAds from '../../../ads/EmployeeAds';
 import { useBottomTabsInset } from "../../../../bottombar/BottomTabsInsetContext";
 import { createBusStyles } from "../busTheme";
 import { useTranslation } from 'react-i18next';
@@ -1156,7 +1157,11 @@ const handleSearchBuses = async () => {
         </TouchableOpacity>
       )}
 
-      <View style={styles.sectionHeader}>
+      {!cityModalVisible && !dateModalVisible && !popup.visible && (
+        <EmployeeAds placement="travel" viewportRef={bookingScrollRef} />
+      )}
+
+            <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>{translateUi('busBooking:recentSearches')}</Text>
       </View>
 

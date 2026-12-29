@@ -1,6 +1,7 @@
+import EmployeeAds from '../../ads/EmployeeAds';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, BackHandler, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import LinearGradient from 'react-native-linear-gradient';
@@ -43,6 +44,7 @@ const TransactionStatusScreenComponent = ({ navigation, route }: any) => {
   const { t: translateUi } = useTranslation('common');
   const bbpsTheme = useBbpsTheme();
   const transactionId = route?.params?.transactionId;
+  const [confirmedId, setConfirmedId] = useState<string | null>(null);
   const [status, setStatus] = useState<TransactionStatus>('PENDING');
   const [message, setMessage] = useState('Checking transaction status...');
 
@@ -54,6 +56,7 @@ const TransactionStatusScreenComponent = ({ navigation, route }: any) => {
     }
 
     const cancel = pollTransactionStatus(transactionId, (result) => {
+      setConfirmedId(result.status === 'SUCCESS' ? transactionId : null);
       setStatus(result.status);
       setMessage(result.message);
     });
@@ -84,7 +87,7 @@ const TransactionStatusScreenComponent = ({ navigation, route }: any) => {
     <BBPSSafeAreaView style={[styles.safeArea, { backgroundColor: bbpsTheme.colors.background }]}>
       <BBPSHead title={translateUi('payments:paymentStatus')} onBackPress={handleGoHome} />
 
-      <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.container}>
         <View
           style={[
             styles.card,
@@ -131,7 +134,10 @@ const TransactionStatusScreenComponent = ({ navigation, route }: any) => {
             </LinearGradient>
           </TouchableOpacity>
         )}
-      </View>
+        {transactionId && confirmedId === transactionId && status === 'SUCCESS' && (
+          <EmployeeAds placement="payment_success" />
+        )}
+      </ScrollView>
     </BBPSSafeAreaView>
   );
 };
@@ -139,7 +145,7 @@ const TransactionStatusScreenComponent = ({ navigation, route }: any) => {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F8F7FF' },
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,

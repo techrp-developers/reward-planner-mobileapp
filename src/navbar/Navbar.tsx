@@ -1,3 +1,4 @@
+import { useCampaignNavbar } from "../modules/ads/useCampaignNavbar";
 import { useTranslation } from 'react-i18next';
 import type { TranslationKey } from '../i18n/resources';
 import BusBookingIcon from '../assets/sampleImages/Bus_Booking.svg';
@@ -578,7 +579,12 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
 
   // Campaign-driven banner config per tab (falls back to the bundled static
   // images/colors in navbarConstants when the API has no data for a tab).
-  const { banners } = useNavbarBanners();
+  const { banners: cmsBanners } = useNavbarBanners();
+  const { t: adText } = useTranslation('ads');
+  const placement = ({ Product: 'shopping', Services: 'services', Payments: 'recharge', DineOut: 'travel' } as const)[activeTab];
+  const campaign = useCampaignNavbar(placement, ['Home', 'HomeTab', 'BookingHomeScreen'].includes(deepestRoute.routeName ?? ''));
+  const banners = React.useMemo(() => campaign.banner
+    ? { ...cmsBanners, [activeTab]: campaign.banner } : cmsBanners, [activeTab, cmsBanners, campaign.banner]);
 
   // API failure/empty response just yields an empty list — no hardcoded
   // Product/Services/Payments/etc. fallback, per the CMS-only requirement.
@@ -618,7 +624,7 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
   );
   const navbarBorder = isDark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)";
   const activeBanner = banners[activeTab];
-  const navbarIconColor = isDark ? "#FFFFFF" : activeBanner?.textColor ||
+  const navbarIconColor = campaign.banner ? campaign.banner.textColor : isDark ? "#FFFFFF" : activeBanner?.textColor ||
     (activeBanner?.imageUrl ? "#FFFFFF" : activeBanner?.bgColor
       ? getReadableTextColor(activeBanner.bgColor)
       : "#111827");
@@ -840,7 +846,7 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
   }, [loadNavbarUser]);
 
   return (
-    <Animated.View style={{
+    <Animated.View ref={campaign.measure} collapsable={false} style={{
       paddingTop: insets.top,
       minHeight: activeBanner?.imageUrl
         ? Math.min(screenWidth, screenHeight, rs(480)) / CMS_IMAGE_ASPECT_RATIOS.navbarBackground + insets.top
@@ -849,7 +855,7 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
       transform: [{ translateY }],
     }}>
       <StatusBar
-        barStyle={isDark || (!onWhite && activeBanner?.imageUrl) ? "light-content" : "dark-content"}
+        barStyle={(campaign.banner ? campaign.banner.lightText : isDark || (!onWhite && activeBanner?.imageUrl)) ? "light-content" : "dark-content"}
         translucent
         backgroundColor="transparent"
       />
@@ -858,18 +864,21 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
       <Navbar_Background
         activeTab={activeTab}
         banners={banners}
+        onLoad={campaign.onLoad}
+        onError={campaign.onError}
         isDark={isDark}
       />
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, {
-          opacity: surfaceOpacity,
+          opacity: campaign.banner ? 0 : surfaceOpacity,
           backgroundColor: isDark ? "#09090B" : "#FFFFFF",
           borderBottomWidth: StyleSheet.hairlineWidth,
           borderBottomColor: isDark ? "#27272A" : "#E5E7EB",
         }]}
       />
 
+      {campaign.channel?.sponsored && <Text style={{ color: navbarIconColor, textAlign: 'center' }}>{adText('sponsored')}</Text>}
       <Animated.View
         onLayout={({ nativeEvent }) => {
           if (nativeEvent.layout.height > 0) setHeaderHeight(nativeEvent.layout.height);
@@ -928,8 +937,8 @@ export default function Navbar({ activeModule, onModuleChange }: NavbarProps) {
                 fallbackIconUrl={module.icon_url}
                 moduleKey={module.module_key}
                 label={labelKey ? translateUi(labelKey) : module.label}
-                activeTint={onWhite ? "#92400E" : module.active_color || activeThemeColor}
-                inactiveTint={onWhite ? "#111827" : isDark || activeBanner?.imageUrl ? navbarIconColor : module.normal_color || navbarIconColor}
+                activeTint={campaign.banner ? navbarIconColor : onWhite ? "#92400E" : module.active_color || activeThemeColor}
+                inactiveTint={campaign.banner ? navbarIconColor : onWhite ? "#111827" : isDark || activeBanner?.imageUrl ? navbarIconColor : module.normal_color || navbarIconColor}
                 gradientStart={module.gradient_start_color}
                 gradientEnd={module.gradient_end_color}
                 itemWidth={tabItemWidth}

@@ -3,6 +3,7 @@ import { parseCmsBackground } from "../../modules/common/cms/cmsColors";
 import { TAB_MODULE_MAP, TopTab } from "../navbarConstants";
 
 export interface NavbarBanner {
+  scrim?: string;
   imageUrl: string | null;
   bgColor: string | null;
   gradient?: NonNullable<ReturnType<typeof parseCmsBackground>>['gradient'];
@@ -11,7 +12,7 @@ export interface NavbarBanner {
 
 export type NavbarBannerMap = Record<TopTab, NavbarBanner>;
 
-const toNavbarBanner = (entry: CmsZoneEntry | null | undefined): NavbarBanner => {
+export const toNavbarBanner = (entry: CmsZoneEntry | null | undefined): NavbarBanner => {
   const background = entry?.content_type === "color" ? parseCmsBackground(entry.color_value) : null;
   return {
     imageUrl: entry?.content_type === "image" ? entry.image_url : null,

@@ -1,3 +1,4 @@
+import EmployeeAds from '../../../ads/EmployeeAds';
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -159,6 +160,18 @@ function DynamicServiceHome({ layout, refreshing, onRefresh }: Props) {
       scrollEventThrottle={16}
       refreshControl={
         <RefreshControl progressViewOffset={headerHeight} refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
+      }
+      ListFooterComponent={
+        <EmployeeAds
+          placement="services"
+          topInset={headerHeight}
+          bottomInset={TAB_BAR_HEIGHT}
+          shownElsewhere={new Set(layout.sections.flatMap(section =>
+            'content' in section && section.content
+              ? [(section.renderer === 'offers_banner' ? 'offer:' : 'banner:') + section.content.content_id]
+              : [],
+          ))}
+        />
       }
       ListEmptyComponent={
         <Text style={[styles.empty, { color: colors.muted }]}>No services to show right now. Pull down to refresh.</Text>

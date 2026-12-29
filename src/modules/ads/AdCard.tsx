@@ -19,19 +19,20 @@ export function AdMedia({ src, isVideo, playing }: { src: string; isVideo: boole
   return (
     <View style={[styles.media, { backgroundColor: isDark ? '#1F1F23' : '#F3F0F9' }]}>
       {isVideo ? (
-        <Video
+        playing ? <Video
           source={{ uri: src }}
           style={StyleSheet.absoluteFill}
           resizeMode="contain"
           viewType={ViewType.TEXTURE}
           muted
+          controls
           repeat
           disableFocus
           paused={!playing}
           playInBackground={false}
           playWhenInactive={false}
           onError={() => setFailed(true)}
-        />
+        /> : null
       ) : (
         <Image
           source={{ uri: src }}

@@ -14,12 +14,14 @@ type Props = {
   activeTab: TopTab;
   banners: NavbarBannerMap;
   isDark: boolean;
+  onError?: (url: string) => void;
+  onLoad?: (url: string) => void;
 };
 
 export default function Navbar_Background({
   activeTab,
   banners,
-  isDark,
+  isDark, onError, onLoad,
 }: Props) {
   const [previousTab, setPreviousTab] = React.useState<TopTab>(activeTab);
   const [failedImages, setFailedImages] = React.useState<Record<string, true>>({});
@@ -41,8 +43,6 @@ export default function Navbar_Background({
     });
   }, [activeTab, fade, previousTab]);
 
-  const currentBanner = banners[activeTab];
-  const previousBanner = banners[previousTab];
   const defaultBgColor = isDark ? "#09090B" : "#FFFFFF";
 
   const renderLayer = (tab: TopTab, opacity?: Animated.Value | number) => {
@@ -64,7 +64,9 @@ export default function Navbar_Background({
             source={{ uri: imageUrl as string }}
             style={StyleSheet.absoluteFill}
             resizeMode="cover"
+            onLoad={() => onLoad?.(imageUrl as string)}
             onError={() => {
+              onError?.(imageUrl as string);
               if (__DEV__) {
                 console.log("[CMS] Navbar image failed:", imageUrl);
               }
@@ -75,6 +77,7 @@ export default function Navbar_Background({
             }}
           />
         ) : null}
+        {banner?.scrim ? <View style={[StyleSheet.absoluteFill, { backgroundColor: banner.scrim }]} /> : null}
       </Animated.View>
     );
   };

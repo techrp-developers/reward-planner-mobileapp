@@ -1,3 +1,6 @@
+import { queryClient as offersClient } from '../../../ads/../../query/queryClient';
+import { EMPLOYEE_OFFERS_QUERY_ROOT } from '../../../ads/queryKeys';
+import EmployeeAds from '../../../ads/EmployeeAds';
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -391,6 +394,7 @@ const Dashboard: React.FC = () => {
 
 
   const handlePullRefresh = useCallback(async () => {
+    void offersClient.invalidateQueries({ queryKey: EMPLOYEE_OFFERS_QUERY_ROOT }, { cancelRefetch: false });
     setRefreshing(true);
     try { await refreshDashboard(); } finally { setRefreshing(false); }
   }, [refreshDashboard]);
@@ -572,6 +576,7 @@ const Dashboard: React.FC = () => {
             )}
           </View>
         </View>
+        <EmployeeAds placement="fitness" />
       </ScrollView>
       <StatusBarShield color={isDark ? steel.top : daylight.top} />
 

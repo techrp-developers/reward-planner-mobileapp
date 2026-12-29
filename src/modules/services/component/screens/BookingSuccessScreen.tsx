@@ -1,3 +1,4 @@
+import EmployeeAds from '../../../ads/EmployeeAds';
 import React, { useCallback } from 'react';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -110,6 +111,7 @@ export default function BookingSuccessScreen() {
             )}
           </View>
         </View>
+        {refs.length > 0 && <EmployeeAds placement="payment_success" />}
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: bottom + 16, borderTopColor: colors.border, backgroundColor: colors.surface }]}>

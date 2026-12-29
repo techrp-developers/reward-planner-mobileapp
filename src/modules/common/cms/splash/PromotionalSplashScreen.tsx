@@ -131,6 +131,11 @@ function PromotionalSplashScreen({ campaign, actionable, onShown, onFinish }: Pr
           testID="promo-splash-image"
         />
       </Pressable>
+      {campaign.channel?.sponsored ? (
+        <Text style={[styles.skip, styles.skipText, { top: insets.top + 12, left: insets.left + 16 }]}>
+          {translateUi('ads:sponsored')}
+        </Text>
+      ) : null}
       {visible && display.dismissible ? (
         <Pressable
           onPress={() => finish("skip")}

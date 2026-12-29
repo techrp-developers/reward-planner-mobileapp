@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { fs, rs } from '../../utils/responsive';
 import { AD_COLORS, AdLabels, AdMedia } from './AdCard';
-import { isSafeAdUrl } from './adNavigation';
+import { isSafeAdUrl, openAdDestination, resolveRpLink } from './adNavigation';
 import { claimOffer, offerErrorStatus, sendOfferAction, type EmployeeAd } from './employeeOffersApi';
 import { employeeOffersUserKey } from './queryKeys';
 
@@ -26,10 +27,14 @@ export default function AdDetailSheet({ ad, userId, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const c = ad.creative;
+  const navigation = useNavigation();
+  const route = resolveRpLink(c.url);
+  const inFlight = useRef(false);
   const muted = isDark ? '#A1A1AA' : '#5B6070';
 
   const run = async (work: () => Promise<void>) => {
-    if (busy) return;
+    if (busy || inFlight.current || ad.ends <= Date.now()) return;
+    inFlight.current = true;
     setBusy(true);
     setError('');
     try {
@@ -40,6 +45,7 @@ export default function AdDetailSheet({ ad, userId, onClose }: Props) {
       if (status === 403 || status === 404) setUnavailable(true);
       setError(t(status === 409 ? 'soldOutMessage' : status === 403 || status === 404 ? 'offerUnavailable' : 'tryAgain'));
     } finally {
+      inFlight.current = false;
       setBusy(false);
       queryClient.invalidateQueries({ queryKey: employeeOffersUserKey(userId) });
     }
@@ -103,9 +109,9 @@ export default function AdDetailSheet({ ad, userId, onClose }: Props) {
                 {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>{claimLabel}</Text>}
               </TouchableOpacity>
             ) : null}
-            {isSafeAdUrl(c.url) ? (
+            {route || isSafeAdUrl(c.url) ? (
               <TouchableOpacity
-                onPress={() => { Linking.openURL(c.url).catch(() => setError(t('tryAgain'))); }}
+                onPress={() => { if (route) { onClose(); openAdDestination(navigation, route); return; } Linking.openURL(c.url).catch(() => setError(t('tryAgain'))); }}
                 style={canClaim ? [styles.secondary, { borderColor: isDark ? '#C4B5FD' : AD_COLORS.primary }] : styles.primary}
                 accessibilityRole="link"
               >

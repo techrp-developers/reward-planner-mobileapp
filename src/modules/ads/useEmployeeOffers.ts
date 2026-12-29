@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../common/auth/context/AuthContext';
@@ -13,10 +14,18 @@ const DENIED = [400, 401, 403, 404];
  * The signed-in employee's feed for one placement. Fetches when the screen gains
  * focus and every minute while it is focused and the app is in the foreground.
  */
-export function useEmployeeOffers(placement: AdPlacement) {
+export function useEmployeeOffers(placement: AdPlacement, observeOnly = false) {
   const { isAuthenticated, user } = useAuth();
   const userId = isAuthenticated ? user?.user_id ?? null : null;
-  const [focused, setFocused] = useState(false);
+  const [foreground, setForeground] = useState(() => AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      setForeground(state === 'active');
+      setNow(Date.now());
+    });
+    return () => subscription.remove();
+  }, []);
+  const [visible, setFocused] = useState(false);
   const [now, setNow] = useState(Date.now);
 
   useFocusEffect(useCallback(() => {
@@ -25,15 +34,16 @@ export function useEmployeeOffers(placement: AdPlacement) {
     return () => setFocused(false);
   }, []));
 
+  const focused = visible && foreground;
   const query = useQuery({
     queryKey: employeeOffersKey(userId, placement),
     queryFn: ({ signal }) => fetchEmployeeOffers(placement, signal),
-    enabled: userId !== null && focused,
+    enabled: !observeOnly && userId !== null && focused,
     staleTime: 0,
     gcTime: 5 * 60 * 1000,
     refetchOnMount: true,
     refetchOnWindowFocus: true,
-    refetchInterval: REFRESH_MS,
+    refetchInterval: observeOnly ? false : REFRESH_MS,
     retry: (count, error) => count < 1 && !DENIED.includes(offerErrorStatus(error)),
   });
 
@@ -41,10 +51,13 @@ export function useEmployeeOffers(placement: AdPlacement) {
   const denied = query.isError && DENIED.includes(offerErrorStatus(query.error));
   const data = userId === null || denied ? undefined : query.data;
 
-  const feed = useMemo(() => ({
-    ads: data?.ads.filter(ad => ad.ends > now) ?? [],
-    channels: data?.channels.filter(row => row.ends > now) ?? [],
-  }), [data, now]);
+  const feed = useMemo(() => {
+    const time = Math.max(now, Date.now());
+    return {
+      ads: data?.ads.filter(ad => ad.ends > time) ?? [],
+      channels: data?.channels.filter(row => row.ends > time) ?? [],
+    };
+  }, [data, now]);
 
   // Drop campaigns the moment they expire, without waiting for the next poll.
   useEffect(() => {
@@ -56,5 +69,5 @@ export function useEmployeeOffers(placement: AdPlacement) {
     return () => clearTimeout(timer);
   }, [feed, focused]);
 
-  return { ...feed, userId, focused, query };
+  return { ...feed, userId, focused, denied, query };
 }

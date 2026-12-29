@@ -511,7 +511,7 @@ function Dashbord() {
 
         <HighlightsSection items={HIGHLIGHTS} />
 
-        <EmployeeAds placement="home" viewportRef={scrollViewRef} />
+        {!coachTour.visible && <EmployeeAds placement="home" viewportRef={scrollViewRef} />}
 
         <View style={styles.gaugeSection}>
           <View ref={gaugeRef} collapsable={false}>

@@ -1,3 +1,6 @@
+import { queryClient as offersClient } from '../../../ads/../../query/queryClient';
+import { EMPLOYEE_OFFERS_QUERY_ROOT } from '../../../ads/queryKeys';
+import EmployeeAds from '../../../ads/EmployeeAds';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -165,7 +168,7 @@ function LegacyServiceHome() {
         keyExtractor={(item) => item.key}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[listContent, { paddingTop: headerHeight }]}
-        ListHeaderComponent={ServicePromotionalBanner}
+        ListHeaderComponent={<><ServicePromotionalBanner /><EmployeeAds placement="services" topInset={headerHeight} /></>}
         initialNumToRender={3}
         maxToRenderPerBatch={2}
         updateCellsBatchingPeriod={32}
@@ -238,6 +241,7 @@ function HomeScreen() {
   useServiceHomeAutoRefresh();
 
   const onRefresh = useCallback(() => {
+    void offersClient.invalidateQueries({ queryKey: EMPLOYEE_OFFERS_QUERY_ROOT }, { cancelRefetch: false });
     setPulling(true);
     refetch().finally(() => setPulling(false));
   }, [refetch]);

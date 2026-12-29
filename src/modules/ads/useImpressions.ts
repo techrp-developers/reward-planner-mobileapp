@@ -13,6 +13,7 @@ export type AdViewport = {
   /** Space covered by a floating header or tab bar. */
   topInset?: number;
   bottomInset?: number;
+  railRef?: RefObject<unknown>;
 };
 
 const SAMPLE_MS = 500;
@@ -36,12 +37,15 @@ export function visibleFraction(card: Rect, viewport: Rect): number {
 export function useImpressions(
   active: boolean,
   onView: (key: string) => void,
-  { viewportRef, topInset = 0, bottomInset = 0 }: AdViewport = {},
+  { viewportRef, topInset = 0, bottomInset = 0, railRef }: AdViewport = {},
+  onVisibility?: (key: string, visible: boolean) => void,
 ) {
   const nodes = useRef(new Map<string, Measurable>());
   const sightings = useRef(new Map<string, Sighting>());
   const onViewRef = useRef(onView);
   onViewRef.current = onView;
+  const visibility = useRef(onVisibility);
+  visibility.current = onVisibility;
 
   const register = useCallback((key: string, node: unknown) => {
     if (node && typeof (node as Measurable).measureInWindow === 'function') {
@@ -56,6 +60,7 @@ export function useImpressions(
     let live = true;
 
     const leave = (key: string) => {
+      visibility.current?.(key, false);
       const seen = sightings.current.get(key);
       if (seen) { seen.samples = 0; seen.reported = false; }
     };
@@ -63,8 +68,9 @@ export function useImpressions(
     const check = (viewport: Rect) => {
       if (!live) return;
       nodes.current.forEach((node, key) => measure(node, card => {
-        if (!live) return;
+        if (!live || nodes.current.get(key) !== node || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
         if (visibleFraction(card, viewport) < 0.5) { leave(key); return; }
+        visibility.current?.(key, true);
         const seen = sightings.current.get(key) ?? { samples: 0, reported: false, sentAt: 0 };
         sightings.current.set(key, seen);
         seen.samples += 1;
@@ -88,11 +94,21 @@ export function useImpressions(
         const left = Math.max(rect.x, 0);
         return { x: left, y: top, width: Math.min(rect.x + rect.width, width) - left, height: bottom - top };
       };
+      const sample = (viewport: Rect) => {
+        const rail = railRef?.current as Measurable | undefined;
+        if (!rail?.measureInWindow) return check(viewport);
+        measure(rail, rect => {
+          const x = Math.max(rect.x, viewport.x);
+          const y = Math.max(rect.y, viewport.y);
+          check({ x, y, width: Math.min(rect.x + rect.width, viewport.x + viewport.width) - x,
+            height: Math.min(rect.y + rect.height, viewport.y + viewport.height) - y });
+        });
+      };
       const container = viewportRef?.current as Measurable | null | undefined;
       if (typeof container?.measureInWindow === 'function') {
-        measure(container, rect => check(inset(rect)));
+        measure(container, rect => sample(inset(rect)));
       } else {
-        check(inset({ x: 0, y: 0, ...Dimensions.get('window') }));
+        sample(inset({ x: 0, y: 0, ...Dimensions.get('window') }));
       }
     }, SAMPLE_MS);
 
@@ -102,7 +118,7 @@ export function useImpressions(
       clearInterval(timer);
       seenNow.forEach((_, key) => leave(key));
     };
-  }, [active, viewportRef, topInset, bottomInset]);
+  }, [active, railRef, viewportRef, topInset, bottomInset]);
 
   return register;
 }

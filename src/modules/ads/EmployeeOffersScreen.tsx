@@ -19,13 +19,19 @@ const READY_TIMEOUT_MS = 20 * 1000;
 
 /** Discover, Saved and My coupons, served by the first-party Offers page. */
 export default function EmployeeOffersScreen() {
+  const { user, accessToken, isAuthenticated } = useAuth();
+  if (!isAuthenticated || !user || !accessToken) return null;
+  return <OffersPage key={user.user_id} />;
+}
+
+function OffersPage() {
   const navigation = useNavigation<any>();
   const { t } = useTranslation('ads');
   const { isDark, theme } = useAppTheme();
   const { accessToken } = useAuth();
   // Goes through the shared API client first, so an expired token is refreshed
   // before the page needs it and again on every poll while the page is open.
-  const { query } = useEmployeeOffers('offers');
+  const { query, denied, focused } = useEmployeeOffers('offers');
   const webView = useRef<any>(null);
   const canGoBack = useRef(false);
   const [WebView] = useState(resolveWebViewComponent);
@@ -33,13 +39,14 @@ export default function EmployeeOffersScreen() {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const hasFeed = Boolean(query.data);
-  const showPage = hasFeed && !failed && WebView !== null;
+  const hasFeed = Boolean(query.data) && !denied;
+  const showPage = focused && hasFeed && !failed && WebView !== null;
 
   // Also runs after a token refresh; the page reloads its feed for a new token.
   useEffect(() => {
+    if (!showPage) { setReady(false); return; }
     if (ready) webView.current?.injectJavaScript(sessionScript(accessToken ?? ''));
-  }, [ready, accessToken]);
+  }, [ready, accessToken, showPage]);
 
   useEffect(() => {
     if (!showPage || ready) return;
@@ -70,7 +77,7 @@ export default function EmployeeOffersScreen() {
   const fail = () => { setReady(false); setFailed(true); };
 
   const allowNavigation = ({ url }: { url: string }) => {
-    if (isOffersPage(url) || url === 'about:blank') return true;
+    if (isOffersPage(url)) return true;
     const route = resolveRpLink(url);
     if (route) openAdDestination(navigation, route);
     else if (isSafeAdUrl(url)) Linking.openURL(url).catch(() => undefined);
@@ -120,6 +127,8 @@ export default function EmployeeOffersScreen() {
             onHttpError={({ nativeEvent }: any) => { if (isOffersPage(nativeEvent.url)) fail(); }}
             onRenderProcessGone={fail}
             onContentProcessDidTerminate={fail}
+            incognito
+            cacheEnabled={false}
             domStorageEnabled
             allowFileAccess={false}
             thirdPartyCookiesEnabled={false}

@@ -1,3 +1,4 @@
+import EmployeeAds from '../../ads/EmployeeAds';
 import React from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import RechargeBill from '../component/home/ReachargeBill';
@@ -22,6 +23,7 @@ function HomePageComponent() {
             components render null when their CMS entry is null/absent. */}
         <PromotionalBanner module="payment" />
         <RechargeBill />
+        <EmployeeAds placement="recharge" topInset={headerHeight} />
       </Animated.ScrollView>
     </BBPSSafeAreaView>
   );

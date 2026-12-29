@@ -35,7 +35,7 @@ async function ensureReverse(quiet = false) {
     }
     for (const serial of serials) {
       const mappings = await runAdb(['-s', serial, 'reverse', '--list']);
-      for (const port of [5000, 8081]) {
+      for (const port of [5000, 5173, 8081]) {
         const target = `tcp:${port}`;
         const exists = mappings.stdout.split(/\r?\n/).some(line => {
           const fields = line.trim().split(/\s+/);

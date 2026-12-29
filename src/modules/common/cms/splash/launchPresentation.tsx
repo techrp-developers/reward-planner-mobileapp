@@ -1,3 +1,6 @@
+import { AppState, Platform } from "react-native";
+import { linkedSplash } from "../../../ads/campaignShell";
+import { fetchEmployeeOffers, sendChannelEvent } from "../../../ads/employeeOffersApi";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchResolvedSplash,
@@ -173,13 +176,24 @@ export function useLaunchPresentation({ isInitializing, hasSession, destination,
     const scope = frequencyScope(userId);
 
     (async () => {
+      // Only consult the authenticated home feed after the launch gates pass.
+      // Both sources share the existing deadline. Never persist targeted artwork metadata.
+      const controller = new AbortController();
+      const deadline = Date.now() + LAUNCH_PROMO_BUDGET_MS;
+      const linked = fetchEmployeeOffers('home', controller.signal).then(async feed => {
+        const candidate = linkedSplash(feed.channels, Platform.OS, getServerNow());
+        return candidate && await prefetchArtwork(candidate.image_url) ? candidate : null;
+      }).catch(() => null);
       const network = await withTimeout(preparationRef.current ?? Promise.resolve(null), LAUNCH_PROMO_BUDGET_MS);
+      const targeted = await withTimeout(linked, Math.max(0, Math.min(350, deadline - Date.now())));
+      controller.abort();
+      if (userId !== userIdRef.current) return finishLaunch("session_changed", { abort: true });
       let resolved = network?.resolved ?? null;
       let imageReady = network?.imageReady ?? false;
 
       // Slow or offline: fall back to a still-valid cached resolution whose
       // artwork is already on disk. A fresh "none" is never overridden.
-      if (!network) {
+      if (!network && !targeted) {
         const cached = await withTimeout(readCachedSplash(scope.userScope), LOCAL_CHECK_MS);
         if (cached?.campaign) {
           resolved = cached;
@@ -189,7 +203,8 @@ export function useLaunchPresentation({ isInitializing, hasSession, destination,
       await withTimeout(loadFrequencyHistory(), LOCAL_CHECK_MS);
       if (phaseRef.current !== "resolving_campaign") return;
 
-      const selected = resolved?.campaign ?? null;
+      const selected = targeted ?? resolved?.campaign ?? null;
+      if (targeted) imageReady = true;
       if (!network && !selected) return finishLaunch("timeout_or_unavailable");
       if (!selected) return finishLaunch("no_campaign");
       splashLog("CAMPAIGN_SELECTED", { source: resolved?.source, contentId: selected.content_id, fromCache: !network });
@@ -209,6 +224,9 @@ export function useLaunchPresentation({ isInitializing, hasSession, destination,
     if (phaseRef.current !== "campaign_ready" || !campaign || userIdRef.current === null) return;
     moveTo("campaign_visible");
     splashLog("CAMPAIGN_SHOWN", { contentId: campaign.content_id, rule: campaign.display.frequency_rule });
+    if (campaign.channel && AppState.currentState === 'active') {
+      sendChannelEvent(campaign.channel, 'view').catch(() => undefined);
+    }
     markCampaignShown(frequencyScope(userIdRef.current), campaign);
   }, [campaign, moveTo]);
 
@@ -216,10 +234,11 @@ export function useLaunchPresentation({ isInitializing, hasSession, destination,
     (reason: SplashDismissReason) => {
       if (phaseRef.current !== "campaign_ready" && phaseRef.current !== "campaign_visible") return;
       const action = reason === "cta" ? actionRef.current : null;
+      if (action && campaign?.channel) sendChannelEvent(campaign.channel, 'click').catch(() => undefined);
       finishLaunch("dismissed");
       if (action) cancelActionRef.current = runSplashActionWhenReady(action);
     },
-    [finishLaunch],
+    [finishLaunch, campaign],
   );
 
   useEffect(() => {

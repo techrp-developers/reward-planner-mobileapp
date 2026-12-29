@@ -1,12 +1,12 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { fs, rs } from '../../utils/responsive';
 import AdCard, { AD_COLORS } from './AdCard';
 import AdDetailSheet from './AdDetailSheet';
-import { isSafeAdUrl, openAdDestination, resolveChannelDestination, type AdDestination } from './adNavigation';
+import { isSafeAdUrl, resolveRpLink, openAdDestination, resolveChannelDestination, type AdDestination } from './adNavigation';
 import {
   sendChannelEvent,
   sendOfferAction,
@@ -44,7 +44,13 @@ export default function EmployeeAds({ placement, title, shownElsewhere, ...viewp
   const { theme, isDark } = useAppTheme();
   const { width: windowWidth } = useWindowDimensions();
   const { ads, channels, userId, focused } = useEmployeeOffers(placement);
-  const [selected, setSelected] = useState<EmployeeAd | null>(null);
+  const [selection, setSelection] = useState<{ id: number; owner: number | null } | null>(null);
+  const selected = focused && selection?.owner === userId ? ads.find(item => item.id === selection.id) : null;
+  useEffect(() => {
+    if (!selected) setSelection(null);
+  }, [selected]);
+  const railRef = useRef<ScrollView>(null);
+  const [playing, setPlaying] = useState<string | null>(null);
   const lastTap = useRef(0);
 
   const entries = useMemo<Entry[]>(() => {
@@ -54,10 +60,10 @@ export default function EmployeeAds({ placement, title, shownElsewhere, ...viewp
       if (SHELL_CHANNELS.has(channel.kind) || shownElsewhere?.has(key) || seen.has(key)) return [];
       if (!channel.title && !channel.src) return [];
       seen.add(key);
-      return [{ key, channel, destination: resolveChannelDestination(channel) }];
+      return [{ key: `${userId}:${channel.ad_id}:${key}`, channel, destination: resolveChannelDestination(channel) }];
     });
-    return [...ads.map(ad => ({ key: `ad:${ad.id}`, ad })), ...linked];
-  }, [ads, channels, shownElsewhere]);
+    return [...ads.map(ad => ({ key: `${userId}:ad:${ad.id}`, ad })), ...linked];
+  }, [ads, channels, shownElsewhere, userId]);
 
   const track = useCallback((entry: Entry, action: 'view' | 'click') => {
     const request = 'ad' in entry ? sendOfferAction(entry.ad.id, action) : sendChannelEvent(entry.channel, action);
@@ -67,9 +73,13 @@ export default function EmployeeAds({ placement, title, shownElsewhere, ...viewp
   const register = useImpressions(focused && !selected && entries.length > 0, key => {
     const entry = entries.find(item => item.key === key);
     if (entry) track(entry, 'view');
-  }, viewport);
+  }, { ...viewport, railRef }, (key, visible) => {
+    if (!entries.some(item => item.key === key && 'ad' in item && item.ad.creative.isVideo)) return;
+    setPlaying(current => visible ? key : current === key ? null : current);
+  });
 
   const press = (entry: Entry) => {
+    if (!focused || ('ad' in entry ? entry.ad : entry.channel).ends <= Date.now()) return;
     if (Date.now() - lastTap.current < TAP_GUARD_MS) return;
     lastTap.current = Date.now();
     track(entry, 'click');
@@ -79,10 +89,11 @@ export default function EmployeeAds({ placement, title, shownElsewhere, ...viewp
     }
     const { creative } = entry.ad;
     // A plain link opens straight away; coupons and terms need the details first.
-    if (!creative.coupon && !creative.terms && isSafeAdUrl(creative.url)) {
-      Linking.openURL(creative.url).catch(() => undefined);
+    const destination = resolveRpLink(creative.url) ?? (isSafeAdUrl(creative.url) ? { url: creative.url } : null);
+    if (!creative.coupon && !creative.terms && destination && !['popup', 'story'].includes(creative.format)) {
+      openAdDestination(navigation, destination);
     } else {
-      setSelected(entry.ad);
+      setSelection({ id: entry.ad.id, owner: userId });
     }
   };
 
@@ -113,6 +124,7 @@ export default function EmployeeAds({ placement, title, shownElsewhere, ...viewp
             </TouchableOpacity>
           </View>
           <ScrollView
+            ref={railRef}
             horizontal
             nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
@@ -131,7 +143,7 @@ export default function EmployeeAds({ placement, title, shownElsewhere, ...viewp
                     width={cardWidth}
                     src={shared.src}
                     isVideo={shared.isVideo}
-                    playing={focused && !selected}
+                    playing={focused && !selected && playing === entry.key}
                     sponsored={shared.sponsored}
                     brand={shared.brand}
                     festival={shared.festival}
@@ -146,7 +158,7 @@ export default function EmployeeAds({ placement, title, shownElsewhere, ...viewp
           </ScrollView>
         </>
       ) : null}
-      {selected ? <AdDetailSheet key={selected.id} ad={selected} userId={userId} onClose={() => setSelected(null)} /> : null}
+      {selected ? <AdDetailSheet key={`${userId}:${selected.id}`} ad={selected} userId={userId} onClose={() => setSelection(null)} /> : null}
     </View>
   );
 }

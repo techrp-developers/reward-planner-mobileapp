@@ -22,6 +22,7 @@ import { resetPushSession } from "../../notifications/pushSession";
 import { clearBookingSession } from "../../../services/utils/bookingSession";
 import { SERVICE_PRIVATE_QUERY_ROOTS } from "../../../services/constant/queryKeys";
 import { queryClient } from "../../../../query/queryClient";
+import { changeOfferSession } from "../../../ads/employeeOffersApi";
 import { EMPLOYEE_OFFERS_QUERY_ROOT } from "../../../ads/queryKeys";
 import { setActiveAuthUserId } from "../utils/activeUserId";
 
@@ -150,6 +151,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // …and every cached Service query that belongs to this account.
     SERVICE_PRIVATE_QUERY_ROOTS.forEach(queryKey => queryClient.removeQueries({ queryKey }));
     // …and the employee's targeted ads and coupons.
+    changeOfferSession(null);
     queryClient.removeQueries({ queryKey: EMPLOYEE_OFFERS_QUERY_ROOT });
     updateAccessToken(null);
     setUser(null);
@@ -165,6 +167,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const fetchProfile = useCallback(async () => {
     const profileRes = await api.get("/v1/auth/user-info");
     const nextUser = extractUser(profileRes.data);
+    if (changeOfferSession(nextUser?.user_id ?? null)) {
+      queryClient.removeQueries({ queryKey: EMPLOYEE_OFFERS_QUERY_ROOT });
+    }
     setUser(nextUser);
     return nextUser;
   }, []);

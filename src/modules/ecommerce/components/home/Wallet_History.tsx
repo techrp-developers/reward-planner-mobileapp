@@ -1,3 +1,6 @@
+import { queryClient as offersClient } from '../../../ads/../../query/queryClient';
+import { EMPLOYEE_OFFERS_QUERY_ROOT } from '../../../ads/queryKeys';
+import EmployeeAds from '../../../ads/EmployeeAds';
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -168,6 +171,7 @@ export default function WalletHistoryScreen({ navigation }: any) {
   };
 
   const onRefresh = async () => {
+    void offersClient.invalidateQueries({ queryKey: EMPLOYEE_OFFERS_QUERY_ROOT }, { cancelRefetch: false });
     setRefreshing(true);
     try {
       await Promise.all([loadBalance(), loadTransactions(getType(activeFilter))]);
@@ -248,7 +252,7 @@ export default function WalletHistoryScreen({ navigation }: any) {
       {loading ? <ActivityIndicator style={styles.loader} color={colors.text} /> : (
         <FlatList
           data={transactions}
-          ListHeaderComponent={renderHeader()}
+          ListHeaderComponent={<>{renderHeader()}<EmployeeAds placement="rewards" /></>}
           keyExtractor={item => item.id}
           refreshing={refreshing}
           onRefresh={onRefresh}

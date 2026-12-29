@@ -24,6 +24,7 @@ export type SplashNavigationTarget = {
 };
 
 export type SplashCampaign = {
+  channel?: import('../../../ads/employeeOffersApi').LinkedChannel;
   content_id: number;
   placement_id: number;
   title: string;

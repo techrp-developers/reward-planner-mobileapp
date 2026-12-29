@@ -1,3 +1,9 @@
+import { StatusBar } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { useCampaignNavbar } from '../../ads/useCampaignNavbar';
+import { useCmsAppShell } from '../../common/cms/CmsAppShellContext';
+import { toNavbarBanner } from '../../../navbar/api/NavbarContentApi';
+import NavbarBackground from '../../../navbar/Navbar_Background';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -74,6 +80,11 @@ function DashboardHeader({
   bellRef,
 }: DashboardHeaderProps) {
   const { isDark } = useAppTheme();
+  const { t } = useTranslation('ads');
+  const campaign = useCampaignNavbar('home', true);
+  const { navbar } = useCmsAppShell();
+  const banner = campaign.banner || toNavbarBanner(navbar.mobile_dashboard);
+  const tint = banner.textColor || (banner.imageUrl ? '#FFFFFF' : null);
   const insets = useSafeAreaInsets();
   const safeTop = Math.max(insets.top, 12);
 
@@ -110,8 +121,8 @@ function DashboardHeader({
 
   const colors = useMemo(
     () => ({
-      greeting: isDark ? '#BDBDBD' : '#525252',
-      name: isDark ? '#FFFFFF' : '#171717',
+      greeting: tint ? tint : isDark ? '#BDBDBD' : '#525252',
+      name: tint ? tint : isDark ? '#FFFFFF' : '#171717',
       pillBg: '#FFFFFF',
       pillBorder: isDark ? 'rgba(255,255,255,0.12)' : '#E5E5E5',
       pillDivider: '#E5E5E5',
@@ -123,11 +134,20 @@ function DashboardHeader({
       avatarFallbackText: isDark ? '#FFFFFF' : '#171717',
       logoPlaceholderBg: '#F5F5F5',
     }),
-    [isDark],
+    [isDark, tint],
   );
 
   return (
-    <View style={[styles.container, { paddingTop: safeTop + rs(6) }]}>
+    <View ref={campaign.measure} collapsable={false} style={[styles.container, { paddingTop: safeTop + rs(6) }]}>
+      {banner.imageUrl || banner.bgColor ? (
+        <>
+          <NavbarBackground activeTab="Product" isDark={isDark}
+            banners={{ Product: banner, Services: banner, DineOut: banner, Payments: banner }}
+            onError={campaign.onError} onLoad={campaign.onLoad} />
+          <StatusBar barStyle={(campaign.banner ? campaign.banner.lightText : tint === '#FFFFFF') ? 'light-content' : 'dark-content'} />
+        </>
+      ) : null}
+      {campaign.channel?.sponsored && <Text style={[styles.sponsor, { color: colors.name }]}>{t('sponsored')}</Text>}
       <View ref={profileRef} collapsable={false} style={styles.leftProfile}>
         <TouchableOpacity
           activeOpacity={0.8}
@@ -242,6 +262,7 @@ function DashboardHeader({
 export default React.memo(DashboardHeader);
 
 const styles = StyleSheet.create({
+  sponsor: { position: 'absolute', bottom: 0, right: 16, fontSize: 10 },
   container: {
     flexDirection: 'row',
     alignItems: 'center',
