@@ -49,6 +49,7 @@ export type AppStackParamList = {
   Profile: { context?: 'dashboard' } | undefined;
   AppLanguage: undefined;
   FAQ: undefined;
+  EmployeeOffers: undefined;
   InssuranceStack: undefined;
   ServiceStack: undefined;
   HealthStack: undefined;
@@ -131,6 +132,10 @@ function AppNavigator() {
       <AppStack.Screen
         name="FAQ"
         getComponent={() => require("../modules/ecommerce/profile/FAQScreen").default}
+      />
+      <AppStack.Screen
+        name="EmployeeOffers"
+        getComponent={() => require("../modules/ads/EmployeeOffersScreen").default}
       />
       <AppStack.Screen
         name="Quiz"

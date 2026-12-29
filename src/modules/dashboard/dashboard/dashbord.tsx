@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 
 import api from '../../common/auth/api/axios';
@@ -38,6 +38,8 @@ import SlideToExplore from './SlideToExplore';
 import DashboardCoachTour from './DashboardCoachTour';
 import { useDashboardCoachTour } from './useDashboardCoachTour';
 import HighlightsSection from '../birthday/HighlightsSection';
+import EmployeeAds from '../../ads/EmployeeAds';
+import { EMPLOYEE_OFFERS_QUERY_ROOT } from '../../ads/queryKeys';
 import type { HighlightItem } from '../birthday/types';
 import {
   computeDashboardFitnessMetrics,
@@ -102,6 +104,7 @@ function Dashbord() {
   const [heartRate, setHeartRate] = useState<number | null>(
     () => matchingCache?.heartRate ?? null,
   );
+  const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSlidingExplore, setIsSlidingExplore] = useState(false);
   const [sliderResetKey, setSliderResetKey] = useState(0);
@@ -383,6 +386,7 @@ function Dashbord() {
         isAuthenticated ? refetchDashboardOverview() : Promise.resolve(),
         isAuthenticated ? refetchWalletBalance() : Promise.resolve(),
         isAuthenticated ? refetchNotificationBadge() : Promise.resolve(),
+        queryClient.invalidateQueries({ queryKey: EMPLOYEE_OFFERS_QUERY_ROOT }),
       ]);
     } finally {
       setIsRefreshing(false);
@@ -390,6 +394,7 @@ function Dashbord() {
   }, [
     isAuthenticated,
     loadHeaderInfo,
+    queryClient,
     refetchDashboardOverview,
     refetchNotificationBadge,
     refetchTodaySummary,
@@ -505,6 +510,8 @@ function Dashbord() {
         </View>
 
         <HighlightsSection items={HIGHLIGHTS} />
+
+        <EmployeeAds placement="home" viewportRef={scrollViewRef} />
 
         <View style={styles.gaugeSection}>
           <View ref={gaugeRef} collapsable={false}>

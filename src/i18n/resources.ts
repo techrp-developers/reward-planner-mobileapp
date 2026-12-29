@@ -1,3 +1,4 @@
+import en_ads from './locales/en/ads.json';
 import en_auth from './locales/en/auth.json';
 import en_busBooking from './locales/en/busBooking.json';
 import en_chat from './locales/en/chat.json';
@@ -15,6 +16,7 @@ import en_profile from './locales/en/profile.json';
 import en_services from './locales/en/services.json';
 import en_status from './locales/en/status.json';
 import en_stepCounter from './locales/en/stepCounter.json';
+import hi_ads from './locales/hi/ads.json';
 import hi_auth from './locales/hi/auth.json';
 import hi_busBooking from './locales/hi/busBooking.json';
 import hi_chat from './locales/hi/chat.json';
@@ -32,6 +34,7 @@ import hi_profile from './locales/hi/profile.json';
 import hi_services from './locales/hi/services.json';
 import hi_status from './locales/hi/status.json';
 import hi_stepCounter from './locales/hi/stepCounter.json';
+import mr_ads from './locales/mr/ads.json';
 import mr_auth from './locales/mr/auth.json';
 import mr_busBooking from './locales/mr/busBooking.json';
 import mr_chat from './locales/mr/chat.json';
@@ -52,6 +55,7 @@ import mr_stepCounter from './locales/mr/stepCounter.json';
 
 export const resources = {
   en: {
+    ads: en_ads,
     auth: en_auth,
     busBooking: en_busBooking,
     chat: en_chat,
@@ -71,6 +75,7 @@ export const resources = {
     stepCounter: en_stepCounter,
   },
   hi: {
+    ads: hi_ads,
     auth: hi_auth,
     busBooking: hi_busBooking,
     chat: hi_chat,
@@ -90,6 +95,7 @@ export const resources = {
     stepCounter: hi_stepCounter,
   },
   mr: {
+    ads: mr_ads,
     auth: mr_auth,
     busBooking: mr_busBooking,
     chat: mr_chat,

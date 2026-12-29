@@ -8,13 +8,13 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  TurboModuleRegistry,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 
+import { resolveWebViewComponent } from '../../common/utils/resolveWebView';
 import type { LabStackParamList } from '../navigation/types';
 import {
   createLabWidgetToken,
@@ -36,18 +36,6 @@ const INTERNAL_WEBVIEW_PROTOCOLS = new Set([
   'blob:',
   'data:',
 ]);
-
-function resolveWebViewComponent(): React.ComponentType<any> | null {
-  try {
-    if (!TurboModuleRegistry.get('RNCWebViewModule')) {
-      return null;
-    }
-    const mod = require('react-native-webview');
-    return mod?.WebView || mod?.default || null;
-  } catch {
-    return null;
-  }
-}
 
 export default function LabWidgetScreen({ navigation, route }: Props) {
   const webViewRef = useRef<any>(null);

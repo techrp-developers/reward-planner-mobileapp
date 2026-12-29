@@ -32,6 +32,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 jest.mock('react-native-vector-icons/MaterialCommunityIcons', () => 'Icon');
+jest.mock('../src/modules/ads/EmployeeAds', () => 'EmployeeAds');
 jest.mock('react-native-linear-gradient', () => 'LinearGradient');
 jest.mock('react-native-video', () => 'Video');
 jest.mock('react-native-svg', () => {

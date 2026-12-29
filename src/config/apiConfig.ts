@@ -75,6 +75,12 @@ export const IMAGE_CDN_URL = IS_LOCAL_ENVIRONMENT ? SERVER_URL : LIVE_IMAGE_CDN_
 // Live traffic uses the reverse-proxy prefix; the local Express server does not.
 export const API_BASE_URL =
   IS_LOCAL_ENVIRONMENT ? SERVER_URL : LIVE_API_BASE_URL;
+// The employee Offers page belongs to the CRM web app. Locally that is its Vite
+// dev server (`adb reverse tcp:5173 tcp:5173` on a physical Android device).
+const LOCAL_CRM_WEB_PORT = 5173;
+export const OFFERS_WEB_URL = `${
+  IS_LOCAL_ENVIRONMENT ? `http://${LOCAL_SERVER_HOST}:${LOCAL_CRM_WEB_PORT}` : LIVE_SERVER_URL
+}/crm/employee-offers`;
 export const CHAT_API_BASE_URL = API_BASE_URL;
 // Routed through the same /api/crm proxy as the REST API; the proxy must forward WebSocket upgrades.
 export const CHAT_SOCKET_URL = `${API_BASE_URL.replace(/^http/, 'ws')}/ws/chat`;

@@ -17,6 +17,8 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { useDashboardLayout } from '../../common/cms/useDashboardLayout';
 import type { EcommerceDashboardSectionKey } from '../../common/cms/dashboardLayout';
 import { resolvedContentQueryKey } from '../../common/cms/useModuleContent';
+import ShoppingAds from '../../ads/ShoppingAds';
+import { EMPLOYEE_OFFERS_QUERY_ROOT } from '../../ads/queryKeys';
 import { useNavbarScroll } from '../../../navbar/NavbarScrollContext';
 
 // Keep only the immediately visible categories in the cold-open
@@ -54,8 +56,10 @@ const LazyProductCategory = React.lazy(() =>
 
 type SectionKey = EcommerceDashboardSectionKey;
 
+// Employee ads size themselves and render nothing when there are none, so they
+// stay outside the CMS layout, skeleton and prefetch bookkeeping.
 type HomeSection = {
-  key: SectionKey;
+  key: SectionKey | 'employeeAds';
 };
 
 const ECOMMERCE_SECTION_KEYS: readonly SectionKey[] = [
@@ -245,7 +249,10 @@ function HomeScreen() {
   const refreshContent = useCallback(async () => {
     setRefreshing(true);
     try {
-      await queryClient.invalidateQueries({ queryKey: resolvedContentQueryKey }, { cancelRefetch: false });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: resolvedContentQueryKey }, { cancelRefetch: false }),
+        queryClient.invalidateQueries({ queryKey: EMPLOYEE_OFFERS_QUERY_ROOT }, { cancelRefetch: false }),
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -256,6 +263,7 @@ function HomeScreen() {
     for (const key of ['categories', 'shopByStyle', 'bestSeller'] as const) {
       if (layout.sections.some(section => section.key === key)) sections.push({ key });
     }
+    sections.push({ key: 'employeeAds' });
     return sections.concat(
       layout.sections
         .filter(({ key }) => !['categories', 'homeBanner', 'shopByStyle', 'bestSeller'].includes(key))
@@ -268,7 +276,10 @@ function HomeScreen() {
     const index = homeSections.findIndex(({ key }) => key === 'categories');
     return index >= 0 ? [index] : undefined;
   }, [homeSections]);
-  const homeSectionKeys = useMemo(() => homeSections.map(({ key }) => key), [homeSections]);
+  const homeSectionKeys = useMemo(
+    () => homeSections.flatMap(({ key }) => (key === 'employeeAds' ? [] : [key])),
+    [homeSections],
+  );
   const [readySections, setReadySections] = useState<Set<SectionKey>>(
     () => new Set(INITIAL_VISIBLE_SECTION_SET),
   );
@@ -330,7 +341,7 @@ function HomeScreen() {
 
       viewableItems.forEach((entry) => {
         const key = (entry.item as HomeSection | undefined)?.key;
-        if (!key) return;
+        if (!key || key === 'employeeAds') return;
 
         const startIndex = homeSectionKeys.indexOf(key);
         homeSectionKeys.slice(startIndex, startIndex + SECTION_RENDER_AHEAD + 1).forEach((sectionKey) => {
@@ -358,12 +369,12 @@ function HomeScreen() {
   }).current;
 
   const renderItem = useCallback(
-    ({ item }: { item: HomeSection }) => (
+    ({ item }: { item: HomeSection }) => (item.key === 'employeeAds' ? <ShoppingAds /> : (
       <SectionContent
         sectionKey={item.key}
         isReady={readySections.has(item.key)}
       />
-    ),
+    )),
     [readySections]
   );
   const keyExtractor = useCallback((item: HomeSection) => item.key, []);

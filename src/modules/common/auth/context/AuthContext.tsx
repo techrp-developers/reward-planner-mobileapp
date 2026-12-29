@@ -22,6 +22,7 @@ import { resetPushSession } from "../../notifications/pushSession";
 import { clearBookingSession } from "../../../services/utils/bookingSession";
 import { SERVICE_PRIVATE_QUERY_ROOTS } from "../../../services/constant/queryKeys";
 import { queryClient } from "../../../../query/queryClient";
+import { EMPLOYEE_OFFERS_QUERY_ROOT } from "../../../ads/queryKeys";
 import { setActiveAuthUserId } from "../utils/activeUserId";
 
 const REFRESH_TOKEN_KEY = "@rewardsplanners_refresh_token";
@@ -148,6 +149,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     clearBookingSession();
     // …and every cached Service query that belongs to this account.
     SERVICE_PRIVATE_QUERY_ROOTS.forEach(queryKey => queryClient.removeQueries({ queryKey }));
+    // …and the employee's targeted ads and coupons.
+    queryClient.removeQueries({ queryKey: EMPLOYEE_OFFERS_QUERY_ROOT });
     updateAccessToken(null);
     setUser(null);
     setTermsAccepted(null); // reset so next login re-checks

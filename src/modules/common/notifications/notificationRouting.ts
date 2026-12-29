@@ -43,6 +43,7 @@ const TARGET_ROUTE_ALLOWLIST = new Set<keyof AppStackParamList>([
   "Dashboard",
   "ProductDetails",
   "Quiz",
+  "EmployeeOffers",
 ]);
 
 // Nested read-only screens a backend destination may open (path after "App"),
