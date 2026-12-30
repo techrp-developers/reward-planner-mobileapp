@@ -1,5 +1,13 @@
 const express = require("express");
 const router = express.Router();
+const { onWrite } = require("../services/catalogCache");
+router.use(["/product", "/variant", "/vendor", "/warehouse", "/order", "/manager/product"], onWrite("discovery", "products", "campaigns", "categories"));
+router.use(["/category", "/subcategory", "/subsubcategory", "/store-sections"], onWrite("discovery", "categories", "stores", "products", "campaigns"));
+router.use("/campaign", onWrite("campaigns"));
+router.use("/content", onWrite("cms"));
+router.use("/maintenance", onWrite("settings"));
+router.use(["/reward", "/product", "/variant"], onWrite("rewards"));
+router.use(["/admin/essential", "/admin/external-services", "/admin/service-partners"], onWrite("essential"));
 const authRoutes = require("./auth");
 const vendorRoutes = require("./vendorRoutes");
 const managerRoutes = require("./managerRoutes");
@@ -33,6 +41,8 @@ router.use("/manager/app-settings", require("./appSettingsRoute"));
 router.use("/v1/global", require("../app/common/routes/globalRoute"));
 // BBPS operator logos are managed from the vendor manager portal.
 router.use("/v1/bills", require("../app/bbps/v1/routes/billRoute"));
+// Expose LabStack health routes cleanly under /api/crm/v1 as well as /v1.
+router.use("/v1", require("../app/health/routes/indexRoute"));
 router.use("/auth", authRoutes);
 router.use("/vendor", vendorRoutes);
 router.use("/manager", managerRoutes);
@@ -66,5 +76,9 @@ router.use("/quiz-schedules", quizScheduleRoutes);
 router.use("/admin/essential", essential.adminRouter);
 // Previous dashboard builds still use this prefix.
 router.use("/admin/external-services", essential.cleanAndRestoration.adminRouter);
+// Service partner portal (all Essential verticals) and its admin management.
+const partners = require("../app/Essential/Partners/routes");
+router.use("/partner", partners.partnerRouter);
+router.use("/admin/service-partners", partners.adminRouter);
 
 module.exports = router;

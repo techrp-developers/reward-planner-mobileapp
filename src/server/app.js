@@ -39,6 +39,7 @@ const gamesRoute = require("./app/games/v1/routes/indexRoute");
 const busBookingRoute = require("./app/busboooking/routes/indexRoute");
 const chatRoute = require("./app/chat/routes/indexRoute");
 const healthRoute = require("./app/health/routes/indexRoute");
+const wellnessRoute = require("./app/wellness/routes/indexRoute");
 
 //External Routes
 const mpsRoute = require("./mps-connect/common/routes/indexRoute");
@@ -128,7 +129,9 @@ app.use(
 
 // Log URLs with secrets removed (the mutual fund payment callback carries its token in the path).
 morgan.token("url", (req) => redactUrl(req.originalUrl || req.url));
-app.use(morgan("dev"));
+const sharePaths = ["/v1/shares", "/api/crm/v1/shares"];
+const isMemberShare = req => sharePaths.some(path => req.path.startsWith(path + "/"));
+app.use(morgan("dev", { skip: isMemberShare }));
 
 // Every response produced by this application is dynamic API data. Never let
 // a browser, reverse proxy, or CDN reuse one user's authenticated response for
@@ -166,7 +169,7 @@ app.use(express.urlencoded({ extended: true }));
 // remove once whatever's being debugged is found.
 if (process.env.NODE_ENV !== "production") {
   app.use((req, res, next) => {
-    console.log(`\n[REQUEST] ${new Date().toISOString()} ${req.method} ${redactUrl(req.originalUrl)}`);
+    if (!isMemberShare(req)) console.log(`\n[REQUEST] ${new Date().toISOString()} ${req.method} ${redactUrl(req.originalUrl)}`);
     next();
   });
 }
@@ -224,6 +227,10 @@ app.use("/api/crm/v1/rm/assignments", require("./app/common/routes/rmAssignmentR
 // App Routes 
 // Mutual fund investing (NSE Invest). Mounted before the other /v1 routers.
 app.use("/v1/mf", require("./app/mutual-fund/v1/routes/indexRoute"));
+app.use(sharePaths, require("./app/common/routes/shareRoute")({
+  db: require("./config/database"),
+  auth: require("./app/common/middlewares/auth"),
+}));
 app.use("/v1", ecommerceRoute);
 require('./routes/mountServiceRoutes')(app, serviceRoute);
 app.use("/v1", stepCounterRoute);
@@ -233,6 +240,7 @@ app.use("/v1", gamesRoute);
 app.use("/v1/chat", chatRoute);
 app.use("/v1", require("./app/Insurrence/routes/indexRoute"));
 app.use("/v1", healthRoute);
+app.use("/v1", wellnessRoute);
 app.use("/api/busbooking", busBookingRoute);
 
 // External App Routes

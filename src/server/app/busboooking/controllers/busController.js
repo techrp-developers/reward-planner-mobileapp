@@ -1,3 +1,4 @@
+const catalogCache = require("../../../services/catalogCache");
 const db = require("../../../config/database");
 const srdvClient = require("../utils/srdvClient");
 const crypto = require("crypto");
@@ -59,14 +60,14 @@ const getCities = async (req, res) => {
         if (q && q.trim()) {
 
             cities =
-                await BusModel.searchCities(
+                await catalogCache.lookup("bus_routes", "BusModel.searchCities", BusModel.searchCities.bind(BusModel),
                     q.trim()
                 );
 
         } else {
 
             cities =
-                await BusModel.getAllCities();
+                await catalogCache.lookup("bus_cities", "BusModel.getAllCities", BusModel.getAllCities.bind(BusModel));
         }
 
 
@@ -860,7 +861,8 @@ const getSeatLayout = async (req, res) => {
         |--------------------------------------------------------------------------
         */
 
-        const cacheKey = `${normalizedTraceId}:${normalizedResultIndex}`;
+        // Different pickup/drop-off pairs can return different seat layouts.
+        const cacheKey = JSON.stringify(requestBody);
         const cached = seatLayoutCache.get(cacheKey);
         if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
             return res.status(200).json(cached.data);
