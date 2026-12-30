@@ -116,20 +116,21 @@ export type HomeStackParamList = CleaningRestorationParamList & {
   MFInvestorsDetail: { categoryId: number };
   MFSectionArticles: { sectionId: number; sectionTitle: string };
   // Mutual fund investing (/v1/mf)
-  MFInvestHome: undefined;
+  MFInvestHome: {returnCode?: string; startSetup?: boolean} | undefined;
+  MFStatements: undefined;
   MFKyc: undefined;
   MFAccountForm: { pan?: string; mode?: 'modify' } | undefined;
   MFFatca: undefined;
   MFConsent: undefined;
-  MFSchemes: undefined;
+  MFSchemes: {view?:'saved'|'return_3y'|'name';search?:string} | undefined;
   MFFund: {code: string};
   MFPortfolio: undefined;
   MFActivity: undefined;
-  MFBuy: { scheme: import('../api/MutualFundInvestAPI').MFScheme; frequencies?: string[] };
+  MFBuy: { scheme: import('../api/MutualFundInvestAPI').MFScheme; rules?: import('../api/MutualFundInvestAPI').PurchaseRules; frequencies?: string[] };
   MFPaymentStatus: { paymentId: number; orderId?: number };
   MFOrders: undefined;
   MFOrderDetail: { orderId: number };
-  MFPlans: undefined;
+  MFPlans: {planId?:number;mandateId?:number}|undefined;
   MFBanks: undefined;
   AddressSelect: { fromCart?: boolean; manageOnly?: boolean } | undefined;
   AddressDetails:

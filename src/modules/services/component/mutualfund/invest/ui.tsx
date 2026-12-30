@@ -1,7 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StatusBar,
-  StyleSheet, Text, TextInput, TextInputProps, TouchableOpacity, View,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TextInputProps,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabsInset } from '../../../../../bottombar/BottomTabsInsetContext';
@@ -10,8 +20,92 @@ import OrderHeading from '../../../../ecommerce/constants/heading/OrderHeading';
 import { useServicesTheme } from '../../../utils/useServicesTheme';
 import { toMFError } from '../../../api/MutualFundInvestAPI';
 
-/** MF module accent: the indigo used by the calculators. */
-export const MF_INDIGO = '#3545A3';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { HomeStackParamList } from '../../../navigation/type';
+const sections = ['Explore', 'Portfolio', 'Activity', 'Watchlist'] as const;
+type Section = (typeof sections)[number];
+function Sections({ active }: { active: Section }) {
+  const nav = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
+  const { colors: c } = useMF();
+  return (
+    <View style={{ borderBottomWidth: 1, borderColor: c.border }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'space-between',
+          paddingHorizontal: 18,
+          gap: 18,
+        }}
+      >
+        {sections.map(label => (
+          <TouchableOpacity
+            key={label}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active === label }}
+            onPress={() => {
+              if (active === label) return;
+              if (label === 'Watchlist') nav.navigate('MFSchemes', { view: 'saved' });
+              else if (label === 'Explore') nav.navigate('MFInvestHome');
+              else if (label === 'Activity') nav.navigate('MFActivity');
+              else nav.navigate('MFPortfolio');
+            }}
+            style={{
+              paddingVertical: 13,
+              borderBottomWidth: 3,
+              borderColor: active === label ? c.primary : 'transparent',
+            }}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '700', color: active === label ? c.primary : c.muted }}>
+              {label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+export function FundMark({ name }: { name: string }) {
+  const { isDark } = useMF();
+  const tone = ['#087D70', '#5A59AF', '#AC582B', '#2669AD'][name.charCodeAt(0) % 4] || '#087D70';
+  return (
+    <View
+      style={{
+        height: 38,
+        width: 38,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: tone + (isDark ? '50' : '15'),
+      }}
+    >
+      <Text style={{ fontWeight: '800', color: isDark ? 'white' : tone }}>
+        {name
+          .split(/\s+/)
+          .slice(0, 2)
+          .map(x => x[0])
+          .join('')
+          .toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+export function Performance({ value }: { value?: number | null }) {
+  const { colors: c } = useMF();
+  return (
+    <Text
+      style={{
+        fontWeight: '700',
+        fontVariant: ['tabular-nums'],
+        fontSize: 16,
+        color: value == null || value === 0 ? c.muted : value > 0 ? c.primary : c.loss,
+      }}
+    >
+      {value == null ? 'NA' : (value > 0 ? '+' : '') + value.toFixed(2) + '%'}
+    </Text>
+  );
+}
 
 export const useMF = () => {
   const t = useServicesTheme();
@@ -20,8 +114,10 @@ export const useMF = () => {
       ...t,
       colors: {
         ...t.colors,
-        primary: MF_INDIGO,
-        primarySoft: t.colors.surfaceAlt,
+        primary: t.isDark ? '#55DFBF' : '#007C68',
+        loss: t.isDark ? '#FF9388' : '#C04045',
+        background: t.colors.surface,
+        primarySoft: t.isDark ? '#133731' : '#EAF8F4',
         border: t.colors.borderSoft,
       },
     }),
@@ -31,10 +127,21 @@ export const useMF = () => {
 
 /** Page frame: back arrow, title, optional pull-to-refresh. */
 export function MFScreen({
-  title, children, onRefresh, refreshing, footer, scroll = true,
+  title,
+  children,
+  section,
+  onRefresh,
+  refreshing,
+  footer,
+  scroll = true,
 }: {
-  title: string; children: React.ReactNode; onRefresh?: () => void; refreshing?: boolean;
-  footer?: React.ReactNode; scroll?: boolean;
+  title: string;
+  section?: Section;
+  children: React.ReactNode;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  footer?: React.ReactNode;
+  scroll?: boolean;
 }) {
   const t = useMF();
   // The app's bottom tab bar overlays Services screens; clear it when shown,
@@ -46,24 +153,52 @@ export function MFScreen({
     <ScrollView
       contentContainerStyle={[s.content, !footer && { paddingBottom: 32 + bottomInset }]}
       keyboardShouldPersistTaps="handled"
-      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={t.colors.primary} /> : undefined}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={t.colors.primary} />
+        ) : undefined
+      }
     >
       {children}
     </ScrollView>
-  ) : <View style={[s.content, s.flex, !footer && { paddingBottom: 16 + bottomInset }]}>{children}</View>;
+  ) : (
+    <View style={[s.content, s.flex, !footer && { paddingBottom: 16 + bottomInset }]}>{children}</View>
+  );
   return (
     <View style={[s.flex, { backgroundColor: t.colors.background }]}>
       <StatusBar barStyle={t.isDark ? 'light-content' : 'dark-content'} backgroundColor={t.colors.surface} />
       <OrderHeading title={title} />
+      {section && <Sections active={section} />}
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {body}
-        {footer ? <View style={[s.footer, { borderTopColor: t.colors.divider, backgroundColor: t.colors.background, paddingBottom: 16 + bottomInset }]}>{footer}</View> : null}
+        {footer ? (
+          <View
+            style={[
+              s.footer,
+              {
+                borderTopColor: t.colors.divider,
+                backgroundColor: t.colors.background,
+                paddingBottom: 16 + bottomInset,
+              },
+            ]}
+          >
+            {footer}
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
     </View>
   );
 }
 
-export const Card = ({ children, onPress, style }: { children: React.ReactNode; onPress?: () => void; style?: object }) => {
+export const Card = ({
+  children,
+  onPress,
+  style,
+}: {
+  children: React.ReactNode;
+  onPress?: () => void;
+  style?: object;
+}) => {
   const t = useMF();
   const Wrapper: any = onPress ? TouchableOpacity : View;
   return (
@@ -88,18 +223,36 @@ export const Muted = ({ children, style }: { children: React.ReactNode; style?: 
 };
 
 export const Btn = ({
-  label, onPress, loading, disabled, variant = 'primary',
-}: { label: string; onPress: () => void; loading?: boolean; disabled?: boolean; variant?: 'primary' | 'outline' | 'danger' }) => {
+  label,
+  onPress,
+  loading,
+  disabled,
+  variant = 'primary',
+}: {
+  label: string;
+  onPress: () => void;
+  loading?: boolean;
+  disabled?: boolean;
+  variant?: 'primary' | 'outline' | 'danger';
+}) => {
   const t = useMF();
   const off = disabled || loading;
   const bg = variant === 'primary' ? t.colors.primary : variant === 'danger' ? '#DC2626' : 'transparent';
-  const color = variant === 'outline' ? t.colors.primary : '#FFFFFF';
+  const color =
+    variant === 'outline' ? t.colors.primary : variant === 'primary' && t.isDark ? '#0D2623' : '#FFFFFF';
   return (
     <TouchableOpacity
       onPress={onPress}
       disabled={off}
       activeOpacity={0.85}
-      style={[s.btn, { backgroundColor: bg, borderColor: variant === 'outline' ? t.colors.primary : bg, opacity: off ? 0.55 : 1 }]}
+      style={[
+        s.btn,
+        {
+          backgroundColor: bg,
+          borderColor: variant === 'outline' ? t.colors.primary : bg,
+          opacity: off ? 0.55 : 1,
+        },
+      ]}
     >
       {loading ? <ActivityIndicator color={color} /> : <Text style={[s.btnText, { color }]}>{label}</Text>}
     </TouchableOpacity>
@@ -107,7 +260,9 @@ export const Btn = ({
 };
 
 export const Field = ({
-  label, error, ...rest
+  label,
+  error,
+  ...rest
 }: { label: string; error?: string | null } & TextInputProps) => {
   const t = useMF();
   return (
@@ -116,7 +271,14 @@ export const Field = ({
       <TextInput
         placeholderTextColor={t.colors.subtle}
         {...rest}
-        style={[s.input, { color: t.colors.text, backgroundColor: t.colors.surface, borderColor: error ? '#DC2626' : t.colors.border }]}
+        style={[
+          s.input,
+          {
+            color: t.colors.text,
+            backgroundColor: t.colors.surface,
+            borderColor: error ? '#DC2626' : t.colors.border,
+          },
+        ]}
       />
       {error ? <Text style={s.error}>{error}</Text> : null}
     </View>
@@ -125,8 +287,14 @@ export const Field = ({
 
 /** Single-choice chips, e.g. gender or payment mode. */
 export function Chips<T extends string | number>({
-  options, value, onChange,
-}: { options: { value: T; label: string }[]; value: T | null | undefined; onChange: (v: T) => void }) {
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T | null | undefined;
+  onChange: (v: T) => void;
+}) {
   const t = useMF();
   return (
     <View style={s.chips}>
@@ -136,9 +304,23 @@ export function Chips<T extends string | number>({
           <TouchableOpacity
             key={String(o.value)}
             onPress={() => onChange(o.value)}
-            style={[s.chip, { borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? '#171F59' : t.colors.surface }]}
+            style={[
+              s.chip,
+              {
+                borderColor: on ? t.colors.primary : t.colors.border,
+                backgroundColor: on ? t.colors.primarySoft : t.colors.surface,
+              },
+            ]}
           >
-            <Text style={{ color: on ? '#FFFFFF' : t.colors.text, fontWeight: on ? '700' : '500', fontSize: 13 }}>{o.label}</Text>
+            <Text
+              style={{
+                color: on ? t.colors.primary : t.colors.text,
+                fontWeight: on ? '700' : '500',
+                fontSize: 13,
+              }}
+            >
+              {o.label}
+            </Text>
           </TouchableOpacity>
         );
       })}
@@ -147,7 +329,10 @@ export function Chips<T extends string | number>({
 }
 
 const TONES: Record<string, string> = {
-  good: '#16A34A', warn: '#D97706', bad: '#DC2626', info: '#2563EB',
+  good: '#16A34A',
+  warn: '#D97706',
+  bad: '#DC2626',
+  info: '#2563EB',
 };
 const toneFor = (status: string) => {
   if (/^(ACTIVE|DONE|SUCCESS|APPROVED|SUBMITTED|REGISTERED)$/.test(status)) return 'good';
@@ -159,7 +344,9 @@ export const Pill = ({ status, label }: { status: string; label?: string }) => {
   const c = TONES[toneFor(status)];
   return (
     <View style={[s.pill, { backgroundColor: `${c}1F` }]}>
-      <Text style={{ color: c, fontSize: 11, fontWeight: '700' }}>{(label ?? status).replace(/_/g, ' ')}</Text>
+      <Text style={{ color: c, fontSize: 11, fontWeight: '700' }}>
+        {(label ?? status).replace(/_/g, ' ')}
+      </Text>
     </View>
   );
 };
@@ -178,13 +365,21 @@ export const Row = ({ k, v }: { k: string; v?: string | null }) => {
 export const ErrorBox = ({ message, onRetry }: { message: string; onRetry?: () => void }) => (
   <View style={s.errBox}>
     <Text style={s.errText}>{message}</Text>
-    {onRetry ? <TouchableOpacity onPress={onRetry}><Text style={s.retry}>Try again</Text></TouchableOpacity> : null}
+    {onRetry ? (
+      <TouchableOpacity onPress={onRetry}>
+        <Text style={s.retry}>Try again</Text>
+      </TouchableOpacity>
+    ) : null}
   </View>
 );
 
 export const Loading = () => {
   const t = useMF();
-  return <View style={s.center}><ActivityIndicator size="large" color={t.colors.primary} /></View>;
+  return (
+    <View style={s.center}>
+      <ActivityIndicator size="large" color={t.colors.primary} />
+    </View>
+  );
 };
 
 /** Loads on mount and on demand; keeps a friendly error string. */
@@ -206,11 +401,16 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
       if (id !== request.current) return;
       setError(toMFError(e, 'Something went wrong.').message);
     } finally {
-      if (id === request.current) { setLoading(false); setRefreshing(false); }
+      if (id === request.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  useEffect(() => { run(); }, [run]);
+  useEffect(() => {
+    run();
+  }, [run]);
   return { data, error, loading, refreshing, reload: () => run(false), pull: () => run(true), setData };
 }
 
@@ -228,19 +428,26 @@ export const inr = (v: string | null | undefined) => {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32, gap: 12 },
+  content: { padding: 18, paddingBottom: 32, gap: 16 },
   footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 20, padding: 16, gap: 8, shadowColor: '#000000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12, elevation: 2 },
-  h: { fontSize: 17, fontFamily: 'Manrope', fontWeight: '800' },
-  muted: { fontSize: 13.5, lineHeight: 19, fontFamily: 'Manrope' },
-  btn: { borderWidth: 1, borderRadius: 26, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', minHeight: 52 },
+  card: { borderWidth: 1, borderRadius: 14, padding: 15, gap: 10 },
+  h: { fontSize: 16, fontFamily: 'Manrope', fontWeight: '800' },
+  muted: { fontSize: 13, lineHeight: 19, fontFamily: 'Manrope' },
+  btn: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 46,
+  },
   btnText: { fontSize: 15.5, fontFamily: 'Manrope', fontWeight: '700' },
   field: { gap: 4 },
   label: { fontSize: 13, fontFamily: 'Manrope', fontWeight: '600' },
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15 },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15 },
   error: { color: '#DC2626', fontSize: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+  chip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 },
   pill: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   rowV: { fontSize: 13, fontWeight: '600', flexShrink: 1, textAlign: 'right' },

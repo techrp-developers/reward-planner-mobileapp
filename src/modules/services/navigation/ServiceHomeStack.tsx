@@ -193,6 +193,7 @@ export default function ServiceHomeStack() {
                 getComponent={() => require("../component/mutualfund/MFSectionArticles").default}
             />
             {/* Mutual Fund investing (NSE) */}
+            <Stack.Screen name="MFStatements" getComponent={() => require("../component/mutualfund/invest/Insights").MFStatements} />
             <Stack.Screen name="MFInvestHome" getComponent={() => require("../component/mutualfund/invest/MFInvestHome").default} />
             <Stack.Screen name="MFKyc" getComponent={() => require("../component/mutualfund/invest/MFKycScreen").default} />
             <Stack.Screen name="MFAccountForm" getComponent={() => require("../component/mutualfund/invest/MFAccountForm").default} />

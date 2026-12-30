@@ -141,6 +141,17 @@ const productTarget = (screen: string, destination: string, params: Record<strin
 export function resolveNotificationTarget(item: RoutableNotification): NotificationTarget {
   const actionUrl = item.actionUrl.trim();
   const referenceId = item.referenceId.trim();
+  if(item.module==='mutual_fund'||['MfHome','MfOrderDetails','MfPaymentDetails','MfMandateDetails','MfPlanDetails'].includes(item.screen)||actionUrl.startsWith('/mutual-funds/')){
+ const id=positiveId(referenceId)||positiveId(actionUrl.match(/\/(\d+)$/)?.[1]);
+ const open=(screen:string,params?:Record<string,number>)=>target("ServiceStack","mutual_fund",{screen,params});
+ if(id){
+ if(item.screen==='MfOrderDetails'||item.referenceType==='mf_order'||actionUrl.startsWith('/mutual-funds/orders/'))return open('MFOrderDetail',{orderId:id});
+ if(item.screen==='MfPaymentDetails'||item.referenceType==='mf_payment'||actionUrl.startsWith('/mutual-funds/payments/'))return open('MFPaymentStatus',{paymentId:id});
+ if(item.screen==='MfMandateDetails'||item.referenceType==='mf_mandate'||actionUrl.startsWith('/mutual-funds/mandates/'))return open('MFPlans',{mandateId:id});
+ if(item.screen==='MfPlanDetails'||item.referenceType==='mf_plan'||actionUrl.startsWith('/mutual-funds/plans/'))return open('MFPlans',{planId:id});
+ }
+ return open('MFInvestHome');
+ }
   const destinationType = item.referenceType || item.module || "general";
 
   // Chat pushes only carry a conversation id, while ChatConversation needs the

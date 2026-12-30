@@ -159,3 +159,17 @@ describe('push payload parsing', () => {
     expect(keys.markFirstSeen('a')).toBe(true);
   });
 });
+
+describe('mutual fund notifications',()=>{
+ it.each([
+ ['MfOrderDetails','MFOrderDetail','orderId'],
+ ['MfPaymentDetails','MFPaymentStatus','paymentId'],
+ ['MfMandateDetails','MFPlans','mandateId'],
+ ['MfPlanDetails','MFPlans','planId'],
+ ])('opens %s with its server ID',(screen,route,key)=>{
+ expect(resolveNotificationTarget({...base,module:'mutual_fund',screen,referenceId:'23'})).toMatchObject({route:'ServiceStack',params:{screen:route,params:{[key]:23}}});
+ });
+ it('falls back to the MF home for an invalid order ID',()=>{
+ expect(resolveNotificationTarget({...base,module:'mutual_fund',screen:'MfOrderDetails',referenceId:'-1'}).params).toMatchObject({screen:'MFInvestHome'});
+ });
+});
