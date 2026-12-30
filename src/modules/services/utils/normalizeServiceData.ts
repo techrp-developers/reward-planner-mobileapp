@@ -66,6 +66,7 @@ function normalizeVariant(raw: ServiceVariantRaw): NormalizedVariant {
     variant_name: String(raw.variant_name || ''),
     title: String(raw.title || raw.variant_name || ''),
     short_description: String(raw.short_description || ''),
+    image_url: typeof raw.image_url === 'string' && raw.image_url.trim() ? raw.image_url.trim() : null,
     price: String(raw.price || '0'),
     mrp: String(raw.original_price || raw.mrp || ''),
     // A live offer exists only when the API sends offer_price (original_price is a listing column).

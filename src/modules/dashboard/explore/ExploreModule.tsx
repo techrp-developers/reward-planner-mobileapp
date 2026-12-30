@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { useModuleContent } from '../../common/cms/useModuleContent';
+import { explorePlacements } from './explorePlacements';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useActiveAuthUserId } from '../../common/auth/utils/activeUserId';
 import { rs } from '../../../utils/responsive';
@@ -28,6 +30,7 @@ import {
   DISCOVER_PRODUCTS_TILES,
   DISCOVER_SERVICES_TILES,
   ESSENTIALS_TILES,
+  ExploreCampaignBanner,
   ExploreHeroBanner,
   FOUR_COL_GAP,
   HORIZONTAL_PADDING,
@@ -302,14 +305,20 @@ const ExploreModule = () => {
     [userId],
   );
 
+  const { moduleContent } = useModuleContent('mobile_dashboard', { refresh: true });
+  const { slots: placements, sectionOrder } = useMemo(
+    () => explorePlacements(moduleContent?.exploreOrder, layoutConfig.sectionOrder),
+    [moduleContent?.exploreOrder, layoutConfig.sectionOrder],
+  );
+
   const handleReorderSection = useCallback(
     (fromIndex: number, toIndex: number) => {
       commitLayoutUpdate((prev) => ({
         ...prev,
-        sectionOrder: moveArrayItem(prev.sectionOrder, fromIndex, toIndex),
+        sectionOrder: moveArrayItem(sectionOrder, fromIndex, toIndex),
       }));
     },
-    [commitLayoutUpdate],
+    [commitLayoutUpdate, sectionOrder],
   );
 
   const handleMoveTile = useCallback(
@@ -383,7 +392,8 @@ const ExploreModule = () => {
     [handleDragActiveChange, handleMoveTile],
   );
 
-  const renderSection = useCallback(
+  const top = placements.top ?? [];
+  const renderTiles = useCallback(
     (
       sectionId: ExploreSectionId,
       _idx: number,
@@ -533,14 +543,18 @@ const ExploreModule = () => {
         bounces
       >
         <ExploreHeroBanner
+          zone={top[0]}
+          content={top[0] ? moduleContent?.[top[0]] : null}
           width={screenWidth}
           topInset={insets.top}
           onBack={handleBack}
           onStartEarning={handleViewAllProducts}
         />
 
+        {top.slice(1).map(zone => <ExploreCampaignBanner key={zone} zone={zone} content={moduleContent?.[zone]} />)}
+
         <DraggableSectionList
-          sectionOrder={layoutConfig.sectionOrder}
+          sectionOrder={sectionOrder}
           isDark={isDark}
           sectionGap={SECTION_GAP}
           getScrollY={getScrollY}
@@ -548,7 +562,12 @@ const ExploreModule = () => {
           onRequestScrollBy={handleScrollByDelta}
           onReorderSection={handleReorderSection}
           onDragActiveChange={handleDragActiveChange}
-          renderSection={renderSection}
+          renderSection={(id, index, trigger) => (
+            <View>
+              {renderTiles(id, index, trigger)}
+              {placements[id]?.map(zone => <ExploreCampaignBanner key={zone} zone={zone} content={moduleContent?.[zone]} />)}
+            </View>
+          )}
         />
       </ScrollView>
     </View>

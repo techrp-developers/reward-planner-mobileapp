@@ -85,7 +85,7 @@ function DashboardHeader({
   const { t } = useTranslation('ads');
   const campaign = useCampaignNavbar('home', !background);
   const banner = campaign.banner || toNavbarBanner(background);
-  const tint = banner.textColor || (banner.imageUrl ? '#FFFFFF' : null);
+  const tint = banner.textColor || (background?.image_url ? '#171717' : null);
   const insets = useSafeAreaInsets();
   const safeTop = Math.max(insets.top, 12);
 
@@ -139,7 +139,7 @@ function DashboardHeader({
   );
 
   return (
-    <View ref={campaign.measure} collapsable={false} style={[styles.container, { paddingTop: safeTop + rs(6) }]}>
+    <View ref={campaign.measure} collapsable={false} style={[styles.container, { paddingTop: safeTop + rs(background?.image_url ? 30 : 6) }]}>
       {banner.imageUrl || banner.bgColor ? (
         <>
           <NavbarBackground activeTab="Product" isDark={isDark}

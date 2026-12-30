@@ -37,7 +37,7 @@ export interface CmsZoneEntry extends CmsContentTarget {
   redirect_link: string | null;
   is_default: 0 | 1;
   status: 'default' | 'draft' | 'scheduled' | 'active' | 'expired';
-  display_mode?: 'single' | 'carousel' | 'grid_2' | 'grid_3';
+  display_mode?: 'single' | 'carousel' | 'grid_2' | 'grid_3' | 'carousel_2' | 'carousel_3';
   images?: CmsOfferImage[];
 }
 
@@ -184,17 +184,18 @@ const mobileEntry = (entry?: MobileEntry | null): CmsZoneEntry | null => {
 
 type DashboardResponse = {
   success: boolean;
-  data?: { content?: { mobile_dashboard?: Partial<Record<keyof CmsResolvedZones, MobileEntry | null>> } };
+  data?: { exploreOrder?: string[]; content?: { mobile_dashboard?: Partial<Record<keyof CmsResolvedZones, MobileEntry | null>> } };
 };
 
 export const fetchResolvedZones = async (
   module: CmsModuleKey,
-): Promise<CmsResolvedZones> => {
+): Promise<CmsResolvedZones & { exploreOrder?: string[] }> => {
   if (module === 'mobile_dashboard') {
     const { data } = await cmsApi.get<DashboardResponse>('/v1/cms/mobile-content', { params: { module } });
     const zones = data.data?.content?.mobile_dashboard;
     if (!data.success || !zones) throw new Error('Missing dashboard content');
     return {
+      exploreOrder: data.data?.exploreOrder,
       navbar_background: mobileEntry(zones.navbar_background),
       bottom_slider: mobileEntry(zones.bottom_slider),
       promotional_banner: mobileEntry(zones.promotional_banner),

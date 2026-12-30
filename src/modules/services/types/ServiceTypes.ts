@@ -46,6 +46,7 @@ export interface ServiceVariantRaw {
   variant_name: string;
   title?: string;
   short_description?: string;
+  image_url?: string | null;
   price: string;
   original_price?: string;
   mrp?: string;
@@ -141,6 +142,7 @@ export interface NormalizedVariant {
   variant_name: string;
   title: string;
   short_description: string;
+  image_url: string | null;
   price: string;
   mrp: string;
   /** Set only while a live offer applies; then price is the offer and regularPrice the comparison. */

@@ -39,8 +39,8 @@ function SlideToExplore({
   resetKey = 0,
   maxWidth,
 }: SlideToExploreProps) {
-  const [loadedImage, setLoadedImage] = useState<string>();
-  const hasArtwork = imageUrl && loadedImage === imageUrl;
+  const [failedImage, setFailedImage] = useState<string>();
+  const hasArtwork = imageUrl && failedImage !== imageUrl;
   const { isDark } = useAppTheme();
   const { width: windowWidth } = useWindowDimensions();
   const trackWidth = maxWidth ?? Math.min(windowWidth - rs(112), rs(256));
@@ -291,21 +291,20 @@ function SlideToExplore({
           {
             width: trackWidth,
             backgroundColor: palette.trackBg,
-            borderColor: palette.trackBorder,
+            borderColor: hasArtwork ? '#E8AE42' : palette.trackBorder,
             shadowColor: palette.shadow,
           },
         ]}
         {...panResponder.panHandlers}
       >
-        {imageUrl ? (
+        {hasArtwork && imageUrl ? (
           <Image
             key={imageUrl}
             source={{ uri: imageUrl }}
             style={StyleSheet.absoluteFill}
             resizeMode="cover"
             accessible={false}
-            onLoad={() => setLoadedImage(imageUrl)}
-            onError={() => setLoadedImage(undefined)}
+            onError={() => setFailedImage(imageUrl)}
           />
         ) : null}
         {/* Flowing shimmer beam encouraging the user to slide right */}
@@ -331,6 +330,7 @@ function SlideToExplore({
         <Animated.Text
           style={[
             styles.label,
+            hasArtwork ? { transform: [{ translateY: -rs(7) }] } : null,
             { color: hasArtwork ? textColor || '#FFFFFF' : palette.label, opacity: dragLabelOpacity },
           ]}
           adjustsFontSizeToFit
@@ -345,8 +345,8 @@ function SlideToExplore({
           style={[
             styles.knob,
             {
-              backgroundColor: palette.knobBg,
-              borderColor: palette.knobBorder,
+              backgroundColor: hasArtwork ? '#FFF5DD' : palette.knobBg,
+              borderColor: hasArtwork ? '#F5CB78' : palette.knobBorder,
               transform: [{ translateX: combinedKnobTranslateX }],
             },
           ]}
@@ -357,19 +357,19 @@ function SlideToExplore({
               { transform: [{ translateX: chevronFlowX }] },
             ]}
           >
-            <Animated.View style={{ opacity: firstChevronOpacity }}>
+            <Animated.View style={{ opacity: hasArtwork ? 1 : firstChevronOpacity }}>
               <MaterialCommunityIcons
                 name="chevron-right"
                 size={rs(19)}
-                color={palette.knobIcon}
+                color={hasArtwork ? '#211509' : palette.knobIcon}
                 style={styles.chevronFirst}
               />
             </Animated.View>
-            <Animated.View style={{ opacity: secondChevronOpacity }}>
+            <Animated.View style={{ opacity: hasArtwork ? 1 : secondChevronOpacity }}>
               <MaterialCommunityIcons
                 name="chevron-right"
                 size={rs(19)}
-                color={palette.knobIcon}
+                color={hasArtwork ? '#211509' : palette.knobIcon}
                 style={styles.chevronSecond}
               />
             </Animated.View>

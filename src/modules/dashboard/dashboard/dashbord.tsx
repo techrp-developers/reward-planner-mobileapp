@@ -484,7 +484,7 @@ function Dashbord() {
     >
       <StatusBar
         barStyle={coachTour.visible || isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={coachTour.visible ? '#080C1A' : rootBg}
+        backgroundColor={coachTour.visible ? '#080C1A' : dashboardContent?.navbar_background?.image_url ? '#FFEFDE' : rootBg}
       />
 
       <DashboardHeader

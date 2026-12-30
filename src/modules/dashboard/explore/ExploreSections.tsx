@@ -17,7 +17,8 @@ import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { fs, rs } from '../../../utils/responsive';
 import PromotionalBanner from '../../ecommerce/components/home/PromotionalBanner';
-import { useModuleContent } from '../../common/cms/useModuleContent';
+import type { CmsZoneEntry } from '../../common/cms/cmsContentApi';
+import type { ExploreBanner } from './explorePlacements';
 import type { SectionDragTriggerProps } from './DraggableSectionList';
 import {
   EditableTileRow,
@@ -238,7 +239,22 @@ const PRODUCT_SPECS: Record<ProductTileId, ProductSpec> = {
   },
 };
 
+const hasContent = (entry?: CmsZoneEntry | null): entry is CmsZoneEntry =>
+  Boolean(entry && (entry.content_type === 'color' || entry.image_url || entry.images?.some(image => image.image_url)));
+
+export function ExploreCampaignBanner({ zone, content: entry }: { zone: ExploreBanner; content?: CmsZoneEntry | null }) {
+  if (!hasContent(entry)) return null;
+
+  return (
+    <View style={{ marginTop: rs(20), marginHorizontal: HORIZONTAL_PADDING, borderRadius: rs(14), overflow: 'hidden' }}>
+      <PromotionalBanner module="mobile_dashboard" zone={zone} content={entry} />
+    </View>
+  );
+}
+
 type ExploreHeroBannerProps = {
+  zone?: ExploreBanner;
+  content?: CmsZoneEntry | null;
   width: number;
   topInset: number;
   onBack: () => void;
@@ -246,13 +262,13 @@ type ExploreHeroBannerProps = {
 };
 
 export const ExploreHeroBanner = React.memo(function ExploreHeroBanner({
+  zone,
+  content: promotionalBanner,
   width,
   topInset,
   onBack,
   onStartEarning,
 }: ExploreHeroBannerProps) {
-  const { moduleContent } = useModuleContent('mobile_dashboard');
-  const promotionalBanner = moduleContent?.promotional_banner ?? null;
   const sourceSize = Image.resolveAssetSource(HERO_BANNER_PNG);
   const sourceAspectRatio =
     sourceSize.width > 0 && sourceSize.height > 0
@@ -273,13 +289,16 @@ export const ExploreHeroBanner = React.memo(function ExploreHeroBanner({
         />
       )}
 
-      {promotionalBanner ? (
+      {hasContent(promotionalBanner) ? (
         <View style={[styles.heroBannerContainer, { width }]}>
           <PromotionalBanner
             module="mobile_dashboard"
+            zone={zone}
             content={promotionalBanner}
           />
         </View>
+      ) : zone !== 'promotional_banner' ? (
+        <View style={{ height: controlsTop + rs(40) - safeTopPad, backgroundColor: '#29041D' }} />
       ) : (
         <TouchableOpacity
           activeOpacity={0.92}

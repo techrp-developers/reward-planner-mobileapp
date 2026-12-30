@@ -16,7 +16,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 type Slide = { id: string; url: string; image?: CmsOfferImage };
 type Props = {
   module?: CmsModuleKey;
-  zone?: 'promotional_banner' | 'brand_promotional_banner';
+  zone?: 'promotional_banner' | 'brand_promotional_banner' | 'offers_banner';
   /**
    * Already-resolved entry for this zone (Service Home layout). When passed,
    * even as null, the component renders it and skips its own CMS fetch.
@@ -66,12 +66,18 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
     const available = images.filter(image => !failedImages[image.url]);
     return banner?.display_mode === 'single' ? available.slice(0, 1) : available;
   }, [banner?.display_mode, images, failedImages]);
-  const columns = banner?.display_mode === 'grid_2' ? 2 : banner?.display_mode === 'grid_3' ? 3 : 1;
-  const isCarousel = columns === 1 && slides.length > 1;
-  const peeking = peek && isCarousel;
+  const mode = banner?.display_mode;
+  const columns = mode === 'grid_2' || mode === 'carousel_2' ? 2
+    : mode === 'grid_3' || mode === 'carousel_3' ? 3 : 1;
+  const slidingGrid = mode === 'carousel_2' || mode === 'carousel_3';
+  const positions = Math.max(1, slides.length - columns + 1);
+  const isCarousel = (columns === 1 || slidingGrid) && positions > 1;
+  const peeking = peek && isCarousel && columns === 1;
   // Peek: card + gap per step; about 14% of the screen shows the next slide.
-  const slideWidth = peeking ? Math.round(width - PEEK_EDGE - PEEK_GAP - width * 0.14) : width / columns;
-  const step = peeking ? slideWidth + PEEK_GAP : width;
+  const dashboardGrid = module === 'mobile_dashboard' && columns > 1;
+  const gridGap = dashboardGrid ? 8 : 0;
+  const slideWidth = peeking ? Math.round(width - PEEK_EDGE - PEEK_GAP - width * 0.14) : (width - gridGap * (columns - 1)) / columns;
+  const step = slidingGrid ? slideWidth + gridGap : peeking ? slideWidth + PEEK_GAP : width;
   const galleryKey = JSON.stringify(images.map(({ id, url }) => [id, url]));
   const slidesKey = JSON.stringify(slides.map(({ id, url }) => [id, url]));
 
@@ -84,7 +90,7 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
     setActiveIndex(0);
     setDragging(false);
     scrollRef.current?.scrollTo({ x: 0, animated: false });
-  }, [slidesKey, width]);
+  }, [slidesKey, width, mode]);
 
   React.useEffect(() => {
     const subscription = AppState.addEventListener('change', state => setAppActive(state === 'active'));
@@ -94,12 +100,12 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
   React.useEffect(() => {
     if (!isCarousel || !isFocused || !appActive || dragging) return;
     const timer = setInterval(() => {
-      const next = (activeIndex + 1) % slides.length;
+      const next = (activeIndex + 1) % positions;
       scrollRef.current?.scrollTo({ x: next * step, animated: true });
       setActiveIndex(next);
     }, AUTOPLAY_MS);
     return () => clearInterval(timer);
-  }, [activeIndex, isCarousel, slides.length, step, isFocused, appActive, dragging]);
+  }, [activeIndex, isCarousel, positions, step, isFocused, appActive, dragging]);
 
   const handleImageLoad = (url: string, event: ImageLoadEvent) => {
     const source = event.nativeEvent.source;
@@ -114,10 +120,12 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
   // The first slide sets the natural height, keeping the carousel stable as it rotates.
   const fallbackRatio = zone === 'brand_promotional_banner'
     ? CMS_IMAGE_ASPECT_RATIOS.brandPromotionalBanner
-    : CMS_IMAGE_ASPECT_RATIOS.promotionalBanner;
+    : zone === 'offers_banner'
+      ? CMS_IMAGE_ASPECT_RATIOS.offersBanner
+      : module === 'mobile_dashboard' ? 1513 / 1039 : CMS_IMAGE_ASPECT_RATIOS.promotionalBanner;
   // Width always fills the card; height follows the uploaded image's own
   // ratio so the full artwork shows (never cropped at the sides).
-  const aspectRatio = slides[0] ? ratios[slides[0].url] ?? fallbackRatio : fallbackRatio;
+  const aspectRatio = module === 'mobile_dashboard' ? fallbackRatio : slides[0] ? ratios[slides[0].url] ?? fallbackRatio : fallbackRatio;
   const label = banner.title || 'Promotional banner';
 
   const renderSlide = (
@@ -138,12 +146,15 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
   };
   const renderImage = (slide: Slide, index = 0) => renderSlide(slide.id, peeking
     ? [styles.peekSlide, { width: slideWidth, aspectRatio, marginRight: index === slides.length - 1 ? PEEK_EDGE : PEEK_GAP }]
-    : { width: slideWidth, aspectRatio }, (
+    : [{ width: slideWidth, aspectRatio }, dashboardGrid && styles.gridCard], (
     <Animated.Image
       accessibilityLabel={label}
       source={{ uri: slide.url }}
-      style={[StyleSheet.absoluteFill, !ratios[slide.url] ? styles.imageLoading : null]}
-      resizeMode="cover"
+      style={[
+        dashboardGrid ? { width: slideWidth, height: slideWidth / aspectRatio } : StyleSheet.absoluteFill,
+        !ratios[slide.url] ? styles.imageLoading : null,
+      ]}
+      resizeMode={module === "mobile_dashboard" ? "contain" : "cover"}
       onLoad={event => handleImageLoad(slide.url, event)}
       onError={() => setFailedImages(current => ({ ...current, [slide.url]: true }))}
     />
@@ -157,31 +168,33 @@ function PromotionalBanner({ module = 'product', zone = 'promotional_banner', co
         }}
         style={[
           styles.bannerBox,
-          columns > 1 && !showColor ? styles.grid : peeking ? styles.peekBox : { aspectRatio },
+          slidingGrid && isCarousel ? { height: slideWidth / aspectRatio, backgroundColor: 'transparent' }
+            : columns > 1 && !showColor ? styles.grid : peeking ? styles.peekBox : { aspectRatio },
+          dashboardGrid && !isCarousel && !showColor && { justifyContent: 'flex-start', gap: gridGap, backgroundColor: 'transparent' },
         ]}
       >
         {showColor ? (
           renderSlide('color', StyleSheet.absoluteFill)
         ) : !isCarousel ? slides.map(renderImage) : (
           <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false}
-            pagingEnabled={!peeking}
-            snapToInterval={peeking ? step : undefined}
+            pagingEnabled={!peeking && !slidingGrid}
+            snapToInterval={peeking || slidingGrid ? step : undefined}
             snapToAlignment="start"
-            decelerationRate={peeking ? 'fast' : 'normal'}
-            disableIntervalMomentum={peeking}
-            contentContainerStyle={peeking ? styles.peekRow : undefined}
+            decelerationRate={peeking || slidingGrid ? 'fast' : 'normal'}
+            disableIntervalMomentum={peeking || slidingGrid}
+            contentContainerStyle={slidingGrid ? { gap: gridGap } : peeking ? styles.peekRow : undefined}
             onScrollBeginDrag={() => setDragging(true)}
             onScrollEndDrag={() => setDragging(false)}
             onMomentumScrollEnd={event => {
               setDragging(false);
-              setActiveIndex(clamp(Math.round(event.nativeEvent.contentOffset.x / step), 0, slides.length - 1));
+              setActiveIndex(clamp(Math.round(event.nativeEvent.contentOffset.x / step), 0, positions - 1));
             }}>
             {slides.map(renderImage)}
           </ScrollView>
         )}
         {isCarousel ? (
           <View style={[styles.dots, peeking && styles.peekDots]} pointerEvents="none">
-            {slides.map((image, index) => (
+            {slides.slice(0, positions).map((image, index) => (
               <View key={image.id} style={[styles.dot, peeking && styles.peekDot, index === activeIndex ? [styles.activeDot, peeking && styles.peekActiveDot] : null]} />
             ))}
           </View>
@@ -208,6 +221,7 @@ const styles = StyleSheet.create({
   peekActiveDot: { backgroundColor: '#344054' },
   imageLoading: { opacity: 0.85 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  gridCard: { borderRadius: 12, overflow: 'hidden' },
   dots: { position: 'absolute', bottom: 12, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.55)' },
   activeDot: { width: 16, backgroundColor: '#fff' },

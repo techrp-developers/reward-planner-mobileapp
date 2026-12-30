@@ -309,7 +309,8 @@ function ServiceDescription() {
     );
   }
 
-  const heroUri = serviceData.service?.service_image ? getServiceImageUrl(serviceData.service.service_image, 'large') : undefined;
+  const heroImage = activeVariant?.image_url || serviceData.service?.service_image;
+  const heroUri = heroImage ? getServiceImageUrl(heroImage, 'large') : undefined;
   const showVariants = variantOptions.length > 1;
 
   return (
