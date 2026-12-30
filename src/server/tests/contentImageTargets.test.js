@@ -51,3 +51,22 @@ test('images save independent selections, expose navigation, and scope offer que
   await assert.rejects(model.getImageTargetEntry(1, 13), /not found/);
   await assert.rejects(model.updateImageTarget(1, 10, { target_type: 'product', target_ids: [999] }), /no longer exists/);
 });
+
+test('mobile dashboard exposes independently scheduled artwork and slider navigation', async t => {
+  const header = { module: 'mobile_dashboard', zone: 'navbar_background', content_type: 'image',
+    image_url: 'header.png', title: 'Happy Diwali', text_color: '#222222' };
+  let active = true;
+  t.mock.method(model, 'resolveAllZones', async () => ({ navbar_background: header }));
+  t.mock.method(model, 'resolveActiveEntry', async (moduleKey, zone, options) => {
+    assert.equal(moduleKey, 'mobile_dashboard');
+    assert.equal(zone, 'bottom_slider');
+    assert.equal(options.allowDefaultFallback, false);
+    return active ? { ...entry, module: moduleKey, zone, image_url: 'slider.webp', cta_text: 'View offers' } : null;
+  });
+  const content = await cms.resolveModuleContent('mobile_dashboard');
+  assert.equal(content.navbar_background.textColor, '#222222');
+  assert.equal(content.bottom_slider.ctaText, 'View offers');
+  assert.deepEqual(content.bottom_slider.navigation, { destination: 'product_details', targetId: 99, contentId: 1 });
+  active = false;
+  assert.equal((await cms.resolveModuleContent('mobile_dashboard')).bottom_slider, null);
+});

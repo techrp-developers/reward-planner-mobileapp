@@ -7,6 +7,12 @@ import {
   DEFAULT_GOAL_STEPS,
 } from '../src/modules/dashboard/dashboard/fitnessMetrics';
 
+jest.mock('../src/navigation/navigationRef', () => ({}));
+const mockCmsGet = jest.fn().mockResolvedValue({
+  data: { success: true, data: { content: { mobile_dashboard: {} } } },
+});
+jest.mock('../src/config/cmsApiClient', () => ({ cmsApi: { get: (...args: unknown[]) => mockCmsGet(...args) } }));
+
 const mockNavigate = jest.fn();
 const mockRefreshSteps = jest.fn(() => Promise.resolve());
 const mockFetchTodaySummary = jest.fn();
@@ -225,6 +231,41 @@ describe('Dashbord dynamic step counter integration', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('loads dashboard artwork and routes the slider, then restores Explore on refresh', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    mockCmsGet.mockResolvedValueOnce({
+      data: { success: true, data: { content: { mobile_dashboard: {
+        navbar_background: { type: 'image', title: 'Happy Diwali', imageUrl: 'header.png', textColor: '#222222' },
+        bottom_slider: { type: 'image', imageUrl: 'slider.webp', ctaText: 'View offers',
+          navigation: { destination: 'product_details', targetId: 25 } },
+        promotional_banner: { type: 'image', images: [{ imageId: 3, imageUrl: 'offer.png' }] },
+      } } } },
+    });
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(<QueryClientProvider client={queryClient}><Dashbord /></QueryClientProvider>);
+    });
+    await act(async () => { jest.advanceTimersByTime(1); });
+    expect(mockCmsGet).toHaveBeenCalledWith('/v1/cms/mobile-content', { params: { module: 'mobile_dashboard' } });
+    expect(tree.root.findByType('DashboardHeader' as any).props.background).toMatchObject({
+      title: 'Happy Diwali', image_url: 'header.png', text_color: '#222222',
+    });
+    expect(queryClient.getQueryData(['cms', 'resolved', 'mobile_dashboard'])).toMatchObject({
+      promotional_banner: { images: [{ image_id: 3, image_url: 'offer.png' }] },
+    });
+    const slider = () => tree.root.findByType('SlideToExplore' as any).props;
+    expect(slider()).toMatchObject({ label: 'View offers', imageUrl: 'slider.webp' });
+    slider().onComplete();
+    expect(mockNavigate).toHaveBeenCalledWith('ProductDetails', { productId: 25 });
+    await act(async () => { await tree.root.findByType(require('react-native').ScrollView).props.refreshControl.props.onRefresh(); });
+    await act(async () => { jest.advanceTimersByTime(1); });
+    expect(slider().imageUrl).toBeUndefined();
+    slider().onComplete();
+    expect(mockNavigate).toHaveBeenLastCalledWith('ExploreModule');
+    act(() => tree.unmount());
+    queryClient.clear();
   });
 
   it('refreshes live steps on focus, renders backend summary when HC is 0, and preserves GamesDrawer', async () => {

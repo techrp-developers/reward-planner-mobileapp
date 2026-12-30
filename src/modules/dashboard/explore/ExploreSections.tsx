@@ -16,6 +16,8 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { fs, rs } from '../../../utils/responsive';
+import PromotionalBanner from '../../ecommerce/components/home/PromotionalBanner';
+import { useModuleContent } from '../../common/cms/useModuleContent';
 import type { SectionDragTriggerProps } from './DraggableSectionList';
 import {
   EditableTileRow,
@@ -249,7 +251,14 @@ export const ExploreHeroBanner = React.memo(function ExploreHeroBanner({
   onBack,
   onStartEarning,
 }: ExploreHeroBannerProps) {
-  const bannerHeight = Math.round(width * (302 / 440));
+  const { moduleContent } = useModuleContent('mobile_dashboard');
+  const promotionalBanner = moduleContent?.promotional_banner ?? null;
+  const sourceSize = Image.resolveAssetSource(HERO_BANNER_PNG);
+  const sourceAspectRatio =
+    sourceSize.width > 0 && sourceSize.height > 0
+      ? sourceSize.height / sourceSize.width
+      : 302 / 440;
+  const bannerHeight = Math.round(width * sourceAspectRatio);
   const safeTopPad = Math.max(topInset - rs(22), 0);
   const controlsTop = Math.max(topInset, rs(8)) + rs(4);
 
@@ -264,19 +273,28 @@ export const ExploreHeroBanner = React.memo(function ExploreHeroBanner({
         />
       )}
 
-      <TouchableOpacity
-        activeOpacity={0.92}
-        onPress={onStartEarning}
-        accessibilityRole="button"
-        accessibilityLabel="Start Earning"
-        style={[styles.heroBannerContainer, { width, height: bannerHeight }]}
-      >
-        <Image
-          source={HERO_BANNER_PNG}
-          style={{ width, height: bannerHeight }}
-          resizeMode="cover"
-        />
-      </TouchableOpacity>
+      {promotionalBanner ? (
+        <View style={[styles.heroBannerContainer, { width }]}>
+          <PromotionalBanner
+            module="mobile_dashboard"
+            content={promotionalBanner}
+          />
+        </View>
+      ) : (
+        <TouchableOpacity
+          activeOpacity={0.92}
+          onPress={onStartEarning}
+          accessibilityRole="button"
+          accessibilityLabel="Start Earning"
+          style={[styles.heroBannerContainer, { width, height: bannerHeight }]}
+        >
+          <Image
+            source={HERO_BANNER_PNG}
+            style={{ width, height: bannerHeight }}
+            resizeMode="cover"
+          />
+        </TouchableOpacity>
+      )}
 
       <TouchableOpacity
         onPress={onBack}

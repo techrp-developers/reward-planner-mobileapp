@@ -1,7 +1,7 @@
 import { StatusBar } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useCampaignNavbar } from '../../ads/useCampaignNavbar';
-import { useCmsAppShell } from '../../common/cms/CmsAppShellContext';
+import type { CmsZoneEntry } from '../../common/cms/cmsContentApi';
 import { toNavbarBanner } from '../../../navbar/api/NavbarContentApi';
 import NavbarBackground from '../../../navbar/Navbar_Background';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -14,6 +14,7 @@ import { normalizeLocalCmsImageUrl } from '../../../config/apiConfig';
 import { fs, rs } from '../../../utils/responsive';
 
 export interface DashboardHeaderProps {
+  background?: CmsZoneEntry | null;
   userName?: string;
   userImageUri?: string | null;
   companyLogoUri?: string | null;
@@ -67,6 +68,7 @@ function GoldCoinIcon({ size }: { size: number }) {
 }
 
 function DashboardHeader({
+  background,
   userName = 'User',
   userImageUri,
   companyLogoUri,
@@ -81,9 +83,8 @@ function DashboardHeader({
 }: DashboardHeaderProps) {
   const { isDark } = useAppTheme();
   const { t } = useTranslation('ads');
-  const campaign = useCampaignNavbar('home', true);
-  const { navbar } = useCmsAppShell();
-  const banner = campaign.banner || toNavbarBanner(navbar.mobile_dashboard);
+  const campaign = useCampaignNavbar('home', !background);
+  const banner = campaign.banner || toNavbarBanner(background);
   const tint = banner.textColor || (banner.imageUrl ? '#FFFFFF' : null);
   const insets = useSafeAreaInsets();
   const safeTop = Math.max(insets.top, 12);
@@ -108,7 +109,7 @@ function DashboardHeader({
     setLogoFailed(false);
   }, [normalizedCompanyLogo]);
 
-  const greeting = getTimeGreeting();
+  const greeting = background?.title?.trim() || getTimeGreeting();
   const displayName = useMemo(
     () => userName.trim().split(/\s+/)[0] || 'User',
     [userName],

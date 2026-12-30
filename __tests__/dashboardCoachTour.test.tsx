@@ -14,6 +14,12 @@ import {
 import DashboardCoachTour from '../src/modules/dashboard/dashboard/DashboardCoachTour';
 import Dashbord from '../src/modules/dashboard/dashboard/dashbord';
 
+jest.mock('../src/navigation/navigationRef', () => ({}));
+const mockCmsGet = jest.fn().mockResolvedValue({
+  data: { success: true, data: { content: { mobile_dashboard: {} } } },
+});
+jest.mock('../src/config/cmsApiClient', () => ({ cmsApi: { get: (...args: unknown[]) => mockCmsGet(...args) } }));
+
 const mockNavigate = jest.fn();
 const mockRefreshSteps = jest.fn(() => Promise.resolve());
 

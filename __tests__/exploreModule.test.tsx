@@ -53,6 +53,12 @@ jest.mock('../src/theme/ThemeContext', () => ({
   }),
 }));
 
+jest.mock('../src/modules/common/cms/useModuleContent', () => ({
+  useModuleContent: () => ({ moduleContent: null }),
+}));
+
+jest.mock('../src/modules/ecommerce/components/home/PromotionalBanner', () => 'PromotionalBanner');
+
 const mockGetAllServiceCategories = jest.fn();
 const mockGetServiceByCategory = jest.fn();
 const mockFetchAllCategories = jest.fn();

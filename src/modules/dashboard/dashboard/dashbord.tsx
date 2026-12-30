@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Linking,
   Platform,
   RefreshControl,
   ScrollView,
@@ -34,6 +35,8 @@ import { getNotificationBadge } from '../notification/NotificationAPI';
 import DashboardHeader from '../header/DashboardHeader';
 import RadialTargetGauge from './RadialTargetGauge';
 import FitnessMetricGrid from './FitnessMetricGrid';
+import { moduleContentQueryOptions } from '../../common/cms/useModuleContent';
+import { resolveSplashAction } from '../../common/cms/splash/splashNavigation';
 import SlideToExplore from './SlideToExplore';
 import DashboardCoachTour from './DashboardCoachTour';
 import { useDashboardCoachTour } from './useDashboardCoachTour';
@@ -109,6 +112,11 @@ function Dashbord() {
   const [isSlidingExplore, setIsSlidingExplore] = useState(false);
   const [sliderResetKey, setSliderResetKey] = useState(0);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
+  const { data: dashboardContent, refetch: refreshContent } = useQuery({
+    ...moduleContentQueryOptions('mobile_dashboard'),
+    enabled: isScreenFocused,
+  });
+  const slider = dashboardContent?.bottom_slider;
   const [overlaySize, setOverlaySize] = useState({ width: 0, height: 0 });
 
   const rootContainerRef = useRef<View | null>(null);
@@ -280,6 +288,7 @@ function Dashbord() {
   useFocusEffect(
     useCallback(() => {
       setIsScreenFocused(true);
+      void refreshContent({ cancelRefetch: false });
       loadHeaderInfo();
       setSliderResetKey((k) => k + 1);
       setIsSlidingExplore(false);
@@ -301,6 +310,7 @@ function Dashbord() {
     }, [
       isAuthenticated,
       loadHeaderInfo,
+      refreshContent,
       refetchDashboardOverview,
       refetchTodaySummary,
       refreshSteps,
@@ -382,6 +392,7 @@ function Dashbord() {
       await Promise.allSettled([
         refreshSteps(),
         loadHeaderInfo(true),
+        refreshContent(),
         isAuthenticated ? refetchTodaySummary() : Promise.resolve(),
         isAuthenticated ? refetchDashboardOverview() : Promise.resolve(),
         isAuthenticated ? refetchWalletBalance() : Promise.resolve(),
@@ -399,6 +410,7 @@ function Dashbord() {
     refetchNotificationBadge,
     refetchTodaySummary,
     refetchWalletBalance,
+    refreshContent,
     refreshSteps,
   ]);
 
@@ -432,8 +444,19 @@ function Dashbord() {
   }, [navigation]);
 
   const handleSlideToExplore = useCallback(() => {
-    navigation.navigate('ExploreModule');
-  }, [navigation]);
+    const action = slider && resolveSplashAction({
+      ...slider,
+      navigation: slider.navigation ?? null,
+      link: slider.redirect_link,
+    });
+    if (action?.kind === 'route') {
+      navigation.navigate(action.route, action.params);
+    } else if (action?.kind === 'external') {
+      Linking.openURL(action.url).catch(() => navigation.navigate('ExploreModule'));
+    } else {
+      navigation.navigate('ExploreModule');
+    }
+  }, [navigation, slider]);
 
   const rootBg = isDark ? '#000000' : '#FFFFFF';
   const chatCircleBg = '#FFFFFF';
@@ -465,6 +488,7 @@ function Dashbord() {
       />
 
       <DashboardHeader
+        background={dashboardContent?.navbar_background}
         userName={headerUserName}
         userImageUri={headerUserImage}
         companyLogoUri={headerCompanyLogo}
@@ -586,6 +610,9 @@ function Dashbord() {
             <View style={styles.sliderSlot}>
               <View ref={slideToExploreRef} collapsable={false}>
                 <SlideToExplore
+                  imageUrl={slider?.image_url}
+                  label={slider?.cta_text?.trim() || undefined}
+                  textColor={slider?.text_color}
                   onComplete={handleSlideToExplore}
                   onSlidingChange={setIsSlidingExplore}
                   resetKey={sliderResetKey}

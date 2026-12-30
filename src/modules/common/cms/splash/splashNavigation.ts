@@ -27,7 +27,7 @@ const servicesModule = (screen: string, params: Record<string, unknown>) => ({
 
 // Only these CMS destinations are routable; anything else is ignored and the
 // user simply lands on the dashboard.
-export const resolveSplashAction = (campaign: SplashCampaign): SplashAction | null => {
+export const resolveSplashAction = (campaign: Pick<SplashCampaign, "navigation" | "content_id" | "cta_text" | "title" | "link">): SplashAction | null => {
   const nav = campaign.navigation;
   const title = (typeof nav?.title === "string" && nav.title) || campaign.cta_text || campaign.title || "";
 

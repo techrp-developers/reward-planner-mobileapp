@@ -93,7 +93,7 @@ describe('promotional carousel', () => {
   it('opens each dashboard slide in its configured module', () => {
     mockBanner.title = 'Weekend deals';
     mockBanner.images = [
-      { image_id: 5, image_url: 'one.jpg', is_active: 1, sort_order: 0, target_type: 'product', target_id: 12 },
+      { image_id: 5, image_url: 'one.jpg', is_active: 1, sort_order: 0, target_type: 'product', target_id: 13 },
       { image_id: 6, image_url: 'two.jpg', is_active: 1, sort_order: 1, target_type: 'service_bundle', target_id: 24 },
     ];
     render(<PromotionalBanner module="mobile_dashboard" />);
@@ -102,7 +102,7 @@ describe('promotional carousel', () => {
     service.props.onPress();
     expect(mockNavigate).toHaveBeenNthCalledWith(1, 'Home', {
       screen: 'ProductModule',
-      params: { screen: 'ProductDescription', params: { productId: 12 } },
+      params: { screen: 'ProductDescription', params: { productId: 13 } },
     });
     expect(mockNavigate).toHaveBeenNthCalledWith(2, 'Home', {
       screen: 'ServicesModule',

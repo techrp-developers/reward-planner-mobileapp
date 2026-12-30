@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Image,
   Easing,
   PanResponder,
   Platform,
@@ -14,6 +15,8 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { fs, rs } from '../../../utils/responsive';
 
 export interface SlideToExploreProps {
+  imageUrl?: string | null;
+  textColor?: string | null;
   label?: string;
   onComplete: () => void;
   onSlidingChange?: (sliding: boolean) => void;
@@ -28,12 +31,16 @@ const TRIGGER_THRESHOLD = 0.65;
 const SHIMMER_WIDTH = rs(84);
 
 function SlideToExplore({
+  imageUrl,
+  textColor,
   label = 'Slide to Explore',
   onComplete,
   onSlidingChange,
   resetKey = 0,
   maxWidth,
 }: SlideToExploreProps) {
+  const [loadedImage, setLoadedImage] = useState<string>();
+  const hasArtwork = imageUrl && loadedImage === imageUrl;
   const { isDark } = useAppTheme();
   const { width: windowWidth } = useWindowDimensions();
   const trackWidth = maxWidth ?? Math.min(windowWidth - rs(112), rs(256));
@@ -274,7 +281,7 @@ function SlideToExplore({
         }}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityHint="Slide right to explore services"
+        accessibilityHint="Slide right to activate"
         accessibilityActions={[{ name: 'activate', label }]}
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'activate') onCompleteRef.current();
@@ -290,6 +297,17 @@ function SlideToExplore({
         ]}
         {...panResponder.panHandlers}
       >
+        {imageUrl ? (
+          <Image
+            key={imageUrl}
+            source={{ uri: imageUrl }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            accessible={false}
+            onLoad={() => setLoadedImage(imageUrl)}
+            onError={() => setLoadedImage(undefined)}
+          />
+        ) : null}
         {/* Flowing shimmer beam encouraging the user to slide right */}
         <Animated.View
           pointerEvents="none"
@@ -313,8 +331,10 @@ function SlideToExplore({
         <Animated.Text
           style={[
             styles.label,
-            { color: palette.label, opacity: dragLabelOpacity },
+            { color: hasArtwork ? textColor || '#FFFFFF' : palette.label, opacity: dragLabelOpacity },
           ]}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
           numberOfLines={1}
           pointerEvents="none"
         >

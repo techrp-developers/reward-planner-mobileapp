@@ -75,6 +75,7 @@ const publicContentEntry = async (entry) => {
     targetId: entry.target_id == null ? null : Number(entry.target_id),
     targetIds: ['product', 'service'].includes(entry.target_type) ? contentTargetIds(entry) : [],
     navigation: contentNavigation(entry),
+    textColor: entry.text_color ?? null,
     colorValue: entry.content_type === 'color' ? entry.color_value : null,
     imageUrl: entry.content_type === 'image' ? contentAssetUrl(entry.image_url) : null,
     status: entry.status,
@@ -108,6 +109,10 @@ const resolveModuleContent = async (moduleKey) => {
   const content = {};
   for (const zone of MOBILE_CONTENT_ZONES) {
     content[zone] = await publicContentEntry(zones[zone]);
+  }
+  if (moduleKey === "mobile_dashboard") {
+    const slider = await ContentZoneModel.resolveActiveEntry(moduleKey, "bottom_slider", { allowDefaultFallback: false });
+    content.bottom_slider = await publicContentEntry(slider);
   }
   return content;
 };

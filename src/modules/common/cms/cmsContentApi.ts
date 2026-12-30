@@ -26,6 +26,7 @@ export interface CmsContentTarget {
 }
 
 export interface CmsZoneEntry extends CmsContentTarget {
+  navigation?: import('./splash/splashTypes').SplashNavigationTarget | null;
   content_id: number;
   content_type: 'color' | 'image';
   color_value: string | null;
@@ -52,6 +53,7 @@ export interface CmsOffersBannerEntry extends CmsZoneEntry {
 }
 
 export interface CmsResolvedZones {
+  bottom_slider?: CmsZoneEntry | null;
   navbar_background?: CmsZoneEntry | null;
   promotional_banner?: CmsZoneEntry | null;
   offers_banner?: CmsOffersBannerEntry | null;
@@ -127,9 +129,79 @@ export const fetchResolvedNavbar = async (): Promise<CmsNavbarBackgroundMap> => 
   return map;
 };
 
+interface MobileTarget {
+  targetType?: string | null;
+  targetId?: number | null;
+  targetIds?: number[];
+}
+
+interface MobileEntry extends MobileTarget {
+  contentId: number;
+  type: CmsZoneEntry['content_type'];
+  title?: string;
+  ctaText?: string | null;
+  redirectLink?: string | null;
+  navigation?: CmsZoneEntry['navigation'];
+  imageUrl?: string | null;
+  colorValue?: string | null;
+  textColor?: string | null;
+  status?: CmsZoneEntry['status'];
+  displayMode?: CmsZoneEntry['display_mode'];
+  images?: Array<MobileTarget & { imageId: number | null; imageUrl: string; sortOrder?: number }>;
+}
+
+const mobileTarget = (target: MobileTarget): CmsContentTarget => ({
+  target_type: target.targetType,
+  target_id: target.targetId,
+  target_ids: target.targetIds,
+});
+
+const mobileEntry = (entry?: MobileEntry | null): CmsZoneEntry | null => {
+  if (!entry) return null;
+  return normalizeZoneEntry({
+    ...mobileTarget(entry),
+    content_id: entry.contentId,
+    content_type: entry.type,
+    title: entry.title ?? '',
+    cta_text: entry.ctaText ?? null,
+    redirect_link: entry.redirectLink ?? null,
+    navigation: entry.navigation,
+    image_url: entry.imageUrl ?? null,
+    color_value: entry.colorValue ?? null,
+    text_color: entry.textColor ?? null,
+    status: entry.status ?? 'active',
+    is_default: entry.status === 'default' ? 1 : 0,
+    display_mode: entry.displayMode,
+    images: entry.images?.map((image, index) => ({
+      ...mobileTarget(image),
+      image_id: image.imageId,
+      image_url: image.imageUrl,
+      sort_order: image.sortOrder ?? index,
+      is_active: 1,
+    })),
+  });
+};
+
+type DashboardResponse = {
+  success: boolean;
+  data?: { content?: { mobile_dashboard?: Partial<Record<keyof CmsResolvedZones, MobileEntry | null>> } };
+};
+
 export const fetchResolvedZones = async (
   module: CmsModuleKey,
 ): Promise<CmsResolvedZones> => {
+  if (module === 'mobile_dashboard') {
+    const { data } = await cmsApi.get<DashboardResponse>('/v1/cms/mobile-content', { params: { module } });
+    const zones = data.data?.content?.mobile_dashboard;
+    if (!data.success || !zones) throw new Error('Missing dashboard content');
+    return {
+      navbar_background: mobileEntry(zones.navbar_background),
+      bottom_slider: mobileEntry(zones.bottom_slider),
+      promotional_banner: mobileEntry(zones.promotional_banner),
+      offers_banner: mobileEntry(zones.offers_banner),
+      brand_promotional_banner: mobileEntry(zones.brand_promotional_banner),
+    };
+  }
   const { data } = await cmsApi.get<CmsResolvedZonesResponse>(
     `/content/resolved/${module}`,
   );
