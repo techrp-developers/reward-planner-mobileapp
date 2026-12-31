@@ -11,6 +11,7 @@ export type ProductCollectionSource =
   | 'topRated';
 
 export type HomeStackParamList = {
+  FestivalCollection: import('../../common/cms/festival').FestivalParams;
   Home: undefined;
   Department: { section: 'men' | 'women' | 'kids'; title: string };
   BrandProducts: { brandName: string };

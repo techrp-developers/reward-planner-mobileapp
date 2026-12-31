@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import CategoriesSection from '../components/home/categories_section';
+import FestivalHome from '../../common/cms/FestivalHome';
 import ShopByStyle from '../components/home/ShopByStyle';
 import HomeSectionSkeleton from '../components/home/HomeSectionSkeleton';
 import { TAB_BAR_HEIGHT } from '../../../bottombar/BottomTabs';
@@ -175,7 +176,7 @@ const HomeSectionLoader = React.memo(function HomeSectionLoader({
 }) {
   switch (sectionKey) {
     case 'homeBanner':
-      return <LazySection sectionKey={sectionKey}><LazyHomeBanner /></LazySection>;
+      return <><LazySection sectionKey={sectionKey}><LazyHomeBanner /></LazySection><FestivalHome module="product" /></>;
     case 'categories':
       return <MemoCategoriesSection />;
     case 'shopByStyle':

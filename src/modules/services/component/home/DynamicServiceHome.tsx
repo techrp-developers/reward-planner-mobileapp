@@ -1,3 +1,4 @@
+import FestivalHome from '../../../common/cms/FestivalHome';
 import EmployeeAds from '../../../ads/EmployeeAds';
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -138,9 +139,10 @@ function DynamicServiceHome({ layout, refreshing, onRefresh }: Props) {
 
   const renderItem = useCallback(({ item }: { item: HomeSection }) => (
     <View onLayout={(e) => onSectionLayout(item.section_key, e.nativeEvent.layout.height)}>
+      {item === layout.sections[0] && <FestivalHome module="service" />}
       <HomeSectionView section={item} />
     </View>
-  ), [firstGrid, onSectionLayout]);
+  ), [firstGrid, onSectionLayout, layout.sections]);
 
   return (
     <View style={styles.root}>

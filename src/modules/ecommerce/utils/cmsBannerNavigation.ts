@@ -5,7 +5,7 @@ import type { HomeStackParamList as ServiceHomeStackParamList } from '../../serv
 import type { HomeStackParamList } from '../navigation/types';
 import { guardTap, resolveProductTarget, type ProductTargetRoute } from './productTargetRoute';
 
-type ProductPromotionRoutes = Pick<HomeStackParamList, 'CampaignProducts' | 'ProductOffer' | 'ProductDescription' | 'Category'>;
+type ProductPromotionRoutes = Pick<HomeStackParamList, 'FestivalCollection' | 'CampaignProducts' | 'ProductOffer' | 'ProductDescription' | 'Category'>;
 type ServicePromotionRoutes = Pick<
   ServiceHomeStackParamList,
   'ServiceCampaign' | 'PackScreen'
@@ -54,6 +54,12 @@ function openServicePromotion(
 function getBannerLinkPress(navigation: CmsPromotionNavigation, module: CmsModuleKey, banner: CmsZoneEntry) {
   const link = banner.redirect_link?.trim();
   if (!link) return;
+  const festival = /^rewardplanners:\/\/festival\/(\d+)$/.exec(link);
+  if (festival && (module === 'product' || module === 'service')) {
+    const id = positiveId(festival[1]);
+    if (id) return guardTap(() => navigation.navigate('FestivalCollection', { module, id }), link);
+    return;
+  }
   const openLink = () => { Linking.openURL(link).catch(() => undefined); };
   const appPrefix = /^reward(?:planners|app):\/\//i;
   if (!appPrefix.test(link)) return openLink;

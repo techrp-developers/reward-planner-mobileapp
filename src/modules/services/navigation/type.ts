@@ -5,6 +5,7 @@ import type { BundleEnquiryField } from '../api/BundleAPI';
 
 export type HomeStackParamList = CleaningRestorationParamList & {
   Home: undefined;
+  FestivalCollection: import('../../common/cms/festival').FestivalParams;
   ServiceCampaign: (
     { campaignId: number; contentId?: never; imageId?: never } |
     { campaignId?: never; contentId: number; imageId?: number }

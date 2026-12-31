@@ -27,6 +27,7 @@ import { useServicesTheme } from '../../utils/useServicesTheme';
 import { useNavbarScroll } from '../../../../navbar/NavbarScrollContext';
 import { useModuleContent } from '../../../common/cms/useModuleContent';
 import ModuleSkeleton from '../../../common/components/ModuleSkeleton';
+import FestivalHome from '../../../common/cms/FestivalHome';
 import DynamicServiceHome from '../home/DynamicServiceHome';
 import { HOME_COLORS, HOME_SECTION_GAP } from '../home/HomeSectionHeader';
 import { TAB_BAR_HEIGHT } from '../../../../bottombar/BottomTabs';
@@ -98,6 +99,7 @@ ServiceSection.displayName = 'ServiceHomeSection';
 const ServicePromotionalBanner = React.memo(() => (
   <>
     <PromotionalBanner module="service" />
+    <FestivalHome module="service" />
     <PromotionalBanner module="service" zone="brand_promotional_banner" />
   </>
 ));

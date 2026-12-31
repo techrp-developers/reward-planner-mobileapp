@@ -4,7 +4,6 @@
 
 import { AppRegistry } from 'react-native';
 import { enableFreeze, enableScreens } from 'react-native-screens';
-import App from './App';
 import { name as appName } from './app.json';
 import { getMessaging, setBackgroundMessageHandler } from '@react-native-firebase/messaging';
 import { getApps } from '@react-native-firebase/app';
@@ -32,4 +31,6 @@ notifee.onBackgroundEvent(async ({ type, detail }) => {
 enableScreens(true);
 enableFreeze(true);
 
-AppRegistry.registerComponent(appName, () => App);
+// Load the UI (including native Worklets) only when React Native starts a
+// surface. A headless or superseded runtime may never mount the app.
+AppRegistry.registerComponent(appName, () => require('./App').default);

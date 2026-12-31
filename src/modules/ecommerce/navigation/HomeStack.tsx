@@ -83,6 +83,10 @@ export default function HomeStack() {
       <Stack.Screen name="ProductScreen" getComponent={() => require("../screens/ProductScreen").default} />
       <Stack.Screen name="BrandProducts" getComponent={() => require("../screens/BrandProductsScreen").default} />
       <Stack.Screen
+        name="FestivalCollection"
+        getComponent={() => require("../../common/cms/FestivalScreen").default}
+      />
+      <Stack.Screen
         name="CampaignProducts"
         getComponent={() => require("../screens/CampaignProductsScreen").default}
         options={{ animation: "slide_from_right" }}
