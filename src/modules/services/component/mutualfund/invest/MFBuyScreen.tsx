@@ -32,10 +32,11 @@ export default function MFBuyScreen() {
   const {
     scheme,
     rules,
+    initialMode = 'LUMPSUM',
     frequencies = FREQUENCIES,
   } = useRoute<RouteProp<HomeStackParamList, 'MFBuy'>>().params;
 
-  const [mode, setMode] = useState<Mode>('LUMPSUM');
+  const [mode, setMode] = useState<Mode>(frequencies.length ? initialMode : 'LUMPSUM');
   const [amount, setAmount] = useState(
     scheme.min_purchase_amount ? String(Number(scheme.min_purchase_amount)) : '',
   );

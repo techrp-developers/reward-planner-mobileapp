@@ -1,7 +1,8 @@
+import { FundLine } from './Discover';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useState } from 'react';
 import { TouchableOpacity, Alert, Linking, Text, View } from 'react-native';
-import Svg, { Polyline } from 'react-native-svg';
+import Svg, { Polyline, Line, Circle } from 'react-native-svg';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../../navigation/type';
@@ -47,7 +48,7 @@ import {
 import { Shelves, ValueChart } from './Insights';
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 const money = (v: number | null) => (v == null ? '—' : inr(String(v)));
-const pct = (v: number | null) => (v == null ? '—' : v + '%');
+const pct = (v: number | null) => (v == null ? '—' : Number(v.toFixed(2)) + '%');
 const spread = {
   flexDirection: 'row',
   justifyContent: 'space-between',
@@ -90,6 +91,9 @@ export function MFSchemesScreen() {
     setCategory('');
     setOffset(0);
     setFilters(false);
+    setPeriod(params?.view?.startsWith('return_') ? params.view.slice(7) : '3y');
+    setCodes(params?.compare ? [params.compare] : []);
+    setEditing(false);
   }, [params]);
   const [offset, setOffset] = useState(0);
   useEffect(() => {
@@ -102,7 +106,24 @@ export function MFSchemesScreen() {
   const groups = useLoad(getCategories);
   const [asset, setAsset] = useState('');
   const [category, setCategory] = useState('');
-  const [codes, setCodes] = useState<string[]>([]);
+  const [codes, setCodes] = useState<string[]>(params?.compare ? [params.compare] : []);
+  const [period, setPeriod] = useState('3y');
+  const [editing, setEditing] = useState(false);
+  const [removeError, setRemoveError] = useState('');
+  const [removing, setRemoving] = useState(false);
+  const remove = async (code: string) => {
+    setRemoving(true);
+    setRemoveError('');
+    try {
+      await saveFund(code, true);
+      await reload();
+    } catch (e) {
+      setRemoveError(toMFError(e, 'Unable to remove fund.').message);
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   const comparison = useLoad(() => (codes.length < 2 ? Promise.resolve([]) : compareFunds(codes)), [codes]);
   const saved = sort === 'saved';
   const { data, error, loading, reload, pull, refreshing } = useLoad(async () => {
@@ -118,22 +139,26 @@ export function MFSchemesScreen() {
       onRefresh={pull}
       refreshing={refreshing}
     >
-      <Field
-        label="Search funds"
-        placeholder="Enter a fund name"
-        maxLength={80}
-        value={text}
-        onChangeText={setText}
-      />
+      {!saved && (
+        <Field
+          label="Search funds"
+          placeholder="Enter a fund name"
+          maxLength={80}
+          value={text}
+          onChangeText={setText}
+        />
+      )}
       {!saved && (
         <Chips<string>
           value={sort}
           onChange={v => {
             setOffset(0);
             setSort(v);
+            if (v.startsWith('return_')) setPeriod(v.slice(7));
           }}
           options={[
             { label: 'A–Z', value: 'name' },
+            { label: '6M return', value: 'return_6m' },
             { label: '1Y return', value: 'return_1y' },
             { label: '3Y CAGR', value: 'return_3y' },
           ]}
@@ -180,7 +205,10 @@ export function MFSchemesScreen() {
           )}
         </>
       )}
-      {!!codes.length && (
+      {!saved && params?.compare !== undefined && !codes.length && (
+        <Muted>Select two to four funds to compare returns.</Muted>
+      )}
+      {!saved && !!codes.length && (
         <Card>
           <H>Compare funds ({codes.length}/4)</H>
           {codes.length === 1 ? (
@@ -207,9 +235,18 @@ export function MFSchemesScreen() {
       ) : (
         data && (
           <>
-            <Muted>
-              {saved ? 'Watchlist' : 'Regular plans'} · {data.total} funds
-            </Muted>
+            <View style={spread}>
+              <Muted>{saved ? 'Mutual Funds' : data.total + ' regular funds'}</Muted>
+              <TouchableOpacity
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={() => setPeriod(period === '3y' ? '1y' : period === '1y' ? '5y' : '3y')}
+              >
+                <Text style={{ fontWeight: '600', color: t.colors.muted }}>
+                  &lt; &gt; {period.toUpperCase()} Returns
+                </Text>
+              </TouchableOpacity>
+            </View>
             {!data.funds.length && (
               <View style={{ paddingVertical: 26, alignItems: 'center', gap: 12 }}>
                 <View
@@ -266,50 +303,69 @@ export function MFSchemesScreen() {
             {offset > 0 && (
               <Btn label="Previous page" variant="outline" onPress={() => setOffset(offset - 15)} />
             )}
-            {data.funds.map(f => (
-              <View
-                key={f.scheme_code}
-                style={{
-                  gap: 10,
-                  paddingBottom: 16,
-                  borderBottomWidth: 1,
-                  borderBottomColor: t.colors.border,
-                }}
-              >
-                <TouchableOpacity
-                  onPress={() => nav.navigate('MFFund', { code: f.scheme_code })}
-                  style={{ gap: 12 }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                    <FundMark name={f.name} />
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <H>{f.name}</H>
-                      <Muted>{[f.category, f.plan, f.option].filter(Boolean).join(' / ')}</Muted>
-                    </View>
-                  </View>
-                  <Returns fund={f} />
+            <View>
+              {data.funds.map(f => (
+                <FundLine
+                  key={f.scheme_code}
+                  fund={f}
+                  period={period}
+                  action={
+                    saved ? (
+                      editing ? (
+                        <TouchableOpacity
+                          disabled={removing}
+                          accessibilityLabel={'Remove ' + f.name}
+                          onPress={() => remove(f.scheme_code)}
+                          hitSlop={9}
+                        >
+                          <MaterialCommunityIcons
+                            name="minus-circle-outline"
+                            color={t.colors.loss}
+                            size={23}
+                          />
+                        </TouchableOpacity>
+                      ) : null
+                    ) : (
+                      <TouchableOpacity
+                        hitSlop={8}
+                        accessibilityLabel={'Compare ' + f.name}
+                        disabled={codes.length >= 4 && !codes.includes(f.scheme_code)}
+                        onPress={() =>
+                          setCodes(prev =>
+                            prev.includes(f.scheme_code)
+                              ? prev.filter(c => c !== f.scheme_code)
+                              : [...prev, f.scheme_code],
+                          )
+                        }
+                      >
+                        <MaterialCommunityIcons
+                          name={
+                            codes.includes(f.scheme_code) ? 'checkbox-marked-circle' : 'plus-circle-outline'
+                          }
+                          size={21}
+                          color={t.colors.primary}
+                        />
+                      </TouchableOpacity>
+                    )
+                  }
+                />
+              ))}
+            </View>
+            {removeError && <ErrorBox message={removeError} />}
+            {saved && (
+              <View style={spread}>
+                <TouchableOpacity onPress={() => nav.push('MFSchemes', { view: 'name' })}>
+                  <Text style={{ color: t.colors.primary, fontWeight: '700' }}>Add funds</Text>
                 </TouchableOpacity>
-                <View style={spread}>
-                  <Muted>Min. {money(f.min_purchase_amount)}</Muted>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    hitSlop={8}
-                    disabled={codes.length >= 4 && !codes.includes(f.scheme_code)}
-                    onPress={() =>
-                      setCodes(prev =>
-                        prev.includes(f.scheme_code)
-                          ? prev.filter(c => c !== f.scheme_code)
-                          : [...prev, f.scheme_code],
-                      )
-                    }
-                  >
-                    <Text style={{ color: t.colors.primary, fontWeight: '700', paddingVertical: 5 }}>
-                      {codes.includes(f.scheme_code) ? 'Remove' : ' + Compare'}
+                {!!data.total && (
+                  <TouchableOpacity onPress={() => setEditing(!editing)}>
+                    <Text style={{ color: t.colors.primary, fontWeight: '700' }}>
+                      {editing ? 'Done' : 'Edit watchlist'}
                     </Text>
                   </TouchableOpacity>
-                </View>
+                )}
               </View>
-            ))}
+            )}
             {offset + 15 < data.total && (
               <Btn label="Next page" variant="outline" onPress={() => setOffset(offset + 15)} />
             )}
@@ -364,25 +420,60 @@ export function TermsCard({ terms, reload }: { terms: MFJourney['terms']; reload
   );
 }
 
-function History({ code }: { code: string }) {
-  const t = useMF();
-  const [range, setRange] = useState('1Y');
-  const { data, loading, error, reload } = useLoad(() => getNav(code, range), [code, range]);
-  const points = data?.points || [];
-  const values = points.map(p => p.nav);
-  const min = Math.min(...values),
-    max = Math.max(...values);
+function Fold({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false),
+    { colors: c } = useMF();
   return (
-    <Card>
-      <H>NAV history</H>
-      <Chips<string>
-        value={range}
-        onChange={setRange}
-        options={['1M', '6M', '1Y', '3Y', '5Y'].map(value => ({
-          value,
-          label: value,
-        }))}
-      />
+    <View style={{ borderBottomWidth: 1, borderColor: c.border, paddingBottom: open ? 18 : 0 }}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={{ ...spread, minHeight: 72 }}
+      >
+        <View style={{ flex: 1 }}>
+          <H>{title}</H>
+        </View>
+        <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} color={c.text} size={25} />
+      </TouchableOpacity>
+      {open && <View style={{ gap: 14 }}>{children}</View>}
+    </View>
+  );
+}
+function History({ fund, range, setRange }: { fund: Fund; range: string; setRange: (v: string) => void }) {
+  const { colors: c } = useMF();
+  const { data, error, loading, reload } = useLoad(
+    () => getNav(fund.scheme_code, range),
+    [fund.scheme_code, range],
+  );
+  const [width, setWidth] = useState(1),
+    [index, setIndex] = useState<number | null>(null);
+  const points = data?.points || [];
+  const values = points.map(p => p.nav),
+    min = Math.min(...values),
+    max = Math.max(...values);
+  const x = (i: number) => (300 * i) / (points.length - 1),
+    y = (v: number) => (min === max ? 75 : 144 - (138 * (v - min)) / (max - min));
+  const value =
+    range === 'ALL'
+      ? points.length > 1 && min > 0
+        ? (values[values.length - 1] / values[0] - 1) * 100
+        : null
+      : fund.returns[range.toLowerCase()];
+  const color = value != null && value < 0 ? c.loss : c.primary;
+  const point = index == null ? null : points[index];
+  const select = (px: number) =>
+    setIndex(Math.max(0, Math.min(points.length - 1, Math.round((px / width) * (points.length - 1)))));
+  return (
+    <View style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+        <Text style={{ fontSize: 27, fontWeight: '700', color: value == null ? c.muted : color }}>
+          {pct(value)}
+        </Text>
+        <Muted>
+          {range} {['3Y', '5Y'].includes(range) ? 'annualised' : 'return'}
+        </Muted>
+      </View>
       {loading ? (
         <Loading />
       ) : error ? (
@@ -391,32 +482,72 @@ function History({ code }: { code: string }) {
         <Muted>History is being built.</Muted>
       ) : (
         <>
-          <Svg width="100%" height={155} viewBox="0 0 300 108" preserveAspectRatio="none">
-            <Polyline
-              fill="none"
-              stroke={values[values.length - 1] < values[0] ? t.colors.loss : t.colors.primary}
-              strokeWidth={1.8}
-              points={values
-                .map((v, i) =>
-                  [
-                    (300 * i) / (values.length - 1),
-                    max === min ? 54 : 104 - (100 * (v - min)) / (max - min),
-                  ].join(','),
-                )
-                .join(' ')}
-            />
-          </Svg>
-          <View style={spread}>
-            <Muted>{points[0].date}</Muted>
-            <Muted>{points[points.length - 1].date}</Muted>
+          <Text style={{ color: c.text, textAlign: 'right', fontSize: 12 }}>
+            NAV: {(point || points[points.length - 1]).nav} | {(point || points[points.length - 1]).date}
+          </Text>
+          <View
+            style={{ height: 218 }}
+            onLayout={e => setWidth(e.nativeEvent.layout.width)}
+            onStartShouldSetResponder={() => true}
+            onResponderGrant={e => select(e.nativeEvent.locationX)}
+            onResponderMove={e => select(e.nativeEvent.locationX)}
+            onResponderRelease={() => setIndex(null)}
+            onResponderTerminate={() => setIndex(null)}
+          >
+            <View pointerEvents="none">
+              <Svg width="100%" height={218} viewBox="0 0 300 150" preserveAspectRatio="none">
+                <Polyline
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={1.6}
+                  points={points.map((p, i) => x(i) + ',' + y(p.nav)).join(' ')}
+                />
+                {point && index != null && (
+                  <>
+                    <Line x1={x(index)} x2={x(index)} y1={0} y2={150} stroke={c.muted} strokeWidth={0.7} />
+                    <Circle cx={x(index)} cy={y(point.nav)} r={7} fill={color} opacity={0.24} />
+                    <Circle
+                      cx={x(index)}
+                      cy={y(point.nav)}
+                      r={3.5}
+                      fill={color}
+                      stroke={c.text}
+                      strokeWidth={0.8}
+                    />
+                  </>
+                )}
+              </Svg>
+            </View>
           </View>
-          <Row k="Low / high" v={min + ' / ' + max} />
         </>
       )}
-    </Card>
+      <View style={{ ...spread, gap: 2 }}>
+        {['1M', '6M', '1Y', '3Y', '5Y', 'ALL'].map(p => (
+          <TouchableOpacity
+            key={p}
+            accessibilityRole="button"
+            accessibilityState={{ selected: p === range }}
+            onPress={() => {
+              setIndex(null);
+              setRange(p);
+            }}
+            style={{
+              paddingVertical: 10,
+              flex: 1,
+              alignItems: 'center',
+              borderRadius: 25,
+              borderWidth: 1,
+              borderColor: range === p ? c.primary : 'transparent',
+              backgroundColor: range === p ? c.primarySoft : 'transparent',
+            }}
+          >
+            <Text style={{ fontSize: 13, color: range === p ? c.primary : c.muted }}>{p}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
   );
 }
-
 export function MFFund() {
   const { code } = useRoute<RouteProp<HomeStackParamList, 'MFFund'>>().params;
   const nav = useNavigation<Nav>();
@@ -428,7 +559,8 @@ export function MFFund() {
   const [issue, setIssue] = useState('');
   const [busy, setBusy] = useState(false);
   const saved = watch.data?.some(item => item.scheme_code === code) ?? false;
-  const act = async (buy: boolean) => {
+  const [range, setRange] = useState('3Y');
+  const act = async (buy: boolean, initialMode: 'LUMPSUM' | 'SIP' = 'LUMPSUM') => {
     setBusy(true);
     setIssue('');
     try {
@@ -443,6 +575,7 @@ export function MFFund() {
       if (!scheme || scheme.purchase_allowed === 'N')
         return setIssue('This scheme is unavailable for purchase.');
       nav.navigate('MFBuy', {
+        initialMode,
         scheme,
         rules: f?.rules?.purchase,
         frequencies: f?.sip.map(item => item.frequency),
@@ -457,7 +590,30 @@ export function MFFund() {
   const t = useMF();
   return (
     <MFScreen
-      title="Fund details"
+      title={f?.name || 'Fund details'}
+      subtitle={
+        f ? (
+          <Text style={{ fontSize: 12, color: t.colors.muted }}>
+            {range === 'ALL' ? 'NAV history' : pct(f.returns[range.toLowerCase()]) + ' / ' + range}
+          </Text>
+        ) : undefined
+      }
+      headerAction={
+        f ? (
+          <TouchableOpacity
+            accessibilityLabel={saved ? 'Remove from watchlist' : 'Save to watchlist'}
+            hitSlop={8}
+            disabled={busy || watch.loading || !!watch.error}
+            onPress={() => act(false)}
+          >
+            <MaterialCommunityIcons
+              name={saved ? 'bookmark' : 'bookmark-outline'}
+              color={saved ? t.colors.primary : t.colors.text}
+              size={26}
+            />
+          </TouchableOpacity>
+        ) : undefined
+      }
       footer={
         !loading && !error && f && !journey.loading && journey.data && !journey.error ? (
           !journey.data.ready_to_invest ? (
@@ -466,11 +622,23 @@ export function MFFund() {
               onPress={() => nav.navigate('MFInvestHome', { returnCode: code, startSetup: true })}
             />
           ) : terms?.required && !terms.accepted ? undefined : (
-            <Btn
-              label={f.purchase_allowed ? 'Invest' : 'Purchases unavailable'}
-              disabled={!f.purchase_allowed || busy}
-              onPress={() => act(true)}
-            />
+            <View style={spread}>
+              <View style={{ flex: 1 }}>
+                <Btn
+                  label="One-time"
+                  variant="outline"
+                  disabled={!f.purchase_allowed || busy}
+                  onPress={() => act(true)}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Btn
+                  label="Start SIP"
+                  disabled={!f.purchase_allowed || busy || !f.sip.length}
+                  onPress={() => act(true, 'SIP')}
+                />
+              </View>
+            </View>
           )
         ) : undefined
       }
@@ -488,57 +656,61 @@ export function MFFund() {
       ) : (
         f && (
           <>
-            <View style={{ gap: 14 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <FundMark name={f.name} />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <H>{f.name}</H>
-                  <Muted>{[f.category, f.plan, f.option].filter(Boolean).join(' / ')}</Muted>
+            <H>{f.name}</H>
+            <Muted>{[f.scheme_class, f.category, f.plan, f.option].filter(Boolean).join('  \u00b7  ')}</Muted>
+            <History fund={f} range={range} setRange={setRange} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 24, marginVertical: 10 }}>
+              {[
+                ['NAV ' + (f.nav_date || ''), f.nav == null ? 'NA' : '\u20b9' + f.nav],
+                ['Min. one-time', money(f.min_purchase_amount)],
+                ['Min. monthly SIP', money(f.sip.find(r => r.frequency === 'MONTHLY')?.min_amount ?? null)],
+                ['Plan', f.plan],
+              ].map(([label, v]) => (
+                <View key={label} style={{ width: '50%', gap: 6 }}>
+                  <Muted>{label}</Muted>
+                  <Text style={{ color: t.colors.text, fontSize: 15, fontWeight: '600' }}>{v}</Text>
                 </View>
-              </View>
-              <View style={spread}>
-                <View>
-                  <Muted>NAV {f.nav_date}</Muted>
-                  <Text style={{ fontWeight: '800', fontSize: 26, color: t.colors.textStrong }}>
-                    {f.nav == null ? 'NA' : '\u20b9' + f.nav}
-                  </Text>
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Muted>1Y return</Muted>
-                  <Performance value={f.returns['1y']} />
-                </View>
-              </View>
-              <Row k="Minimum purchase" v={money(f.min_purchase_amount)} />
-              {watch.error ? (
-                <ErrorBox message={watch.error} onRetry={watch.reload} />
-              ) : (
-                <Btn
-                  label={saved ? 'Remove from watchlist' : 'Save to watchlist'}
-                  disabled={busy || watch.loading}
-                  variant="outline"
-                  onPress={() => act(false)}
-                />
-              )}
+              ))}
             </View>
-            <History code={code} />
-            <Card>
-              <H>Historical returns</H>
-              <Returns fund={f} full />
-              <Returns fund={f} />
-              <Muted>Past performance does not guarantee future returns.</Muted>
-            </Card>
-            {f.rules?.purchase?.cutoff && <Muted>Purchase cutoff · {f.rules.purchase.cutoff}</Muted>}
-            {f.sip.map(item => (
-              <Row key={item.frequency} k={item.frequency + ' SIP minimum'} v={money(item.min_amount)} />
-            ))}
-            {market.data?.available && market.data.purchase && (
-              <Card>
-                <H>Processing dates</H>
-                <Row k="Purchase cutoff" v={market.data.purchase.cutoff} />
-                <Row k="Purchase processed on" v={market.data.purchase.processed_on} />
-                <Row k="Expected redemption payout" v={market.data.redemption?.expected_payout_date} />
-              </Card>
-            )}
+            {!f.purchase_allowed && <Muted>Purchases are unavailable for this scheme.</Muted>}
+            {watch.error && <ErrorBox message={watch.error} onRetry={watch.reload} />}
+            <View style={{ borderTopWidth: 1, borderColor: t.colors.border }}>
+              <Fold title="Return calculator">
+                <Muted>Use your own assumptions to estimate future value. Returns are not guaranteed.</Muted>
+                <Btn variant="outline" label="SIP calculator" onPress={() => nav.navigate('SIPCalculator')} />
+                <Btn
+                  variant="outline"
+                  label="One-time calculator"
+                  onPress={() => nav.navigate('LumpsumCalculator')}
+                />
+              </Fold>
+              <Fold title="Historical returns">
+                <Returns fund={f} full />
+                <Returns fund={f} />
+                <Muted>Past performance does not guarantee future returns.</Muted>
+              </Fold>
+              <Fold title="Peer comparison">
+                <Btn
+                  label="Compare with another fund"
+                  variant="outline"
+                  onPress={() => nav.push('MFSchemes', { compare: code })}
+                />
+              </Fold>
+              <Fold title="Investment details">
+                <Row k="Fund house" v={f.fund_house} />
+                <Row k="Option" v={f.option} />
+                <Row k="Purchase cutoff" v={f.rules?.purchase?.cutoff} />
+                {f.sip.map(item => (
+                  <Row key={item.frequency} k={item.frequency + ' SIP minimum'} v={money(item.min_amount)} />
+                ))}
+                {market.data?.available && market.data.purchase && (
+                  <>
+                    <Row k="Purchase processed on" v={market.data.purchase.processed_on} />
+                    <Row k="Expected redemption payout" v={market.data.redemption?.expected_payout_date} />
+                  </>
+                )}
+              </Fold>
+            </View>
             {issue ? <ErrorBox message={issue} /> : null}
             {journey.loading ? (
               <Loading />
@@ -555,17 +727,29 @@ export function MFFund() {
 }
 
 export function MFPortfolio() {
-  const nav = useNavigation<Nav>();
-  const t = useMF();
-  const { data, loading, error, reload, pull, refreshing } = useLoad(getPortfolio);
+  const nav = useNavigation<Nav>(),
+    { colors: c } = useMF();
+  const { data, loading, error, pull, refreshing, reload } = useLoad(getPortfolio);
   useOnFocus(reload);
+  const [hidden, hide] = useState(false);
+  const [chart, showChart] = useState(false);
+  const [gains, setGains] = useState(false);
+  const [ascending, setAscending] = useState(false);
+  const [expanded, setExpanded] = useState('');
+  const mask = (n: number | null) => (hidden ? '\u2022\u2022\u2022\u2022' : money(n));
+  const holdings = [...(data?.holdings || [])].sort(
+    (a, b) => (ascending ? 1 : -1) * (a.current_value - b.current_value),
+  );
+  const tools = [
+    {
+      icon: hidden ? 'eye-off-outline' : 'eye-outline',
+      label: 'Toggle balance privacy',
+      run: () => hide(!hidden),
+    },
+    { icon: 'chart-line', label: 'Toggle value chart', run: () => showChart(!chart) },
+  ];
   return (
-    <MFScreen title="Mutual Funds" section="Portfolio" refreshing={refreshing} onRefresh={pull}>
-      <Btn
-        label="Statements and realised gains"
-        variant="outline"
-        onPress={() => nav.navigate('MFStatements')}
-      />
+    <MFScreen title="Mutual Funds" section="Dashboard" refreshing={refreshing} onRefresh={pull}>
       {loading ? (
         <Loading />
       ) : error ? (
@@ -573,68 +757,141 @@ export function MFPortfolio() {
       ) : (
         data && (
           <>
-            {!data.holdings.length ? (
-              <View style={{ alignItems: 'center', padding: 22, gap: 12 }}>
-                <MaterialCommunityIcons name="chart-pie" color={t.colors.primary} size={44} />
-                <H>No holdings yet</H>
-                <Muted style={{ textAlign: 'center' }}>
-                  Your funds, invested amount and returns will appear here after allotment.
-                </Muted>
+            <Card style={{ gap: 17 }}>
+              <View style={spread}>
+                <View style={{ flex: 1, gap: 7 }}>
+                  <Muted style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1.6 }}>
+                    HOLDINGS ({holdings.length})
+                  </Muted>
+                  <Text style={{ color: c.text, fontSize: 23, fontWeight: '700' }}>
+                    {mask(data.totals.current_value)}
+                  </Text>
+                </View>
+                {tools.map(x => (
+                  <TouchableOpacity
+                    key={x.label}
+                    accessibilityLabel={x.label}
+                    onPress={x.run}
+                    hitSlop={5}
+                    style={{ padding: 8, borderRadius: 22, borderWidth: 1, borderColor: c.border }}
+                  >
+                    <MaterialCommunityIcons name={x.icon} size={19} color={c.text} />
+                  </TouchableOpacity>
+                ))}
               </View>
+              <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: c.border }} />
+              <View style={spread}>
+                <Muted>Total returns</Muted>
+                <Text
+                  style={{
+                    fontSize: 15,
+                    color: hidden ? c.text : data.totals.gain < 0 ? c.loss : c.primary,
+                    fontWeight: '600',
+                  }}
+                >
+                  {mask(data.totals.gain)}
+                  {!hidden && data.totals.gain_percent != null
+                    ? ' (' + pct(data.totals.gain_percent) + ')'
+                    : ''}
+                </Text>
+              </View>
+              <Row k="Invested" v={mask(data.totals.invested)} />
+            </Card>
+            {chart && !hidden && <ValueChart />}
+            {data.notes.length > 0 && <Muted>Some holdings need review.</Muted>}
+            {!holdings.length ? (
+              <>
+                <H>No holdings yet</H>
+                <Btn label="Explore funds" onPress={() => nav.navigate('MFSchemes')} />
+              </>
             ) : (
               <>
-                <Card style={{ backgroundColor: t.colors.primarySoft }}>
-                  <Muted>Current value</Muted>
-                  <Text
-                    style={{
-                      fontSize: 28,
-                      fontWeight: '800',
-                      color: t.colors.text,
-                    }}
+                <View style={spread}>
+                  <TouchableOpacity
+                    accessibilityLabel="Reverse value sort"
+                    onPress={() => setAscending(!ascending)}
+                    style={{ borderWidth: 1, borderColor: c.border, borderRadius: 22, padding: 9 }}
                   >
-                    {money(data.totals.current_value)}
-                  </Text>
-                  <Row k="Invested" v={money(data.totals.invested)} />
-                  <Row k="Gain / loss" v={money(data.totals.gain) + ' · ' + pct(data.totals.gain_percent)} />
-                </Card>
-                <ValueChart />
-                <H>Holdings · {data.holdings.length}</H>
-                {data.notes.length > 0 && <Muted>Some holdings need review.</Muted>}
-                {data.holdings.map((h, i) => (
-                  <Card key={h.scheme_code + i}>
-                    <H>{h.scheme_name}</H>
-                    <Btn
-                      label="View fund"
-                      variant="outline"
-                      onPress={() => nav.navigate('MFFund', { code: h.scheme_code })}
+                    <MaterialCommunityIcons
+                      name={ascending ? 'sort-ascending' : 'sort-descending'}
+                      color={c.text}
+                      size={19}
                     />
-                    <Muted>
-                      {h.units} units {h.folio_no ? ' · Folio ' + h.folio_no : ''}
-                    </Muted>
-                    <Row k="Current value" v={money(h.current_value)} />
-                    <Row k="Gain / loss" v={money(h.gain) + ' · ' + pct(h.gain_percent)} />
-                    {h.folio_no && !h.needs_review && h.units > 0 && (
-                      <SwitchUnits
-                        code={h.scheme_code}
-                        name={h.scheme_name}
-                        folio={h.folio_no}
-                        available={h.units}
-                      />
-                    )}
-                    {h.needs_review && <Muted>Check this holding</Muted>}
-                    {h.nav_source === 'ORDER' && <Muted>Price as of last purchase</Muted>}
-                  </Card>
-                ))}
+                  </TouchableOpacity>
+                  <TouchableOpacity hitSlop={8} onPress={() => setGains(!gains)}>
+                    <Text style={{ color: c.text, fontWeight: '600' }}>
+                      &lt; &gt; {gains ? 'Returns (%)' : 'Current (Invested)'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                <View>
+                  {holdings.map(h => {
+                    const id = h.scheme_code + '-' + h.folio_no;
+                    return (
+                      <View
+                        key={id}
+                        style={{ gap: 10, paddingVertical: 15, borderBottomWidth: 1, borderColor: c.border }}
+                      >
+                        <TouchableOpacity
+                          style={spread}
+                          onPress={() => setExpanded(expanded === id ? '' : id)}
+                        >
+                          <Text style={{ flex: 1, fontSize: 14, lineHeight: 21, color: c.text }}>
+                            {h.scheme_name}
+                          </Text>
+                          <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                            <Text
+                              style={{
+                                color: hidden ? c.text : h.gain < 0 ? c.loss : c.primary,
+                                fontWeight: '600',
+                                fontSize: 15,
+                              }}
+                            >
+                              {mask(gains ? h.gain : h.current_value)}
+                            </Text>
+                            {!hidden && <Muted>({gains ? pct(h.gain_percent) : money(h.invested)})</Muted>}
+                          </View>
+                        </TouchableOpacity>
+                        {h.needs_review && <Muted>Check this holding</Muted>}
+                        {h.nav_source === 'ORDER' && <Muted>Price as of last purchase</Muted>}
+                        {expanded === id && !hidden && (
+                          <>
+                            <Muted>
+                              {h.units} units {h.folio_no ? ' / Folio ' + h.folio_no : ''}
+                            </Muted>
+                            <Btn
+                              label="View fund"
+                              variant="outline"
+                              onPress={() => nav.navigate('MFFund', { code: h.scheme_code })}
+                            />
+                            {h.folio_no && !h.needs_review && h.units > 0 && (
+                              <SwitchUnits
+                                code={h.scheme_code}
+                                name={h.scheme_name}
+                                folio={h.folio_no}
+                                available={h.units}
+                              />
+                            )}
+                          </>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
               </>
             )}
-            <Btn label="Explore funds" onPress={() => nav.navigate('MFSchemes')} />
+            <Btn
+              label="Statements and realised gains"
+              variant="outline"
+              onPress={() => nav.navigate('MFStatements')}
+            />
+            <Btn label="Activity" variant="outline" onPress={() => nav.navigate('MFActivity')} />
           </>
         )
       )}
     </MFScreen>
   );
 }
-
 export function MFActivity() {
   const nav = useNavigation<Nav>();
   const [pages, setPages] = useState<string[]>([]);
@@ -642,7 +899,7 @@ export function MFActivity() {
   const { data, error, loading, reload, refreshing, pull } = useLoad(() => getActivity(before), [before]);
   useOnFocus(reload);
   return (
-    <MFScreen title="Mutual Funds" section="Activity" onRefresh={pull} refreshing={refreshing}>
+    <MFScreen activity title="Activity" onRefresh={pull} refreshing={refreshing}>
       {pages.length > 0 && (
         <Btn label="Newer activity" variant="outline" onPress={() => setPages(pages.slice(0, -1))} />
       )}

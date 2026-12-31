@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Text, View, TouchableOpacity } from 'react-native';
-import { Due, Shelves } from './Insights';
+import { Explore } from './Discover';
+import { Due } from './Insights';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -14,7 +15,7 @@ import {
   type StepKey,
 } from '../../../api/MutualFundInvestAPI';
 import { TermsCard } from './Planner';
-import { Btn, Card, ErrorBox, H, Loading, MFScreen, Muted, Pill, useLoad, useMF, useOnFocus } from './ui';
+import { Btn, Card, ErrorBox, H, MFScreen, Muted, Pill, useLoad, useMF, useOnFocus } from './ui';
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
@@ -96,9 +97,17 @@ export default function MFInvestHome() {
       }}
       refreshing={refreshing}
     >
-      {loading && !data ? <Loading /> : null}
-      {error ? <ErrorBox message={error} onRetry={reload} /> : null}
+      {error ? (
+        <ErrorBox
+          message={error}
+          onRetry={() => {
+            setVersion(v => v + 1);
+            reload();
+          }}
+        />
+      ) : null}
 
+      {!expanded && <Explore version={version} active={!!data?.ready_to_invest} offline={!!error} />}
       {data ? (
         <>
           <Due
@@ -114,23 +123,6 @@ export default function MFInvestHome() {
             }
           />
 
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => navigation.navigate('MFSchemes', { view: 'name' })}
-            style={{
-              backgroundColor: t.colors.surfaceAlt,
-              borderRadius: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 10,
-              paddingHorizontal: 14,
-              minHeight: 48,
-            }}
-          >
-            <MaterialCommunityIcons name="magnify" size={22} color={t.colors.muted} />
-            <Text style={{ flex: 1, fontSize: 15, color: t.colors.muted }}>Search mutual funds</Text>
-            <MaterialCommunityIcons name="tune-variant" size={20} color={t.colors.muted} />
-          </TouchableOpacity>
           {!data.ready_to_invest && (
             <View style={{ backgroundColor: t.colors.primarySoft, padding: 15, borderRadius: 14, gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -241,66 +233,6 @@ export default function MFInvestHome() {
                 );
               })}
 
-          <View style={{ gap: 14, marginTop: 4 }}>
-            <H>Explore funds</H>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              {[
-                {
-                  label: 'All funds',
-                  icon: 'view-grid-outline',
-                  color: '#007B68',
-                  open: () => navigation.navigate('MFSchemes', { view: 'name' }),
-                },
-                {
-                  label: '3Y returns',
-                  icon: 'chart-line',
-                  color: '#6154BF',
-                  open: () => navigation.navigate('MFSchemes', { view: 'return_3y' }),
-                },
-                {
-                  label: 'Index funds',
-                  icon: 'chart-box-outline',
-                  color: '#B16418',
-                  open: () => navigation.navigate('MFSchemes', { view: 'name', search: 'Index' }),
-                },
-                {
-                  label: 'Calculators',
-                  icon: 'calculator-variant-outline',
-                  color: '#3266B5',
-                  open: () => navigation.navigate('MutualFundCalculators'),
-                },
-              ].map(item => (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  key={item.label}
-                  onPress={item.open}
-                  style={{ flex: 1, alignItems: 'center', gap: 8 }}
-                >
-                  <View
-                    style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 16,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: item.color + (t.isDark ? '55' : '14'),
-                    }}
-                  >
-                    <MaterialCommunityIcons
-                      name={item.icon}
-                      size={25}
-                      color={t.isDark ? 'white' : item.color}
-                    />
-                  </View>
-                  <Text
-                    style={{ fontSize: 12, fontWeight: '600', color: t.colors.text, textAlign: 'center' }}
-                  >
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
           {data.ready_to_invest && (
             <Card>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -331,101 +263,98 @@ export default function MFInvestHome() {
               ))}
             </Card>
           )}
-          <Shelves version={version} />
-          <H>Plan and learn</H>
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => navigation.navigate('SIPCalculator')}
-            style={{
-              borderRadius: 16,
-              backgroundColor: t.isDark ? '#222744' : '#EFF1FF',
-              overflow: 'hidden',
-              minHeight: 132,
-              padding: 16,
-              justifyContent: 'center',
-            }}
-          >
-            <View
-              accessible={false}
-              pointerEvents="none"
-              style={{ position: 'absolute', right: 12, bottom: 0, width: 92, height: 122 }}
-            >
-              <View
-                style={{
-                  position: 'absolute',
-                  right: -19,
-                  bottom: -34,
-                  width: 124,
-                  height: 124,
-                  borderRadius: 62,
-                  backgroundColor: '#7779FA1F',
-                }}
-              />
-              {[26, 46, 71].map((height, i) => (
-                <View
-                  key={i}
-                  style={{
-                    position: 'absolute',
-                    left: i * 31,
-                    bottom: 0,
-                    width: 24,
-                    height,
-                    borderTopLeftRadius: 6,
-                    borderTopRightRadius: 6,
-                    backgroundColor: ['#AAAEE9', '#8787DF', '#585ABE'][i],
-                  }}
-                />
-              ))}
-              <View
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: 7,
-                  width: 37,
-                  height: 37,
-                  borderRadius: 20,
-                  borderWidth: 3,
-                  borderColor: '#F4AC36',
-                  backgroundColor: '#FFDA78',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                <MaterialCommunityIcons name="currency-inr" color="#91601F" size={22} />
-              </View>
-            </View>
-            <View style={{ marginRight: 92, gap: 5 }}>
-              <H>Plan a monthly SIP</H>
-              <Muted style={{ color: t.isDark ? '#CFD4F9' : '#51567D' }}>
-                Estimate how your contributions could grow.
-              </Muted>
-              <Text style={{ color: t.isDark ? '#B9C1FF' : '#494BA8', fontWeight: '700', marginTop: 4 }}>
-                Calculate SIP {'\u2192'}
-              </Text>
-            </View>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => navigation.navigate('MFInvestorsDetail', { categoryId: 5 })}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}
-          >
-            <MaterialCommunityIcons
-              name="book-open-page-variant-outline"
-              size={24}
-              color={t.colors.primary}
-            />
-            <View style={{ flex: 1 }}>
-              <H>Mutual fund basics</H>
-              <Muted>Read the beginner guides</Muted>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" color={t.colors.muted} size={20} />
-          </TouchableOpacity>
 
-          <Muted>
-            Mutual fund investments are subject to market risks. Read all scheme related documents carefully.
-          </Muted>
+          {expanded && <Explore version={version} active={data.ready_to_invest} />}
         </>
       ) : null}
+      <H>Plan and learn</H>
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={() => navigation.navigate('SIPCalculator')}
+        style={{
+          borderRadius: 16,
+          backgroundColor: t.isDark ? '#222744' : '#EFF1FF',
+          overflow: 'hidden',
+          minHeight: 132,
+          padding: 16,
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          accessible={false}
+          pointerEvents="none"
+          style={{ position: 'absolute', right: 12, bottom: 0, width: 92, height: 122 }}
+        >
+          <View
+            style={{
+              position: 'absolute',
+              right: -19,
+              bottom: -34,
+              width: 124,
+              height: 124,
+              borderRadius: 62,
+              backgroundColor: '#7779FA1F',
+            }}
+          />
+          {[26, 46, 71].map((height, i) => (
+            <View
+              key={i}
+              style={{
+                position: 'absolute',
+                left: i * 31,
+                bottom: 0,
+                width: 24,
+                height,
+                borderTopLeftRadius: 6,
+                borderTopRightRadius: 6,
+                backgroundColor: ['#AAAEE9', '#8787DF', '#585ABE'][i],
+              }}
+            />
+          ))}
+          <View
+            style={{
+              position: 'absolute',
+              right: 0,
+              top: 7,
+              width: 37,
+              height: 37,
+              borderRadius: 20,
+              borderWidth: 3,
+              borderColor: '#F4AC36',
+              backgroundColor: '#FFDA78',
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+          >
+            <MaterialCommunityIcons name="currency-inr" color="#91601F" size={22} />
+          </View>
+        </View>
+        <View style={{ marginRight: 92, gap: 5 }}>
+          <H>Plan a monthly SIP</H>
+          <Muted style={{ color: t.isDark ? '#CFD4F9' : '#51567D' }}>
+            Estimate how your contributions could grow.
+          </Muted>
+          <Text style={{ color: t.isDark ? '#B9C1FF' : '#494BA8', fontWeight: '700', marginTop: 4 }}>
+            Calculate SIP {'\u2192'}
+          </Text>
+        </View>
+      </TouchableOpacity>
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={() => navigation.navigate('MFInvestorsDetail', { categoryId: 5 })}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}
+      >
+        <MaterialCommunityIcons name="book-open-page-variant-outline" size={24} color={t.colors.primary} />
+        <View style={{ flex: 1 }}>
+          <H>Mutual fund basics</H>
+          <Muted>Read the beginner guides</Muted>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" color={t.colors.muted} size={20} />
+      </TouchableOpacity>
+
+      <Muted>
+        Mutual fund investments are subject to market risks. Read all scheme related documents carefully.
+      </Muted>
     </MFScreen>
   );
 }

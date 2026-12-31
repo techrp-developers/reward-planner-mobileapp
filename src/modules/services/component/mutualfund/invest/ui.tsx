@@ -1,3 +1,4 @@
+import MFBottomBar from '../MFBottomBar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,13 +17,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabsInset } from '../../../../../bottombar/BottomTabsInsetContext';
 import { useNavigation } from '@react-navigation/native';
-import OrderHeading from '../../../../ecommerce/constants/heading/OrderHeading';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useServicesTheme } from '../../../utils/useServicesTheme';
 import { toMFError } from '../../../api/MutualFundInvestAPI';
 
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../../navigation/type';
-const sections = ['Explore', 'Portfolio', 'Activity', 'Watchlist'] as const;
+const sections = ['Explore', 'Dashboard', 'SIPs', 'Watchlist'] as const;
 type Section = (typeof sections)[number];
 function Sections({ active }: { active: Section }) {
   const nav = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
@@ -48,16 +49,19 @@ function Sections({ active }: { active: Section }) {
               if (active === label) return;
               if (label === 'Watchlist') nav.navigate('MFSchemes', { view: 'saved' });
               else if (label === 'Explore') nav.navigate('MFInvestHome');
-              else if (label === 'Activity') nav.navigate('MFActivity');
+              else if (label === 'SIPs') nav.navigate('MFSips');
               else nav.navigate('MFPortfolio');
             }}
             style={{
               paddingVertical: 13,
+              paddingHorizontal: 4,
               borderBottomWidth: 3,
-              borderColor: active === label ? c.primary : 'transparent',
+              borderColor: active === label ? c.textStrong : 'transparent',
             }}
           >
-            <Text style={{ fontSize: 14, fontWeight: '700', color: active === label ? c.primary : c.muted }}>
+            <Text
+              style={{ fontSize: 14, fontWeight: '700', color: active === label ? c.textStrong : c.muted }}
+            >
               {label}
             </Text>
           </TouchableOpacity>
@@ -67,20 +71,19 @@ function Sections({ active }: { active: Section }) {
   );
 }
 export function FundMark({ name }: { name: string }) {
-  const { isDark } = useMF();
   const tone = ['#087D70', '#5A59AF', '#AC582B', '#2669AD'][name.charCodeAt(0) % 4] || '#087D70';
   return (
     <View
       style={{
-        height: 38,
-        width: 38,
-        borderRadius: 12,
+        height: 33,
+        width: 33,
+        borderRadius: 9,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: tone + (isDark ? '50' : '15'),
+        backgroundColor: tone,
       }}
     >
-      <Text style={{ fontWeight: '800', color: isDark ? 'white' : tone }}>
+      <Text style={{ fontWeight: '800', color: '#fff', fontSize: 13 }}>
         {name
           .split(/\s+/)
           .slice(0, 2)
@@ -114,11 +117,18 @@ export const useMF = () => {
       ...t,
       colors: {
         ...t.colors,
-        primary: t.isDark ? '#55DFBF' : '#007C68',
-        loss: t.isDark ? '#FF9388' : '#C04045',
-        background: t.colors.surface,
-        primarySoft: t.isDark ? '#133731' : '#EAF8F4',
-        border: t.colors.borderSoft,
+        primary: t.isDark ? '#05BE96' : '#008366',
+        loss: t.isDark ? '#FF6548' : '#C64631',
+        background: t.isDark ? '#07090A' : '#FFFFFF',
+        surface: t.isDark ? '#17191A' : '#FAFBFC',
+        surfaceAlt: t.isDark ? '#1D2021' : '#F3F5F7',
+        text: t.isDark ? '#F1F3F5' : '#242931',
+        textStrong: t.isDark ? '#F4F5F7' : '#20242C',
+        muted: t.isDark ? '#A1A6A8' : '#666D77',
+        subtle: t.isDark ? '#9CA2A5' : '#69727F',
+        primarySoft: t.isDark ? '#10261F' : '#E5F7F0',
+        border: t.isDark ? '#303334' : '#E1E4E8',
+        divider: t.isDark ? '#25292B' : '#E6E8EC',
       },
     }),
     [t],
@@ -130,6 +140,9 @@ export function MFScreen({
   title,
   children,
   section,
+  activity = false,
+  headerAction,
+  subtitle,
   onRefresh,
   refreshing,
   footer,
@@ -137,6 +150,9 @@ export function MFScreen({
 }: {
   title: string;
   section?: Section;
+  activity?: boolean;
+  headerAction?: React.ReactNode;
+  subtitle?: React.ReactNode;
   children: React.ReactNode;
   onRefresh?: () => void;
   refreshing?: boolean;
@@ -147,8 +163,11 @@ export function MFScreen({
   // The app's bottom tab bar overlays Services screens; clear it when shown,
   // otherwise clear the system navigation bar / home indicator.
   const tabInset = useBottomTabsInset();
-  const safeBottom = useSafeAreaInsets().bottom;
-  const bottomInset = tabInset > 0 ? tabInset : safeBottom;
+  const { bottom: safeBottom, top } = useSafeAreaInsets();
+  const nav = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
+  const c = t.colors;
+  const showBar = !footer && (!!section || activity);
+  const bottomInset = showBar ? 0 : tabInset > 0 ? tabInset : safeBottom;
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={[s.content, !footer && { paddingBottom: 32 + bottomInset }]}
@@ -166,8 +185,58 @@ export function MFScreen({
   );
   return (
     <View style={[s.flex, { backgroundColor: t.colors.background }]}>
-      <StatusBar barStyle={t.isDark ? 'light-content' : 'dark-content'} backgroundColor={t.colors.surface} />
-      <OrderHeading title={title} />
+      <StatusBar barStyle={t.isDark ? 'light-content' : 'dark-content'} backgroundColor={c.background} />
+      <View style={{ paddingTop: top, backgroundColor: subtitle ? c.surface : c.background }}>
+        <View
+          style={{
+            minHeight: 60,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            paddingHorizontal: 16,
+          }}
+        >
+          <TouchableOpacity
+            accessibilityLabel="Back"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => nav.goBack()}
+            style={
+              section
+                ? {
+                    height: 36,
+                    width: 36,
+                    backgroundColor: c.primarySoft,
+                    borderRadius: 18,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }
+                : undefined
+            }
+          >
+            <Icon name="chevron-left" size={28} color={section ? c.primary : c.text} />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text
+              numberOfLines={1}
+              style={{ fontSize: section ? 19 : 16, fontWeight: '700', color: c.textStrong }}
+            >
+              {title}
+            </Text>
+            {subtitle}
+          </View>
+          {headerAction}
+          {(section || subtitle) && (
+            <TouchableOpacity
+              hitSlop={7}
+              accessibilityLabel="Search funds"
+              onPress={() => nav.push('MFSchemes', { view: 'name' })}
+            >
+              <Icon name="magnify" color={c.text} size={27} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
       {section && <Sections active={section} />}
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {body}
@@ -186,6 +255,7 @@ export function MFScreen({
           </View>
         ) : null}
       </KeyboardAvoidingView>
+      {showBar && <MFBottomBar active={activity ? 'MFActivity' : 'MFInvestHome'} />}
     </View>
   );
 }
@@ -428,18 +498,18 @@ export const inr = (v: string | null | undefined) => {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: 18, paddingBottom: 32, gap: 16 },
+  content: { padding: 16, paddingBottom: 32, gap: 20 },
   footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
-  card: { borderWidth: 1, borderRadius: 14, padding: 15, gap: 10 },
-  h: { fontSize: 16, fontFamily: 'Manrope', fontWeight: '800' },
+  card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 },
+  h: { fontSize: 18, fontFamily: 'Manrope', fontWeight: '700' },
   muted: { fontSize: 13, lineHeight: 19, fontFamily: 'Manrope' },
   btn: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 46,
+    minHeight: 48,
   },
   btnText: { fontSize: 15.5, fontFamily: 'Manrope', fontWeight: '700' },
   field: { gap: 4 },

@@ -127,12 +127,20 @@ const getActiveMode = (routeChain: string[]): AppMode => {
   return "Product";
 };
 
+// MF owns its navigation and reserves the bottom edge for transaction actions.
+const mfEducationRoutes = new Set([
+  "MutualFundCalculators", "ArticleDetails", "CommonQuestions", "CommonQuestionsScreen", "FAQListing",
+  "SIPCalculator", "GoalSIPCalculator", "SmartGoalCalculator", "InflationCalculator", "CostOfDelayCalculator",
+  "LumpsumCalculator", "RetirementCalculator", "StepUpSIPCalculator", "SWPCalculator",
+]);
+
 const shouldShowBottomTabs = (activeMode: AppMode, routeChain: string[]): boolean => {
   if (activeMode === "DineOut") {
     return ["DineOutModule", "BookingHomeScreen", "BusListingScreen", "BusOrdersScreen", "Profile"].includes(routeChain[routeChain.length - 1]);
   }
 
   const leafRoute = routeChain[routeChain.length - 1];
+  if (routeChain.includes("ServicesModule") && (leafRoute.startsWith("MF") || mfEducationRoutes.has(leafRoute))) return false;
   if (["TodoList", "OrderConfirmedScreen", "MyOrder", "WishList", "AddressSelect", "AddressDetails"].includes(leafRoute)) return false;
   if (
     (activeMode === "Product" &&

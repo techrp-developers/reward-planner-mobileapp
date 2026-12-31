@@ -122,11 +122,12 @@ export type HomeStackParamList = CleaningRestorationParamList & {
   MFAccountForm: { pan?: string; mode?: 'modify' } | undefined;
   MFFatca: undefined;
   MFConsent: undefined;
-  MFSchemes: {view?:'saved'|'return_3y'|'name';search?:string} | undefined;
+  MFSchemes: {view?:'saved'|'return_3y'|'return_6m'|'name';search?:string;compare?:string} | undefined;
   MFFund: {code: string};
   MFPortfolio: undefined;
+  MFSips: undefined;
   MFActivity: undefined;
-  MFBuy: { scheme: import('../api/MutualFundInvestAPI').MFScheme; rules?: import('../api/MutualFundInvestAPI').PurchaseRules; frequencies?: string[] };
+  MFBuy: { initialMode?: 'SIP'|'LUMPSUM'; scheme: import('../api/MutualFundInvestAPI').MFScheme; rules?: import('../api/MutualFundInvestAPI').PurchaseRules; frequencies?: string[] };
   MFPaymentStatus: { paymentId: number; orderId?: number };
   MFOrders: undefined;
   MFOrderDetail: { orderId: number };

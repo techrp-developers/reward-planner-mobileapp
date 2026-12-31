@@ -322,6 +322,7 @@ interface Terms {
   url: string | null;
 }
 export interface Fund {
+  scheme_class?: string; fund_house?: string|null;
   scheme_code: string;
   name: string;
   category: string;

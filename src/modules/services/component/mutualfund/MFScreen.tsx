@@ -1,3 +1,4 @@
+import MFBottomBar from './MFBottomBar';
 import React, { memo } from 'react';
 import {
   View,
@@ -16,8 +17,6 @@ import FAQSection from './FAQSection';
 import MFBeginners from './MFBeginners';
 import MFInformedInvestors from './MFInformedInvestors';
 import { useServicesTheme } from '../../utils/useServicesTheme';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
 
 import SIP_Calculator from '../../assete/mutualfund/SIPCalculator.png';
@@ -165,15 +164,12 @@ const ListHeader = memo<Props>(({ navigation }) => {
 const MFScreen: React.FC<Props> = ({ navigation }) => {
   const servicesTheme = useServicesTheme();
   const c = servicesTheme.colors;
-  const tabInset = useBottomTabsInset();
-  const safeBottom = useSafeAreaInsets().bottom;
-  const bottomInset = tabInset > 0 ? tabInset : safeBottom;
 
   return (
     <View style={[styles.safe, { backgroundColor: c.background }]}>
       <StatusBar barStyle={servicesTheme.isDark ? 'light-content' : 'dark-content'} backgroundColor={servicesTheme.appTheme.card} />
       <OrderHeading title="MF Planner" fallbackRouteNames={['ServiceHome', 'Home', 'Dashboard']} />
-      <ScrollView contentContainerStyle={[styles.listContent, { paddingBottom: 24 + bottomInset }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.listContent, { paddingBottom: 24 }]} showsVerticalScrollIndicator={false}>
         <ListHeader navigation={navigation} />
         <View style={[styles.group, { backgroundColor: c.surface, borderColor: c.borderSoft }]}>
           {CALCULATORS.map((item, i) => (
@@ -190,6 +186,7 @@ const MFScreen: React.FC<Props> = ({ navigation }) => {
           <MFInformedInvestors navigation={navigation} />
         </View>
       </ScrollView>
+      <MFBottomBar active="MutualFundCalculators" />
     </View>
   );
 };

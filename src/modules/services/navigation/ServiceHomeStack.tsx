@@ -207,6 +207,7 @@ export default function ServiceHomeStack() {
             <Stack.Screen name="MFPaymentStatus" getComponent={() => require("../component/mutualfund/invest/MFPaymentStatus").default} />
             <Stack.Screen name="MFOrders" getComponent={() => require("../component/mutualfund/invest/MFOrdersScreen").default} />
             <Stack.Screen name="MFOrderDetail" getComponent={() => require("../component/mutualfund/invest/MFOrderDetail").default} />
+            <Stack.Screen name="MFSips" getComponent={() => require("../component/mutualfund/invest/Discover").MFSips} />
             <Stack.Screen name="MFPlans" getComponent={() => require("../component/mutualfund/invest/MFPlansScreen").default} />
             <Stack.Screen name="MFBanks" getComponent={() => require("../component/mutualfund/invest/MFBanksScreen").default} />
         </Stack.Navigator>
