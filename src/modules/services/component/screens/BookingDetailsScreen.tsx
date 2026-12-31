@@ -605,10 +605,9 @@ type EditorProps = {
 function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiryOnly }: EditorProps) {
   const { colors, isDark } = useServicesTheme();
   const theme = useCategoryTheme();
-  // Same service image as Review & Pay (from the details cache when it's there).
-  const cachedImage = getCachedService(line.serviceId)?.service?.service_image;
-  const serviceImage = cachedImage ? getServiceImageUrl(cachedImage, 'small') : null;
-  const [imageFailed, setImageFailed] = useState(false);
+  const cached = getCachedService(line.serviceId);
+  const cachedImage = cached?.variants?.find(v => v.id === line.variantId)?.image_url || cached?.service?.service_image;
+  const [failedImage, setFailedImage] = useState<string | null>(null);
   const scrollRef = useRef<KeyboardAwareFormHandle>(null);
   const fieldY = useRef<Record<string, number>>({});
   const formY = useRef(0);
@@ -633,6 +632,7 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
   });
 
   const form = formQuery.data;
+  const serviceImage = getServiceImageUrl(form?.image_url || cachedImage, 'small');
   const [applicantType, setApplicantType] = useState<ApplicantType>('self');
   const [someoneElse, setSomeoneElse] = useState<SomeoneElseInput>(EMPTY_SOMEONE);
   const [selfFallback, setSelfFallback] = useState<SelfFallback>(EMPTY_SELF);
@@ -857,8 +857,8 @@ function BookingLineEditor({ line, params, userId, stickyCTA, onSaved, onEnquiry
       >
         <View style={[styles.serviceCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={[styles.serviceIcon, { backgroundColor: theme.iconBackground }]}>
-            {serviceImage && !imageFailed ? (
-              <Image source={{ uri: serviceImage }} style={styles.serviceImage} resizeMode="contain" onError={() => setImageFailed(true)} />
+            {serviceImage && failedImage !== serviceImage ? (
+              <Image key={serviceImage} source={{ uri: serviceImage }} style={styles.serviceImage} resizeMode="contain" onError={() => setFailedImage(serviceImage)} />
             ) : (
               <MaterialIcons name="description" size={20} color={theme.iconColor} />
             )}

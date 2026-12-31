@@ -58,9 +58,10 @@ const serviceIcons: Record<string, string> = {
 };
 
 export const DetailsHero = memo(function DetailsHero({
-  uri, title, overview, processingTime, rating,
+  uri, fallbackUri, title, overview, processingTime, rating,
 }: {
   uri?: string;
+  fallbackUri?: string;
   title: string;
   overview: string | null;
   processingTime: string | null;
@@ -68,18 +69,19 @@ export const DetailsHero = memo(function DetailsHero({
 }) {
   const { colors } = useServicesTheme();
   const theme = useCategoryTheme();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
+  const imageUri = [uri, fallbackUri].find(url => url && !failed.includes(url));
   const [expanded, setExpanded] = useState(false);
   const longOverview = Boolean(overview && overview.length > 140);
 
-  useEffect(() => { setFailed(false); }, [uri]);
+  useEffect(() => { setFailed([]); }, [uri, fallbackUri]);
 
   return (
     <View style={[styles.hero, { backgroundColor: colors.surface }]}>
       <View style={[styles.heroArt, { backgroundColor: colors.surfaceAlt }]}>
-        {uri && !failed ? (
-          <Image source={{ uri }} style={styles.heroImage} resizeMode="contain"
-            onError={() => setFailed(true)} accessibilityIgnoresInvertColors />
+        {imageUri ? (
+          <Image key={imageUri} source={{ uri: imageUri }} style={styles.heroImage} resizeMode="contain"
+            onError={() => setFailed(previous => [...previous, imageUri])} accessibilityIgnoresInvertColors />
         ) : (
           <MaterialCommunityIcons name={serviceIcons[theme.key] ?? 'view-grid-outline'} size={56} color={colors.primary} />
         )}

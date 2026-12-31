@@ -324,7 +324,9 @@ function ServiceDescription() {
       >
         {/* Title, one overview and the processing time, shown once. */}
         <DetailsHero
+          key={activeVariant?.id ?? 'service'}
           uri={heroUri}
+          fallbackUri={getServiceImageUrl(serviceData.service?.service_image, 'large')}
           title={content.title}
           overview={content.overview}
           processingTime={content.processingTime}

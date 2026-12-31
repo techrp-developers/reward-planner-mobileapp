@@ -76,6 +76,7 @@ export interface BookingFormResponse {
   variant_id: number;
   service_name: string;
   variant_title: string | null;
+  image_url?: string | null;
   /** null when the service has no published booking form (applicant only). */
   form_version: number | null;
   settings: { address_requirement: AddressRequirement; allow_someone_else: boolean };
