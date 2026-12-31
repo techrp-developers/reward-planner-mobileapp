@@ -2,13 +2,13 @@ import { useTranslation } from 'react-i18next';
 import React, { useEffect, useState } from 'react';
 import {
     View,
-    Text,
     TouchableOpacity,
     StyleSheet,
     ActivityIndicator,
     ScrollView,
     StatusBar,
 } from 'react-native';
+import { Text } from './MFText';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -17,7 +17,7 @@ import {
     getMutualFundCategories,
     type MFChildCategory,
 } from '../../api/MutualFundAPI';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 import ArticleRow from './ArticleRow';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
@@ -47,7 +47,7 @@ const TAB_COPY: Record<Tab, { label: string; title: string; subtitle: string }> 
 
 // ── Segmented tabs ──────────────────────────────────────────────
 const Tabs: React.FC<{ value: Tab; onChange: (v: Tab) => void }> = ({ value, onChange }) => {
-    const t = useServicesTheme();
+    const t = useMFTheme();
     return (
         <View style={[styles.tabs, { backgroundColor: t.colors.surfaceAlt }]}>
             {(['beginners', 'informed'] as Tab[]).map(tab => {
@@ -76,7 +76,7 @@ const SectionRow: React.FC<{
     onViewAll: (sectionId: number, sectionTitle: string) => void;
 }> = ({ section, onArticlePress, onViewAll }) => {
     const { t: translateUi } = useTranslation('common');
-    const t = useServicesTheme();
+    const t = useMFTheme();
 
     return (
         <View style={styles.sectionRow}>
@@ -109,7 +109,7 @@ const SectionRow: React.FC<{
 
 // ── Screen ──────────────────────────────────────────────────────
 const MFInvestorsDetail: React.FC<Props> = ({ navigation, route }) => {
-    const t = useServicesTheme();
+    const t = useMFTheme();
   const tabInset = useBottomTabsInset();
   const safeBottomInset = useSafeAreaInsets().bottom;
   const bottomInset = tabInset > 0 ? tabInset : safeBottomInset;
@@ -137,7 +137,7 @@ const MFInvestorsDetail: React.FC<Props> = ({ navigation, route }) => {
     return (
         <View style={[styles.safeArea, { backgroundColor: t.colors.background }]}>
             <StatusBar barStyle={t.isDark ? 'light-content' : 'dark-content'} backgroundColor={t.appTheme.card} />
-            <OrderHeading title="Learn" />
+            <OrderHeading titleFontFamily="Roboto" title="Learn" />
 
             {loading ? (
                 <View style={styles.loaderContainer}>
@@ -182,22 +182,22 @@ const styles = StyleSheet.create({
     scrollContent: { paddingBottom: 40 },
 
     intro: { paddingHorizontal: 16, paddingTop: 8 },
-    introTitle: { fontSize: 22, lineHeight: 29, fontFamily: 'Manrope', fontWeight: '800' },
-    introSub: { fontSize: 13.5, lineHeight: 19, fontFamily: 'Manrope', fontWeight: '500', marginTop: 4 },
+    introTitle: { fontSize: 22, lineHeight: 29, fontWeight: '800' },
+    introSub: { fontSize: 13.5, lineHeight: 19, fontWeight: '500', marginTop: 4 },
 
     toggleWrap: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 22 },
     tabs: { flexDirection: 'row', borderRadius: 999, padding: 4 },
     tab: { flex: 1, minHeight: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-    tabText: { fontSize: 14, fontFamily: 'Manrope', fontWeight: '700' },
+    tabText: { fontSize: 14, fontWeight: '700' },
 
     emptyWrap: { alignItems: 'center', paddingTop: 60 },
-    emptyText: { fontSize: 14, fontFamily: 'Manrope', fontWeight: '500' },
+    emptyText: { fontSize: 14, fontWeight: '500' },
 
     sectionRow: { marginBottom: 26 },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 12, gap: 12 },
-    sectionTitle: { flex: 1, fontSize: 18, fontFamily: 'Manrope', fontWeight: '800' },
+    sectionTitle: { flex: 1, fontSize: 18, fontWeight: '800' },
     viewAll: { flexDirection: 'row', alignItems: 'center' },
-    viewAllText: { fontSize: 14, fontFamily: 'Manrope', fontWeight: '700', color: ACCENT },
+    viewAllText: { fontSize: 14, fontWeight: '700', color: ACCENT },
 
     list: { paddingHorizontal: 16, gap: 12 },
 });

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
     View,
-    Text,
     Image,
     ScrollView,
     TouchableOpacity,
@@ -10,6 +9,7 @@ import {
     ActivityIndicator,
     Dimensions,
 } from 'react-native';
+import { Text } from './MFText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
@@ -20,7 +20,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import RenderHtml from 'react-native-render-html';
 import { getSectionContent, type MFArticleDetails } from '../../api/MutualFundAPI';
 import type { HomeStackParamList } from '../../navigation/type';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 
 const { width } = Dimensions.get('window');
 
@@ -29,7 +29,7 @@ type ArticleDetailsRouteProp = RouteProp<HomeStackParamList, 'ArticleDetails'>;
 function ArticleDetails() {
     const route = useRoute<ArticleDetailsRouteProp>();
     const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
-    const servicesTheme = useServicesTheme();
+    const servicesTheme = useMFTheme();
     const tabInset = useBottomTabsInset();
     const safeBottom = useSafeAreaInsets().bottom;
     const bottomInset = tabInset > 0 ? tabInset : safeBottom;
@@ -60,7 +60,7 @@ function ArticleDetails() {
     return (
         <View style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
             <StatusBar barStyle={servicesTheme.isDark ? 'light-content' : 'dark-content'} backgroundColor={servicesTheme.appTheme.card} />
-            <OrderHeading title="Article" />
+            <OrderHeading titleFontFamily="Roboto" title="Article" />
 
             {loading ? (
                 <View style={styles.center}>
@@ -210,5 +210,5 @@ const styles = StyleSheet.create({
         shadowRadius: 12,
         elevation: 6,
     },
-    ctaText: { fontSize: 15, fontFamily: 'Manrope', fontWeight: '700', color: '#FFFFFF' },
+    ctaText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
 });

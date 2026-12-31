@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, StatusBar } from 'react-native';
+import { View, ScrollView, StyleSheet, StatusBar } from 'react-native';
+import { Text } from './MFText';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
@@ -15,7 +16,7 @@ interface Props {
 }
 
 export const CalculatorScreen: React.FC<Props> = ({ title, subtitle, icon, children }) => {
-  const t = useServicesTheme();
+  const t = useMFTheme();
   const tabInset = useBottomTabsInset();
   const safeBottomInset = useSafeAreaInsets().bottom;
   const bottomInset = tabInset > 0 ? tabInset : safeBottomInset;
@@ -24,7 +25,7 @@ export const CalculatorScreen: React.FC<Props> = ({ title, subtitle, icon, child
   return (
     <View style={[styles.safe, { backgroundColor: t.colors.background }]}>
       <StatusBar barStyle={t.isDark ? 'light-content' : 'dark-content'} backgroundColor={t.appTheme.card} />
-      <OrderHeading title={title} />
+      <OrderHeading titleFontFamily="Roboto" title={title} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[styles.content, { paddingBottom: 40 + bottomInset }]}
@@ -49,5 +50,5 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 60, gap: 14 },
   intro: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 2 },
   introIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  introText: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: 'Manrope', fontWeight: '500' },
+  introText: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '500' },
 });

@@ -2,17 +2,17 @@ import { useTranslation } from 'react-i18next';
 import React, { useEffect, useState } from 'react';
 import {
     View,
-    Text,
     TouchableOpacity,
     StyleSheet,
     FlatList,
     ActivityIndicator,
 } from 'react-native';
+import { Text } from './MFText';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/type';
 import { getMutualFundCategories, type MFCategory } from '../../api/MutualFundAPI';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 
 interface Props {
     navigation: NativeStackNavigationProp<HomeStackParamList>;
@@ -20,7 +20,7 @@ interface Props {
 
 const FAQSection: React.FC<Props> = ({ navigation }) => {
   const { t: translateUi } = useTranslation('common');
-    const servicesTheme = useServicesTheme();
+    const servicesTheme = useMFTheme();
     const [categories, setCategories] = useState<MFCategory[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -102,13 +102,13 @@ export default FAQSection;
 const styles = StyleSheet.create({
     container: { paddingBottom: 12 },
     headingBlock: { marginBottom: 14 },
-    heading: { fontSize: 20, fontFamily: 'Manrope', fontWeight: '800' },
-    subheading: { fontSize: 13.5, lineHeight: 19, fontFamily: 'Manrope', fontWeight: '500', marginTop: 4 },
+    heading: { fontSize: 20, fontWeight: '800' },
+    subheading: { fontSize: 13.5, lineHeight: 19, fontWeight: '500', marginTop: 4 },
     loader: { marginTop: 16 },
     row: { gap: 12, marginBottom: 12 },
     card: {
         flex: 1,
-        borderRadius: 20,
+        borderRadius: 14,
         borderWidth: StyleSheet.hairlineWidth,
         padding: 14,
         shadowColor: '#000000',
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
         elevation: 2,
     },
     iconTile: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-    cardText: { flex: 1, fontSize: 14.5, lineHeight: 20, fontFamily: 'Manrope', fontWeight: '700', minHeight: 40 },
+    cardText: { flex: 1, fontSize: 14.5, lineHeight: 20, fontWeight: '700', minHeight: 40 },
     cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 12 },
-    cardLink: { fontSize: 12.5, fontFamily: 'Manrope', fontWeight: '700', color: '#3545A3' },
+    cardLink: { fontSize: 12.5, fontWeight: '700', color: '#3545A3' },
 });

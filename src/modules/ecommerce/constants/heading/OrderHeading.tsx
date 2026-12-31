@@ -23,6 +23,7 @@ import {
 
 type Props = {
   title?: string;
+  titleFontFamily?: string;
   onBackPress?: () => void;
   onHelpPress?: () => void;
   showHelp?: boolean;
@@ -37,6 +38,7 @@ type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
 export default function OrderHeading({
   title = "My Orders",
+  titleFontFamily,
   onBackPress,
   onHelpPress,
   showHelp = true,
@@ -126,7 +128,7 @@ export default function OrderHeading({
             />
           </TouchableOpacity>
           <Text
-            style={[styles.title, { color: theme.text }]}
+            style={[styles.title, { color: theme.text, fontFamily: titleFontFamily }]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >

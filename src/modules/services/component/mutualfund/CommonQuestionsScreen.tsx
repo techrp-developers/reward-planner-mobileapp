@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
-  Text,
   FlatList,
   TouchableOpacity,
   StyleSheet,
@@ -12,13 +11,14 @@ import {
   Dimensions,
   ListRenderItem,
 } from 'react-native';
+import { Text } from './MFText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/type';
 import SkeletonBox from '../constant/SkeletonBox';
 import { getMutualFundCategories, type MFCategory } from '../../api/MutualFundAPI';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 
 const { width } = Dimensions.get('window');
 const CARD_GAP = 12;
@@ -73,7 +73,7 @@ const CategoryCard: React.FC<{
   onPress: () => void;
 }> = ({ item, theme, articleCount, onPress }) => {
   const { t: translateUi } = useTranslation('common');
-  const servicesTheme = useServicesTheme();
+  const servicesTheme = useMFTheme();
 
   return (
   <TouchableOpacity activeOpacity={0.82} style={[styles.card, { backgroundColor: servicesTheme.colors.surface, shadowColor: servicesTheme.colors.shadow }]} onPress={onPress}>
@@ -109,7 +109,7 @@ const CategoryCard: React.FC<{
 
 const CommonQuestionsScreen: React.FC<Props> = ({ navigation }) => {
   const { t: translateUi } = useTranslation('common');
-  const servicesTheme = useServicesTheme();
+  const servicesTheme = useMFTheme();
   const [categories, setCategories] = useState<MFCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const pulse = useRef(new Animated.Value(0)).current;
@@ -257,14 +257,14 @@ const styles = StyleSheet.create({
   columnWrapper: { gap: CARD_GAP, marginBottom: CARD_GAP, alignItems: 'stretch' },
   cardWrapper: { width: CARD_WIDTH },
   themedCardWrap: {
-    borderRadius: 20,
+    borderRadius: 14,
     overflow: 'hidden',
   },
 
   card: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 14,
     padding: 16,
     minHeight: 160,
     justifyContent: 'space-between',
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
   skeletonCard: {
     width: CARD_WIDTH,
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 14,
     padding: 16,
     minHeight: 160,
     ...Platform.select({

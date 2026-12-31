@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from './MFText';
 import LinearGradient from 'react-native-linear-gradient';
 import { CalculatorScreen } from './CalculatorScreen';
 import { SliderRow, ResultCard, SectionHeader } from './UIComponents';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 import {
   calculateSIP,
   calculateGoalSIP,
@@ -20,7 +21,7 @@ import {
 
 // ─── Shared Card ──────────────────────────────────────────────────
 const Card: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const servicesTheme = useServicesTheme();
+  const servicesTheme = useMFTheme();
 
   return (
     <View style={[
@@ -37,7 +38,7 @@ const Card: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 const cardStyle = StyleSheet.create({
   card: {
-    borderRadius: 20,
+    borderRadius: 14,
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
     shadowColor: '#000000',
@@ -62,9 +63,9 @@ const MaturityBanner: React.FC<{ label: string; value: string }> = ({ label, val
 );
 
 const bannerStyle = StyleSheet.create({
-  banner: { borderRadius: 20, paddingVertical: 20, paddingHorizontal: 18, alignItems: 'center' },
-  label: { fontFamily: 'Manrope', color: 'rgba(255,255,255,0.8)', fontSize: 13.5, fontWeight: '600', marginBottom: 4 },
-  value: { fontFamily: 'Manrope', color: '#fff', fontSize: 32, fontWeight: '800' },
+  banner: { borderRadius: 14, paddingVertical: 20, paddingHorizontal: 18, alignItems: 'center' },
+  label: { color: 'rgba(255,255,255,0.8)', fontSize: 13.5, fontWeight: '600', marginBottom: 4 },
+  value: { color: '#fff', fontSize: 32, fontWeight: '800' },
 });
 
 // ═══════════════════════════════════════════════════════════════════

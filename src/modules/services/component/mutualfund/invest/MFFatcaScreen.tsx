@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Text } from 'react-native';
+
+import { Text } from '../MFText';
 import { useNavigation } from '@react-navigation/native';
 import { submitFatca, toMFError } from '../../../api/MutualFundInvestAPI';
 import { Btn, Card, Chips, ErrorBox, Field, MFScreen, Muted, useMF } from './ui';

@@ -8,17 +8,16 @@ import {
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
-  TextInput,
   TextInputProps,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Text, TextInput } from '../MFText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabsInset } from '../../../../../bottombar/BottomTabsInsetContext';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useServicesTheme } from '../../../utils/useServicesTheme';
+import { useMFTheme } from '../useMFTheme';
 import { toMFError } from '../../../api/MutualFundInvestAPI';
 
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -111,7 +110,7 @@ export function Performance({ value }: { value?: number | null }) {
 }
 
 export const useMF = () => {
-  const t = useServicesTheme();
+  const t = useMFTheme();
   return React.useMemo(
     () => ({
       ...t,
@@ -119,16 +118,7 @@ export const useMF = () => {
         ...t.colors,
         primary: t.isDark ? '#05BE96' : '#008366',
         loss: t.isDark ? '#FF6548' : '#C64631',
-        background: t.isDark ? '#07090A' : '#FFFFFF',
-        surface: t.isDark ? '#17191A' : '#FAFBFC',
-        surfaceAlt: t.isDark ? '#1D2021' : '#F3F5F7',
-        text: t.isDark ? '#F1F3F5' : '#242931',
-        textStrong: t.isDark ? '#F4F5F7' : '#20242C',
-        muted: t.isDark ? '#A1A6A8' : '#666D77',
-        subtle: t.isDark ? '#9CA2A5' : '#69727F',
         primarySoft: t.isDark ? '#10261F' : '#E5F7F0',
-        border: t.isDark ? '#303334' : '#E1E4E8',
-        divider: t.isDark ? '#25292B' : '#E6E8EC',
       },
     }),
     [t],
@@ -307,9 +297,9 @@ export const Btn = ({
 }) => {
   const t = useMF();
   const off = disabled || loading;
-  const bg = variant === 'primary' ? t.colors.primary : variant === 'danger' ? '#DC2626' : 'transparent';
+  const bg = variant === 'primary' ? t.colors.text : variant === 'danger' ? '#DC2626' : 'transparent';
   const color =
-    variant === 'outline' ? t.colors.primary : variant === 'primary' && t.isDark ? '#0D2623' : '#FFFFFF';
+    variant === 'outline' ? t.colors.text : variant === 'primary' && t.isDark ? '#09090B' : '#FFFFFF';
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -319,7 +309,7 @@ export const Btn = ({
         s.btn,
         {
           backgroundColor: bg,
-          borderColor: variant === 'outline' ? t.colors.primary : bg,
+          borderColor: variant === 'outline' ? t.colors.text : bg,
           opacity: off ? 0.55 : 1,
         },
       ]}
@@ -500,20 +490,20 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: 16, paddingBottom: 32, gap: 20 },
   footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 },
-  h: { fontSize: 18, fontFamily: 'Manrope', fontWeight: '700' },
-  muted: { fontSize: 13, lineHeight: 19, fontFamily: 'Manrope' },
+  card: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 10 },
+  h: { fontSize: 18, fontWeight: '700' },
+  muted: { fontSize: 13, lineHeight: 19, },
   btn: {
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 99,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,
   },
-  btnText: { fontSize: 15.5, fontFamily: 'Manrope', fontWeight: '700' },
+  btnText: { fontSize: 15.5, fontWeight: '700' },
   field: { gap: 4 },
-  label: { fontSize: 13, fontFamily: 'Manrope', fontWeight: '600' },
+  label: { fontSize: 13, fontWeight: '600' },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15 },
   error: { color: '#DC2626', fontSize: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

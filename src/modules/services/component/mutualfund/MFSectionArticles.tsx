@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
     View,
-    Text,
     FlatList,
     StyleSheet,
     StatusBar,
     ActivityIndicator,
 } from 'react-native';
+import { Text } from './MFText';
 import ArticleRow from './ArticleRow';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
@@ -16,7 +16,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { getSectionContent, type MFArticleDetails } from '../../api/MutualFundAPI';
 import type { HomeStackParamList } from '../../navigation/type';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 
 
 type SectionArticlesRoute = RouteProp<HomeStackParamList, 'MFSectionArticles'>;
@@ -26,7 +26,7 @@ const ACCENT = '#3545A3';
 function MFSectionArticles() {
     const route = useRoute<SectionArticlesRoute>();
     const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
-    const servicesTheme = useServicesTheme();
+    const servicesTheme = useMFTheme();
   const tabInset = useBottomTabsInset();
   const safeBottomInset = useSafeAreaInsets().bottom;
   const bottomInset = tabInset > 0 ? tabInset : safeBottomInset;
@@ -56,7 +56,7 @@ function MFSectionArticles() {
     return (
         <View style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
             <StatusBar barStyle={servicesTheme.isDark ? 'light-content' : 'dark-content'} backgroundColor={servicesTheme.appTheme.card} />
-            <OrderHeading title={sectionTitle} />
+            <OrderHeading titleFontFamily="Roboto" title={sectionTitle} />
 
             {loading ? (
                 <View style={styles.center}>
@@ -87,7 +87,7 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
     safe: { flex: 1 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    emptyText: { fontSize: 14, fontFamily: 'Manrope', fontWeight: '500' },
+    emptyText: { fontSize: 14, fontWeight: '500' },
     listContent: { padding: 16, paddingTop: 8, paddingBottom: 40 },
     separator: { height: 12 },
 });

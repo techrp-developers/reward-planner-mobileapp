@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Linking, Text, View } from 'react-native';
+import { Alert, Linking, View } from 'react-native';
+import { Text } from '../MFText';
 import {
   changePlan,
   topUpPlan,

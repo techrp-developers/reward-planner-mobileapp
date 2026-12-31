@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, ImageSourcePropType } from 'react-native';
+import { View, Image, TouchableOpacity, StyleSheet, ImageSourcePropType } from 'react-native';
+import { Text } from './MFText';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 
 export interface CalculatorItem {
   id: string;
@@ -19,7 +20,7 @@ interface Props {
 
 /** Compact list row; rows are grouped inside one card by the parent. */
 const CalculatorCard: React.FC<Props> = ({ item, onPress, last }) => {
-  const t = useServicesTheme();
+  const t = useMFTheme();
   const c = t.colors;
 
   return (
@@ -47,6 +48,6 @@ const styles = StyleSheet.create({
   imageTile: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   image: { width: 30, height: 30 },
   copy: { flex: 1 },
-  title: { fontSize: 15, lineHeight: 20, fontFamily: 'Manrope', fontWeight: '700' },
-  description: { fontSize: 12.5, lineHeight: 17, fontFamily: 'Manrope', fontWeight: '500', marginTop: 1 },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  description: { fontSize: 12.5, lineHeight: 17, fontWeight: '500', marginTop: 1 },
 });

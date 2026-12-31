@@ -26,7 +26,7 @@ it.each([true, false])('renders safe-area navigation, dark mode %s', dark => {
   });
   const style = StyleSheet.flatten(tree.root.findAllByType(View)[0].props.style);
   expect(style.paddingBottom).toBe(27);
-  expect(style.backgroundColor).toBe(dark ? '#17191A' : '#FFFFFF');
+  expect(style.backgroundColor).toBe(dark ? '#26262B' : '#FFFFFF');
   const tabs = tree.root.findAllByType(TouchableOpacity);
   expect(tabs.filter(t => t.props.accessibilityState.selected).map(t => t.props.accessibilityLabel)).toEqual([
     'Mutual Funds',

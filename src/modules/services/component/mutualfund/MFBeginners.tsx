@@ -2,11 +2,11 @@ import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect } from 'react';
 import {
     View,
-    Text,
     TouchableOpacity,
     StyleSheet,
     ActivityIndicator,
 } from 'react-native';
+import { Text } from './MFText';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/type';
@@ -15,7 +15,7 @@ import {
     type MFArticleSummary,
 } from '../../api/MutualFundAPI';
 import ArticleRow from './ArticleRow';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 
 
 const BEGINNERS_CATEGORY_ID = 5;
@@ -28,7 +28,7 @@ interface Props {
 
 const MFBeginners: React.FC<Props> = ({ navigation }) => {
   const { t: translateUi } = useTranslation('common');
-    const servicesTheme = useServicesTheme();
+    const servicesTheme = useMFTheme();
     const [articles, setArticles] = useState<SliderArticle[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -103,9 +103,9 @@ const styles = StyleSheet.create({
     section: { marginBottom: 24 },
     header: { marginBottom: 14 },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-    sectionTitle: { flex: 1, fontSize: 18, fontFamily: 'Manrope', fontWeight: '800' },
-    sectionSubtitle: { fontSize: 13.5, fontFamily: 'Manrope', fontWeight: '500', lineHeight: 19, marginTop: 4 },
+    sectionTitle: { flex: 1, fontSize: 18, fontWeight: '800' },
+    sectionSubtitle: { fontSize: 13.5, fontWeight: '500', lineHeight: 19, marginTop: 4 },
     viewAllLink: { flexDirection: 'row', alignItems: 'center' },
-    viewAllText: { fontSize: 14, fontFamily: 'Manrope', fontWeight: '700', color: '#3545A3' },
+    viewAllText: { fontSize: 14, fontWeight: '700', color: '#3545A3' },
     list: { gap: 12 },
 });

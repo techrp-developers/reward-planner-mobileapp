@@ -1,15 +1,14 @@
 import React, { useRef, useState } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   Platform,
   PanResponder,
   ViewStyle,
 } from 'react-native';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { Text, TextInput } from './MFText';
+import { useMFTheme } from './useMFTheme';
 
 const PRIMARY = '#3545A3';
 const PRIMARY_DARK = '#080B26';
@@ -82,7 +81,7 @@ interface InputFieldProps {
 export const InputField: React.FC<InputFieldProps> = ({
   label, value, onChangeText, prefix, suffix, keyboardType = 'numeric', placeholder = '0',
 }) => {
-  const servicesTheme = useServicesTheme();
+  const servicesTheme = useMFTheme();
 
   return (
   <View style={styles.inputContainer}>
@@ -117,7 +116,7 @@ interface SliderRowProps {
 export const SliderRow: React.FC<SliderRowProps> = ({
   label, value, min, max, step, onChange, prefix = '', suffix = '',
 }) => {
-  const servicesTheme = useServicesTheme();
+  const servicesTheme = useMFTheme();
   const trackWidthRef = useRef(0);
   const startPxRef = useRef(0);
   // always-fresh ref so PanResponder closure sees current value
@@ -234,7 +233,7 @@ interface ResultCardProps {
   items: ResultItem[];
 }
 export const ResultCard: React.FC<ResultCardProps> = ({ items }) => {
-  const servicesTheme = useServicesTheme();
+  const servicesTheme = useMFTheme();
 
   return (
     <View style={styles.resultCard}>
@@ -268,7 +267,7 @@ interface SectionHeaderProps {
   subtitle?: string;
 }
 export const SectionHeader: React.FC<SectionHeaderProps> = ({ title, subtitle }) => {
-  const servicesTheme = useServicesTheme();
+  const servicesTheme = useMFTheme();
 
   return (
     <View style={styles.sectionHeader}>
@@ -289,7 +288,7 @@ export const DonutSummary: React.FC<DonutProps> = ({
   returns,
   size = 120,
 }) => {
-  const servicesTheme = useServicesTheme();
+  const servicesTheme = useMFTheme();
   const total = invested + returns;
   const returnsPct = total > 0 ? ((returns / total) * 100).toFixed(0) : '50';
 
@@ -307,17 +306,16 @@ export const DonutSummary: React.FC<DonutProps> = ({
 
 // ─── Styles ───────────────────────────────────────────────────────
 
-const FONT = { fontFamily: 'Manrope' } as const;
 
 const styles = StyleSheet.create({
   // ── Button
   gradientBtn: { borderRadius: 26, overflow: 'hidden', marginTop: 14 },
   gradientBtnInner: { height: 52, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: PRIMARY },
-  gradientBtnText: { ...FONT, color: '#fff', fontSize: 16, fontWeight: '700' },
+  gradientBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
   // ── Input
   inputContainer: { marginBottom: 14 },
-  inputLabel: { ...FONT, fontSize: 13.5, fontWeight: '600', marginBottom: 6 },
+  inputLabel: { fontSize: 13.5, fontWeight: '600', marginBottom: 6 },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -326,15 +324,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 52,
   },
-  inputAddon: { ...FONT, fontSize: 16, fontWeight: '700', marginRight: 4 },
-  input: { ...FONT, flex: 1, fontSize: 16, fontWeight: '600', height: '100%' },
+  inputAddon: { fontSize: 16, fontWeight: '700', marginRight: 4 },
+  input: { flex: 1, fontSize: 16, fontWeight: '600', height: '100%' },
 
   // ── Slider
   sliderContainer: { marginBottom: 20 },
   sliderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  sliderLabel: { ...FONT, fontSize: 14, fontWeight: '600', flex: 1, paddingRight: 8 },
+  sliderLabel: { fontSize: 14, fontWeight: '600', flex: 1, paddingRight: 8 },
   valuePill: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, backgroundColor: '#171F59' },
-  valuePillText: { ...FONT, fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
+  valuePillText: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
 
   trackArea: { height: HIT, justifyContent: 'center' },
   trackBg: { position: 'absolute', left: 0, right: 0, height: TRACK_H, borderRadius: 999 },
@@ -350,7 +348,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     elevation: 5,
   },
-  valueBubbleText: { ...FONT, fontSize: 12, fontWeight: '800', color: '#fff' },
+  valueBubbleText: { fontSize: 12, fontWeight: '800', color: '#fff' },
   thumb: {
     width: THUMB_SIZE,
     height: THUMB_SIZE,
@@ -367,7 +365,7 @@ const styles = StyleSheet.create({
   thumbActive: { transform: [{ scale: 1.2 }], borderColor: PRIMARY_DARK },
 
   sliderFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
-  rangeText: { ...FONT, fontSize: 12, color: TEXT_MUTED, fontWeight: '600' },
+  rangeText: { fontSize: 12, color: TEXT_MUTED, fontWeight: '600' },
   stepRow: { flexDirection: 'row', gap: 10 },
   stepBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   stepBtnText: { fontSize: 18, color: PRIMARY, fontWeight: '700', lineHeight: 21 },
@@ -377,14 +375,14 @@ const styles = StyleSheet.create({
   resultRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 13, paddingHorizontal: 4 },
   resultHighlight: { borderRadius: 14, paddingHorizontal: 14, marginTop: 6 },
   resultRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: BORDER_LIGHT },
-  resultLabel: { ...FONT, fontSize: 14, fontWeight: '500', flex: 1, paddingRight: 8 },
-  resultValue: { ...FONT, fontSize: 15, fontWeight: '700' },
+  resultLabel: { fontSize: 14, fontWeight: '500', flex: 1, paddingRight: 8 },
+  resultValue: { fontSize: 15, fontWeight: '700' },
   resultValueHighlight: { fontSize: 17, color: '#FFFFFF', fontWeight: '800' },
 
   // ── Section header
   sectionHeader: { marginBottom: 16 },
-  sectionTitle: { ...FONT, fontSize: 18, fontWeight: '800' },
-  sectionSubtitle: { ...FONT, fontSize: 13.5, marginTop: 2, fontWeight: '500' },
+  sectionTitle: { fontSize: 18, fontWeight: '800' },
+  sectionSubtitle: { fontSize: 13.5, marginTop: 2, fontWeight: '500' },
 
   // ── Donut
   donutContainer: { alignItems: 'center', justifyContent: 'center' },
@@ -399,6 +397,6 @@ const styles = StyleSheet.create({
     backgroundColor: PRIMARY,
   },
   donutInner: { width: '70%', height: '70%', borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  donutPct: { ...FONT, fontSize: 18, fontWeight: '800', color: PRIMARY },
-  donutLabel: { ...FONT, fontSize: 10, color: TEXT_SECONDARY, fontWeight: '600' },
+  donutPct: { fontSize: 18, fontWeight: '800', color: PRIMARY },
+  donutLabel: { fontSize: 10, color: TEXT_SECONDARY, fontWeight: '600' },
 });

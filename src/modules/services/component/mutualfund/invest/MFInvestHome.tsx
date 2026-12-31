@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Text, View, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
+import { Text } from '../MFText';
 import { Explore } from './Discover';
 import { Due } from './Insights';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';

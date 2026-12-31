@@ -2,11 +2,11 @@ import MFBottomBar from './MFBottomBar';
 import React, { memo } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   StyleSheet,
   StatusBar,
 } from 'react-native';
+import { Text } from './MFText';
 import LinearGradient from 'react-native-linear-gradient';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -16,7 +16,7 @@ import type { HomeStackParamList } from '../../navigation/type';
 import FAQSection from './FAQSection';
 import MFBeginners from './MFBeginners';
 import MFInformedInvestors from './MFInformedInvestors';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 import OrderHeading from '../../../ecommerce/constants/heading/OrderHeading';
 
 import SIP_Calculator from '../../assete/mutualfund/SIPCalculator.png';
@@ -114,7 +114,7 @@ interface Props {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ListHeader = memo<Props>(({ navigation }) => {
-  const t = useServicesTheme();
+  const t = useMFTheme();
   const c = t.colors;
 
   return (
@@ -162,13 +162,13 @@ const ListHeader = memo<Props>(({ navigation }) => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MFScreen: React.FC<Props> = ({ navigation }) => {
-  const servicesTheme = useServicesTheme();
+  const servicesTheme = useMFTheme();
   const c = servicesTheme.colors;
 
   return (
     <View style={[styles.safe, { backgroundColor: c.background }]}>
       <StatusBar barStyle={servicesTheme.isDark ? 'light-content' : 'dark-content'} backgroundColor={servicesTheme.appTheme.card} />
-      <OrderHeading title="MF Planner" fallbackRouteNames={['ServiceHome', 'Home', 'Dashboard']} />
+      <OrderHeading titleFontFamily="Roboto" title="MF Planner" fallbackRouteNames={['ServiceHome', 'Home', 'Dashboard']} />
       <ScrollView contentContainerStyle={[styles.listContent, { paddingBottom: 24 }]} showsVerticalScrollIndicator={false}>
         <ListHeader navigation={navigation} />
         <View style={[styles.group, { backgroundColor: c.surface, borderColor: c.borderSoft }]}>
@@ -203,23 +203,22 @@ const styles = StyleSheet.create({
 
   // Intro card
   hero: { marginHorizontal: -SCREEN_PADDING, borderRadius: 0, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 20, marginBottom: 16, overflow: 'hidden' },
-  heroTitle: { fontSize: 28, lineHeight: 34, fontFamily: 'Manrope', fontWeight: '800', color: '#FFFFFF', marginBottom: 8 },
-  heroSubtitle: { fontSize: 14, lineHeight: 20, fontFamily: 'Manrope', fontWeight: '500', color: 'rgba(255,255,255,0.82)' },
+  heroTitle: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: '#FFFFFF', marginBottom: 8 },
+  heroSubtitle: { fontSize: 14, lineHeight: 20, fontWeight: '500', color: 'rgba(255,255,255,0.82)' },
   heroStats: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingVertical: 12, marginTop: 18 },
   heroStat: { flex: 1, alignItems: 'center' },
-  heroStatValue: { fontSize: 17, fontFamily: 'Manrope', fontWeight: '800', color: '#FFFFFF' },
-  heroStatLabel: { fontSize: 12, fontFamily: 'Manrope', fontWeight: '600', color: 'rgba(255,255,255,0.7)', marginTop: 2 },
+  heroStatValue: { fontSize: 17, fontWeight: '800', color: '#FFFFFF' },
+  heroStatLabel: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.7)', marginTop: 2 },
   heroStatDivider: { width: 1, height: 28, backgroundColor: 'rgba(255,255,255,0.18)' },
 
   // Section heading
   sectionHeadingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  sectionHeading: { fontSize: 20, fontFamily: 'Manrope', fontWeight: '800' },
+  sectionHeading: { fontSize: 20, fontWeight: '800' },
 
   // List
   listContent: { paddingHorizontal: SCREEN_PADDING, paddingBottom: 40 },
   group: {
-    borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', marginBottom: 28,
-    shadowColor: '#000000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12, elevation: 2,
+    borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', marginBottom: 28,
   },
   learnSection: { paddingTop: 4 },
 });

@@ -1,7 +1,8 @@
 import { FundLine } from './Discover';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useState } from 'react';
-import { TouchableOpacity, Alert, Linking, Text, View } from 'react-native';
+import { TouchableOpacity, Alert, Linking, View } from 'react-native';
+import { Text } from '../MFText';
 import Svg, { Polyline, Line, Circle } from 'react-native-svg';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';

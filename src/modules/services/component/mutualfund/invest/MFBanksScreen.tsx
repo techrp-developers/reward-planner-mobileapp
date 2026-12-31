@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, View } from 'react-native';
+import { Text } from '../MFText';
 import { addBank, listBanks, removeBank, toMFError, type MFBank } from '../../../api/MutualFundInvestAPI';
 import { Btn, Card, Chips, ErrorBox, Field, H, Loading, MFScreen, Muted, Pill, useLoad, useMF } from './ui';
 

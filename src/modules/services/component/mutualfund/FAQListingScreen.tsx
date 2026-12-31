@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
-  Text,
   FlatList,
   TouchableOpacity,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   RefreshControl,
   ListRenderItem,
 } from 'react-native';
+import { Text } from './MFText';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
@@ -21,7 +21,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { HomeStackParamList } from '../../navigation/type';
 import SkeletonBox from '../constant/SkeletonBox';
 import { getSectionContent, type MFArticleDetails } from '../../api/MutualFundAPI';
-import { useServicesTheme } from '../../utils/useServicesTheme';
+import { useMFTheme } from './useMFTheme';
 
 // ─── Types ────────────────────────────────────────────────────────
 
@@ -57,7 +57,7 @@ const ArticleCard: React.FC<{
   index: number;
   onPress: () => void;
 }> = ({ item, onPress }) => {
-  const t = useServicesTheme();
+  const t = useMFTheme();
   const c = t.colors;
   const link = t.isDark ? '#FFFFFF' : '#3545A3';
 
@@ -89,7 +89,7 @@ const ArticleCard: React.FC<{
 
 const FAQListingScreen: React.FC<Props> = ({ navigation, route }) => {
   const { t: translateUi } = useTranslation('common');
-  const servicesTheme = useServicesTheme();
+  const servicesTheme = useMFTheme();
   const { categoryId, categoryTitle } = route.params;
   const tabInset = useBottomTabsInset();
   const safeBottomInset = useSafeAreaInsets().bottom;
@@ -165,7 +165,7 @@ const FAQListingScreen: React.FC<Props> = ({ navigation, route }) => {
   return (
     <View style={[styles.safe, { backgroundColor: servicesTheme.colors.background }]}>
       <StatusBar barStyle={servicesTheme.isDark ? 'light-content' : 'dark-content'} backgroundColor={servicesTheme.appTheme.card} />
-      <OrderHeading title={translateUi('common:faq')} />
+      <OrderHeading titleFontFamily="Roboto" title={translateUi('common:faq')} />
 
       {/* ── Content ────────────────────────────────────────── */}
       {loading ? (
@@ -211,13 +211,13 @@ const styles = StyleSheet.create({
 
   listContent: { paddingHorizontal: 16, paddingBottom: 20 },
   listHeader: { paddingTop: 8, paddingBottom: 16 },
-  listHeaderTitle: { fontSize: 22, lineHeight: 29, fontFamily: 'Manrope', fontWeight: '800' },
-  listHeaderSub: { fontSize: 13.5, fontFamily: 'Manrope', fontWeight: '500', marginTop: 4 },
+  listHeaderTitle: { fontSize: 22, lineHeight: 29, fontWeight: '800' },
+  listHeaderSub: { fontSize: 13.5, fontWeight: '500', marginTop: 4 },
 
   row: { gap: 12, marginBottom: 12 },
   articleCard: {
     flex: 1,
-    borderRadius: 20,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     shadowColor: '#000000',
@@ -229,15 +229,15 @@ const styles = StyleSheet.create({
   thumbContainer: { width: '100%', height: 112, padding: 8 },
   thumbImage: { width: '100%', height: '100%' },
   articleContent: { padding: 12, flex: 1 },
-  articleTitle: { fontSize: 14, lineHeight: 19, fontFamily: 'Manrope', fontWeight: '700' },
-  articleSnippet: { fontSize: 12.5, lineHeight: 17, fontFamily: 'Manrope', fontWeight: '500', marginTop: 4 },
+  articleTitle: { fontSize: 14, lineHeight: 19, fontWeight: '700' },
+  articleSnippet: { fontSize: 12.5, lineHeight: 17, fontWeight: '500', marginTop: 4 },
   readBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 'auto', paddingTop: 10 },
-  readBtnText: { fontSize: 13, fontFamily: 'Manrope', fontWeight: '700', color: '#3545A3' },
+  readBtnText: { fontSize: 13, fontWeight: '700', color: '#3545A3' },
 
   pad: { padding: 16, paddingTop: 12 },
   skeletonCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 14,
     flexDirection: 'row',
     padding: 14,
     marginBottom: 14,
