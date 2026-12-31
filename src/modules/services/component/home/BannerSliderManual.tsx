@@ -20,6 +20,7 @@ import CachedImage from '../../../common/components/CachedImage';
 import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { HomeBannerItem, SectionOf } from '../../types/ServiceHomeTypes';
 import { HOME_PAGE_MARGIN, useHomeAccent } from './HomeSectionHeader';
+import { useServiceHomeOrder } from '../../context/ServiceHomeDragContext';
 
 const BANNER_FALLBACK_RATIO = 16 / 7;
 
@@ -28,6 +29,7 @@ type DynamicProps = { section: SectionOf<'banner_carousel'> };
 /** Figma 01: full-width artwork (16:7 by spec), one per page, dots below. */
 function DynamicBannerSlider({ section }: DynamicProps) {
   const { width: windowWidth } = useWindowDimensions();
+  const { insideDragHost } = useServiceHomeOrder();
   const [pageWidth, setPageWidth] = useState(windowWidth);
   const [activeIndex, setActiveIndex] = useState(0);
   const openDestination = useServiceHomeNavigation();
@@ -95,7 +97,7 @@ function DynamicBannerSlider({ section }: DynamicProps) {
 
   return (
     <View
-      style={dynamicStyles.container}
+      style={!insideDragHost ? dynamicStyles.container : undefined}
       onLayout={(e) => {
         const next = e.nativeEvent.layout.width;
         if (next > 0 && Math.abs(next - pageWidth) > 0.5) setPageWidth(next);
@@ -162,6 +164,7 @@ const LEGACY_BANNER_MAX = 230;
 
 function LegacyBannerSliderManual() {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
+  const { insideDragHost } = useServiceHomeOrder();
   const { data: homeData, isLoading, error } = useServiceHome();
   const [activeIndex, setActiveIndex] = useState(0);
   const accent = useHomeAccent();
@@ -228,7 +231,7 @@ function LegacyBannerSliderManual() {
   // Handle loading state
   if (isLoading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={!insideDragHost ? styles.loadingContainer : styles.loadingContainerHosted}>
         <ActivityIndicator size="small" color="#6026B5" />
       </View>
     );
@@ -246,7 +249,7 @@ function LegacyBannerSliderManual() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={!insideDragHost ? styles.container : undefined}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -299,6 +302,11 @@ const styles = StyleSheet.create({
   },
   loadingContainer: {
     marginTop: 14,
+    height: LEGACY_BANNER_MIN,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingContainerHosted: {
     height: LEGACY_BANNER_MIN,
     justifyContent: 'center',
     alignItems: 'center',

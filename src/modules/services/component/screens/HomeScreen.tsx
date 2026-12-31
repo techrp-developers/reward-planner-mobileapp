@@ -1,13 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AppState,
-  FlatList,
-  InteractionManager,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  ViewToken,
 } from 'react-native';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -27,10 +25,14 @@ import { useNavbarScroll } from '../../../../navbar/NavbarScrollContext';
 import { useModuleContent } from '../../../common/cms/useModuleContent';
 import ModuleSkeleton from '../../../common/components/ModuleSkeleton';
 import DynamicServiceHome from '../home/DynamicServiceHome';
+import { DraggableServiceSectionList } from '../home/DraggableServiceSectionList';
 import { HOME_COLORS, HOME_SECTION_GAP } from '../home/HomeSectionHeader';
+import { ServiceHomeOrderProvider } from '../../context/ServiceHomeDragContext';
+import { useServiceHomeDragController } from '../../hooks/useServiceHomeDragController';
 import { TAB_BAR_HEIGHT } from '../../../../bottombar/BottomTabs';
 import { useBottomTabsInset } from '../../../../bottombar/BottomTabsInsetContext';
 import { SERVICE_HOME_QUERY_KEY, useServiceHomeLayout } from '../../hooks/useServiceHome';
+import { isLegacyServiceBannerKey } from '../../utils/serviceHomeLayoutPrefs';
 
 type ServiceSectionKey =
   | 'offersBanner'
@@ -59,26 +61,13 @@ const SERVICE_SECTIONS: Array<{ key: ServiceSectionKey }> = [
   { key: 'bundles' },
 ];
 
-const INITIAL_SERVICE_SECTIONS = new Set<ServiceSectionKey>([
-  'banner',
-  'services',
-  'slider',
-  'quickServices',
-  'offersBanner',
-]);
-const READY_SERVICE_SECTIONS = new Set<ServiceSectionKey>(INITIAL_SERVICE_SECTIONS);
-
 const ServiceSection = React.memo(({
   sectionKey,
-  isReady,
 }: {
   sectionKey: ServiceSectionKey;
-  isReady: boolean;
 }) => {
-  if (!isReady) return <View style={styles.sectionPlaceholder} />;
-
   switch (sectionKey) {
-    case 'offersBanner': return <View style={styles.cmsGap}><OffersBanner module="service" /></View>;
+    case 'offersBanner': return <OffersBanner module="service" />;
     case 'campaigns': return <ServiceCampaigns />;
     case 'banner': return <Banner />;
     case 'services': return <ServicesHome />;
@@ -110,75 +99,59 @@ const useHomeCanvas = () => {
 /** The original hard-coded screen, used whenever no valid layout is available. */
 function LegacyServiceHome() {
   const canvas = useHomeCanvas();
+  const { isDark } = useServicesTheme();
   // Last bundle price and CTA scroll fully clear of the floating tab bar and its RP button.
   const tabsInset = useBottomTabsInset();
   const listContent = useMemo(() => ({ paddingBottom: Math.max(tabsInset, TAB_BAR_HEIGHT) + 24 }), [tabsInset]);
   const { onScroll } = useNavbarScroll();
   const { refetch: refetchModuleContent } = useModuleContent('service');
   useFocusEffect(useCallback(() => {
-    void refetchModuleContent();
+    refetchModuleContent().catch(() => undefined);
   }, [refetchModuleContent]));
-  const [readySections, setReadySections] = useState<Set<ServiceSectionKey>>(
-    () => new Set(READY_SERVICE_SECTIONS),
-  );
-  const pendingReadySections = useRef<Set<ServiceSectionKey>>(new Set(READY_SERVICE_SECTIONS));
 
-  const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: Array<ViewToken> }) => {
-      const nextKeys = viewableItems
-        .map((entry) => (entry.item as { key: ServiceSectionKey } | undefined)?.key)
-        .filter((key): key is ServiceSectionKey => Boolean(key));
+  const {
+    orderedItems: orderedSections,
+    scrollViewRef,
+    orderContextValue,
+    scrollViewProps,
+    sectionListProps,
+  } = useServiceHomeDragController({
+    items: SERVICE_SECTIONS,
+    getKey: (section) => section.key,
+    isPinned: (section) => isLegacyServiceBannerKey(section.key),
+    isDark,
+    onScroll,
+  });
 
-      const keysToAdd = nextKeys.filter((key) => !pendingReadySections.current.has(key));
-      if (keysToAdd.length === 0) return;
-
-      keysToAdd.forEach((key) => {
-        pendingReadySections.current.add(key);
-        READY_SERVICE_SECTIONS.add(key);
-      });
-
-      InteractionManager.runAfterInteractions(() => {
-        setReadySections((previous) => {
-          const next = new Set(previous);
-          keysToAdd.forEach((key) => next.add(key));
-          return next;
-        });
-      });
-    },
-  ).current;
-
-  const viewabilityConfig = useRef({
-    itemVisiblePercentThreshold: 8,
-    minimumViewTime: 80,
-  }).current;
-
-  const renderItem = useCallback(
-    ({ item }: { item: { key: ServiceSectionKey } }) => (
-      <ServiceSection sectionKey={item.key} isReady={readySections.has(item.key)} />
-    ),
-    [readySections],
+  const slots = useMemo(
+    () =>
+      orderedSections.map((section) => ({
+        key: section.key,
+        pinned: isLegacyServiceBannerKey(section.key),
+        render: () => <ServiceSection sectionKey={section.key} />,
+      })),
+    [orderedSections],
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: canvas }]}>
-      <FlatList
-        data={SERVICE_SECTIONS}
-        renderItem={renderItem}
-        keyExtractor={(item) => item.key}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={listContent}
-        ListHeaderComponent={ServicePromotionalBanner}
-        initialNumToRender={3}
-        maxToRenderPerBatch={2}
-        updateCellsBatchingPeriod={32}
-        windowSize={5}
-        removeClippedSubviews={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={viewabilityConfig}
-      />
-    </View>
+    <ServiceHomeOrderProvider value={orderContextValue}>
+      <View style={[styles.root, { backgroundColor: canvas }]}>
+        <ScrollView
+          ref={scrollViewRef}
+          testID="service-home-legacy"
+          contentContainerStyle={listContent}
+          {...scrollViewProps}
+        >
+          <ServicePromotionalBanner />
+          <DraggableServiceSectionList
+            slots={slots}
+            sectionGap={HOME_SECTION_GAP}
+            topPadding={12}
+            {...sectionListProps}
+          />
+        </ScrollView>
+      </View>
+    </ServiceHomeOrderProvider>
   );
 }
 
@@ -273,12 +246,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-  },
-  cmsGap: {
-    marginTop: HOME_SECTION_GAP,
-  },
-  sectionPlaceholder: {
-    minHeight: 140,
   },
   skeleton: {
     paddingTop: 16,

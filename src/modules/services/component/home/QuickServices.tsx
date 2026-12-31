@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -18,6 +18,14 @@ import { useServiceHomeNavigation } from '../../hooks/useServiceHomeNavigation';
 import type { SectionOf } from '../../types/ServiceHomeTypes';
 import { legacyServiceToCardItem, type HomeCardItem } from '../../utils/legacyHomeItems';
 import HomeSectionHeader, { HOME_COLORS, HOME_SECTION_GAP } from './HomeSectionHeader';
+import { useServiceHomeOrder } from '../../context/ServiceHomeDragContext';
+import { moveServiceArrayItem, orderSectionItemsByKey } from '../../utils/serviceHomeLayoutPrefs';
+import {
+  DraggableServiceItemGrid,
+  type ServiceGridDragTriggerProps,
+} from './DraggableServiceItemGrid';
+
+const TILE_PRESS_RETENTION = { top: 22, bottom: 22, left: 22, right: 22 };
 
 const HORIZONTAL_PADDING = 16;
 const GRID_COLUMNS = 3;
@@ -34,9 +42,28 @@ const QUICK_PALETTE_DARK = ['#2A2A2E'];
 type QuickProps = { section: SectionOf<'quick_picks_grid'> };
 
 /** Compact shortcuts sized to the section's configured column count. */
-export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeCardItem[]; columns?: number }) {
+export function QuickPicksGrid({
+  items,
+  columns = GRID_COLUMNS,
+  sectionKey = 'quick_picks',
+}: {
+  items: HomeCardItem[];
+  columns?: number;
+  sectionKey?: string;
+}) {
   const { width } = useWindowDimensions();
   const servicesTheme = useServicesTheme();
+  const {
+    insideDragHost,
+    enableItemAutoScroll,
+    itemOrderBySection,
+    onReorderSectionItems,
+    onItemDragActiveChange,
+    getScrollY,
+    getViewportHeight,
+    getViewportTop,
+    onRequestScrollBy,
+  } = useServiceHomeOrder();
   const openDestination = useServiceHomeNavigation();
   const cellWidth = Math.floor((width - HORIZONTAL_PADDING * 2 - GRID_GAP * (columns - 1)) / columns);
   // Rounded image well inside a white card (ecommerce style).
@@ -48,66 +75,107 @@ export function QuickPicksGrid({ items, columns = GRID_COLUMNS }: { items: HomeC
     return items.filter(item => (seen.has(item.key) ? false : (seen.add(item.key), true)));
   }, [items]);
 
+  const ordered = useMemo(
+    () => orderSectionItemsByKey(unique, (item) => item.key, itemOrderBySection[sectionKey]),
+    [unique, itemOrderBySection, sectionKey],
+  );
+
+  const onReorderItem = useCallback((fromIndex: number, toIndex: number) => {
+    const next = moveServiceArrayItem(ordered, fromIndex, toIndex);
+    onReorderSectionItems(sectionKey, next.map((item) => item.key));
+  }, [ordered, onReorderSectionItems, sectionKey]);
+
+  const renderTile = (item: HomeCardItem, index: number, dragTriggerProps?: ServiceGridDragTriggerProps) => {
+    const display = item.pricing ? getServicePriceDisplay(item.pricing) : null;
+    const price = display?.kind === 'price' ? display : null;
+
+    return (
+      <ServiceCardPressable
+        key={dragTriggerProps ? undefined : item.key}
+        onPress={() => openDestination(item.navigation, item.title, { displayed: item })}
+        onLongPress={dragTriggerProps?.onLongPress}
+        onPressOut={dragTriggerProps?.onPressOut}
+        delayLongPress={dragTriggerProps?.delayLongPress}
+        pressRetentionOffset={TILE_PRESS_RETENTION}
+        style={[
+          dynamicStyles.cell,
+          { width: cellWidth, backgroundColor: servicesTheme.colors.surface },
+          servicesTheme.isDark ? { borderColor: servicesTheme.colors.borderSoft } : dynamicStyles.cellLightBorder,
+        ]}
+        accessibilityLabel={price ? `${item.title}, ${price.payable}` : item.title}
+      >
+        <View
+          style={[
+            dynamicStyles.circle,
+            {
+              width: circle,
+              height: circle,
+              backgroundColor: palette[index % palette.length],
+            },
+          ]}
+        >
+          <CachedImage
+            uri={item.image_url}
+            fallbackSource={fallbackImg}
+            style={{ width: Math.round(circle * 0.62), height: Math.round(circle * 0.62) }}
+            resizeMode="contain"
+          />
+        </View>
+        <Text style={[dynamicStyles.label, { color: servicesTheme.isDark ? servicesTheme.colors.text : HOME_COLORS.text }]} numberOfLines={2}>
+          {item.title}
+        </Text>
+        {/* A shortcut, not a product card: one compact price line at most (full pricing is on Details). */}
+        {price ? (
+          <Text style={[dynamicStyles.price, { color: servicesTheme.isDark ? servicesTheme.colors.muted : HOME_COLORS.muted }]} numberOfLines={1}>
+            {price.payable}
+          </Text>
+        ) : null}
+
+      </ServiceCardPressable>
+    );
+  };
+
+  if (insideDragHost) {
+    return (
+      <DraggableServiceItemGrid
+        items={ordered}
+        getKey={(item) => item.key}
+        columns={columns}
+        itemWidth={cellWidth}
+        columnGap={GRID_GAP}
+        rowGap={12}
+        gridStyle={dynamicStyles.grid}
+        isDark={servicesTheme.isDark}
+        onReorderItem={onReorderItem}
+        onDragActiveChange={onItemDragActiveChange}
+        getScrollY={enableItemAutoScroll ? getScrollY : undefined}
+        getViewportHeight={enableItemAutoScroll ? getViewportHeight : undefined}
+        getViewportTop={enableItemAutoScroll ? getViewportTop : undefined}
+        onRequestScrollBy={enableItemAutoScroll ? onRequestScrollBy : undefined}
+        renderItem={renderTile}
+      />
+    );
+  }
+
   return (
     <View style={dynamicStyles.grid}>
-      {unique.map((item, index) => {
-        const display = item.pricing ? getServicePriceDisplay(item.pricing) : null;
-        const price = display?.kind === 'price' ? display : null;
-
-        return (
-          <ServiceCardPressable
-            key={item.key}
-            onPress={() => openDestination(item.navigation, item.title, { displayed: item })}
-            style={[dynamicStyles.cell, { width: cellWidth, backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent' }]}
-            accessibilityLabel={price ? `${item.title}, ${price.payable}` : item.title}
-          >
-            <View
-              style={[
-                dynamicStyles.circle,
-                {
-
-                  width: circle,
-                  height: circle,
-                  borderRadius: 18,
-                  backgroundColor: palette[index % palette.length],
-                },
-              ]}
-            >
-              <CachedImage
-                uri={item.image_url}
-                fallbackSource={fallbackImg}
-                style={{ width: Math.round(circle * 0.62), height: Math.round(circle * 0.62) }}
-                resizeMode="contain"
-              />
-            </View>
-            <Text style={[dynamicStyles.label, { color: servicesTheme.isDark ? servicesTheme.colors.text : HOME_COLORS.text }]} numberOfLines={2}>
-              {item.title}
-            </Text>
-            {/* A shortcut, not a product card: one compact price line at most (full pricing is on Details). */}
-            {price ? (
-              <Text style={[dynamicStyles.price, { color: servicesTheme.isDark ? servicesTheme.colors.muted : HOME_COLORS.muted }]} numberOfLines={1}>
-                {price.payable}
-              </Text>
-            ) : null}
-
-          </ServiceCardPressable>
-        );
-      })}
+      {ordered.map((item, index) => renderTile(item, index))}
     </View>
   );
 }
 
 function DynamicQuickServices({ section }: QuickProps) {
   const openDestination = useServiceHomeNavigation();
+  const { insideDragHost } = useServiceHomeOrder();
   return (
-    <View style={dynamicStyles.section}>
+    <View style={!insideDragHost ? dynamicStyles.section : undefined}>
       <HomeSectionHeader
         title={section.title}
         subtitle={section.subtitle}
         seeAll={section.see_all}
         onSeeAll={(destination, title) => openDestination(destination, title)}
       />
-      <QuickPicksGrid items={section.items} columns={section.columns ?? GRID_COLUMNS} />
+      <QuickPicksGrid items={section.items} columns={section.columns ?? GRID_COLUMNS} sectionKey={section.section_key} />
     </View>
   );
 }
@@ -129,9 +197,10 @@ const dynamicStyles = StyleSheet.create({
     alignItems: 'center', borderRadius: 18, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 12,
     shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.07, shadowRadius: 8, elevation: 2,
   },
+  cellLightBorder: { borderColor: 'transparent' },
   // Soft grey rounded image well.
-  circle: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  label: { marginTop: 9, fontSize: 12.5, lineHeight: 16, fontFamily: 'Manrope', fontWeight: '600', textAlign: 'center' },
+  circle: { borderRadius: 18, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  label: { marginTop: 9, minHeight: 32, fontSize: 12.5, lineHeight: 16, fontFamily: 'Manrope', fontWeight: '600', textAlign: 'center' },
   price: { marginTop: 3, fontSize: 12, fontFamily: 'Manrope', fontWeight: '700', fontVariant: ['tabular-nums'] },
 });
 
@@ -139,6 +208,7 @@ const dynamicStyles = StyleSheet.create({
 function LegacyQuickServices() {
   const navigation = useNavigation<any>();
   const servicesTheme = useServicesTheme();
+  const { insideDragHost } = useServiceHomeOrder();
   const { data: homeData, isLoading, error } = useServiceHome();
 
   const quickServicesSection = useMemo(() => {
@@ -153,7 +223,7 @@ function LegacyQuickServices() {
 
   if (isLoading) {
     return (
-      <View style={styles.container}>
+      <View style={!insideDragHost ? styles.container : undefined}>
         <HomeSectionHeader title={title} />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="small" color={servicesTheme.colors.primary} />
@@ -165,14 +235,14 @@ function LegacyQuickServices() {
   if (error || items.length === 0) return null;
 
   return (
-    <View style={styles.container}>
+    <View style={!insideDragHost ? styles.container : undefined}>
       <HomeSectionHeader
         title={title}
         seeAll={{ enabled: true, total_items: items.length, destination: { type: 'section', section_key: 'quick_services' } }}
         // No section endpoint without a layout: See All lists every quick service from the home payload.
         onSeeAll={() => navigation.navigate('ServiceHomeSection', { legacySectionKey: 'quick_services', title })}
       />
-      <QuickPicksGrid items={items.slice(0, LEGACY_HOME_QUICK_LIMIT)} columns={GRID_COLUMNS} />
+      <QuickPicksGrid items={items.slice(0, LEGACY_HOME_QUICK_LIMIT)} columns={GRID_COLUMNS} sectionKey="quick_services" />
     </View>
   );
 }

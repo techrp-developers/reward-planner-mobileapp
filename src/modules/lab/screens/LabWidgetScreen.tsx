@@ -19,6 +19,7 @@ import type { LabStackParamList } from '../navigation/types';
 import {
   createLabWidgetToken,
   type LabWidgetTokenSession,
+  type LabWidgetType,
   normalizeLabApiError,
 } from '../api/labApi';
 
@@ -39,6 +40,41 @@ const INTERNAL_WEBVIEW_PROTOCOLS = new Set([
 
 const WIDGET_READY_FALLBACK_MS = 11000;
 const SPA_SPINNER_SAFETY_MS = 8000;
+
+const WIDGET_COPY: Record<
+  LabWidgetType,
+  {
+    defaultTitle: string;
+    initStatusText: string;
+    loadingStatusText: string;
+    errorTitle: string;
+    connectErrorFallback: string;
+    loadErrorFallback: string;
+    refreshAccessibilityLabel: string;
+    closeAccessibilityLabel: string;
+  }
+> = {
+  lab: {
+    defaultTitle: 'Lab Tests & Diagnostics',
+    initStatusText: 'Starting your secure LabStack session...',
+    loadingStatusText: 'Loading tests, labs & packages...',
+    errorTitle: 'Unable to Open Lab View',
+    connectErrorFallback: 'Unable to connect to lab booking right now.',
+    loadErrorFallback: 'Failed to load the LabStack widget.',
+    refreshAccessibilityLabel: 'Reload lab widget',
+    closeAccessibilityLabel: 'Close lab widget',
+  },
+  gym: {
+    defaultTitle: 'Gym & Fitness',
+    initStatusText: 'Starting your secure Gym session...',
+    loadingStatusText: 'Loading gyms, plans & passes...',
+    errorTitle: 'Unable to Open Gym View',
+    connectErrorFallback: 'Unable to connect to gym booking right now.',
+    loadErrorFallback: 'Failed to load the Gym widget.',
+    refreshAccessibilityLabel: 'Reload gym widget',
+    closeAccessibilityLabel: 'Close gym widget',
+  },
+};
 
 /**
  * Injected before page scripts execute:
@@ -313,7 +349,10 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
   const [canGoBackInWebView, setCanGoBackInWebView] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const screenTitle = route.params?.title || 'Lab Tests & Diagnostics';
+  const widgetType = route.params?.widgetType;
+  const configId = route.params?.configId;
+  const widgetCopy = WIDGET_COPY[widgetType === 'gym' ? 'gym' : 'lab'];
+  const screenTitle = route.params?.title || widgetCopy.defaultTitle;
   const flags = route.params?.flags;
   const addressId = route.params?.addressId;
   const otpOnly = route.params?.otpOnly;
@@ -381,6 +420,8 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
       try {
         const nextSession = await createLabWidgetToken(
           {
+            ...(widgetType ? { widgetType } : {}),
+            ...(configId !== undefined ? { configId } : {}),
             ...(flags && flags.length > 0 ? { flags } : {}),
             ...(addressId !== undefined ? { addressId } : {}),
             ...(otpOnly !== undefined ? { otpOnly } : {}),
@@ -395,7 +436,7 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
         if (requestIdRef.current !== reqId) return;
         const normalized = normalizeLabApiError(
           err,
-          'Unable to connect to lab booking right now.',
+          widgetCopy.connectErrorFallback,
         );
         setSession(null);
         setErrorMessage(normalized.message);
@@ -406,6 +447,9 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
       }
     },
     [
+      widgetType,
+      configId,
+      widgetCopy.connectErrorFallback,
       flags,
       addressId,
       otpOnly,
@@ -591,7 +635,7 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
             style={styles.iconBtn}
             onPress={handleHeaderRefresh}
             accessibilityRole="button"
-            accessibilityLabel="Reload lab widget"
+            accessibilityLabel={widgetCopy.refreshAccessibilityLabel}
           >
             <MaterialCommunityIcons name="refresh" size={19} color="#334155" />
           </TouchableOpacity>
@@ -601,7 +645,7 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
             style={styles.iconBtn}
             onPress={handleExit}
             accessibilityRole="button"
-            accessibilityLabel="Close lab widget"
+            accessibilityLabel={widgetCopy.closeAccessibilityLabel}
           >
             <MaterialCommunityIcons name="close" size={19} color="#334155" />
           </TouchableOpacity>
@@ -610,13 +654,13 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
 
       <View style={styles.body}>
         {loading ? (
-          <LabHomeSkeleton statusText="Starting your secure LabStack session..." />
+          <LabHomeSkeleton statusText={widgetCopy.initStatusText} />
         ) : errorMessage || !session?.launchUrl ? (
           <View style={styles.centerState}>
             <View style={styles.errorIconCircle}>
               <MaterialCommunityIcons name="cloud-alert" size={32} color="#B91C1C" />
             </View>
-            <Text style={styles.stateTitle}>Unable to Open Lab View</Text>
+            <Text style={styles.stateTitle}>{widgetCopy.errorTitle}</Text>
             <Text style={styles.stateSub}>
               {errorMessage || 'Please check your connection and try again.'}
             </Text>
@@ -685,13 +729,13 @@ export default function LabWidgetScreen({ navigation, route }: Props) {
               onError={() => {
                 finishWebLoading();
                 setWidgetReady(true);
-                setErrorMessage('Failed to load the LabStack widget.');
+                setErrorMessage(widgetCopy.loadErrorFallback);
               }}
               onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
               style={styles.webView}
             />
             {!widgetReady && (
-              <LabHomeSkeleton statusText="Loading tests, labs & packages..." />
+              <LabHomeSkeleton statusText={widgetCopy.loadingStatusText} />
             )}
             {widgetReady && webLoading && (
               <View style={styles.loadingOverlay} pointerEvents="none">

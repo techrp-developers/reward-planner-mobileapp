@@ -1,6 +1,6 @@
 import { queryClient } from '../../../../query/queryClient';
 import ModuleSkeleton from '../../../common/components/ModuleSkeleton';
-import React from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,12 @@ import type { HomeCategoryItem, HomeDestination, SectionOf } from '../../types/S
 import HomeSectionHeader, { HOME_COLORS, HOME_PAGE_MARGIN, HOME_SECTION_GAP } from './HomeSectionHeader';
 import { homeTilePastel } from '../../theme/homePastels';
 import ServiceCardPressable from '../common/ServiceCardPressable';
+import { useServiceHomeOrder } from '../../context/ServiceHomeDragContext';
+import { moveServiceArrayItem, orderSectionItemsByKey } from '../../utils/serviceHomeLayoutPrefs';
+import {
+  DraggableServiceItemGrid,
+  type ServiceGridDragTriggerProps,
+} from './DraggableServiceItemGrid';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
@@ -32,6 +38,8 @@ import {
 } from '../../theme/serviceTheme';
 
 
+const TILE_PRESS_RETENTION = { top: 22, bottom: 22, left: 22, right: 22 };
+
 type ExploreProps = { section: SectionOf<'category_grid'> };
 
 /**
@@ -39,7 +47,7 @@ type ExploreProps = { section: SectionOf<'category_grid'> };
  * illustration, with the name underneath on the white page (never inside the
  * colour). Tiles in a row share the same height whatever the name length.
  */
-export function CategoryTile({ title, subtitle, image, category, tileColor, width, onPress }: {
+export function CategoryTile({ title, subtitle, image, category, tileColor, width, onPress, dragTriggerProps }: {
   title: string;
   subtitle?: string | null;
   image: string | null;
@@ -49,6 +57,7 @@ export function CategoryTile({ title, subtitle, image, category, tileColor, widt
   tileColor?: string | null;
   width: number;
   onPress: () => void;
+  dragTriggerProps?: ServiceGridDragTriggerProps;
 }) {
   const { colors, isDark } = useServicesTheme();
   const theme = useThemeFor(category);
@@ -58,6 +67,10 @@ export function CategoryTile({ title, subtitle, image, category, tileColor, widt
   return (
     <ServiceCardPressable
       onPress={onPress}
+      onLongPress={dragTriggerProps?.onLongPress}
+      onPressOut={dragTriggerProps?.onPressOut}
+      delayLongPress={dragTriggerProps?.delayLongPress}
+      pressRetentionOffset={TILE_PRESS_RETENTION}
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       style={[dynamicStyles.tileWrap, { width }]}
     >
@@ -72,11 +85,23 @@ export function CategoryTile({ title, subtitle, image, category, tileColor, widt
 
 function DynamicExploreServices({ section }: ExploreProps) {
   const { width } = useWindowDimensions();
+  const { isDark } = useServicesTheme();
+  const {
+    insideDragHost,
+    enableItemAutoScroll,
+    itemOrderBySection,
+    onReorderSectionItems,
+    onItemDragActiveChange,
+    getScrollY,
+    getViewportHeight,
+    getViewportTop,
+    onRequestScrollBy,
+  } = useServiceHomeOrder();
   const openDestination = useServiceHomeNavigation();
   const columns = section.columns ?? 3;
   const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - EXPLORE_GAP * (columns - 1)) / columns);
 
-  const onPress = (item: HomeCategoryItem) => openDestination(item.navigation, item.title);
+  const onPress = useCallback((item: HomeCategoryItem) => openDestination(item.navigation, item.title), [openDestination]);
   const onSeeAll = (destination: HomeDestination, title: string) => openDestination(destination, title);
   // The same category record the category page themes itself from, so the tile matches it.
   const { data: categories } = useQuery({
@@ -85,28 +110,69 @@ function DynamicExploreServices({ section }: ExploreProps) {
     staleTime: SERVICE_CATEGORIES_STALE_TIME,
     gcTime: 30 * 60 * 1000,
   });
-  const descriptorFor = (item: HomeCategoryItem): CategoryDescriptor => {
+  const descriptorFor = useCallback((item: HomeCategoryItem): CategoryDescriptor => {
     const match = item.category_id ? (categories ?? []).find((c: any) => Number(c?.id) === item.category_id) : null;
     return match ? categoryDescriptorFrom(match) : { name: item.title };
-  };
+  }, [categories]);
+
+  const orderedItems = useMemo(
+    () => orderSectionItemsByKey(section.items, (item) => item.key, itemOrderBySection[section.section_key]),
+    [section.items, itemOrderBySection, section.section_key],
+  );
+
+  const onReorderItem = useCallback((fromIndex: number, toIndex: number) => {
+    const next = moveServiceArrayItem(orderedItems, fromIndex, toIndex);
+    onReorderSectionItems(section.section_key, next.map((item) => item.key));
+  }, [orderedItems, onReorderSectionItems, section.section_key]);
 
   return (
-    <View style={dynamicStyles.section}>
+    <View style={!insideDragHost ? dynamicStyles.section : undefined}>
       <HomeSectionHeader title={section.title} subtitle={section.subtitle} seeAll={section.see_all} onSeeAll={onSeeAll} />
-      <View style={dynamicStyles.grid}>
-        {section.items.map((item) => (
-          <CategoryTile
-            key={item.key}
-            title={item.title}
-            subtitle={item.subtitle}
-            image={item.icon_url}
-            category={descriptorFor(item)}
-            tileColor={item.background_color}
-            width={tileWidth}
-            onPress={() => onPress(item)}
-          />
-        ))}
-      </View>
+      {insideDragHost ? (
+        <DraggableServiceItemGrid
+          items={orderedItems}
+          getKey={(item) => item.key}
+          columns={columns}
+          itemWidth={tileWidth}
+          columnGap={EXPLORE_GAP}
+          rowGap={16}
+          gridStyle={dynamicStyles.grid}
+          isDark={isDark}
+          onReorderItem={onReorderItem}
+          onDragActiveChange={onItemDragActiveChange}
+          getScrollY={enableItemAutoScroll ? getScrollY : undefined}
+          getViewportHeight={enableItemAutoScroll ? getViewportHeight : undefined}
+          getViewportTop={enableItemAutoScroll ? getViewportTop : undefined}
+          onRequestScrollBy={enableItemAutoScroll ? onRequestScrollBy : undefined}
+          renderItem={(item, _idx, dragTriggerProps) => (
+            <CategoryTile
+              title={item.title}
+              subtitle={item.subtitle}
+              image={item.icon_url}
+              category={descriptorFor(item)}
+              tileColor={item.background_color}
+              width={tileWidth}
+              onPress={() => onPress(item)}
+              dragTriggerProps={dragTriggerProps}
+            />
+          )}
+        />
+      ) : (
+        <View style={dynamicStyles.grid}>
+          {orderedItems.map((item) => (
+            <CategoryTile
+              key={item.key}
+              title={item.title}
+              subtitle={item.subtitle}
+              image={item.icon_url}
+              category={descriptorFor(item)}
+              tileColor={item.background_color}
+              width={tileWidth}
+              onPress={() => onPress(item)}
+            />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -130,7 +196,7 @@ const dynamicStyles = StyleSheet.create({
   },
   tileWrap: { alignItems: 'center', borderRadius: 14 },
   tile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  label: { marginTop: 7, fontSize: 13, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
+  label: { marginTop: 7, minHeight: 36, fontSize: 13, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
   sublabel: { fontSize: 11.5, lineHeight: 15, textAlign: 'center', marginTop: 1 },
   legacyTitle: { textAlign: 'center', paddingHorizontal: HOME_PAGE_MARGIN, marginBottom: 12, fontSize: 17.5, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
 });
@@ -144,7 +210,18 @@ export const prefetchServiceCategories = () => queryClient.prefetchQuery({
 function LegacyServicesHome() {
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const { width } = useWindowDimensions();
-  const { colors } = useServicesTheme();
+  const { isDark } = useServicesTheme();
+  const {
+    insideDragHost,
+    enableItemAutoScroll,
+    itemOrderBySection,
+    onReorderSectionItems,
+    onItemDragActiveChange,
+    getScrollY,
+    getViewportHeight,
+    getViewportTop,
+    onRequestScrollBy,
+  } = useServiceHomeOrder();
   const tileWidth = Math.floor((width - HOME_PAGE_MARGIN * 2 - EXPLORE_GAP * 2) / 3);
   const { data: categories = [], isLoading: loading } = useQuery({
     queryKey: SERVICE_CATEGORIES_QUERY_KEY,
@@ -155,7 +232,7 @@ function LegacyServicesHome() {
     refetchOnWindowFocus: false,
   });
 
-  const handleCategoryPress = async (category: any) => {
+  const handleCategoryPress = useCallback(async (category: any) => {
     const categoryId = Number(category?.id);
     if (!Number.isFinite(categoryId) || categoryId <= 0) {
       return;
@@ -211,27 +288,66 @@ function LegacyServicesHome() {
         params: { categoryId },
       });
     }
-  };
+  }, [navigation]);
+
+  const orderedCategories = useMemo(
+    () => orderSectionItemsByKey(categories, (item: any) => String(item.id), itemOrderBySection.categories),
+    [categories, itemOrderBySection.categories],
+  );
+
+  const onReorderLegacyItem = useCallback((fromIndex: number, toIndex: number) => {
+    const next = moveServiceArrayItem(orderedCategories, fromIndex, toIndex);
+    onReorderSectionItems('categories', next.map((item: any) => String(item.id)));
+  }, [orderedCategories, onReorderSectionItems]);
 
   return (
-    <View style={dynamicStyles.section}>
+    <View style={!insideDragHost ? dynamicStyles.section : undefined}>
       {loading ? (
         <ModuleSkeleton variant="services" height={104} />
-      ) : categories.length ? (
+      ) : orderedCategories.length ? (
         <>
-          <Text style={[dynamicStyles.legacyTitle, { color: colors.text }]} accessibilityRole="header">Explore Categories</Text>
-          <View style={dynamicStyles.grid}>
-            {categories.map((item) => (
-              <CategoryTile
-                key={item.id}
-                title={item.name}
-                image={getServiceImageUrl(item.icon, 'small')}
-                category={categoryDescriptorFrom(item)}
-                width={tileWidth}
-                onPress={() => { void handleCategoryPress(item); }}
-              />
-            ))}
-          </View>
+          <HomeSectionHeader title="Explore Categories" />
+          {insideDragHost ? (
+            <DraggableServiceItemGrid
+              items={orderedCategories}
+              getKey={(item: any) => String(item.id)}
+              columns={3}
+              itemWidth={tileWidth}
+              columnGap={EXPLORE_GAP}
+              rowGap={16}
+              gridStyle={dynamicStyles.grid}
+              isDark={isDark}
+              onReorderItem={onReorderLegacyItem}
+              onDragActiveChange={onItemDragActiveChange}
+              getScrollY={enableItemAutoScroll ? getScrollY : undefined}
+              getViewportHeight={enableItemAutoScroll ? getViewportHeight : undefined}
+              getViewportTop={enableItemAutoScroll ? getViewportTop : undefined}
+              onRequestScrollBy={enableItemAutoScroll ? onRequestScrollBy : undefined}
+              renderItem={(item: any, _idx, dragTriggerProps) => (
+                <CategoryTile
+                  title={item.name}
+                  image={getServiceImageUrl(item.icon, 'small')}
+                  category={categoryDescriptorFrom(item)}
+                  width={tileWidth}
+                  onPress={() => { handleCategoryPress(item).catch(() => undefined); }}
+                  dragTriggerProps={dragTriggerProps}
+                />
+              )}
+            />
+          ) : (
+            <View style={dynamicStyles.grid}>
+              {orderedCategories.map((item: any) => (
+                <CategoryTile
+                  key={item.id}
+                  title={item.name}
+                  image={getServiceImageUrl(item.icon, 'small')}
+                  category={categoryDescriptorFrom(item)}
+                  width={tileWidth}
+                  onPress={() => { handleCategoryPress(item).catch(() => undefined); }}
+                />
+              ))}
+            </View>
+          )}
         </>
       ) : null}
     </View>

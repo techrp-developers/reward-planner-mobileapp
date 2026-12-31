@@ -1,7 +1,14 @@
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import React, { memo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
+import { useServiceSectionDragTrigger } from '../../context/ServiceHomeDragContext';
 import type { HomeDestination, SeeAll } from '../../types/ServiceHomeTypes';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import { SERVICE_SPACE, useCategoryTheme } from '../../theme/serviceTheme';
@@ -23,6 +30,8 @@ export const HOME_COLORS = {
   success: '#16834C',
 } as const;
 
+const SECTION_PRESS_RETENTION = { top: 26, bottom: 26, left: 26, right: 26 };
+
 /** Accent for See All and the Book Now buttons (the current category theme's button colour). */
 export const useHomeAccent = () => useCategoryTheme().button;
 
@@ -37,23 +46,55 @@ type Props = {
 /** Title with an optional subtitle on the left; a compact action on the right when enabled. */
 function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
   const { colors, isDark } = useServicesTheme();
+  const dragTrigger = useServiceSectionDragTrigger();
   const destination = seeAll?.enabled ? seeAll.destination : null;
   if (!title && !destination) return null;
 
+  const headingCopy = (
+    <>
+      {title ? (
+        <Text
+          style={[
+            styles.title,
+            { color: isDark ? colors.text : HOME_COLORS.text },
+          ]}
+          numberOfLines={2}
+          accessibilityRole="header"
+        >
+          {title}
+        </Text>
+      ) : null}
+      {subtitle ? (
+        <Text
+          style={[
+            styles.subtitle,
+            { color: isDark ? colors.muted : HOME_COLORS.muted },
+          ]}
+          numberOfLines={2}
+        >
+          {subtitle}
+        </Text>
+      ) : null}
+    </>
+  );
+
   return (
     <View style={styles.row}>
-      <View style={[styles.copy, !destination && styles.centered]}>
-        {title ? (
-          <Text style={[styles.title, { color: isDark ? colors.text : HOME_COLORS.text }]} numberOfLines={2} accessibilityRole="header">
-            {title}
-          </Text>
-        ) : null}
-        {subtitle ? (
-          <Text style={[styles.subtitle, { color: isDark ? colors.muted : HOME_COLORS.muted }]} numberOfLines={2}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
+      {dragTrigger ? (
+        <Pressable
+          onLongPress={dragTrigger.onLongPress}
+          onPressOut={dragTrigger.onPressOut}
+          delayLongPress={dragTrigger.delayLongPress}
+          hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+          pressRetentionOffset={SECTION_PRESS_RETENTION}
+          accessibilityHint="Long press and drag to reorder section"
+          style={styles.copy}
+        >
+          {headingCopy}
+        </Pressable>
+      ) : (
+        <View style={styles.copy}>{headingCopy}</View>
+      )}
       {destination && onSeeAll ? (
         <TouchableOpacity
           activeOpacity={0.7}
@@ -64,7 +105,11 @@ function HomeSectionHeader({ title, subtitle, seeAll, onSeeAll }: Props) {
           style={[styles.seeAllButton, { backgroundColor: colors.button }]}
         >
           <Text style={styles.seeAll}>View All</Text>
-          <MaterialCommunityIcons name="arrow-right" size={15} color="#FFFFFF" />
+          <MaterialCommunityIcons
+            name="arrow-right"
+            size={15}
+            color="#FFFFFF"
+          />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -78,14 +123,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 32,
     paddingHorizontal: HOME_PAGE_MARGIN,
     marginBottom: 14,
     gap: 10,
   },
-  copy: { flex: 1 },
-  centered: { alignItems: 'center' },
-  title: { fontSize: 17, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
+  copy: { flex: 1, minHeight: 32, justifyContent: 'center' },
+  title: {
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
   subtitle: { fontSize: 13, lineHeight: 17, marginTop: 2 },
-  seeAllButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 18, paddingHorizontal: 12 },
+  seeAllButton: {
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+  },
   seeAll: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
 });

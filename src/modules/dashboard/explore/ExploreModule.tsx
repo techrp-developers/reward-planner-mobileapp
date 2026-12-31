@@ -173,6 +173,7 @@ const ExploreModule = () => {
 
     if (userId) {
       prefetchLabWidgetSession().catch(() => {});
+      prefetchLabWidgetSession({ widgetType: 'gym' }).catch(() => {});
     }
 
     return () => {
@@ -211,11 +212,25 @@ const ExploreModule = () => {
     navigateToServiceModule(navigation);
   }, [navigation]);
 
+  const handleViewAllHealth = useCallback(() => {
+    (navigation as any).navigate('LabStack', {
+      screen: 'HealthHome',
+    });
+  }, [navigation]);
+
   const handleHealthPress = useCallback(
     (tile: TileDef<HealthTileId>) => {
       const nav = navigation as any;
-      if (tile.id === 'labs') nav.navigate('LabStack', { screen: 'LabWidget', params: { title: 'Labs' } });
-      else if (tile.id === 'wellness') nav.navigate('WellnessStack', { screen: 'WellnessHome' });
+      if (tile.id === 'labs') {
+        nav.navigate('LabStack', { screen: 'LabWidget', params: { title: 'Labs' } });
+      } else if (tile.id === 'gym') {
+        nav.navigate('LabStack', {
+          screen: 'LabWidget',
+          params: { title: 'Gym', widgetType: 'gym' },
+        });
+      } else if (tile.id === 'wellness') {
+        nav.navigate('WellnessStack', { screen: 'WellnessHome' });
+      }
     },
     [navigation],
   );
@@ -461,13 +476,14 @@ const ExploreModule = () => {
               <SectionHeader
                 title="Discover Health"
                 isDark={isDark}
+                onViewAll={handleViewAllHealth}
                 dragTriggerProps={dragTriggerProps}
               />
               <HealthCardRow
                 tiles={orderedHealth}
                 cardWidth={fourColCardWidth}
                 isDark={isDark}
-                navigableIds={['labs', 'wellness']}
+                navigableIds={['labs', 'wellness', 'gym']}
                 onPressTile={handleHealthPress}
                 dragConfig={buildDragConfig('discover_health')}
               />
@@ -501,6 +517,7 @@ const ExploreModule = () => {
       handleProductPress,
       handleServicePress,
       handleTravelPress,
+      handleViewAllHealth,
       handleViewAllProducts,
       handleViewAllServices,
       isDark,

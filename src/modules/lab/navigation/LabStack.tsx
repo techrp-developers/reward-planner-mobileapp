@@ -2,6 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { LabStackParamList } from './types';
 import LabWidgetScreen from '../screens/LabWidgetScreen';
+import HealthHomeScreen from '../screens/HealthHomeScreen';
 
 const Stack = createNativeStackNavigator<LabStackParamList>();
 
@@ -17,6 +18,7 @@ export default function LabStack() {
       }}
     >
       <Stack.Screen name="LabWidget" component={LabWidgetScreen} />
+      <Stack.Screen name="HealthHome" component={HealthHomeScreen} />
     </Stack.Navigator>
   );
 }

@@ -146,7 +146,7 @@ android {
         debug {
             signingConfig signingConfigs.debug
             manifestPlaceholders = [usesCleartextTraffic: "true"]
-        }
+        }  
         release {
             debuggable false
             signingConfig signingConfigs.release

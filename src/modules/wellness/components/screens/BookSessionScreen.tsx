@@ -16,8 +16,13 @@ import { useWellness } from '../../context/WellnessContext';
 import type { SessionMode, WellnessStackParamList } from '../../navigation/types';
 import { CounsellorAvatar } from '../CounsellorAvatar';
 import { CounsellorPickerModal } from '../WellnessModals';
+import { ServiceDetailsAccordion } from '../ServiceDetailsAccordion';
 import { WellnessScreenBackground } from '../WellnessScreenBackground';
-import { formatRupees } from '../../utils/wellnessFormat';
+import {
+  formatRupees,
+  formatServiceDurationSummary,
+  getServicePriceBreakdown,
+} from '../../utils/wellnessFormat';
 import { fs, hitSlop, rs } from '../../../../utils/responsive';
 
 type Props = NativeStackScreenProps<WellnessStackParamList, 'BookSession'>;
@@ -38,6 +43,7 @@ export default function BookSessionScreen({ navigation }: Props) {
   } = useWellness();
 
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [submittingReschedule, setSubmittingReschedule] = useState(false);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
 
@@ -45,9 +51,14 @@ export default function BookSessionScreen({ navigation }: Props) {
   const counsellor = getCounsellorById(draft.counsellorId);
   const isRescheduling = Boolean(draft.rescheduleBookingId);
   const activePrice = getServicePriceForMode(service, draft.mode);
+  const pricing = getServicePriceBreakdown(service);
+  const durationSummary = formatServiceDurationSummary(
+    service.sessionsCount,
+    service.durationMinutes,
+  );
 
   useEffect(() => {
-    void loadSlotsForCounsellor(counsellor.id);
+    loadSlotsForCounsellor(counsellor.id);
   }, [counsellor.id, loadSlotsForCounsellor]);
 
   const availableCounsellors = useMemo(() => {
@@ -212,6 +223,51 @@ export default function BookSessionScreen({ navigation }: Props) {
           </View>
         </View>
 
+        {/* Selected Service / Package Summary */}
+        <View
+          style={[
+            styles.serviceSummaryCard,
+            { backgroundColor: w.surface, borderColor: w.cardBorder },
+          ]}
+        >
+          <View style={styles.serviceSummaryHeader}>
+            <View style={styles.serviceSummaryTitleCol}>
+              <Text style={[styles.serviceSummaryTitle, { color: w.text }]}>
+                {service.title}
+              </Text>
+              <Text
+                style={[styles.serviceSummaryDuration, { color: w.textSecondary }]}
+              >
+                {durationSummary}
+                {service.validityWeeks
+                  ? ` · Valid ${service.validityWeeks} weeks`
+                  : ''}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.servicePricePill,
+                { backgroundColor: w.mutedPill, borderColor: w.cardBorder },
+              ]}
+            >
+              <Text style={[styles.servicePricePillText, { color: w.text }]}>
+                {pricing.summaryText}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={[styles.serviceDescText, { color: w.textSecondary }]}>
+            {service.description}
+          </Text>
+
+          <ServiceDetailsAccordion
+            suitableFor={service.suitableFor}
+            whatToExpect={service.whatToExpect}
+            expanded={showDetails}
+            onToggle={() => setShowDetails(prev => !prev)}
+          />
+        </View>
+
         {/* Session Type */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: w.text }]}>
@@ -247,6 +303,21 @@ export default function BookSessionScreen({ navigation }: Props) {
               >
                 Online · video
               </Text>
+              <Text
+                style={[
+                  styles.modeCardPrice,
+                  {
+                    color:
+                      draft.mode === 'online'
+                        ? w.accentSandText
+                        : w.textSecondary,
+                  },
+                ]}
+              >
+                {pricing.onlinePrice === 0
+                  ? 'Free (₹0)'
+                  : formatRupees(pricing.onlinePrice)}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -281,6 +352,21 @@ export default function BookSessionScreen({ navigation }: Props) {
                 ]}
               >
                 In person · Pune
+              </Text>
+              <Text
+                style={[
+                  styles.modeCardPrice,
+                  {
+                    color:
+                      draft.mode === 'in_person'
+                        ? w.accentSandText
+                        : w.textSecondary,
+                  },
+                ]}
+              >
+                {supportsInPerson && pricing.offlinePrice !== null
+                  ? formatRupees(pricing.offlinePrice)
+                  : 'Online only'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -430,7 +516,7 @@ export default function BookSessionScreen({ navigation }: Props) {
           onPress={handleContinue}
           style={[
             styles.continueBtn,
-            submittingReschedule && { opacity: 0.7 },
+            submittingReschedule && styles.continueBtnSubmitting,
             { backgroundColor: w.primary },
           ]}
         >
@@ -557,10 +643,12 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: rs(14),
     borderWidth: 1,
-    minHeight: rs(52),
+    minHeight: rs(58),
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: rs(10),
+    paddingVertical: rs(8),
+    gap: rs(2),
   },
   modeCardSelected: {
     borderWidth: 1.5,
@@ -571,6 +659,50 @@ const styles = StyleSheet.create({
   modeCardText: {
     fontSize: fs(14),
     fontWeight: '600',
+  },
+  modeCardPrice: {
+    fontSize: fs(12),
+    fontWeight: '600',
+  },
+  serviceSummaryCard: {
+    borderRadius: rs(16),
+    borderWidth: 1,
+    padding: rs(15),
+    marginBottom: rs(20),
+    gap: rs(8),
+  },
+  serviceSummaryHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: rs(10),
+  },
+  serviceSummaryTitleCol: {
+    flex: 1,
+    gap: rs(2),
+  },
+  serviceSummaryTitle: {
+    fontSize: fs(15),
+    fontWeight: '700',
+  },
+  serviceSummaryDuration: {
+    fontSize: fs(12),
+    fontWeight: '500',
+  },
+  servicePricePill: {
+    borderRadius: rs(10),
+    borderWidth: 1,
+    paddingHorizontal: rs(9),
+    paddingVertical: rs(5),
+    flexShrink: 1,
+  },
+  servicePricePillText: {
+    fontSize: fs(11.5),
+    fontWeight: '700',
+  },
+  serviceDescText: {
+    fontSize: fs(12.5),
+    lineHeight: rs(18),
   },
   modeCardTextSelected: {
     fontWeight: '700',
@@ -650,6 +782,9 @@ const styles = StyleSheet.create({
     paddingVertical: rs(14),
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  continueBtnSubmitting: {
+    opacity: 0.7,
   },
   continueBtnText: {
     fontSize: fs(15),

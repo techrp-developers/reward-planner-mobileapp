@@ -21,6 +21,12 @@ import { getServicePriceDisplay } from '../../utils/servicePriceDisplay';
 import { prefersLightText } from '../../utils/colorContrast';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import HomeSectionHeader, { HOME_COLORS, HOME_GRID_GAP, HOME_PAGE_MARGIN, HOME_SECTION_GAP, useHomeAccent } from './HomeSectionHeader';
+import { useServiceHomeOrder } from '../../context/ServiceHomeDragContext';
+import { moveServiceArrayItem, orderSectionItemsByKey } from '../../utils/serviceHomeLayoutPrefs';
+import { DraggableServiceCarousel } from './DraggableServiceCarousel';
+import type { ServiceGridDragTriggerProps } from './DraggableServiceItemGrid';
+
+const TILE_PRESS_RETENTION = { top: 22, bottom: 22, left: 22, right: 22 };
 
 const GRID_GAP = 10;
 /** About two cards on screen, the next one peeking in (Figma). */
@@ -32,11 +38,12 @@ const CardSeparator = () => <View style={styles.cardGap} />;
 type DynamicProps = { section: SectionOf<'service_carousel'> };
 
 /** Compact pastel offer card: title, short line, price, illustration, CTA. */
-const ExclusiveOfferCard = memo(function ExclusiveOfferCard({ item, width, onOpen }: {
+const ExclusiveOfferCard = memo(function ExclusiveOfferCard({ item, width, onOpen, dragTriggerProps }: {
   item: HomeCardItem;
   index: number;
   width: number;
   onOpen: (item: HomeCardItem) => void;
+  dragTriggerProps?: ServiceGridDragTriggerProps;
 }) {
   const { colors, isDark } = useServicesTheme();
   const accent = useHomeAccent();
@@ -84,6 +91,10 @@ const ExclusiveOfferCard = memo(function ExclusiveOfferCard({ item, width, onOpe
   return (
     <ServiceCardPressable
       onPress={() => onOpen(item)}
+      onLongPress={dragTriggerProps?.onLongPress}
+      onPressOut={dragTriggerProps?.onPressOut}
+      delayLongPress={dragTriggerProps?.delayLongPress}
+      pressRetentionOffset={TILE_PRESS_RETENTION}
       style={[styles.cardOuter, { width }]}
       accessibilityLabel={price?.kind === 'price' ? `${item.title}, ${price.payable}` : item.title}
     >
@@ -99,33 +110,63 @@ const ExclusiveOfferCard = memo(function ExclusiveOfferCard({ item, width, onOpe
 /** Figma Exclusive Offers: white section, compact pastel cards in a horizontal swipe. */
 function DynamicExclusiveOffers({ section }: DynamicProps) {
   const openDestination = useServiceHomeNavigation();
+  const { insideDragHost } = useServiceHomeOrder();
 
   return (
-    <View style={styles.dynamicSection}>
+    <View style={!insideDragHost ? styles.dynamicSection : undefined}>
       <HomeSectionHeader
         title={section.title}
         subtitle={section.subtitle}
         seeAll={section.see_all}
         onSeeAll={(destination, title) => openDestination(destination, title)}
       />
-      <ExclusiveOfferList items={section.items} />
+      <ExclusiveOfferList items={section.items} sectionKey={section.section_key} />
     </View>
   );
 }
 
 /** The horizontal swipe of offer cards (about two on screen). */
-function ExclusiveOfferList({ items }: { items: HomeCardItem[] }) {
+function ExclusiveOfferList({ items, sectionKey = 'exclusive_offers' }: { items: HomeCardItem[]; sectionKey?: string }) {
   const { width } = useWindowDimensions();
+  const { isDark } = useServicesTheme();
+  const { insideDragHost, itemOrderBySection, onReorderSectionItems, onItemDragActiveChange } = useServiceHomeOrder();
   const openDestination = useServiceHomeNavigation();
   const cardWidth = Math.floor((width - HOME_PAGE_MARGIN - HOME_GRID_GAP * 2) / CARDS_VISIBLE);
   const onOpen = useCallback(
     (item: HomeCardItem) => openDestination(item.navigation, item.title, { displayed: item }),
     [openDestination],
   );
+  const orderedItems = useMemo(
+    () => orderSectionItemsByKey(items, (item) => item.key, itemOrderBySection[sectionKey]),
+    [items, itemOrderBySection, sectionKey],
+  );
+  const onReorderItem = useCallback((fromIndex: number, toIndex: number) => {
+    const next = moveServiceArrayItem(orderedItems, fromIndex, toIndex);
+    onReorderSectionItems(sectionKey, next.map((item) => item.key));
+  }, [orderedItems, onReorderSectionItems, sectionKey]);
+
+  if (insideDragHost) {
+    return (
+      <DraggableServiceCarousel
+        items={orderedItems}
+        getKey={(item) => item.key}
+        cardWidth={cardWidth}
+        gap={GRID_GAP}
+        paddingHorizontal={HOME_PAGE_MARGIN}
+        isDark={isDark}
+        onReorderItem={onReorderItem}
+        onDragActiveChange={onItemDragActiveChange}
+        renderItem={(item, index, dragTriggerProps) => (
+          <ExclusiveOfferCard item={item} index={index} width={cardWidth} onOpen={onOpen} dragTriggerProps={dragTriggerProps} />
+        )}
+      />
+    );
+  }
+
   return (
     <FlatList
-        horizontal
-      data={items}
+      horizontal
+      data={orderedItems}
       keyExtractor={(item) => item.key}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.dynamicList}
@@ -148,6 +189,7 @@ export default function ExclusiveOffers({ section }: Partial<DynamicProps> = {})
 function LegacyExclusiveOffers() {
   const { data, isLoading, error } = useServiceHome();
   const { colors } = useServicesTheme();
+  const { insideDragHost } = useServiceHomeOrder();
   const section = useMemo(() => data?.data?.find(s => s.section_key === 'exclusive_offers') ?? null, [data]);
   const items = useMemo(
     () => ((section?.items as ServiceItem[] | undefined) ?? []).map(legacyServiceToCardItem),
@@ -156,7 +198,7 @@ function LegacyExclusiveOffers() {
 
   if (isLoading) {
     return (
-      <View style={[styles.dynamicSection, styles.loadingBox]}>
+      <View style={[!insideDragHost && styles.dynamicSection, styles.loadingBox]}>
         <ActivityIndicator size="small" color={colors.primary} />
       </View>
     );
@@ -166,9 +208,9 @@ function LegacyExclusiveOffers() {
 
   // No static "Up to 50% off" artwork: only offers the backend actually returns are shown.
   return (
-    <View style={styles.dynamicSection}>
+    <View style={!insideDragHost ? styles.dynamicSection : undefined}>
       <HomeSectionHeader title={section?.title || 'Exclusive Offers'} />
-      <ExclusiveOfferList items={items} />
+      <ExclusiveOfferList items={items} sectionKey="exclusive_offers" />
     </View>
   );
 }

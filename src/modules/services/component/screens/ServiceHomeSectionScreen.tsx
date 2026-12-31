@@ -24,6 +24,8 @@ import { prefetchServiceDetails } from '../../utils/serviceCache';
 import { parseHomeSection } from '../../utils/serviceHomeLayout';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import ScreenHeader from '../constant/navbar/ScreenHeaderColor';
+import { ServiceHomeOrderProvider } from '../../context/ServiceHomeDragContext';
+import { useServiceHomeItemDragHost } from '../../hooks/useServiceHomeDragController';
 import { TAB_BAR_HEIGHT } from '../../../../bottombar/BottomTabs';
 import { HomeSectionView } from '../home/DynamicServiceHome';
 import { HOME_PAGE_MARGIN } from '../home/HomeSectionHeader';
@@ -38,10 +40,10 @@ export const serviceHomeSectionQueryKey = (sectionKey: string) => ['service-home
 function SectionBody({ section }: { section: HomeSection }) {
   switch (section.renderer) {
     case 'quick_picks_grid':
-      return <QuickPicksGrid items={section.items} columns={section.columns ?? 3} />;
+      return <QuickPicksGrid items={section.items} columns={section.columns ?? 3} sectionKey={section.section_key} />;
     case 'service_offer_cards':
     case 'service_carousel':
-      return <ServiceOfferCardList items={section.items} />;
+      return <ServiceOfferCardList items={section.items} sectionKey={section.section_key} />;
     default:
       // Banners, categories, bundles and CMS: reuse the home renderer without its header.
       return <HomeSectionView section={{ ...section, title: '', see_all: { enabled: false } }} />;
@@ -74,7 +76,7 @@ type SeeAllState = {
   body: React.ReactNode;
 };
 
-/** Shared chrome: back header, title, pull-to-refresh, loading / error / empty states. */
+/** Shared chrome: back header, title, pull-to-refresh, loading / error / empty states, and item drag host. */
 function SeeAllFrame({ state, onBack }: { state: SeeAllState; onBack: () => void }) {
   const { colors } = useServicesTheme();
   const [pulling, setPulling] = useState(false);
@@ -84,21 +86,32 @@ function SeeAllFrame({ state, onBack }: { state: SeeAllState; onBack: () => void
     refetch().finally(() => setPulling(false));
   }, [refetch]);
 
+  const {
+    scrollViewRef,
+    orderContextValue,
+    scrollViewProps,
+  } = useServiceHomeItemDragHost({ enableItemAutoScroll: true });
+
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.surface }]} edges={['left', 'right', 'bottom']}>
-      <ScreenHeader title={state.title || 'Services'} onBackPress={onBack} compact />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={colors.primary} />}
-      >
-        <View style={styles.topGap} />
-        {state.isLoading ? (
-          <ActivityIndicator testID="see-all-loading" style={styles.loading} color={colors.primary} />
-        ) : state.isError ? (
-          <StateMessage text="Couldn't load these services." onRetry={() => { refetch().catch(() => undefined); }} />
-        ) : state.body ?? <StateMessage text="Nothing to show here right now." />}
-      </ScrollView>
-    </SafeAreaView>
+    <ServiceHomeOrderProvider value={orderContextValue}>
+      <SafeAreaView style={[styles.root, { backgroundColor: colors.surface }]} edges={['left', 'right', 'bottom']}>
+        <ScreenHeader title={state.title || 'Services'} onBackPress={onBack} compact />
+        <ScrollView
+          ref={scrollViewRef}
+          testID="service-home-section-scroll"
+          contentContainerStyle={styles.content}
+          refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={colors.primary} />}
+          {...scrollViewProps}
+        >
+          <View style={styles.topGap} />
+          {state.isLoading ? (
+            <ActivityIndicator testID="see-all-loading" style={styles.loading} color={colors.primary} />
+          ) : state.isError ? (
+            <StateMessage text="Couldn't load these services." onRetry={() => { refetch().catch(() => undefined); }} />
+          ) : state.body ?? <StateMessage text="Nothing to show here right now." />}
+        </ScrollView>
+      </SafeAreaView>
+    </ServiceHomeOrderProvider>
   );
 }
 
@@ -235,8 +248,8 @@ function LegacySectionSeeAll({ sectionKey, title, onBack }: { sectionKey: string
     refetch,
     body: items.length ? (
       withCatalog
-        ? <QuickPicksGrid items={items} columns={3} />
-        : <ServiceOfferCardList items={items} />
+        ? <QuickPicksGrid items={items} columns={3} sectionKey={sectionKey} />
+        : <ServiceOfferCardList items={items} sectionKey={sectionKey} />
     ) : null,
   };
   return <SeeAllFrame state={state} onBack={onBack} />;

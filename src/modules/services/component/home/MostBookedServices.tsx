@@ -17,6 +17,14 @@ import { prefersLightText } from '../../utils/colorContrast';
 import { useServicesTheme } from '../../utils/useServicesTheme';
 import HomeSectionHeader, { HOME_COLORS, HOME_SECTION_GAP, useHomeAccent } from './HomeSectionHeader';
 import LinearGradient from 'react-native-linear-gradient';
+import { useServiceHomeOrder } from '../../context/ServiceHomeDragContext';
+import { moveServiceArrayItem, orderSectionItemsByKey } from '../../utils/serviceHomeLayoutPrefs';
+import {
+  DraggableServiceItemGrid,
+  type ServiceGridDragTriggerProps,
+} from './DraggableServiceItemGrid';
+
+const TILE_PRESS_RETENTION = { top: 22, bottom: 22, left: 22, right: 22 };
 
 import type { ServiceItem } from '../../navigation/type';
 import { useServiceHome } from '../../hooks/useServiceHome';
@@ -114,7 +122,7 @@ export const ServiceOfferCard = memo(function ServiceOfferCard({ item, onOpen }:
 type DynamicProps = { section: SectionOf<'service_offer_cards'> };
 
 /** Compact two-column tile: image well, title, price, small CTA. */
-const ServiceOfferTile = memo(function ServiceOfferTile({ item, onOpen, width }: OfferCardProps & { width: number }) {
+const ServiceOfferTile = memo(function ServiceOfferTile({ item, onOpen, width, dragTriggerProps }: OfferCardProps & { width: number; dragTriggerProps?: ServiceGridDragTriggerProps }) {
   const servicesTheme = useServicesTheme();
   const accent = useHomeAccent();
   const price = item.pricing ? getServicePriceDisplay(item.pricing) : null;
@@ -127,14 +135,21 @@ const ServiceOfferTile = memo(function ServiceOfferTile({ item, onOpen, width }:
   return (
     <ServiceCardPressable
       onPress={() => onOpen(item)}
+      onLongPress={dragTriggerProps?.onLongPress}
+      onPressOut={dragTriggerProps?.onPressOut}
+      delayLongPress={dragTriggerProps?.delayLongPress}
+      pressRetentionOffset={TILE_PRESS_RETENTION}
       accessibilityLabel={price?.kind === 'price' ? `${item.title}, ${price.payable}` : item.title}
-      style={[tileStyles.card, {
-        width,
-        backgroundColor: servicesTheme.colors.surface,
-        borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent',
-      }]}
+      style={[
+        tileStyles.card,
+        {
+          width,
+          backgroundColor: servicesTheme.colors.surface,
+        },
+        servicesTheme.isDark ? { borderColor: servicesTheme.colors.borderSoft } : tileStyles.cardLightBorder,
+      ]}
     >
-      <View style={[tileStyles.well, { backgroundColor: servicesTheme.isDark ? 'rgba(255,255,255,0.08)' : '#F3F4F6' }]}>
+      <View style={[tileStyles.well, servicesTheme.isDark ? tileStyles.wellDark : tileStyles.wellLight]}>
         {badge ? (
           <View style={tileStyles.badge}><Text style={tileStyles.badgeText}>{badge}</Text></View>
         ) : null}
@@ -159,14 +174,61 @@ const ServiceOfferTile = memo(function ServiceOfferTile({ item, onOpen, width }:
   );
 });
 
-export function ServiceOfferCardList({ items }: { items: HomeCardItem[] }) {
+export function ServiceOfferCardList({ items, sectionKey = 'most_booked' }: { items: HomeCardItem[]; sectionKey?: string }) {
   const { width } = useWindowDimensions();
+  const { isDark } = useServicesTheme();
+  const {
+    insideDragHost,
+    enableItemAutoScroll,
+    itemOrderBySection,
+    onReorderSectionItems,
+    onItemDragActiveChange,
+    getScrollY,
+    getViewportHeight,
+    getViewportTop,
+    onRequestScrollBy,
+  } = useServiceHomeOrder();
   const openDestination = useServiceHomeNavigation();
   const onOpen = useCallback((item: HomeCardItem) => openDestination(item.navigation, item.title, { displayed: item }), [openDestination]);
   const tileWidth = Math.floor((width - CONTAINER_PADDING * 2 - TILE_GAP) / 2);
+
+  const orderedItems = useMemo(
+    () => orderSectionItemsByKey(items, (item) => item.key, itemOrderBySection[sectionKey]),
+    [items, itemOrderBySection, sectionKey],
+  );
+
+  const onReorderItem = useCallback((fromIndex: number, toIndex: number) => {
+    const next = moveServiceArrayItem(orderedItems, fromIndex, toIndex);
+    onReorderSectionItems(sectionKey, next.map((item) => item.key));
+  }, [orderedItems, onReorderSectionItems, sectionKey]);
+
+  if (insideDragHost) {
+    return (
+      <DraggableServiceItemGrid
+        items={orderedItems}
+        getKey={(item) => item.key}
+        columns={2}
+        itemWidth={tileWidth}
+        columnGap={TILE_GAP}
+        rowGap={12}
+        gridStyle={tileStyles.grid}
+        isDark={isDark}
+        onReorderItem={onReorderItem}
+        onDragActiveChange={onItemDragActiveChange}
+        getScrollY={enableItemAutoScroll ? getScrollY : undefined}
+        getViewportHeight={enableItemAutoScroll ? getViewportHeight : undefined}
+        getViewportTop={enableItemAutoScroll ? getViewportTop : undefined}
+        onRequestScrollBy={enableItemAutoScroll ? onRequestScrollBy : undefined}
+        renderItem={(item, _idx, dragTriggerProps) => (
+          <ServiceOfferTile item={item} onOpen={onOpen} width={tileWidth} dragTriggerProps={dragTriggerProps} />
+        )}
+      />
+    );
+  }
+
   return (
     <View style={tileStyles.grid}>
-      {items.map(item => (
+      {orderedItems.map(item => (
         <ServiceOfferTile key={item.key} item={item} onOpen={onOpen} width={tileWidth} />
       ))}
     </View>
@@ -181,7 +243,10 @@ const tileStyles = StyleSheet.create({
     borderRadius: 18, borderWidth: 1, padding: 10,
     shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.07, shadowRadius: 8, elevation: 2,
   },
+  cardLightBorder: { borderColor: 'transparent' },
   well: { height: 92, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  wellLight: { backgroundColor: '#F3F4F6' },
+  wellDark: { backgroundColor: 'rgba(255,255,255,0.08)' },
   art: { width: 72, height: 72 },
   badge: { position: 'absolute', top: 6, left: 6, zIndex: 2, backgroundColor: HOME_COLORS.discount, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
   badgeText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '700' },
@@ -197,15 +262,16 @@ const tileStyles = StyleSheet.create({
 
 function DynamicMostBookedServices({ section }: DynamicProps) {
   const openDestination = useServiceHomeNavigation();
+  const { insideDragHost } = useServiceHomeOrder();
   return (
-    <View style={offerStyles.section}>
+    <View style={!insideDragHost ? offerStyles.section : undefined}>
       <HomeSectionHeader
         title={section.title}
         subtitle={section.subtitle}
         seeAll={section.see_all}
         onSeeAll={(destination, title) => openDestination(destination, title)}
       />
-      <ServiceOfferCardList items={section.items} />
+      <ServiceOfferCardList items={section.items} sectionKey={section.section_key} />
     </View>
   );
 }
@@ -276,6 +342,7 @@ const offerStyles = StyleSheet.create({
 function LegacyMostBookedServices() {
   const { data, isLoading, error } = useServiceHome();
   const { colors } = useServicesTheme();
+  const { insideDragHost } = useServiceHomeOrder();
 
   const section = useMemo(() => {
     if (!data?.data || !Array.isArray(data.data)) return null;
@@ -288,7 +355,7 @@ function LegacyMostBookedServices() {
 
   if (isLoading) {
     return (
-      <View style={[offerStyles.section, styles.loader]}>
+      <View style={[!insideDragHost && offerStyles.section, styles.loader]}>
         <ActivityIndicator size="small" color={colors.primary} />
       </View>
     );
@@ -297,9 +364,9 @@ function LegacyMostBookedServices() {
   if (error || items.length === 0) return null;
 
   return (
-    <View style={offerStyles.section}>
+    <View style={!insideDragHost ? offerStyles.section : undefined}>
       <HomeSectionHeader title={section?.title || 'Most Booked Services'} />
-      <ServiceOfferCardList items={items} />
+      <ServiceOfferCardList items={items} sectionKey="popular_services" />
     </View>
   );
 }

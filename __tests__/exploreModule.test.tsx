@@ -279,7 +279,6 @@ describe('ExploreModule dashboard home experience', () => {
       'Laundry',
       'Saloon',
       'House Cleaning',
-      'Gym',
       'Consultancy',
       'Turf Booking',
     ]) {
@@ -386,10 +385,22 @@ describe('ExploreModule dashboard home experience', () => {
 
     // Discover Health
     act(() => {
+      findByAccessibilityLabel(tree.root, 'View All Discover Health').props.onPress();
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('LabStack', {
+      screen: 'HealthHome',
+    });
+    act(() => {
       findByAccessibilityLabel(tree.root, 'Labs').props.onPress();
     });
     expect(mockNavigate).toHaveBeenCalledWith('LabStack', {
       screen: 'LabWidget', params: { title: 'Labs' },
+    });
+    act(() => {
+      findByAccessibilityLabel(tree.root, 'Gym').props.onPress();
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('LabStack', {
+      screen: 'LabWidget', params: { title: 'Gym', widgetType: 'gym' },
     });
     act(() => {
       findByAccessibilityLabel(tree.root, 'Wellness').props.onPress();

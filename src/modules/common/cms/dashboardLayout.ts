@@ -22,6 +22,8 @@ export type EcommerceDashboardSectionKey =
   | 'recommended'
   | 'features'
   | 'recent'
+  | 'testimonials'
+  | 'socialFollow'
   | 'productCategory';
 
 export type DashboardSectionKey =
@@ -80,6 +82,8 @@ export const DEFAULT_DASHBOARD_LAYOUTS: Record<DashboardLayoutId, DashboardLayou
       section('recommended', 80),
       section('features', 90),
       section('recent', 100),
+      section('testimonials', 102),
+      section('socialFollow', 105),
       section('productCategory', 110),
     ],
   },
@@ -120,10 +124,30 @@ export function normaliseDashboardLayout(
   fallback.sections.forEach((defaultSection) => {
     const key = String(defaultSection.key);
     if (seen.has(key) || !supported.has(key)) return;
-    sections.push(defaultSection);
+    sections.push({ ...defaultSection });
     seen.add(key);
   });
   sections.sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
+
+  // Keep ecommerce community sections strictly between 'recent' and 'productCategory'
+  // even when CMS uses arbitrary order ranges (e.g. 1..12 vs 10..110).
+  if (id === 'ecommerce') {
+    const anchorKeys = new Set(['testimonials', 'socialFollow']);
+    const hasMissingOrder =
+      (!candidate.sections.some((s) => String((s as DashboardSection)?.key) === 'testimonials') &&
+        seen.has('testimonials')) ||
+      (!candidate.sections.some((s) => String((s as DashboardSection)?.key) === 'socialFollow') &&
+        seen.has('socialFollow'));
+    if (hasMissingOrder) {
+      const pulled = sections.filter((s) => anchorKeys.has(String(s.key)));
+      const remaining = sections.filter((s) => !anchorKeys.has(String(s.key)));
+      const recentIdx = remaining.findIndex((s) => String(s.key) === 'recent');
+      const catIdx = remaining.findIndex((s) => String(s.key) === 'productCategory');
+      const insertAt = recentIdx !== -1 ? recentIdx + 1 : catIdx !== -1 ? catIdx : remaining.length;
+      remaining.splice(insertAt, 0, ...pulled);
+      sections.splice(0, sections.length, ...remaining);
+    }
+  }
 
   return {
     id,
@@ -131,4 +155,53 @@ export function normaliseDashboardLayout(
     updatedAt: candidate.updatedAt,
     sections,
   };
+}
+
+/**
+ * Resolves the ecommerce home feed section sequence while keeping
+ * 'testimonials' and 'socialFollow' anchored right after 'recent' and
+ * before 'productCategory' regardless of stale cached order numbers.
+ */
+export function buildEcommerceHomeSections(
+  layoutSections: ReadonlyArray<{ key: string }>,
+): Array<{ key: EcommerceDashboardSectionKey }> {
+  const sections: Array<{ key: EcommerceDashboardSectionKey }> = [{ key: 'homeBanner' }];
+  for (const key of ['shopByStyle', 'bestSeller'] as const) {
+    if (layoutSections.some((s) => s.key === key)) sections.push({ key });
+  }
+
+  const includeTestimonials = layoutSections.some((s) => s.key === 'testimonials');
+  const includeSocial = layoutSections.some((s) => s.key === 'socialFollow');
+  const rest: Array<{ key: EcommerceDashboardSectionKey }> = layoutSections
+    .filter(
+      ({ key }) =>
+        ![
+          'categories',
+          'homeBanner',
+          'shopByStyle',
+          'bestSeller',
+          'testimonials',
+          'socialFollow',
+        ].includes(key),
+    )
+    .map(({ key }) => ({ key: key as EcommerceDashboardSectionKey }));
+
+  const betweenSections: Array<{ key: EcommerceDashboardSectionKey }> = [
+    ...(includeTestimonials ? [{ key: 'testimonials' as const }] : []),
+    ...(includeSocial ? [{ key: 'socialFollow' as const }] : []),
+  ];
+
+  if (betweenSections.length > 0) {
+    const recentIdx = rest.findIndex((s) => s.key === 'recent');
+    const categoryIdx = rest.findIndex((s) => s.key === 'productCategory');
+    if (recentIdx !== -1) {
+      rest.splice(recentIdx + 1, 0, ...betweenSections);
+    } else if (categoryIdx !== -1) {
+      rest.splice(categoryIdx, 0, ...betweenSections);
+    } else {
+      rest.push(...betweenSections);
+    }
+  }
+
+  return sections.concat(rest);
 }

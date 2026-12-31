@@ -34,7 +34,9 @@ import { EnquiryModal } from '../WellnessModals';
 import {
   formatModeLabel,
   formatRupees,
+  formatServiceDurationSummary,
   getGreetingByHour,
+  getServicePriceBreakdown,
 } from '../../utils/wellnessFormat';
 import { fs, hitSlop, rs } from '../../../../utils/responsive';
 
@@ -70,7 +72,23 @@ export default function WellnessHomeScreen({ navigation }: Props) {
     quotes[quoteIndex % Math.max(1, quotes.length)] ?? quotes[0];
   const selectedMood =
     moodOptions.find(item => item.id === selectedMoodId) ?? null;
+  const primarySingleSession =
+    services.find(item => item.id === 'one-on-one') ??
+    services.find(
+      item =>
+        item.kind === 'single' &&
+        item.id !== 'free-intro-15' &&
+        item.targetAudience !== 'first_time_users' &&
+        item.targetAudience !== 'all_users_once',
+    ) ??
+    null;
   const carePackages = services.filter(item => item.kind === 'package');
+  const singleRef =
+    primarySingleSession ??
+    services.find(s => s.kind === 'single' && s.id !== 'free-intro-15');
+  const unitPrice = singleRef
+    ? getServicePriceForMode(singleRef, 'online')
+    : 1100;
 
   const pureCardSurface = {
     backgroundColor: w.surface,
@@ -153,7 +171,9 @@ export default function WellnessHomeScreen({ navigation }: Props) {
           refreshControl={
             <RefreshControl
               refreshing={isLoadingData}
-              onRefresh={() => void refreshWellnessData()}
+              onRefresh={() => {
+                refreshWellnessData();
+              }}
               tintColor={w.primary}
             />
           }
@@ -680,7 +700,7 @@ export default function WellnessHomeScreen({ navigation }: Props) {
                 hitSlop={hitSlop(8)}
                 onPress={() =>
                   navigation.navigate('WellnessExplore', {
-                    initialFilter: 'Packages',
+                    initialFilter: 'All',
                   })
                 }
                 style={[styles.sectionLinkPill, { backgroundColor: w.neutralControl, borderColor: w.neutralControl }]}
@@ -697,8 +717,86 @@ export default function WellnessHomeScreen({ navigation }: Props) {
             </View>
 
             <View style={styles.packList}>
+              {primarySingleSession
+                ? (() => {
+                    const singlePricing =
+                      getServicePriceBreakdown(primarySingleSession);
+                    return (
+                      <TouchableOpacity
+                        key={primarySingleSession.id}
+                        activeOpacity={0.86}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${primarySingleSession.title}, ${singlePricing.summaryText}`}
+                        onPress={() => {
+                          startBookingDraft({
+                            serviceId: primarySingleSession.id,
+                          });
+                          navigation.navigate('BookSession', {
+                            serviceId: primarySingleSession.id,
+                          });
+                        }}
+                        style={[styles.packCard, pureCardSurface]}
+                      >
+                        <View style={styles.packTopRow}>
+                          <View
+                            style={[
+                              styles.packLeftIcon,
+                              { backgroundColor: w.mutedPill },
+                            ]}
+                          >
+                            <MaterialCommunityIcons
+                              name="account-voice"
+                              size={rs(18)}
+                              color={w.text}
+                            />
+                          </View>
+
+                          <View style={styles.packTitleCol}>
+                            <Text style={[styles.packTitle, { color: w.text }]}>
+                              {primarySingleSession.title} · 1 session
+                            </Text>
+                            <Text
+                              style={[
+                                styles.packMeta,
+                                { color: w.textSecondary },
+                              ]}
+                            >
+                              {formatServiceDurationSummary(
+                                primarySingleSession.sessionsCount,
+                                primarySingleSession.durationMinutes,
+                              )}{' '}
+                              · 1-on-1 counselling
+                            </Text>
+                          </View>
+
+                          <View style={styles.packRightCol}>
+                            <Text style={[styles.packPrice, { color: w.text }]}>
+                              {formatRupees(singlePricing.onlinePrice)}
+                              {singlePricing.hasDistinctOfflinePrice
+                                ? ' Online'
+                                : ''}
+                            </Text>
+                            {singlePricing.hasDistinctOfflinePrice &&
+                            singlePricing.offlinePrice !== null ? (
+                              <Text
+                                style={[
+                                  styles.packOfflinePrice,
+                                  { color: w.textSecondary },
+                                ]}
+                              >
+                                {formatRupees(singlePricing.offlinePrice)}{' '}
+                                Offline
+                              </Text>
+                            ) : null}
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })()
+                : null}
               {carePackages.map(pkg => {
                 const isCareForHer = pkg.id === 'care-for-her';
+                const pricing = getServicePriceBreakdown(pkg);
                 const displayPrice = getServicePriceForMode(
                   pkg,
                   pkg.modes.includes('online') ? 'online' : pkg.modes[0],
@@ -807,10 +905,6 @@ export default function WellnessHomeScreen({ navigation }: Props) {
                   );
                 }
 
-                const singleRef = services.find(s => s.kind === 'single');
-                const unitPrice = singleRef
-                  ? getServicePriceForMode(singleRef, 'online')
-                  : 1100;
                 const savingsAmount = Math.max(
                   0,
                   pkg.sessionsCount * unitPrice - displayPrice,
@@ -821,7 +915,7 @@ export default function WellnessHomeScreen({ navigation }: Props) {
                     key={pkg.id}
                     activeOpacity={0.86}
                     accessibilityRole="button"
-                    accessibilityLabel={`${pkg.title}, ${formatRupees(displayPrice)}`}
+                    accessibilityLabel={`${pkg.title}, ${pricing.summaryText}`}
                     onPress={() => {
                       startBookingDraft({ serviceId: pkg.id });
                       navigation.navigate('BookSession', { serviceId: pkg.id });
@@ -849,14 +943,30 @@ export default function WellnessHomeScreen({ navigation }: Props) {
                         <Text
                           style={[styles.packMeta, { color: w.textSecondary }]}
                         >
-                          Valid {pkg.validityWeeks ?? 12} weeks · {pkg.durationMinutes} min each
+                          Valid {pkg.validityWeeks ?? 12} weeks ·{' '}
+                          {formatServiceDurationSummary(
+                            pkg.sessionsCount,
+                            pkg.durationMinutes,
+                          )}
                         </Text>
                       </View>
 
                       <View style={styles.packRightCol}>
                         <Text style={[styles.packPrice, { color: w.text }]}>
-                          {formatRupees(displayPrice)}
+                          {formatRupees(pricing.onlinePrice)}
+                          {pricing.hasDistinctOfflinePrice ? ' Online' : ''}
                         </Text>
+                        {pricing.hasDistinctOfflinePrice &&
+                        pricing.offlinePrice !== null ? (
+                          <Text
+                            style={[
+                              styles.packOfflinePrice,
+                              { color: w.textSecondary },
+                            ]}
+                          >
+                            {formatRupees(pricing.offlinePrice)} Offline
+                          </Text>
+                        ) : null}
                         <View style={[styles.saveBadgePill, innerPillSurface]}>
                           <Text
                             style={[
@@ -1379,6 +1489,10 @@ const styles = StyleSheet.create({
   packPrice: {
     fontSize: fs(14),
     fontWeight: '700',
+  },
+  packOfflinePrice: {
+    fontSize: fs(11.5),
+    fontWeight: '600',
   },
   careHerShadow: {
     borderRadius: rs(20),

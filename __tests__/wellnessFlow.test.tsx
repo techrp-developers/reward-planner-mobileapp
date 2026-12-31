@@ -220,6 +220,19 @@ function findTouchableByText(
   return matches[matches.length - 1];
 }
 
+function findTouchableByLabel(
+  root: TestRenderer.ReactTestInstance,
+  label: string,
+): TestRenderer.ReactTestInstance {
+  const matches = root
+    .findAllByType(TouchableOpacity)
+    .filter(btn => btn.props.accessibilityLabel === label);
+  if (matches.length === 0) {
+    throw new Error(`Could not find TouchableOpacity with label "${label}"`);
+  }
+  return matches[matches.length - 1];
+}
+
 let activeTree: TestRenderer.ReactTestRenderer | null = null;
 
 function renderWithProvider(
@@ -377,7 +390,15 @@ describe('Wellness complete frontend flow', () => {
     expect(text).toContain('box breathing');
     expect(text).not.toContain('Soft timer & breath');
     expect(text).toContain('Care packs by Pratyaya');
-    expect(text).toContain('Mind & Balance Pack · 4 sessions');
+    expect(text).toContain('Single Session · 1 session');
+    expect(text).toContain('₹1,100 Online');
+    expect(text).toContain('₹1,400 Offline');
+    expect(text).toContain('Starter Package · 3 sessions');
+    expect(text).toContain('₹3,100 Online');
+    expect(text).toContain('₹4,000 Offline');
+    expect(text).toContain('Support Package · 5 sessions');
+    expect(text).toContain('₹5,200 Online');
+    expect(text).toContain('₹6,700 Offline');
     expect(text).toContain('CareForHER Package · 3 sessions');
     expect(text).toContain('₹3,000');
     expect(text).toContain('100% private from your employer');
@@ -454,7 +475,7 @@ describe('Wellness complete frontend flow', () => {
       closeSuryaBtn.props.onPress();
     });
 
-    const startBreath = findTouchableByText(tree.root, 'Start');
+    const startBreath = findTouchableByLabel(tree.root, 'Start breathing reset');
     act(() => {
       startBreath.props.onPress();
     });
@@ -489,7 +510,7 @@ describe('Wellness complete frontend flow', () => {
     expect(tree.root.findByType('Video' as any).props.paused).toBe(false);
     expect(tree.root.findByType('Video' as any).props.muted).toBe(false);
 
-    const stopBreath = findTouchableByText(tree.root, 'Stop');
+    const stopBreath = findTouchableByLabel(tree.root, 'Stop breathing reset');
     act(() => {
       stopBreath.props.onPress();
     });
@@ -521,21 +542,47 @@ describe('Wellness complete frontend flow', () => {
       />,
     );
 
-    expect(collectAllText(tree.root)).toContain('One-on-one counselling');
-    expect(collectAllText(tree.root)).toContain('Mind & Balance Pack · 4 sessions');
-    expect(collectAllText(tree.root)).toContain('CareForHER Package · 3 sessions');
+    const exploreText = collectAllText(tree.root);
+    expect(exploreText).toContain('Single Session');
+    expect(exploreText).toContain('₹1,100 Online');
+    expect(exploreText).toContain('₹1,400 Offline');
+    expect(exploreText).toContain('Starter Package · 3 sessions');
+    expect(exploreText).toContain('₹3,100 Online');
+    expect(exploreText).toContain('₹4,000 Offline');
+    expect(exploreText).toContain('Support Package · 5 sessions');
+    expect(exploreText).toContain('₹5,200 Online');
+    expect(exploreText).toContain('₹6,700 Offline');
+    expect(exploreText).toContain('CareForHER Package · 3 sessions');
+    expect(exploreText).toContain('About Pratyaya counselling');
+
+    const singleDetailsBtn = findTouchableByLabel(
+      tree.root,
+      'Suitable for and what to expect for Single Session',
+    );
+    act(() => {
+      singleDetailsBtn.props.onPress();
+    });
+    expect(collectAllText(tree.root)).toContain(
+      'Managing work-related stress or emotional overwhelm.',
+    );
 
     const packagesChip = findTouchableByText(tree.root, 'Packages');
     act(() => {
       packagesChip.props.onPress();
     });
     const packagesText = collectAllText(tree.root);
-    expect(packagesText).not.toContain('One-on-one counselling');
-    expect(packagesText).toContain('Mind & Balance Pack · 4 sessions');
+    expect(packagesText).not.toContain('Relationship Counselling');
+    expect(packagesText).toContain('Starter Package · 3 sessions');
+    expect(packagesText).toContain('Support Package · 5 sessions');
     expect(packagesText).toContain('CareForHER Package · 3 sessions');
     expect(packagesText).toContain('45 min each');
     expect(packagesText).toContain('For female employees');
-    expect(collectAllText(tree.root)).toContain('Mind & Balance Pack · 4 sessions');
+
+    const inPersonFilterChip = findTouchableByText(tree.root, 'In person');
+    act(() => {
+      inPersonFilterChip.props.onPress();
+    });
+    expect(collectAllText(tree.root)).toContain('₹1,400 Offline');
 
     const allChip = findTouchableByText(tree.root, 'All');
     act(() => {
@@ -546,8 +593,8 @@ describe('Wellness complete frontend flow', () => {
     act(() => {
       input.props.onChangeText('Couples');
     });
-    expect(collectAllText(tree.root)).toContain('Relationship counselling');
-    expect(collectAllText(tree.root)).not.toContain('Career counselling');
+    expect(collectAllText(tree.root)).toContain('Relationship Counselling');
+    expect(collectAllText(tree.root)).not.toContain('Career Counselling');
   });
 
   it('completes BookSession -> ReviewAndPay -> BookingConfirmed -> MySessions cancellation & refund', async () => {
@@ -563,6 +610,20 @@ describe('Wellness complete frontend flow', () => {
         />
       </React.Fragment>,
     );
+
+    // BookSession shows both Online and Offline mode pricing before selection
+    const bookTextBefore = collectAllText(tree.root);
+    expect(bookTextBefore).toContain('₹1,100');
+    expect(bookTextBefore).toContain('₹1,400');
+
+    const bookDetailsBtn = findTouchableByLabel(
+      tree.root,
+      'Suitable for and what to expect',
+    );
+    act(() => {
+      bookDetailsBtn.props.onPress();
+    });
+    expect(collectAllText(tree.root)).toContain('What to expect');
 
     // BookSession interactions
     const inPersonBtn = findTouchableByText(tree.root, 'In person · Pune');
@@ -581,7 +642,7 @@ describe('Wellness complete frontend flow', () => {
     const payPageText = collectAllText(tree.root);
     expect(payPageText).not.toContain('Use RewardPlanners points');
     expect(payPageText).not.toContain('Reward points used');
-    const payBtn = findTouchableByText(tree.root, 'Pay ₹1,200 & confirm');
+    const payBtn = findTouchableByText(tree.root, 'Pay ₹1,400 & confirm');
     await act(async () => {
       await payBtn.props.onPress();
     });

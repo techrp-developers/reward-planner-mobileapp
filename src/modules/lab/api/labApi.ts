@@ -5,12 +5,16 @@ import {
   subscribeActiveAuthUserId,
 } from '../../common/auth/utils/activeUserId';
 
+export type LabWidgetType = 'lab' | 'gym';
+
 export interface LabWidgetConfig {
   baseUrl: string;
   embedScriptUrl: string;
   consoleBaseUrl: string;
   defaultConfigId: number | null;
+  gymConfigId: number | null;
   isConfigured: boolean;
+  isGymConfigured: boolean;
 }
 
 export interface LabPolicyInput {
@@ -48,6 +52,7 @@ export interface LabMemberInput {
 }
 
 export interface CreateLabWidgetTokenPayload {
+  widgetType?: LabWidgetType;
   configId?: number;
   addressId?: number;
   flags?: string[];
@@ -243,7 +248,9 @@ export async function getLabWidgetConfig(): Promise<LabWidgetConfig> {
       embedScriptUrl: data.embedScriptUrl,
       consoleBaseUrl: data.consoleBaseUrl,
       defaultConfigId: data.defaultConfigId ?? null,
+      gymConfigId: data.gymConfigId ?? null,
       isConfigured: Boolean(data.isConfigured),
+      isGymConfigured: Boolean(data.isGymConfigured),
     };
   } catch (error) {
     throw normalizeLabApiError(error, 'Failed to load lab widget configuration.');

@@ -14,7 +14,10 @@ import LinearGradient from 'react-native-linear-gradient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useWellnessTheme } from '../../constants/wellnessTheme';
-import { getServicePriceForMode, type WellnessService } from '../../constants/wellnessData';
+import {
+  PRATYAYA_PROGRAM_NOTES,
+  type WellnessService,
+} from '../../constants/wellnessData';
 import { useWellness } from '../../context/WellnessContext';
 import type {
   ExploreFilterKey,
@@ -26,7 +29,12 @@ import {
   WellnessBottomTabs,
 } from '../WellnessBottomTabs';
 import { WellnessScreenBackground } from '../WellnessScreenBackground';
-import { formatRupees } from '../../utils/wellnessFormat';
+import { ServiceDetailsAccordion } from '../ServiceDetailsAccordion';
+import {
+  formatRupees,
+  formatServiceDurationSummary,
+  getServicePriceBreakdown,
+} from '../../utils/wellnessFormat';
 import { fs, hitSlop, rs } from '../../../../utils/responsive';
 
 type Props = NativeStackScreenProps<WellnessStackParamList, 'WellnessExplore'>;
@@ -45,6 +53,16 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
     route.params?.initialFilter ?? 'All',
   );
   const highlightServiceId = route.params?.highlightServiceId;
+  const [expandedServiceIds, setExpandedServiceIds] = useState<
+    Record<string, boolean>
+  >({});
+
+  const toggleExpanded = useCallback((serviceId: string) => {
+    setExpandedServiceIds(prev => ({
+      ...prev,
+      [serviceId]: !prev[serviceId],
+    }));
+  }, []);
 
   useEffect(() => {
     if (route.params?.initialConcern !== undefined) {
@@ -129,6 +147,67 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
 
   const hasAnyResults = singleSessions.length > 0 || packageSessions.length > 0;
 
+  const renderPriceBadge = (service: WellnessService, isGradientCard: boolean) => {
+    const pricing = getServicePriceBreakdown(service);
+    const preferOffline =
+      activeFilter === 'In person' && pricing.offlinePrice !== null;
+    const primaryAmount =
+      preferOffline && pricing.offlinePrice !== null
+        ? pricing.offlinePrice
+        : pricing.onlinePrice;
+    const primaryMode = preferOffline
+      ? 'Offline'
+      : pricing.hasDistinctOfflinePrice
+      ? 'Online'
+      : '';
+    const secondaryText = pricing.hasDistinctOfflinePrice
+      ? preferOffline
+        ? `${formatRupees(pricing.onlinePrice)} Online`
+        : `${formatRupees(pricing.offlinePrice!)} Offline`
+      : null;
+
+    return (
+      <View style={styles.priceBadgeCol}>
+        <Text
+          style={[
+            styles.cardPrice,
+            { color: isGradientCard ? w.heroTitleColor : w.text },
+          ]}
+        >
+          {formatRupees(primaryAmount)}
+          {primaryMode ? (
+            <Text style={styles.cardPriceMode}> {primaryMode}</Text>
+          ) : null}
+        </Text>
+        {secondaryText ? (
+          <Text
+            style={[
+              styles.cardAltPrice,
+              { color: isGradientCard ? w.heroSubtle : w.textSecondary },
+            ]}
+          >
+            {secondaryText}
+          </Text>
+        ) : null}
+      </View>
+    );
+  };
+
+  const renderServiceExtras = (
+    service: WellnessService,
+    isHighlighted: boolean,
+    isGradientCard: boolean,
+  ) => (
+    <ServiceDetailsAccordion
+      suitableFor={service.suitableFor}
+      whatToExpect={service.whatToExpect}
+      expanded={expandedServiceIds[service.id] ?? isHighlighted}
+      onToggle={() => toggleExpanded(service.id)}
+      accessibilityLabel={`Suitable for and what to expect for ${service.title}`}
+      variant={isGradientCard ? 'hero' : 'default'}
+    />
+  );
+
   return (
     <View style={[styles.flex, { backgroundColor: w.surface }]}>
       <WellnessScreenBackground />
@@ -143,7 +222,9 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
           refreshControl={
             <RefreshControl
               refreshing={isLoadingData}
-              onRefresh={() => void refreshWellnessData()}
+              onRefresh={() => {
+                refreshWellnessData();
+              }}
               tintColor={w.primary}
             />
           }
@@ -271,16 +352,17 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
 
             {singleSessions.map(service => {
               const isHighlighted = highlightServiceId === service.id;
-              const displayPrice = getServicePriceForMode(
-                service,
-                service.modes.includes('online') ? 'online' : service.modes[0],
+              const pricing = getServicePriceBreakdown(service);
+              const durationText = formatServiceDurationSummary(
+                service.sessionsCount,
+                service.durationMinutes,
               );
               return (
                 <TouchableOpacity
                   key={service.id}
                   activeOpacity={0.86}
                   accessibilityRole="button"
-                  accessibilityLabel={`${service.title}, ${formatRupees(displayPrice)}`}
+                  accessibilityLabel={`${service.title}, ${pricing.summaryText}`}
                   onPress={() => handleOpenService(service)}
                   style={[
                     styles.serviceCard,
@@ -296,15 +378,10 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                     <Text style={[styles.cardTitle, { color: w.text }]}>
                       {service.title}
                     </Text>
-                    <Text style={[styles.cardPrice, { color: w.text }]}>
-                      {formatRupees(displayPrice)}
-                    </Text>
+                    {renderPriceBadge(service, false)}
                   </View>
 
-                  <Text
-                    style={[styles.cardDesc, { color: w.textSecondary }]}
-                    numberOfLines={2}
-                  >
+                  <Text style={[styles.cardDesc, { color: w.textSecondary }]}>
                     {service.description}
                   </Text>
 
@@ -332,10 +409,12 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                     ))}
                   </View>
 
+                  {renderServiceExtras(service, isHighlighted, false)}
+
                   <View style={[styles.cardFooterBar, { borderTopColor: w.divider }]}>
                     <MaterialCommunityIcons name="clock-outline" size={rs(16)} color={w.textSecondary} />
                     <Text style={[styles.cardFooterDuration, { color: w.textSecondary }]}>
-                      {service.durationMinutes} min · Confidential
+                      {durationText} · Confidential
                     </Text>
                     <View style={[styles.cardActionHint, { backgroundColor: w.neutralControl }]}>
                       <Text style={[styles.cardActionText, { color: w.neutralControlText }]}>
@@ -363,9 +442,11 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
 
             {packageSessions.map(pkg => {
               const isCareForHer = pkg.id === 'care-for-her';
-              const displayPrice = getServicePriceForMode(
-                pkg,
-                pkg.modes.includes('online') ? 'online' : pkg.modes[0],
+              const isHighlighted = highlightServiceId === pkg.id;
+              const pricing = getServicePriceBreakdown(pkg);
+              const durationText = formatServiceDurationSummary(
+                pkg.sessionsCount,
+                pkg.durationMinutes,
               );
 
               if (isCareForHer) {
@@ -374,7 +455,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                     key={pkg.id}
                     activeOpacity={0.88}
                     accessibilityRole="button"
-                    accessibilityLabel={`${pkg.title}, ${formatRupees(displayPrice)}`}
+                    accessibilityLabel={`${pkg.title}, ${pricing.summaryText}`}
                     onPress={() => handleOpenService(pkg)}
                     style={styles.careHerCardShadow}
                   >
@@ -405,14 +486,7 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                         >
                           {pkg.title} · {pkg.sessionsCount} sessions
                         </Text>
-                        <Text
-                          style={[
-                            styles.cardPrice,
-                            { color: w.heroTitleColor },
-                          ]}
-                        >
-                          {formatRupees(displayPrice)}
-                        </Text>
+                        {renderPriceBadge(pkg, true)}
                       </View>
 
                       <Text style={[styles.cardDesc, { color: w.heroSubtle }]}>
@@ -440,6 +514,8 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                           </View>
                         ))}
                       </View>
+
+                      {renderServiceExtras(pkg, isHighlighted, true)}
                     </LinearGradient>
                   </TouchableOpacity>
                 );
@@ -450,13 +526,15 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                   key={pkg.id}
                   activeOpacity={0.88}
                   accessibilityRole="button"
-                  accessibilityLabel={`${pkg.title}, ${formatRupees(displayPrice)}`}
+                  accessibilityLabel={`${pkg.title}, ${pricing.summaryText}`}
                   onPress={() => handleOpenService(pkg)}
                   style={[
                     styles.packageCard,
                     {
                       backgroundColor: w.surface,
-                      borderColor: w.cardBorderStrong,
+                      borderColor: isHighlighted
+                        ? w.borderStrong
+                        : w.cardBorderStrong,
                     },
                   ]}
                 >
@@ -465,14 +543,11 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                     <Text style={[styles.cardTitle, { color: w.text }]}>
                       {pkg.title} · {pkg.sessionsCount} sessions
                     </Text>
-                    <Text style={[styles.cardPrice, { color: w.text }]}>
-                      {formatRupees(displayPrice)}
-                    </Text>
+                    {renderPriceBadge(pkg, false)}
                   </View>
 
                   <Text style={[styles.cardDesc, { color: w.textSecondary }]}>
-                    {pkg.description} · {pkg.durationMinutes} min each · valid{' '}
-                    {pkg.validityWeeks ?? 12} weeks
+                    {pkg.description}
                   </Text>
 
                   <View style={styles.tagRow}>
@@ -490,9 +565,52 @@ export default function WellnessExploreScreen({ navigation, route }: Props) {
                       </View>
                     ))}
                   </View>
+
+                  {renderServiceExtras(pkg, isHighlighted, false)}
+
+                  <View style={[styles.cardFooterBar, { borderTopColor: w.divider }]}>
+                    <MaterialCommunityIcons name="clock-outline" size={rs(16)} color={w.textSecondary} />
+                    <Text style={[styles.cardFooterDuration, { color: w.textSecondary }]}>
+                      {durationText} · Valid {pkg.validityWeeks ?? 12} weeks
+                    </Text>
+                    <View style={[styles.cardActionHint, { backgroundColor: w.neutralControl }]}>
+                      <Text style={[styles.cardActionText, { color: w.neutralControlText }]}>
+                        Book
+                      </Text>
+                      <MaterialCommunityIcons
+                        name="arrow-right"
+                        size={rs(14)}
+                        color={w.neutralControlText}
+                      />
+                    </View>
+                  </View>
                 </TouchableOpacity>
               );
             })}
+          </View>
+        ) : null}
+
+        {hasAnyResults ? (
+          <View
+            style={[
+              styles.programNotesCard,
+              { backgroundColor: w.surface, borderColor: w.cardBorder },
+            ]}
+          >
+            <Text style={[styles.programNotesTitle, { color: w.text }]}>
+              About Pratyaya counselling
+            </Text>
+            {PRATYAYA_PROGRAM_NOTES.map(note => (
+              <Text
+                key={note.label}
+                style={[styles.programNoteLine, { color: w.textSecondary }]}
+              >
+                <Text style={[styles.programNoteLabel, { color: w.text }]}>
+                  {note.label}:{' '}
+                </Text>
+                {note.text}
+              </Text>
+            ))}
           </View>
         ) : null}
 
@@ -676,7 +794,38 @@ const styles = StyleSheet.create({
     lineHeight: rs(22),
   },
   cardPrice: {
-    fontSize: fs(16),
+    fontSize: fs(15),
+    fontWeight: '700',
+  },
+  priceBadgeCol: {
+    alignItems: 'flex-end',
+    gap: rs(2),
+  },
+  cardPriceMode: {
+    fontSize: fs(11.5),
+    fontWeight: '600',
+  },
+  cardAltPrice: {
+    fontSize: fs(11.5),
+    fontWeight: '600',
+  },
+  programNotesCard: {
+    borderRadius: rs(14),
+    borderWidth: 1,
+    padding: rs(16),
+    marginBottom: rs(14),
+    gap: rs(8),
+  },
+  programNotesTitle: {
+    fontSize: fs(14),
+    fontWeight: '700',
+    marginBottom: rs(2),
+  },
+  programNoteLine: {
+    fontSize: fs(12),
+    lineHeight: rs(17.5),
+  },
+  programNoteLabel: {
     fontWeight: '700',
   },
   cardDesc: {

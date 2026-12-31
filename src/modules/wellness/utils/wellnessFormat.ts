@@ -1,9 +1,50 @@
-import { CANCELLATION_WINDOW_HOURS } from '../constants/wellnessData';
+import { CANCELLATION_WINDOW_HOURS, type WellnessService } from '../constants/wellnessData';
 import type { SessionMode } from '../navigation/types';
 
 export function formatRupees(amount: number): string {
   const safe = Math.max(0, Math.round(Number(amount) || 0));
   return `₹${safe.toLocaleString('en-IN')}`;
+}
+
+export function formatServiceDurationSummary(
+  sessionsCount: number,
+  durationMinutes: number,
+): string {
+  const count = Math.max(1, Math.round(Number(sessionsCount) || 1));
+  const mins = Math.max(1, Math.round(Number(durationMinutes) || 50));
+  return count > 1 ? `${count} sessions × ${mins} minutes` : `${mins} minutes`;
+}
+
+export function getServicePriceBreakdown(
+  service: Pick<WellnessService, 'price' | 'onlinePrice' | 'offlinePrice'>,
+): {
+  onlinePrice: number;
+  offlinePrice: number | null;
+  hasDistinctOfflinePrice: boolean;
+  summaryText: string;
+} {
+  const onlinePrice =
+    typeof service.onlinePrice === 'number' ? service.onlinePrice : service.price;
+  const offlinePrice =
+    typeof service.offlinePrice === 'number' ? service.offlinePrice : null;
+  const hasDistinctOfflinePrice =
+    offlinePrice !== null && offlinePrice !== onlinePrice;
+
+  let summaryText = `${formatRupees(onlinePrice)} Online`;
+  if (onlinePrice === 0 && offlinePrice === null) {
+    summaryText = 'Free';
+  } else if (hasDistinctOfflinePrice && offlinePrice !== null) {
+    summaryText = `${formatRupees(onlinePrice)} Online · ${formatRupees(offlinePrice)} Offline`;
+  } else if (offlinePrice !== null && offlinePrice === onlinePrice) {
+    summaryText = `${formatRupees(onlinePrice)} · Online & Offline`;
+  }
+
+  return {
+    onlinePrice,
+    offlinePrice,
+    hasDistinctOfflinePrice,
+    summaryText,
+  };
 }
 
 export function formatModeLabel(mode: SessionMode, compact = false): string {

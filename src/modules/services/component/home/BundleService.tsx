@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -10,7 +10,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,6 +24,12 @@ import { discountPercentLabel, getBundlePriceDisplay } from '../../utils/service
 import { formatInr } from '../../utils/formatInr';
 import HomeSectionHeader, { HOME_COLORS, HOME_GRID_GAP, HOME_PAGE_MARGIN, HOME_SECTION_GAP, useHomeAccent } from './HomeSectionHeader';
 import { SERVICE_RADIUS, useThemeFor } from '../../theme/serviceTheme';
+import { useServiceHomeOrder } from '../../context/ServiceHomeDragContext';
+import { moveServiceArrayItem, orderSectionItemsByKey } from '../../utils/serviceHomeLayoutPrefs';
+import { DraggableServiceCarousel } from './DraggableServiceCarousel';
+import type { ServiceGridDragTriggerProps } from './DraggableServiceItemGrid';
+
+const TILE_PRESS_RETENTION = { top: 22, bottom: 22, left: 22, right: 22 };
 
 const fallbackImage = require('../../assete/service/PackBanner.png');
 
@@ -37,11 +42,13 @@ const BundlePackCard = ({
   index,
   width,
   onOpen,
+  dragTriggerProps,
 }: {
   item: HomeBundleItem;
   index: number;
   width: number;
   onOpen: (item: HomeBundleItem) => void;
+  dragTriggerProps?: ServiceGridDragTriggerProps;
 }) => {
   const servicesTheme = useServicesTheme();
   const theme = useThemeFor({ key: 'bundles' });
@@ -63,7 +70,7 @@ const BundlePackCard = ({
   const body = (
     <>
       <View style={dynamicStyles.top}>
-        <View style={[dynamicStyles.artWell, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F3F4F6' }]}>
+        <View style={[dynamicStyles.artWell, isDark ? dynamicStyles.artWellDark : dynamicStyles.artWellLight]}>
           <CachedImage uri={item.image_url} fallbackSource={fallbackImage} style={dynamicStyles.art} resizeMode="contain" />
         </View>
         <View style={dynamicStyles.copy}>
@@ -79,7 +86,7 @@ const BundlePackCard = ({
         </View>
       </View>
 
-      <View style={[dynamicStyles.divider, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#EEF0F3' }]} />
+      <View style={[dynamicStyles.divider, isDark ? dynamicStyles.dividerDark : dynamicStyles.dividerLight]} />
       <View style={dynamicStyles.footer}>
         <View style={dynamicStyles.priceCol}>
           {price?.kind === 'price' ? (
@@ -115,6 +122,10 @@ const BundlePackCard = ({
     <TouchableOpacity
       activeOpacity={0.88}
       onPress={() => onOpen(item)}
+      onLongPress={dragTriggerProps?.onLongPress}
+      onPressOut={dragTriggerProps?.onPressOut}
+      delayLongPress={dragTriggerProps?.delayLongPress}
+      pressRetentionOffset={TILE_PRESS_RETENTION}
       accessibilityRole="button"
       accessibilityLabel={`${item.title}${count ? `, ${count} services` : ''}${price?.kind === 'price' ? `, ${price.prefix}${price.amount}` : ''}`}
       style={[dynamicStyles.cardOuter, { width }]}
@@ -127,31 +138,58 @@ const BundlePackCard = ({
 /** Figma 05: horizontal pastel pack cards; the next card peeks in. */
 function DynamicBundleService({ section }: BundleSectionProps) {
   const { width } = useWindowDimensions();
+  const { isDark } = useServicesTheme();
+  const { insideDragHost, itemOrderBySection, onReorderSectionItems, onItemDragActiveChange } = useServiceHomeOrder();
   const openDestination = useServiceHomeNavigation();
   const cardWidth = Math.round(Math.min(width * 0.76, 310));
-  const onOpen = (item: HomeBundleItem) => openDestination(item.navigation, item.title);
+  const onOpen = useCallback((item: HomeBundleItem) => openDestination(item.navigation, item.title), [openDestination]);
+
+  const orderedItems = useMemo(
+    () => orderSectionItemsByKey(section.items, (item) => item.key, itemOrderBySection[section.section_key]),
+    [section.items, itemOrderBySection, section.section_key],
+  );
+  const onReorderItem = useCallback((fromIndex: number, toIndex: number) => {
+    const next = moveServiceArrayItem(orderedItems, fromIndex, toIndex);
+    onReorderSectionItems(section.section_key, next.map((item) => item.key));
+  }, [orderedItems, onReorderSectionItems, section.section_key]);
 
   return (
-    <View style={dynamicStyles.section}>
+    <View style={!insideDragHost ? dynamicStyles.section : undefined}>
       <HomeSectionHeader
         title={section.title}
         subtitle={section.subtitle}
         seeAll={section.see_all}
         onSeeAll={(destination, title) => openDestination(destination, title)}
       />
-      <FlatList
-        horizontal
-        data={section.items}
-        keyExtractor={(item) => item.key}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={dynamicStyles.list}
-        decelerationRate="fast"
-        snapToInterval={cardWidth + HOME_GRID_GAP}
-        snapToAlignment="start"
-        renderItem={({ item, index }) => (
-          <BundlePackCard item={item} index={index} width={cardWidth} onOpen={onOpen} />
-        )}
-      />
+      {insideDragHost ? (
+        <DraggableServiceCarousel
+          items={orderedItems}
+          getKey={(item) => item.key}
+          cardWidth={cardWidth}
+          gap={HOME_GRID_GAP}
+          paddingHorizontal={HOME_PAGE_MARGIN}
+          isDark={isDark}
+          onReorderItem={onReorderItem}
+          onDragActiveChange={onItemDragActiveChange}
+          renderItem={(item, index, dragTriggerProps) => (
+            <BundlePackCard item={item} index={index} width={cardWidth} onOpen={onOpen} dragTriggerProps={dragTriggerProps} />
+          )}
+        />
+      ) : (
+        <FlatList
+          horizontal
+          data={orderedItems}
+          keyExtractor={(item) => item.key}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={dynamicStyles.list}
+          decelerationRate="fast"
+          snapToInterval={cardWidth + HOME_GRID_GAP}
+          snapToAlignment="start"
+          renderItem={({ item, index }) => (
+            <BundlePackCard item={item} index={index} width={cardWidth} onOpen={onOpen} />
+          )}
+        />
+      )}
     </View>
   );
 }
@@ -170,12 +208,16 @@ const dynamicStyles = StyleSheet.create({
   card: { flex: 1, minHeight: 172, borderRadius: 20, padding: 16, overflow: 'hidden' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   artWell: { width: 104, height: 104, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  artWellLight: { backgroundColor: '#F3F4F6' },
+  artWellDark: { backgroundColor: 'rgba(255,255,255,0.08)' },
   copy: { flex: 1 },
   label: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, marginBottom: 3 },
   title: { fontSize: 16, lineHeight: 21, fontFamily: 'Manrope', fontWeight: '700' },
   count: { fontSize: 12.5, lineHeight: 17, marginTop: 3 },
   art: { width: 88, height: 88 },
   divider: { height: StyleSheet.hairlineWidth, marginTop: 14 },
+  dividerLight: { backgroundColor: '#EEF0F3' },
+  dividerDark: { backgroundColor: 'rgba(255,255,255,0.1)' },
   footer: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 'auto', paddingTop: 12, gap: 8 },
   priceCol: { flex: 1 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
@@ -238,7 +280,8 @@ function BundleCard({
   onPress,
   servicesTheme,
   width,
-}: BundleCardProps & { width: number }) {
+  dragTriggerProps,
+}: BundleCardProps & { width: number; dragTriggerProps?: ServiceGridDragTriggerProps }) {
   const [imgError, setImgError] = useState(false);
   const theme = useThemeFor({ key: 'bundles' });
   const services = useMemo(() => parseBundleServices(description), [description]);
@@ -250,11 +293,22 @@ function BundleCard({
     <TouchableOpacity
       activeOpacity={0.88}
       onPress={onPress}
+      onLongPress={dragTriggerProps?.onLongPress}
+      onPressOut={dragTriggerProps?.onPressOut}
+      delayLongPress={dragTriggerProps?.delayLongPress}
+      pressRetentionOffset={TILE_PRESS_RETENTION}
       accessibilityRole="button"
       accessibilityLabel={`${title}${services.length ? `, ${services.length} services` : ''}${displayPrice ? `, \u20B9${displayPrice}` : ''}`}
       style={[styles.cardOuter, { width }]}
     >
-      <View style={[styles.card, { backgroundColor: servicesTheme.isDark ? servicesTheme.colors.surface : '#FFFFFF', borderColor: servicesTheme.isDark ? servicesTheme.colors.borderSoft : 'transparent' }]}>
+      <View
+        style={[
+          styles.card,
+          servicesTheme.isDark
+            ? { backgroundColor: servicesTheme.colors.surface, borderColor: servicesTheme.colors.borderSoft }
+            : styles.cardLight,
+        ]}
+      >
         <View style={styles.cardTop}>
           <View style={styles.textContainer}>
             <Text style={[styles.cardTitle, { color: servicesTheme.colors.textStrong }]} numberOfLines={2}>
@@ -266,7 +320,7 @@ function BundleCard({
               </Text>
             ) : null}
           </View>
-          <View style={[styles.imageContainer, { backgroundColor: servicesTheme.isDark ? theme.iconBg : '#F3F4F6' }]}>
+          <View style={[styles.imageContainer, servicesTheme.isDark ? { backgroundColor: theme.iconBg } : styles.imageContainerLight]}>
             <Image
               source={!imgError && imageUrl ? { uri: imageUrl } : fallbackImage}
               style={styles.bundleImage}
@@ -306,55 +360,96 @@ function LegacyBundleService() {
   const navigation = useNavigation<NavProp>();
   const servicesTheme = useServicesTheme();
   const { width } = useWindowDimensions();
+  const { insideDragHost, itemOrderBySection, onReorderSectionItems, onItemDragActiveChange } = useServiceHomeOrder();
   const { data, isLoading } = useServiceBundles();
-  const single = (data?.length ?? 0) <= 1;
+  const orderedData = useMemo(
+    () => orderSectionItemsByKey(data ?? [], (item) => String(item.id), itemOrderBySection.bundles),
+    [data, itemOrderBySection.bundles],
+  );
+  const single = orderedData.length <= 1;
   // One bundle fills the row; several scroll sideways with the next one peeking in.
   const cardWidth = single ? width - HOME_PAGE_MARGIN * 2 : Math.round(Math.min(width * 0.82, 340));
+  const onReorderItem = useCallback((fromIndex: number, toIndex: number) => {
+    const next = moveServiceArrayItem(orderedData, fromIndex, toIndex);
+    onReorderSectionItems('bundles', next.map((item) => String(item.id)));
+  }, [orderedData, onReorderSectionItems]);
 
   if (isLoading) {
     return (
-      <View style={styles.container}>
-        <Text style={[styles.mainHeading, { color: servicesTheme.colors.text }]}>Bundle Services</Text>
+      <View style={!insideDragHost ? styles.container : undefined}>
+        <HomeSectionHeader title="Bundle Services" />
         <ActivityIndicator size="small" color={servicesTheme.colors.primary} style={styles.loader} />
       </View>
     );
   }
 
-  if (!data || data.length === 0) return null;
+  if (orderedData.length === 0) return null;
 
   return (
-    <View style={styles.container}>
-      <Text style={[styles.mainHeading, { color: servicesTheme.colors.text }]} accessibilityRole="header">Bundle Services</Text>
+    <View style={!insideDragHost ? styles.container : undefined}>
+      <HomeSectionHeader title="Bundle Services" />
 
-      <ScrollView
-        horizontal
-        scrollEnabled={!single}
-        showsHorizontalScrollIndicator={false}
-        decelerationRate="fast"
-        snapToInterval={cardWidth + HOME_GRID_GAP}
-        snapToAlignment="start"
-        contentContainerStyle={styles.legacyList}
-      >
-        {data.map((item) => (
-          <BundleCard
-            key={item.id}
-            title={item.name}
-            description={item.description}
-            price={item.bundle_price}
-            oldPrice={item.original_price}
-            imageUrl={item.banner_image || undefined}
-            servicesTheme={servicesTheme}
-            width={cardWidth}
-            onPress={() =>
-              navigation.navigate('PackScreen', {
-                packType: PACK_TYPE_MAP[item.id] ?? 'home',
-                bundleId: item.id,
-                title: item.name,
-              })
-            }
-          />
-        ))}
-      </ScrollView>
+      {insideDragHost ? (
+        <DraggableServiceCarousel
+          items={orderedData}
+          getKey={(item) => String(item.id)}
+          cardWidth={cardWidth}
+          gap={HOME_GRID_GAP}
+          paddingHorizontal={HOME_PAGE_MARGIN}
+          isDark={servicesTheme.isDark}
+          onReorderItem={onReorderItem}
+          onDragActiveChange={onItemDragActiveChange}
+          renderItem={(item, _idx, dragTriggerProps) => (
+            <BundleCard
+              title={item.name}
+              description={item.description}
+              price={item.bundle_price}
+              oldPrice={item.original_price}
+              imageUrl={item.banner_image || undefined}
+              servicesTheme={servicesTheme}
+              width={cardWidth}
+              dragTriggerProps={dragTriggerProps}
+              onPress={() =>
+                navigation.navigate('PackScreen', {
+                  packType: PACK_TYPE_MAP[item.id] ?? 'home',
+                  bundleId: item.id,
+                  title: item.name,
+                })
+              }
+            />
+          )}
+        />
+      ) : (
+        <ScrollView
+          horizontal
+          scrollEnabled={!single}
+          showsHorizontalScrollIndicator={false}
+          decelerationRate="fast"
+          snapToInterval={cardWidth + HOME_GRID_GAP}
+          snapToAlignment="start"
+          contentContainerStyle={styles.legacyList}
+        >
+          {orderedData.map((item) => (
+            <BundleCard
+              key={item.id}
+              title={item.name}
+              description={item.description}
+              price={item.bundle_price}
+              oldPrice={item.original_price}
+              imageUrl={item.banner_image || undefined}
+              servicesTheme={servicesTheme}
+              width={cardWidth}
+              onPress={() =>
+                navigation.navigate('PackScreen', {
+                  packType: PACK_TYPE_MAP[item.id] ?? 'home',
+                  bundleId: item.id,
+                  title: item.name,
+                })
+              }
+            />
+          ))}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -389,6 +484,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 16,
     overflow: 'hidden',
+  },
+  cardLight: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'transparent',
   },
   cardTop: {
     flexDirection: 'row',
@@ -450,6 +549,9 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  imageContainerLight: {
+    backgroundColor: '#F3F4F6',
   },
   bundleImage: {
     width: 88,
