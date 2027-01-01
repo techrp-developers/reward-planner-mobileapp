@@ -49,7 +49,7 @@ export default function FestivalHome({ module }: { module: FestivalModule }) {
               {row.image ? <Image source={{ uri: row.image }} style={styles.image} /> : null}
               <View style={styles.copy}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.label, { color }]}>✦ FESTIVAL COLLECTION</Text>
+                  <Text style={[styles.label, { color }]}>✦ {row.pageType === 'promotion' ? 'SPECIAL OFFERS' : 'FESTIVAL COLLECTION'}</Text>
                   <Text numberOfLines={2} style={[styles.title, { color }]}>
                     {row.title}
                   </Text>

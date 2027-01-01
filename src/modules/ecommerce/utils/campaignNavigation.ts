@@ -7,6 +7,12 @@ export function openCampaignPoster(navigation: any, poster: CampaignPoster) {
   const targetId = target?.targetId ?? poster.redirect_id;
   const service = poster.module === 'service';
   if (!destination) return;
+  const link = /^(?:rewardplanners):\/\/festival\/([1-9]\d*)$/.exec(target?.url ?? poster.redirect_url ?? '');
+  if (destination === 'collection_page' || (destination === 'external_url' && link)) {
+    const id = Number(destination === 'collection_page' ? targetId : link?.[1]);
+    if (Number.isSafeInteger(id) && id > 0) navigation.navigate('FestivalCollection', { module: service ? 'service' : 'product', id });
+    return;
+  }
   if (destination === 'external_url' || destination === 'url') {
     const url = target?.url ?? poster.redirect_url;
     if (url && /^https?:\/\//i.test(url)) Linking.openURL(url).catch(() => undefined);

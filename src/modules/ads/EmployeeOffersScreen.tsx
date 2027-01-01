@@ -18,13 +18,16 @@ import { useEmployeeOffers } from './useEmployeeOffers';
 const READY_TIMEOUT_MS = 20 * 1000;
 
 /** Discover, Saved and My coupons, served by the first-party Offers page. */
-export default function EmployeeOffersScreen() {
+export default function EmployeeOffersScreen({ route }: { route?: { params?: { marketId?: number; placement?: string } } } = {}) {
   const { user, accessToken, isAuthenticated } = useAuth();
   if (!isAuthenticated || !user || !accessToken) return null;
-  return <OffersPage key={user.user_id} />;
+  const { marketId, placement } = route?.params ?? {};
+  const market = marketId && Number.isSafeInteger(marketId) && marketId > 0
+    ? `?market=${marketId}&placement=${encodeURIComponent(placement || "offers")}` : "";
+  return <OffersPage key={user.user_id + market} market={market} />;
 }
 
-function OffersPage() {
+function OffersPage({ market }: { market: string }) {
   const navigation = useNavigation<any>();
   const { t } = useTranslation('ads');
   const { isDark, theme } = useAppTheme();
@@ -99,7 +102,7 @@ function OffersPage() {
         <TouchableOpacity onPress={goBack} style={styles.iconButton} accessibilityRole="button" accessibilityLabel={t('back')}>
           <MaterialCommunityIcons name="chevron-left" size={rs(26)} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: theme.text }]} numberOfLines={1} accessibilityRole="header">{t('offersTitle')}</Text>
+        <Text style={[styles.title, { color: theme.text }]} numberOfLines={1} accessibilityRole="header">{market ? 'Flea Market' : t('offersTitle')}</Text>
         <TouchableOpacity onPress={reload} style={styles.iconButton} accessibilityRole="button" accessibilityLabel={t('reload')}>
           <MaterialCommunityIcons name="refresh" size={rs(21)} color={theme.text} />
         </TouchableOpacity>
@@ -110,7 +113,7 @@ function OffersPage() {
           <WebView
             key={attempt}
             ref={webView}
-            source={{ uri: OFFERS_WEB_URL }}
+            source={{ uri: OFFERS_WEB_URL + market }}
             style={styles.webView}
             // Everything reaches allowNavigation; the library opens links outside
             // the whitelist by itself, which would bypass that check.

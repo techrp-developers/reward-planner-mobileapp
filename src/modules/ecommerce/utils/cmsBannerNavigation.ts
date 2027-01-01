@@ -55,6 +55,13 @@ function getBannerLinkPress(navigation: CmsPromotionNavigation, module: CmsModul
   const link = banner.redirect_link?.trim();
   if (!link) return;
   const festival = /^rewardplanners:\/\/festival\/(\d+)$/.exec(link);
+  if (festival && module === 'mobile_dashboard') {
+    const id = positiveId(festival[1]);
+    if (!id) return;
+    return guardTap(() => (navigation.getParent<CmsPromotionNavigation>('AppStack') ?? navigation).navigate('Home', {
+      screen: 'ProductModule', params: { screen: 'FestivalCollection', params: { module: 'product', id } },
+    }), link);
+  }
   if (festival && (module === 'product' || module === 'service')) {
     const id = positiveId(festival[1]);
     if (id) return guardTap(() => navigation.navigate('FestivalCollection', { module, id }), link);

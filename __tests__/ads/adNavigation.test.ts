@@ -16,6 +16,8 @@ test('accepts only plain https destinations', () => {
 });
 
 test('maps supported rp:// links and rejects the rest', () => {
+  expect(resolveRpLink('rp://product-collection/5')).toEqual(nested('ProductModule', 'FestivalCollection', {module:'product',id:5}));
+  expect(resolveRpLink('rp://service-collection/8')).toEqual(nested('ServicesModule', 'FestivalCollection', {module:'service',id:8}));
   expect(resolveRpLink('rp://product/5')).toMatchObject(nested('ProductModule', 'ProductDescription', { productId: 5 }));
   expect(resolveRpLink('rp://promotion/6')).toMatchObject(nested('ProductModule', 'CampaignProducts', { campaignId: 6 }));
   expect(resolveRpLink('rp://offers/7')).toMatchObject(nested('ProductModule', 'CampaignProducts', { contentId: 7 }));

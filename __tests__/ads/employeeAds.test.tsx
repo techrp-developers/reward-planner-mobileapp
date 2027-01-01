@@ -247,3 +247,12 @@ test('linked content opens natively, reports its channel and is never repeated',
   });
   expect(mockNavigate).toHaveBeenCalledWith('ProductDetails', { productId: 5 });
 });
+
+it('opens the targeted market in the authenticated Offers page and tracks the placement', async () => {
+  await render({ ads: [ad({}, { format: 'banner', marketId: 7, coupon: false })] });
+  await press('Lunch deal');
+  expect(mockNavigate).toHaveBeenCalledWith('EmployeeOffers', { marketId: 7, placement: 'home' });
+  expect(mockPost).toHaveBeenCalledWith('/v1/employee-offers/7/click', {
+    kind: 'market_home', placement: 'home', source_id: 7,
+  });
+});

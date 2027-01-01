@@ -7,6 +7,7 @@ export type AdPlacement =
   | 'rewards' | 'quiz' | 'fitness' | 'flea_market' | 'offers';
 
 export type AdCreative = {
+  marketId?: number;
   format: string;
   campaignType?: 'IN_HOUSE' | 'EXTERNAL_ADVERTISER';
   category?: string;
@@ -96,6 +97,7 @@ function parseAd(value: unknown): EmployeeAd | null {
     redeemed: positiveId(row.redeemed),
     creative: {
       format,
+      ...(positiveId(creative.marketId) === id ? { marketId: id } : {}),
       category: text(creative.category),
       campaignType: creative.campaignType === 'EXTERNAL_ADVERTISER' ? 'EXTERNAL_ADVERTISER' : 'IN_HOUSE',
       title: text(creative.title),
@@ -197,6 +199,9 @@ function post(path: string, body?: Record<string, unknown>): Promise<any> {
   pending.set(key, request);
   return request;
 }
+
+export const sendMarketEvent = (id: number, placement: AdPlacement, action: 'view' | 'click') =>
+  post(`/v1/employee-offers/${id}/${action}`, { kind: `market_${placement}`, placement, source_id: id });
 
 export const sendOfferAction = (id: number, action: OfferAction) =>
   post(`/v1/employee-offers/${id}/${action}`);

@@ -35,6 +35,23 @@ const collection = {
     { layout: 'rail', title: 'Picks', ids: [8] },
   ],
 };
+it('opens only the available products selected for each brand and poster', () => {
+  mockModule='product';
+  mockData={festival:{...collection,module:'product',pageType:'promotion',sections:[
+    {layout:'brand',title:'Maple',image:'https://example.com/a.webp',ids:[8,12]},
+    {layout:'banner',title:'Gift edit',image:'https://example.com/b.webp',ids:[7]},
+  ]},items:[7,8].map(id=>({id,title:'Item',price:400,product:{id}}))};
+  let r!: ReactTestRenderer;
+  act(()=>{r=TestRenderer.create(<FestivalScreen/>);});
+  for(const label of ['Shop Maple','Gift edit']){
+    const button=r.root.findAll(node=>node.props.accessibilityLabel===label && typeof node.props.onPress==='function')[0];
+    act(()=>button.props.onPress());
+  }
+  expect(mockNavigate).toHaveBeenCalledWith('ProductOffer',{productIds:[8],title:'Maple'});
+  expect(mockNavigate).toHaveBeenCalledWith('ProductOffer',{productIds:[7],title:'Gift edit'});
+  act(()=>r.unmount());
+});
+
 it.each(['product', 'service'] as const)(
   'opens the %s collection, category and selection and renders its detail',
   module => {

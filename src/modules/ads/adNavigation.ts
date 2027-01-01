@@ -59,6 +59,10 @@ const LINK_SCREENS: Record<string, AdRoute> = {
 
 /** Maps the backend's `rp://` links; unknown or unsupported links return null. */
 export function resolveRpLink(link: string): AdRoute | null {
+  const page = /^rp:\/\/(product|service)-collection\/([1-9]\d{0,9})$/.exec(link);
+  if (page) return inModule(page[1] === 'product' ? 'ProductModule' : 'ServicesModule', 'FestivalCollection', {
+    module: page[1], id: Number(page[2]),
+  });
   const match = /^rp:\/\/([a-z-]+)(?:\/(\d+))?\/?$/i.exec(link);
   if (!match) return null;
   const name = match[1].toLowerCase();
@@ -70,6 +74,7 @@ export function resolveRpLink(link: string): AdRoute | null {
 const fromCmsNavigation = (channel: LinkedChannel): AdDestination | null => {
   const nav = channel.navigation;
   if (!nav) return null;
+  if (nav.destination === 'collection_page') return resolveRpLink('rp://' + nav.module + '-collection/' + nav.targetId);
   if (nav.destination === 'external_url') return isSafeAdUrl(nav.url) ? { url: nav.url } : null;
   if (nav.destination === 'product_details') return byId('product', nav.targetId);
   if (nav.destination === 'service_details') return byId('service', nav.targetId);

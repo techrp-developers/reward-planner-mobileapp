@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { fs, rs } from '../../utils/responsive';
 import AdCard, { AD_COLORS } from './AdCard';
+import { sendMarketEvent } from './employeeOffersApi';
 import AdDetailSheet from './AdDetailSheet';
 import { isSafeAdUrl, resolveRpLink, openAdDestination, resolveChannelDestination, type AdDestination } from './adNavigation';
 import {
@@ -66,9 +67,12 @@ export default function EmployeeAds({ placement, title, shownElsewhere, ...viewp
   }, [ads, channels, shownElsewhere, userId]);
 
   const track = useCallback((entry: Entry, action: 'view' | 'click') => {
+    if ('ad' in entry && entry.ad.creative.marketId) {
+      sendMarketEvent(entry.ad.id, placement, action).catch(() => undefined);
+    }
     const request = 'ad' in entry ? sendOfferAction(entry.ad.id, action) : sendChannelEvent(entry.channel, action);
     request.catch(() => undefined);
-  }, []);
+  }, [placement]);
 
   const register = useImpressions(focused && !selected && entries.length > 0, key => {
     const entry = entries.find(item => item.key === key);
@@ -88,6 +92,10 @@ export default function EmployeeAds({ placement, title, shownElsewhere, ...viewp
       return;
     }
     const { creative } = entry.ad;
+    if (creative.marketId) {
+      openAdDestination(navigation, { route: 'EmployeeOffers', params: { marketId: entry.ad.id, placement } });
+      return;
+    }
     // A plain link opens straight away; coupons and terms need the details first.
     const destination = resolveRpLink(creative.url) ?? (isSafeAdUrl(creative.url) ? { url: creative.url } : null);
     if (!creative.coupon && !creative.terms && destination && !['popup', 'story'].includes(creative.format)) {

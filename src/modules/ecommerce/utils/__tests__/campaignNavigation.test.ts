@@ -18,6 +18,13 @@ describe('campaign poster destinations', () => {
     expect(navigation.navigate).not.toHaveBeenCalled();
   });
 
+  it('opens curated poster destinations using either API representation', () => {
+    openCampaignPoster(navigation, {...poster, redirect_type:'external_url', redirect_url:'rewardplanners://festival/8'});
+    expect(navigation.navigate).toHaveBeenCalledWith('FestivalCollection',{module:'product',id:8});
+    openCampaignPoster(navigation, {...poster, module:'service',navigation:{destination:'collection_page',targetId:9}});
+    expect(navigation.navigate).toHaveBeenCalledWith('FestivalCollection',{module:'service',id:9});
+  });
+
   it('opens a single product directly', () => {
     openCampaignPoster(navigation, { ...poster, navigation: { destination: 'product_details', targetId: 12 } });
     expect(navigation.navigate).toHaveBeenCalledWith('ProductDescription', { productId: 12 });

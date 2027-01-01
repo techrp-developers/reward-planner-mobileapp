@@ -168,6 +168,8 @@ function Collection({
   const text = { color: theme.text };
   const categories = f.sections.filter(s => s.layout === 'category');
   const byId = useMemo(() => new Map(items.map(item => [Number(item.id), item])), [items]);
+  const brands = f.sections.filter(s => s.layout === 'brand' && s.ids.some(id => byId.has(id)));
+  const promotion = f.pageType === 'promotion';
   const filtered = selectListings(items, search ? term : '', max, order);
   const cardWidth = (width - 42) / 2;
   const isProduct = f.module === 'product';
@@ -222,17 +224,40 @@ function Collection({
       <Text style={{ color: selected ? color : theme.text, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
+  const openSelection = (ids: number[], title: string) => {
+    const available = ids.filter(id => byId.has(id));
+    if (!available.length) return;
+    if (isProduct) navigation.navigate('ProductOffer', { productIds: available, title });
+    else navigation.navigate('ServiceHomeSection', { serviceIds: available, title });
+  };
   const header = (
     <View>
       {!search && (
         <>
           <View style={[styles.hero, { backgroundColor: f.background }]}>
             {!!f.image && <Image source={{ uri: f.image }} style={styles.art} />}
-            <Text style={[styles.ornament, { color }]}>✧　 ✦　 ✧</Text>
+            {promotion ? <Text style={[styles.kicker, { color: ink(f.accent), backgroundColor: f.accent }]}>SPECIAL OFFERS</Text> :
+            <Text style={[styles.ornament, { color }]}>✧　 ✦　 ✧</Text>}
             <Text style={[styles.title, { color }]}>{f.title}</Text>
             {!!f.subtitle && <Text style={[styles.sub, { color }]}>{f.subtitle}</Text>}
             {f.countdown && <Clock festival={f} />}
           </View>
+          {!!brands.length && (
+            <View>
+              <Text style={[styles.heading, text]}>Shop by brand</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+                {brands.map((brand, index) => (
+                  <Pressable key={index} accessibilityRole="button" accessibilityLabel={'Shop ' + brand.title}
+                    style={styles.brand} onPress={() => openSelection(brand.ids, brand.title)}>
+                    <View style={[styles.logoRing, {borderColor: f.accent}]}>
+                      <Image resizeMode="contain" source={{uri: brand.image}} style={styles.logo}/>
+                    </View>
+                    <Text style={[styles.categoryText, text]} numberOfLines={2}>{brand.title}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          )}
           {!!categories.length && (
             <>
               <Text style={[styles.heading, text]}>
@@ -271,16 +296,22 @@ function Collection({
             </>
           )}
           {f.sections.map((s, i) => {
-            if (s.layout === 'category') return null;
+            if (s.layout === 'category' || s.layout === 'brand') return null;
             const rows = s.ids.map(id => byId.get(id)).filter((v): v is Listing => !!v);
             if (!rows.length) return null;
-            const open = () =>
-              navigation.navigate(
-                isProduct ? 'ProductOffer' : 'ServiceHomeSection',
-                isProduct
-                  ? { productIds: rows.map(r => r.id), title: s.title }
-                  : { serviceIds: rows.map(r => r.id), title: s.title },
-              );
+            const open = () => openSelection(s.ids, s.title);
+            if (s.layout === 'banner') return (
+              <Pressable key={i} accessibilityRole="button" accessibilityLabel={s.title}
+                onPress={open} style={[styles.promo, {backgroundColor:f.background}]}>
+                <Image source={{uri:s.image}} style={styles.art}/>
+                <View style={styles.caption}>
+                  <Text numberOfLines={2} style={[styles.captionTitle, {color}]}>{s.title}</Text>
+                  <View style={[styles.arrow, {backgroundColor:f.accent}]}>
+                    <MaterialIcons name="arrow-forward" size={20} color={ink(f.accent)}/>
+                  </View>
+                </View>
+              </Pressable>
+            );
             return (
               <View key={i}>
                 <View style={styles.sectionBar}>
@@ -322,7 +353,7 @@ function Collection({
       )}
       {!!items.length && (
         <>
-          <Text style={[styles.heading, text]}>All festival {isProduct ? 'deals' : 'services'}</Text>
+          <Text style={[styles.heading, text]}>{promotion ? 'All' : 'All festival'} {isProduct ? 'deals' : 'services'}</Text>
           <ScrollView horizontal contentContainerStyle={styles.strip} showsHorizontalScrollIndicator={false}>
             {chip(order === 1 ? 'Price ↑' : order === -1 ? 'Price ↓' : 'Sort by price', !!order, () =>
               setOrder(order === 0 ? 1 : order === 1 ? -1 : 0),
@@ -383,6 +414,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   art: { width: '100%', aspectRatio: 2.5 },
+  kicker: {fontSize:10, letterSpacing:1.8, fontWeight:'800', marginTop:18, marginBottom:4, paddingVertical:6, paddingHorizontal:14, borderRadius:15, overflow:'hidden'},
+  brand: { width: 84, alignItems: 'center', gap: 7 },
+  logoRing: { width:78, height:78, borderRadius:39, borderWidth:2, backgroundColor:'white', alignItems:'center', justifyContent:'center' },
+  logo: { width:60, height:60, borderRadius:14 },
+  promo: {borderRadius:20, marginHorizontal:15, marginTop:18, overflow:'hidden'},
+  caption: {flexDirection:'row', alignItems:'center', gap:12, paddingVertical:12, paddingHorizontal:16},
+  captionTitle: {flex:1, fontSize:17, fontWeight:'700'},
+  arrow: {width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center'},
   ornament: { fontSize: 16, marginTop: 14, opacity: 0.8 },
   title: {
     fontSize: 30,

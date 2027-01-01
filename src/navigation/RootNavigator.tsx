@@ -49,7 +49,7 @@ export type AppStackParamList = {
   Profile: { context?: 'dashboard' } | undefined;
   AppLanguage: undefined;
   FAQ: undefined;
-  EmployeeOffers: undefined;
+  EmployeeOffers: { marketId: number; placement: string } | undefined;
   InssuranceStack: undefined;
   ServiceStack: undefined;
   HealthStack: undefined;

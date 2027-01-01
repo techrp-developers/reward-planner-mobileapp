@@ -4,7 +4,7 @@ export type FestivalModule = 'product' | 'service';
 export type FestivalParams = { module: FestivalModule; id: number };
 export type FestivalSection = {
   title: string;
-  layout: 'grid' | 'rail' | 'category';
+  layout: 'grid' | 'rail' | 'category' | 'brand' | 'banner';
   image: string;
   ids: number[];
 };
@@ -18,6 +18,7 @@ export type Listing = {
   product?: Record<string, unknown>;
 };
 export type Festival = FestivalParams & {
+  pageType?: 'festival' | 'promotion';
   title: string;
   subtitle: string;
   image: string;
